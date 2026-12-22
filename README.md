@@ -1,5 +1,7 @@
 # Global Visa Application System
 
+**▶ Live system: https://shahbazkhan162207-source.github.io/global-visa-application-system/**
+
 A global **self-apply guidance system** for **Study, Job, Visit and Hajj/Umrah** visas.
 
 The idea is simple: remove the agent from the middle. The system shows you, step by step, what to do — and you apply and pay **yourself, directly on the official website** of the country, university, employer or authority.
@@ -46,16 +48,27 @@ Detail-entry forms open in popups, so pages stay clean and to the point.
 ## Repository structure
 
 ```text
+index.html      Built single-file system served by GitHub Pages (do not edit by hand)
 client/src/     React app (screens, flow, catalogue data, languages, theme)
 server/src/     Typed server actions, account auth, database schema
 drizzle/        SQLite migrations
+scripts/        build-github-pages.mjs — rebuilds the root index.html
 space.json      App metadata
 package.json    Dependencies and build scripts
 ```
 
 ## Running it
 
-This is the source snapshot of a Muse web artifact. It runs on the Muse space runtime, which provides the `@hatch/space-sdk` package, the database and the action hosting — that runtime is not included in this repository, so a plain clone will not start on its own. The application code itself (client, server actions, schema, migrations) is all here.
+**GitHub Pages (live):** https://shahbazkhan162207-source.github.io/global-visa-application-system/ — the root `index.html` is the complete built system in one file, so the link opens the system directly.
+
+GitHub Pages has no server, so on that link the system runs its action contract inside the visitor's own browser (`client/src/local-api.ts`):
+
+- Account (CNIC username + password, recovery key, lockout) and all saved data — applications, checklists, profile/CV, saved items, file checklist, scam checks, encrypted vault — are kept **only in that browser on that device** (`localStorage`). CNIC/mobile/Gmail are stored only as a one-way hash + masked text; passwords are PBKDF2-hashed. Nothing is sent to any server, and clearing browser data deletes the account on that device.
+- Universities search fetches the same public Hipo university directory live.
+- Official updates shows the fixed official watchlist as direct links to the official pages (browsers cannot read most government pages directly), so fees/dates/rules are confirmed on the official page itself — no unverified NEW/CHANGED/CLOSED marks.
+- Related research matches this system's own verified catalogue (official links only) and says so.
+
+The same source also runs as a Muse web artifact, where the typed server actions (`server/src/actions.ts`), database and twice-daily official-updates engine run on the Muse space runtime. To rebuild the GitHub Pages file after changing the client: build the client, then run `node scripts/build-github-pages.mjs`.
 
 No user data is in this repository: no database, no accounts, no uploaded documents and no secrets. Visa, scholarship and job information is taken from official sources and each listing carries its source link and last-checked date; rules change, so always verify on the official website.
 

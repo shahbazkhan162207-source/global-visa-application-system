@@ -5,11 +5,18 @@
 // `import type { Actions }` is type-only by design: the client bundle never
 // pulls in any server runtime (bun:sqlite, file APIs, etc.). With
 // `verbatimModuleSyntax: true`, dropping `type` is a compile error.
+//
+// Static-host mode (GitHub Pages): there is no server behind ./actions, so
+// `actionFetch` runs the same action contract inside the visitor's browser
+// (see local-api.ts) — the full system works from the GitHub Pages link,
+// with account + saved data kept only on that device. In the Muse space
+// the real server answers and local mode never runs.
 
 import type { Actions } from "../../server/src/actions";
 import { createActionClient } from "@hatch/space-sdk/client";
+import { actionFetch } from "./local-api";
 
-export const api = createActionClient<typeof Actions>();
+export const api = createActionClient<typeof Actions>({ fetch: actionFetch as typeof fetch });
 
 // Re-exported for convenience so client code can do
 //
