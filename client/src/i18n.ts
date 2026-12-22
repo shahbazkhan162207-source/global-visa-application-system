@@ -2,10 +2,12 @@
 // Listing facts (ids, dates, fees, URLs) live in data files; only display text
 // is translated here, so a new language = one more dictionary, no rebuild of data.
 import { translateExtra } from "./i18n-extra";
+import { translateMain } from "./i18n-main";
 
 export type Lang = "ur-roman" | "en" | "ur" | "ar"
-  | "bn" | "id" | "hi" | "tr" | "fr" | "ha" | "ps" | "pa" | "sd" | "es";
-export const ALL_LANGS: Lang[] = ["en", "ur-roman", "ur", "ar", "bn", "id", "hi", "tr", "fr", "ha", "ps", "pa", "sd", "es"];
+  | "bn" | "id" | "hi" | "tr" | "fr" | "ha" | "ps" | "pa" | "sd" | "es"
+  | "de" | "ja" | "zh" | "ko" | "it" | "pt" | "ru" | "fa" | "th" | "vi" | "tl";
+export const ALL_LANGS: Lang[] = ["en", "ur-roman", "ur", "ar", "bn", "id", "hi", "tr", "fr", "ha", "ps", "pa", "sd", "es", "de", "ja", "zh", "ko", "it", "pt", "ru", "fa", "th", "vi", "tl"];
 export type Quad = [en: string, roman: string, ur: string, ar: string];
 
 export const LANGUAGES: { id: Lang | string; label: string; native: string; dir: "ltr" | "rtl"; ready: boolean }[] = [
@@ -26,9 +28,21 @@ export const LANGUAGES: { id: Lang | string; label: string; native: string; dir:
   { id: "pa", label: "Punjabi", native: "ਪੰਜਾਬੀ", dir: "ltr", ready: true },
   { id: "sd", label: "Sindhi", native: "سنڌي", dir: "rtl", ready: true },
   { id: "es", label: "Spanish", native: "Español", dir: "ltr", ready: true },
+  // Main world languages added 22 Dec 2026 (see i18n-main.ts).
+  { id: "de", label: "German", native: "Deutsch", dir: "ltr", ready: true },
+  { id: "ja", label: "Japanese", native: "日本語", dir: "ltr", ready: true },
+  { id: "zh", label: "Chinese (Simplified)", native: "中文（简体）", dir: "ltr", ready: true },
+  { id: "ko", label: "Korean", native: "한국어", dir: "ltr", ready: true },
+  { id: "it", label: "Italian", native: "Italiano", dir: "ltr", ready: true },
+  { id: "pt", label: "Portuguese", native: "Português", dir: "ltr", ready: true },
+  { id: "ru", label: "Russian", native: "Русский", dir: "ltr", ready: true },
+  { id: "fa", label: "Persian / Farsi", native: "فارسی", dir: "rtl", ready: true },
+  { id: "th", label: "Thai", native: "ไทย", dir: "ltr", ready: true },
+  { id: "vi", label: "Vietnamese", native: "Tiếng Việt", dir: "ltr", ready: true },
+  { id: "tl", label: "Filipino / Tagalog", native: "Filipino", dir: "ltr", ready: true },
 ];
 
-export const isRtl = (lang: Lang) => lang === "ur" || lang === "ar" || lang === "ps" || lang === "sd";
+export const isRtl = (lang: Lang) => lang === "ur" || lang === "ar" || lang === "ps" || lang === "sd" || lang === "fa";
 export const pick = (lang: Lang, q: Quad): string => {
   if (lang === "en") return q[0];
   if (lang === "ur-roman") return q[1];
@@ -36,7 +50,7 @@ export const pick = (lang: Lang, q: Quad): string => {
   if (lang === "ar") return q[3];
   // Added languages: dictionary keyed by the English string; long
   // catalogue text falls back to verified English under the banner.
-  return translateExtra(lang, q[0]) ?? q[0];
+  return translateExtra(lang, q[0]) ?? translateMain(lang, q[0]) ?? q[0];
 };
 
 // Core-UI dictionary keyed by the English string used in L(en, roman) calls.
@@ -242,7 +256,7 @@ export function makeL(lang: Lang): LFn {
     if (lang === "ur-roman") return roman;
     if (lang === "ur") return UR[en] ?? roman;
     if (lang === "ar") return AR[en] ?? en;
-    return translateExtra(lang, en) ?? en;
+    return translateExtra(lang, en) ?? translateMain(lang, en) ?? en;
   };
 }
 
@@ -275,7 +289,11 @@ export const localeForLang = (lang: Lang): string =>
   : lang === "ar" ? "ar" : lang === "bn" ? "bn-BD" : lang === "id" ? "id-ID"
   : lang === "hi" ? "hi-IN" : lang === "tr" ? "tr-TR" : lang === "fr" ? "fr-FR"
   : lang === "ha" ? "ha-NG" : lang === "ps" ? "ps-AF" : lang === "pa" ? "pa-IN"
-  : lang === "sd" ? "sd-PK" : lang === "es" ? "es-ES" : "en-GB";
+  : lang === "sd" ? "sd-PK" : lang === "es" ? "es-ES"
+  : lang === "de" ? "de-DE" : lang === "ja" ? "ja-JP" : lang === "zh" ? "zh-CN"
+  : lang === "ko" ? "ko-KR" : lang === "it" ? "it-IT" : lang === "pt" ? "pt-BR"
+  : lang === "ru" ? "ru-RU" : lang === "fa" ? "fa-IR" : lang === "th" ? "th-TH"
+  : lang === "vi" ? "vi-VN" : lang === "tl" ? "fil-PH" : "en-GB";
 // Voice for Listen: ask the device for this language; if it has none the
 // UI shows the honest no-voice message in the chosen language.
 export const speechLangFor = (lang: Lang): string =>

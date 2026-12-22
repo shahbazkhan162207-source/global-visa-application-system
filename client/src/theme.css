@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&family=Noto+Sans+JP:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Sans+Thai:wght@400;600;700&display=swap');
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -404,3 +404,11 @@ main label > input, main label > select, main label > textarea {
 @media (max-width: 639px) {
   main { padding-inline: 0.875rem; }
 }
+
+/* Main languages 22 Dec 2026: correct script fonts */
+[lang="ja"] { font-family: "Noto Sans JP", system-ui, sans-serif; }
+[lang="zh"] { font-family: "Noto Sans SC", system-ui, sans-serif; }
+[lang="ko"] { font-family: "Noto Sans KR", system-ui, sans-serif; }
+[lang="th"] { font-family: "Noto Sans Thai", system-ui, sans-serif; line-height: 1.8; }
+[lang="fa"] { font-family: "Noto Naskh Arabic", system-ui, sans-serif; line-height: 1.95; }
+[lang="fa"] * { letter-spacing: normal !important; }
