@@ -54,7 +54,7 @@ export type FundingKind = "fully-funded" | "partial" | "tuition-only" | "discoun
 const FUNDING_KIND_BY_ID: Record<string, FundingKind> = {
   "stipendium-hungaricum": "fully-funded", "kaust": "fully-funded",
   "qatar-uni-undergrad": "fully-funded", "qatar-uni-graduate": "fully-funded",
-  "csc-china-hec": "fully-funded", "brunei-bdgs": "fully-funded",
+  "csc-china-hec": "fully-funded", "brunei-bdgs": "check-official", // BDGS benefits not stated on public official pages (22 Dec 2026) — never "fully funded stated"
   "singa-singapore": "fully-funded", "mext-teacher-training": "fully-funded",
   "chevening-uk": "fully-funded", "fulbright-usa": "fully-funded",
   "commonwealth-uk": "fully-funded", "commonwealth-shared-uk": "fully-funded", "gks-korea": "fully-funded",
