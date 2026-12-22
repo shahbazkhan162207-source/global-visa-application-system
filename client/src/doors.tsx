@@ -544,7 +544,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
                     {L("Official programme finder/source", "Official programme finder/source")}
                   </a>
                 )}{" "}
-                <span className="text-[var(--dim)]">({L("checked", "check")} {MEDICAL_CHECKED})</span>
+                <span className="text-[var(--dim)]">({L("checked", "check")} {s.lastChecked})</span>
               </p>
             )}
             {s.fieldNote && (
