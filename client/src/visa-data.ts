@@ -3,7 +3,7 @@ export const COUNTRIES =
     "|",
   );
 
-export type Purpose = "study" | "job" | "tourism" | "business" | "family" | "medical" | "migration" | "other";
+export type Purpose = "study" | "job" | "tourism" | "business" | "family" | "medical" | "transit" | "migration" | "other";
 
 export const PURPOSES: { id: Purpose; en: string; ur: string; hintEn: string; hintUr: string }[] = [
   { id: "study", en: "Study", ur: "Study / Taleem", hintEn: "University, college, language or training", hintUr: "University, college ya course" },
@@ -13,7 +13,8 @@ export const PURPOSES: { id: Purpose; en: string; ur: string; hintEn: string; hi
   { id: "family", en: "Family", ur: "Family", hintEn: "Visit or join spouse / family", hintUr: "Family se milna ya join karna" },
   { id: "medical", en: "Medical", ur: "Medical / Ilaaj", hintEn: "Treatment or medical companion", hintUr: "Ilaaj ke liye jana" },
   { id: "migration", en: "Migration / Settle", ur: "Migration / Settle", hintEn: "Long-term residence, PR pathways", hintUr: "Lambay arsay ke liye settle hona" },
-  { id: "other", en: "Other purpose", ur: "Koi aur purpose", hintEn: "Transit, religious, event, anything else", hintUr: "Transit, event ya koi aur wajah" },
+  { id: "transit", en: "Transit", ur: "Transit / Guzarna", hintEn: "Pass through another country", hintUr: "Doosray mulk se guzarna" },
+  { id: "other", en: "Other purpose", ur: "Koi aur purpose", hintEn: "Religious, event, anything else", hintUr: "Event ya koi aur wajah" },
 ];
 
 export interface GuideLink { label: string; url: string }
@@ -418,6 +419,12 @@ export function buildChecklist(destination: string, purpose: Purpose): Checklist
     { label: "Funds for treatment + stay", detail: "Bank proof covering treatment estimate, travel and companion costs." },
     { label: "Companion documents (if travelling with you)", detail: "Relationship proof and their own application documents." },
   );
+  if (purpose === "transit") items.push(
+    { label: "Confirmed onward ticket", detail: "Full itinerary showing you leave the transit country within its transit limit (often under 48 hours)." },
+    { label: "Destination visa (where required)", detail: "Valid visa/residence for your final destination, so the airline and transit officer can see you can enter there." },
+    { label: "Transit-country rule check", detail: "Confirm on the transit country's official site AND with your airline whether your passport needs an airside/visitor-in-transit visa or an exemption applies." },
+    { label: "Hotel booking (if leaving the airport)", detail: "Only genuine bookings matching your stop dates." },
+  );
   if (purpose === "migration") items.push(
     { label: "Skills / qualification assessment", detail: "Official assessment for your occupation/route where required." },
     { label: "Language test result", detail: "At the level your points/route requires." },
@@ -471,6 +478,18 @@ export function interviewQuestions(purpose: Purpose, destination: string): { q: 
   );
   if (purpose === "family") base.push(
     { q: "Who are you visiting and what is your relationship?", tip: "Host name, status, address, job — exactly as in the invitation." },
+    { q: "What is your sponsor's status and income?", tip: "Citizen/PR/visa status and income figures exactly as in the sponsor documents." },
+  );
+  if (purpose === "business") base.push(
+    { q: "What business will you do there, and who invited you?", tip: "Meeting/event, host company, dates and who pays — exactly as in the invitation. A business visit is not a local job." },
+    { q: "What is your role in your own company?", tip: "Your job title, company business and income, matching your company papers." },
+  );
+  if (purpose === "medical") base.push(
+    { q: "What treatment, at which hospital, and what will it cost?", tip: "Hospital name, treatment, dates and estimated cost exactly as in the hospital letter." },
+    { q: "Who pays for treatment and stay?", tip: "Real funds/insurance/sponsor source, matching your bank or insurance papers." },
+  );
+  if (purpose === "transit") base.push(
+    { q: "Where are you travelling to, and when do you leave the transit country?", tip: "Final destination, onward flight time and destination visa — exactly as on your ticket." },
   );
   return base;
 }

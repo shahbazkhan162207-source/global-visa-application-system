@@ -6,7 +6,7 @@ pushGraphicsState, rectangle, rgb, setCharacterSpacing,
 // Everything in this module runs ONLY in the user's browser.
 // No function here makes a network call or uploads anything.
 
-export type RouteId = "study" | "work" | "visit" | "hajj";
+export type RouteId = "study" | "work" | "visit" | "hajj" | "business" | "family" | "medical" | "transit";
 export interface ChecklistItemDef {
   id: string; slug: string; en: string; ur: string; required: boolean; hintEn: string; hintUr: string;
 }
@@ -68,6 +68,53 @@ export const ROUTES: { id: RouteId; en: string; ur: string; items: ChecklistItem
       { id: "booking", slug: "Official-Booking", en: "Official booking / package proof", ur: "Official booking / package proof", required: true, hintEn: "Must appear in Pak Hajj app / Nusuk where required.", hintUr: "Jahan lazmi ho, Pak Hajj app / Nusuk mein nazar aana chahiye." },
       { id: "payment", slug: "Payment-Receipt", en: "Official payment receipt", ur: "Official payment receipt", required: false, hintEn: "Pay only through the official system.", hintUr: "Payment sirf official system se karein." },
       { id: "family", slug: "Family-Papers", en: "Family / relationship papers", ur: "Family / relationship papers", required: false, hintEn: "If travelling with family and asked officially.", hintUr: "Agar family ke saath hain aur officially manga jaye." },
+    ],
+  },
+  {
+    id: "business", en: "Business", ur: "Business / Karobar",
+    items: [
+      { id: "passport", slug: "Passport", en: "Passport (bio page + old visas)", ur: "Passport (bio page + puranay visas)", required: true, hintEn: "Valid for at least 6 months.", hintUr: "Kam az kam 6 mahinay valid ho." },
+      { id: "invitation", slug: "Host-Invitation", en: "Host-company invitation", ur: "Host company invitation", required: true, hintEn: "Purpose, dates, host address, who pays.", hintUr: "Maqsad, dates, host address, kon pay karega." },
+      { id: "company", slug: "Company-Papers", en: "Your company papers / employer letter", ur: "Apni company papers / employer letter", required: true, hintEn: "Registration, tax, your role proof.", hintUr: "Registration, tax, apna role saboot." },
+      { id: "event", slug: "Event-Registration", en: "Event / meeting registration", ur: "Event / meeting registration", required: false, hintEn: "Conference or trade-fair proof.", hintUr: "Conference ya trade-fair saboot." },
+      { id: "funds", slug: "Bank-Statement", en: "Bank statement / funds proof", ur: "Bank statement / funds proof", required: true, hintEn: "Real history, no sudden deposits.", hintUr: "Asli history, achanak deposit na ho." },
+      { id: "insurance", slug: "Travel-Insurance", en: "Travel insurance", ur: "Travel insurance", required: false, hintEn: "Required for Schengen and some routes.", hintUr: "Schengen aur kuch routes mein lazmi hai." },
+      { id: "form", slug: "Visa-Form", en: "Visa form + appointment receipt", ur: "Visa form + appointment receipt", required: true, hintEn: "Filled on the official portal.", hintUr: "Official portal se bhara hua." },
+    ],
+  },
+  {
+    id: "family", en: "Family / Spouse", ur: "Family / Spouse",
+    items: [
+      { id: "passport", slug: "Passport", en: "Passport (bio page + old visas)", ur: "Passport (bio page + puranay visas)", required: true, hintEn: "Valid for at least 6 months.", hintUr: "Kam az kam 6 mahinay valid ho." },
+      { id: "relationship", slug: "Relationship-Proof", en: "Relationship proof (marriage / birth certificates)", ur: "Rishta saboot (marriage / birth certificates)", required: true, hintEn: "Attested/translated where officially asked.", hintUr: "Jahan officially manga jaye, attested/translated." },
+      { id: "sponsor", slug: "Sponsor-Status", en: "Sponsor status proof (citizen / PR / visa)", ur: "Sponsor status saboot (citizen / PR / visa)", required: true, hintEn: "Host passport/residence proof.", hintUr: "Host passport/residence saboot." },
+      { id: "invitation", slug: "Invitation", en: "Invitation + host address", ur: "Invitation + host address", required: false, hintEn: "Where you will stay.", hintUr: "Jahan aap rahenge." },
+      { id: "funds", slug: "Income-Funds", en: "Income / funds proof", ur: "Income / funds saboot", required: true, hintEn: "Sponsor and/or your real income.", hintUr: "Sponsor aur/ya aap ki asli income." },
+      { id: "language", slug: "Language-Test", en: "Language test result", ur: "Language test result", required: false, hintEn: "If your route asks for it.", hintUr: "Agar route mangta hai." },
+      { id: "form", slug: "Visa-Form", en: "Visa form + receipts", ur: "Visa form + receipts", required: true, hintEn: "Through the official channel.", hintUr: "Official channel se." },
+    ],
+  },
+  {
+    id: "medical", en: "Medical", ur: "Medical / Ilaaj",
+    items: [
+      { id: "passport", slug: "Passport", en: "Passport (bio page + old visas)", ur: "Passport (bio page + puranay visas)", required: true, hintEn: "Valid for at least 6 months.", hintUr: "Kam az kam 6 mahinay valid ho." },
+      { id: "hospital", slug: "Hospital-Letter", en: "Hospital appointment / acceptance letter + cost estimate", ur: "Hospital appointment / acceptance letter + cost estimate", required: true, hintEn: "Patient, treatment, acceptance, estimated cost.", hintUr: "Mareez, ilaaj, acceptance, estimated cost." },
+      { id: "records", slug: "Medical-Records", en: "Medical records + doctor referral", ur: "Medical records + doctor referral", required: true, hintEn: "Translated if required.", hintUr: "Agar lazmi ho to translated." },
+      { id: "funds", slug: "Bank-Statement", en: "Funds proof (treatment + stay + return)", ur: "Funds saboot (ilaaj + stay + wapsi)", required: true, hintEn: "Cover the full estimated cost.", hintUr: "Poori estimated cost cover karein." },
+      { id: "companion", slug: "Companion-Documents", en: "Companion documents", ur: "Saath walay ke documents", required: false, hintEn: "If travelling together.", hintUr: "Agar saath ja rahe hain." },
+      { id: "insurance", slug: "Insurance-Sponsor", en: "Insurance / sponsor letter", ur: "Insurance / sponsor letter", required: false, hintEn: "Only real, verifiable cover.", hintUr: "Sirf asli, verifiable cover." },
+      { id: "form", slug: "Visa-Form", en: "Visa form + receipts", ur: "Visa form + receipts", required: true, hintEn: "Through the official channel.", hintUr: "Official channel se." },
+    ],
+  },
+  {
+    id: "transit", en: "Transit", ur: "Transit / Guzarna",
+    items: [
+      { id: "passport", slug: "Passport", en: "Passport (bio page + old visas)", ur: "Passport (bio page + puranay visas)", required: true, hintEn: "Valid for the whole journey.", hintUr: "Pooray safar ke liye valid ho." },
+      { id: "ticket", slug: "Onward-Ticket", en: "Confirmed onward ticket + full itinerary", ur: "Confirmed onward ticket + poora itinerary", required: true, hintEn: "Shows you leave within the transit limit.", hintUr: "Dikhaye ke transit limit mein nikal jayenge." },
+      { id: "destination-visa", slug: "Destination-Visa", en: "Destination visa (where required)", ur: "Manzil ka visa (jahan lazmi ho)", required: false, hintEn: "Proof you can enter the final country.", hintUr: "Saboot ke aakhri mulk mein enter kar sakte hain." },
+      { id: "funds", slug: "Bank-Statement", en: "Funds proof for the stop", ur: "Stop ke liye funds saboot", required: false, hintEn: "For hotel/food during the stop.", hintUr: "Stop ke hotel/khanay ke liye." },
+      { id: "hotel", slug: "Hotel-Booking", en: "Hotel booking (if leaving airport)", ur: "Hotel booking (agar airport se bahir jana hai)", required: false, hintEn: "Genuine booking matching stop dates.", hintUr: "Asli booking, stop dates ke mutabiq." },
+      { id: "form", slug: "Visa-Form", en: "Transit visa form + receipts", ur: "Transit visa form + receipts", required: false, hintEn: "If your passport needs a transit visa.", hintUr: "Agar passport ko transit visa chahiye." },
     ],
   },
 ];

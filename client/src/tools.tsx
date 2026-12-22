@@ -593,7 +593,31 @@ function TimelineTool({ L }: { L: LFn }) {
         [7, L("Copies saved, insurance active, return plan clear", "Copies save, insurance active, wapsi plan saaf")],
         [0, L("Travel date", "Travel date")],
       ],
-      hajj: [
+      business: [
+        [60, L("Host invitation, company papers and event registration ready", "Host invitation, company papers aur event registration tayyar")],
+        [45, L("Submit yourself on the official portal; biometrics only through official channel", "Official portal par khud submit karein; biometrics sirf official channel se")],
+        [14, L("Travel plan, hotel and return plan matching documents", "Travel plan, hotel aur wapsi plan documents se match")],
+        [0, L("Travel date", "Travel date")],
+      ],
+      family: [
+        [180, L("Relationship certificates attested/translated where officially asked; sponsor status/income ready", "Rishta certificates attested/translated jahan officially manga jaye; sponsor status/income tayyar")],
+        [120, L("Language test if your route asks; funds history ready", "Language test agar route mangay; funds history tayyar")],
+        [60, L("Submit yourself on the official portal; keep every receipt", "Official portal par khud submit karein; har receipt mehfooz rakhein")],
+        [0, L("Travel / joining date", "Travel / joining date")],
+      ],
+      medical: [
+        [45, L("Hospital acceptance letter with treatment and estimated cost ready", "Hospital acceptance letter ilaaj aur estimated cost ke saath tayyar")],
+        [30, L("Funds/insurance proof for treatment, stay and return ready", "Ilaaj, stay aur wapsi ke funds/insurance saboot tayyar")],
+        [21, L("Submit yourself on the official portal (urgent care: contact hospital/embassy officially at once)", "Official portal par khud submit karein (urgent ilaaj: hospital/embassy se official rabta foran karein)")],
+        [0, L("Treatment / travel date", "Ilaaj / travel date")],
+      ],
+      transit: [
+        [30, L("Onward ticket and destination visa confirmed", "Onward ticket aur manzil visa confirm")],
+        [21, L("Check transit rule for your passport on official site and with airline", "Apne passport ka transit rule official site aur airline se check karein")],
+        [7, L("Itinerary, hotel if leaving airport, copies saved", "Itinerary, hotel agar airport se bahir jana hai, copies save")],
+        [0, L("Travel date", "Travel date")],
+      ],
+  hajj: [
         [180, L("Watch MoRA/Nusuk official announcements; passport and health papers ready", "MoRA/Nusuk official announcements dekhein; passport aur health papers tayyar")],
         [120, L("Save toward official cost; never pay for guaranteed seat or free permit", "Official cost ke liye bachayein; guaranteed seat ya free permit ke paisay kabhi na dein")],
         [60, L("Book only through Pak Hajj app / Nusuk / official route; package must appear officially", "Sirf Pak Hajj app / Nusuk / official route se book karein; package officially nazar aana chahiye")],
@@ -612,6 +636,10 @@ function TimelineTool({ L }: { L: LFn }) {
             <option value="study">{L("Study intake", "Study intake")}</option>
             <option value="work">{L("Job joining", "Job joining")}</option>
             <option value="visit">{L("Visit travel", "Visit travel")}</option>
+            <option value="business">{L("Business travel", "Business travel")}</option>
+            <option value="family">{L("Family / spouse", "Family / spouse")}</option>
+            <option value="medical">{L("Medical travel", "Medical travel")}</option>
+            <option value="transit">{L("Transit travel", "Transit travel")}</option>
             <option value="hajj">{L("Hajj / Umrah departure", "Hajj / Umrah departure")}</option>
           </select></div>
         <div><label htmlFor="tl-goal" className={labelCls}>{L("Target date", "Target date")}</label>
@@ -724,6 +752,22 @@ const INTERVIEW: Record<string, { q: string; tip: string }[]> = {
     { q: "What will you do there — will you work?", tip: "A visit visa never allows work. Say your real holiday/family/business purpose clearly." },
     { q: "What ties bring you back home?", tip: "Job, family, property, study or business ties — honest proof, not invented letters." },
   ],
+  business: [
+    { q: "What business will you do there, and who invited you?", tip: "Meeting/event, host company, dates and who pays — exactly as in the invitation. A business visit is not a local job." },
+    { q: "What is your role in your own company?", tip: "Job title, company business and income, matching your company papers." },
+  ],
+  family: [
+    { q: "Who are you joining or visiting, and what is your relationship?", tip: "Host name, status, address and job — exactly as in the invitation/sponsor documents." },
+    { q: "What is your sponsor's status and income?", tip: "Citizen/PR/visa status and income figures exactly as in the sponsor documents." },
+  ],
+  medical: [
+    { q: "What treatment, at which hospital, and what will it cost?", tip: "Hospital name, treatment, dates and estimated cost exactly as in the hospital letter." },
+    { q: "Who pays for treatment and stay?", tip: "Real funds/insurance/sponsor source, matching your bank or insurance papers." },
+  ],
+  transit: [
+    { q: "Where are you travelling to, and when do you leave the transit country?", tip: "Final destination, onward flight time and destination visa — exactly as on your ticket." },
+    { q: "Will you leave the airport during the stop?", tip: "Answer truthfully; leaving the transit area can change the visa you need." },
+  ],
   hajj: [
     { q: "Which official route did you book through?", tip: "Pak Hajj app / Nusuk / MoRA-attested route only. The package should appear in the official system." },
     { q: "What did you pay, and to whom?", tip: "Keep official receipts. Permits are free; guaranteed seat/Rawdah slot claims are red flags." },
@@ -742,7 +786,7 @@ function InterviewTool({ L }: { L: LFn }) {
   return (
     <div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Interview door">
-        {([["study", "Study"], ["work", "Work"], ["visit", "Visit"], ["hajj", "Hajj & Umrah"]] as const).map(([id, label]) => (
+        {([["study", "Study"], ["work", "Work"], ["visit", "Visit"], ["business", "Business"], ["family", "Family"], ["medical", "Medical"], ["transit", "Transit"], ["hajj", "Hajj & Umrah"]] as const).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={door === id} aria-label={`${label} interview`}
             onClick={() => { setDoor(id); setIdx(0); setShowTip(false); }}
             className={`rounded-full border px-4 py-2.5 font-bold ${door === id ? "border-[#0c3d4f] bg-[#0c3d4f] text-white dark:border-[#a67c1f] dark:bg-[#a67c1f] dark:text-[#0c3d4f]" : "border-[var(--border)]"}`}>

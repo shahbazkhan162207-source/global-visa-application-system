@@ -2,7 +2,7 @@
 
 **▶ Live system: https://shahbazkhan162207-source.github.io/global-visa-application-system/**
 
-A global **self-apply guidance system** for **Study, Job, Visit and Hajj/Umrah** visas.
+A global **self-apply guidance system** for **Study, Job, Visit, Business, Family/Spouse, Medical, Transit and Hajj/Umrah** visas.
 
 The idea is simple: remove the agent from the middle. The system shows you, step by step, what to do — and you apply and pay **yourself, directly on the official website** of the country, university, employer or authority.
 
@@ -12,7 +12,7 @@ The idea is simple: remove the agent from the middle. The system shows you, step
 
 One question per screen, big clear buttons:
 
-1. **What do you want?** — Study / Job / Visit / Hajj & Umrah
+1. **What do you want?** — Study / Job / Visit / Hajj & Umrah, plus **More visa types**: Business, Family/Spouse, Medical, Transit
 2. **Continent**, then **country** (each country opens with its own flag theme)
 3. For Study: **funding type** (Fully Funded, Partially Funded, Tuition-Free, Scholarship/Discount, Self-Funded, or Show All)
 4. **Universities arranged by field** — Computer/IT/AI, Medical & Health, Engineering, Business & Finance, Law, Natural Sciences, Agriculture & Food, Architecture & Design, Arts/Education, Hospitality & Tourism
@@ -25,7 +25,10 @@ Detail-entry forms open in popups, so pages stay clean and to the point.
 - **Study** — scholarships and university routes with official links, funding type, deadlines and eligibility warnings (including "not open to Pakistan" and discontinued programmes, so nobody wastes time on a closed door)
 - **Jobs** — work routes by country and field, with official sources
 - **Visit** — visit-visa guidance by country
-- **Hajj & Umrah** — its own separate page, with official sources (for example Pakistan's Hajj portal and Nusuk)
+- **Business, Family/Spouse, Medical, Transit** — same simple flow (region → country → questions → Guide page) with official links, documents and scam warnings
+- **Choose an option, then requirements & file** — after choosing a university/job/visa option, see its requirements, optionally add your documents on your phone, see exactly what is missing, and build one professional file
+- **Step-by-step Back** — Back always returns one step with your selections kept; Home is a separate button
+- **Hajj & Umrah** — its own separate page, with official sources (for example Pakistan's Hajj portal and Nusuk), a 3-tap personal plan, Makkah/Madinah hotels with names, distance and dated charges, packages/expenses calculator, and a before-you-pay operator check
 - **Document scan on your own device** — check your documents without uploading passport or bank details
 - **File builder** — build your application file (checklist, merged documents, renamed files) on your device
 - **Country-wise CV builder**, personal report, fees calculator and route check

@@ -7,6 +7,7 @@ Users, Wallet, X,
 import { fmtDate, fmtMoney, localeForLang, pick, profileFor, type Lang, type Quad, speechLangFor } from "./i18n";
 import { CompareButton, CompareTray, useCompare, type CompareItem, type CompareLabels } from "./compare";
 import { PopupForm } from "./popup-form";
+import { HotelDirectory, MyHajjPlan, OperatorPayCheck } from "./hajj-hotels";
 
 // Guidance only. No booking, payment, submission, document collection,
 // partnership or paid ranking. Every CTA shows the full official domain.
@@ -247,7 +248,10 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
           ["hajj-packages", ["Packages & expenses", "Packages aur expenses", "پیکجز اور اخراجات", "الباقات والمصاريف"]],
           ["hajj-calculator", ["Expense calculator", "Kharcha calculator", "اخراجات کیلکولیٹر", "حاسبة المصاريف"]],
           ["hajj-children", ["Children age-wise", "Bachay age ke hisab se", "بچے عمر کے حساب سے", "الأطفال حسب العمر"]],
-          ["hajj-hotels", ["Hotels & distance", "Hotels aur doori", "ہوٹل اور فاصلہ", "الفنادق والمسافة"]],
+          ["hajj-my-plan", ["My plan", "Mera plan", "میرا منصوبہ", "خطتي"]],
+          ["hajj-hotels-directory", ["Hotels, distance & charges", "Hotels, doori aur charges", "ہوٹل، فاصلہ اور چارجز", "الفنادق والمسافة والأسعار"]],
+          ["hajj-operator-check", ["Before you pay — check", "Pay karne se pehle — check", "ادائیگی سے پہلے — چیک", "قبل الدفع — افحص"]],
+          ["hajj-hotels", ["Hotel areas", "Hotel areas", "ہوٹل علاقے", "مناطق الفنادق"]],
           ["hajj-safety", ["Scam checker", "Dhoka check karein", "اسکیم چیکر", "فاحص الاحتيال"]],
         ] as [string, Quad][]).map(([id, label]) => (
           <button key={id} type="button"
@@ -258,6 +262,7 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
         ))}
       </nav>
 
+      <MyHajjPlan lang={lang} />
       <PackagesExpenses lang={lang} currency={props.currency} locale={locale} />
       <PopupForm title={pick(lang, ["Expense calculator — family & children", "Expense calculator — family aur bachay", "اخراجات کیلکولیٹر — خاندان اور بچے", "حاسبة المصاريف — العائلة والأطفال"])}
         summary={pick(lang, ["How many people, children by age, hotel distance — total estimate inside the popup.", "Kitnay banday, bachay age ke hisab se, hotel ki doori — kul estimate popup ke andar.", "کتنے افراد، بچے عمر کے حساب سے، ہوٹل کا فاصلہ — کل تخمینہ پاپ اپ کے اندر۔", "كم شخصاً، الأطفال حسب العمر، مسافة الفندق — التقدير الكامل داخل النافذة."])}
@@ -378,6 +383,8 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
       </section>
 
       <HajjCompare lang={lang} />
+      <HotelDirectory lang={lang} />
+      <OperatorPayCheck lang={lang} />
       <HotelAreas lang={lang} />
       <PrepChecklist lang={lang} />
       <HajjScamChecker lang={lang} />
@@ -1091,7 +1098,13 @@ function PrepChecklist({ lang }: { lang: Lang }) {
     ["Dua list, prayer mat, water bottle, umbrella/hat", "Dua list, ja-e-namaz, pani bottle, chhatri/topi", "دعا فہرست، جائے نماز، پانی بوتل، چھتری/ٹوپی", "قائمة دعاء، سجادة، قارورة ماء، مظلة/قبعة"],
     ["Family copies of itinerary + emergency contacts", "Ghar walon ke paas itinerary copies + emergency contacts", "گھر والوں کے پاس سفرنامہ کاپیاں + ہنگامی رابطے", "نسخ خط سير لدى العائلة + جهات طوارئ"],
   ];
-  const [done, setDone] = useState<Record<number, boolean>>({});
+  const [done, setDone] = useState<Record<number, boolean>>(() => {
+    try { return JSON.parse(localStorage.getItem("hajj-prep-checklist") ?? "{}") as Record<number, boolean>; }
+    catch { return {}; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("hajj-prep-checklist", JSON.stringify(done)); } catch { /* private mode */ }
+  }, [done]);
   const count = items.filter((_, i) => done[i]).length;
   const download = () => {
     const text = items.map((x, i) => `${done[i] ? "[x]" : "[ ]"} ${t(x)}`).join("\n");
@@ -1108,8 +1121,8 @@ function PrepChecklist({ lang }: { lang: Lang }) {
         <span className="text-base text-[var(--dim)]">({count}/{items.length})</span>
       </h3>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        {t(["Ticks stay only in this browser tab — nothing is saved or sent. Documents stay on your own device.",
-            "Ticks sirf is browser tab mein rehte hain — kuch save ya send nahi hota. Documents aap ke apne device par rehte hain.",
+        {t(["Ticks are saved only on this device/browser so you can continue later — nothing is sent to any server. Documents stay on your own device.",
+            "Ticks sirf is device/browser par save hotay hain taake baad mein continue kar sakain — server par kuch send nahi hota. Documents aap ke apne device par rehte hain.",
             "نشان صرف اس براؤزر ٹیب میں رہتے ہیں — کچھ محفوظ یا بھیجا نہیں جاتا۔ دستاویزات آپ کے اپنے آلے پر رہتی ہیں۔",
             "تبقى العلامات في تبويب المتصفح فقط — لا يُحفظ ولا يُرسل شيء. مستنداتك على جهازك."])}
       </p>
@@ -1125,9 +1138,14 @@ function PrepChecklist({ lang }: { lang: Lang }) {
           </li>
         ))}
       </ul>
-      <button type="button" onClick={download} className="mt-3 flex items-center gap-2 rounded-2xl border border-[var(--border)] px-5 py-3.5 font-bold">
-        <Download size={17} aria-hidden /> {t(["Download checklist (.txt)", "Checklist download karein (.txt)", "چیک لسٹ ڈاؤن لوڈ کریں (.txt)", "تنزيل القائمة (.txt)"])}
-      </button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={download} className="flex min-h-[52px] items-center gap-2 rounded-2xl border border-[var(--border)] px-5 py-3.5 font-bold">
+          <Download size={17} aria-hidden /> {t(["Download checklist (.txt)", "Checklist download karein (.txt)", "چیک لسٹ ڈاؤن لوڈ کریں (.txt)", "تنزيل القائمة (.txt)"])}
+        </button>
+        <button type="button" onClick={() => setDone({})} className="min-h-[52px] rounded-2xl border border-[var(--border)] px-5 py-3.5 font-bold">
+          {t(["Clear all ticks", "Saaray ticks saaf karein", "تمام نشان صاف کریں", "امسح كل العلامات"])}
+        </button>
+      </div>
     </section>
   );
 }

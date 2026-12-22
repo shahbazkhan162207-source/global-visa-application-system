@@ -5,7 +5,7 @@ import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import {
 ArrowLeft, BadgeCheck, CalendarClock, CheckCircle2, ChevronDown, ClipboardCheck, ExternalLink,
 FileCheck2, Globe2, GraduationCap, Landmark, ListChecks, MapPinned, MessageCircleQuestion,
-Briefcase, Building2, Home, MoonStar, Volume2, Plane, RefreshCw, Route, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, Wallet, Wrench,
+Briefcase, Building2, HeartPulse, Home, MoonStar, Volume2, Plane, RefreshCw, Route, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, Users, Wallet, Wrench,
 } from "lucide-react";
 import { ALL_LANGS, COUNTRY_PROFILES, LANGUAGES, fmtDate, isRtl, localeForLang, makeL, pick, profileFor, speechLangFor, type Lang, type Quad } from "./i18n";
 import type { Actions } from "../../server/src/actions";
@@ -21,6 +21,7 @@ import { ToolsHub } from "./tools";
 import { OfficialWebsites, domainOf } from "./more-features";
 import { GlobalUniversities, UserGuide } from "./universities-guide";
 import { HajjDoor } from "./hajj";
+import { CategoryDoorPage, type CategoryDoor } from "./visa-categories";
 import { PersonalReport } from "./personal-report";
 import { PopupForm } from "./popup-form";
 import { QualityPanel, trackUsage } from "./quality";
@@ -39,7 +40,7 @@ const purposeLabel = (id: string, L: (en: string, ur: string) => string): string
   const p = PURPOSES.find((x) => x.id === id);
   return p ? L(p.en, p.ur) : id;
 };
-type Tab = "start" | "result" | "study" | "universities" | "work" | "visit" | "hajj" | "official" | "guide" | "tools" | "file" | "my" | "safety" | "privacy" | "updates" | "report";
+type Tab = "start" | "result" | "study" | "universities" | "work" | "visit" | "hajj" | CategoryDoor | "official" | "guide" | "tools" | "file" | "my" | "safety" | "privacy" | "updates" | "report";
 
 const EMPTY_PROFILE: Profile = {
   passport: "", funds: "", employment: "", travelHistory: "", refusals: "",
@@ -62,7 +63,7 @@ export function App() {
   // Separate Guide page (owner order 21 Dec 2026): after all fields are
   // filled, the response/guide opens as its own page, not inline.
   const [guideEntry, setGuideEntry] = useState<{ door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext } | null>(null);
-  const [easyResume, setEasyResume] = useState<{ door: EasyDoor | null; answers: Record<string, string>; gStep?: number; nonce: number }>({ door: null, answers: {}, nonce: 0 });
+  const [easyResume, setEasyResume] = useState<{ door: EasyDoor | null; answers: Record<string, string>; gStep?: number; qIndex?: number; nonce: number }>({ door: null, answers: {}, nonce: 0 });
   const [easyPhase, setEasyPhase] = useState("purpose");
   const [globalCtx, setGlobalCtx] = useState<GlobalContext>(() => loadGlobalContext());
   const [openId, setOpenId] = useState<number | null>(null);
@@ -148,6 +149,10 @@ export function App() {
     { id: "study", en: "Study — all", ur: "Study — sab", icon: GraduationCap },
     { id: "work", en: "Job — all", ur: "Job — sab", icon: Briefcase },
     { id: "visit", en: "Visit — all", ur: "Visit — sab", icon: Plane },
+    { id: "business", en: "Business", ur: "Business / Karobar", icon: Briefcase },
+    { id: "family", en: "Family / Spouse", ur: "Family / Spouse", icon: Users },
+    { id: "medical", en: "Medical", ur: "Medical / Ilaaj", icon: HeartPulse },
+    { id: "transit", en: "Transit", ur: "Transit / Guzarna", icon: Plane },
     { id: "hajj", en: "Hajj & Umrah", ur: "Hajj & Umrah", icon: MoonStar },
     { id: "universities", en: "Universities", ur: "Universities", icon: Building2 },
     { id: "official", en: "Official Sites", ur: "Sarkari Sites", icon: Landmark },
@@ -172,6 +177,10 @@ export function App() {
     work: ["Job", "Naukri (Job)", "جاب", "العمل"],
     visit: ["Visit", "Visit", "وزٹ", "الزيارة"],
     hajj: ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"],
+    business: ["Business", "Business / Karobar", "کاروبار", "الأعمال"],
+    family: ["Family / Spouse", "Family / Spouse", "خاندان / شریک حیات", "العائلة / الزوج"],
+    medical: ["Medical", "Medical / Ilaaj", "طبی / علاج", "العلاج الطبي"],
+    transit: ["Transit", "Transit / Guzarna", "ٹرانزٹ / گزرنا", "العبور / الترانزيت"],
     file: ["My File", "Meri File", "میری فائل", "ملفي"],
     universities: ["Universities", "Universities", "یونیورسٹیاں", "الجامعات"],
     official: ["Official Sites", "Sarkari Sites", "سرکاری سائٹس", "المواقع الرسمية"],
@@ -205,7 +214,7 @@ export function App() {
         </section>
         </>) : !isHome ? (
         <section className="rounded-2xl px-3.5 py-3 text-white shadow-md" aria-label={pick(lang, pageTitle)}
-          style={{ backgroundColor: openApp ? "#0c3d4f" : ({ study: "#3d5a99", universities: "#3d5a99", work: "#0f5f54", visit: "#1d6488", hajj: "#0b3d2e", safety: "#7a1f1a", report: "#5b4a8a", result: "#14663d", tools: "#6b5410", guide: "#14663d", privacy: "#243b53", updates: "#0f5f54" } as Partial<Record<Tab, string>>)[tab] ?? "#0c3d4f" }}>
+          style={{ backgroundColor: openApp ? "#0c3d4f" : ({ study: "#3d5a99", universities: "#3d5a99", work: "#0f5f54", visit: "#1d6488", hajj: "#0b3d2e", business: "#5b3a8a", family: "#8a2d4d", medical: "#0e6b7a", transit: "#7a4a0e", safety: "#7a1f1a", report: "#5b4a8a", result: "#14663d", tools: "#6b5410", guide: "#14663d", privacy: "#243b53", updates: "#0f5f54" } as Partial<Record<Tab, string>>)[tab] ?? "#0c3d4f" }}>
           <div className="flex items-center gap-2">
             <button type="button" onClick={goBack}
               aria-label={pick(lang, ["Back", "Wapas", "واپس", "رجوع"])}
@@ -258,13 +267,14 @@ export function App() {
                   initialDoor={easyResume.door}
                   initialAnswers={easyResume.answers}
                   initialGStep={easyResume.gStep}
+                  initialQIndex={easyResume.qIndex}
                   onSeeMore={(door: EasyDoor) => goTab(door)}
                   onOpenFileBuilder={() => goTab("file")}
                   onOpenUniversities={() => goTab("universities")}
                   onContextChange={setGlobalCtx}
                   onPhaseChange={setEasyPhase}
                   onHome={() => { setEasyResume({ door: null, answers: {}, nonce: Date.now() }); setEasyPhase("purpose"); window.scrollTo({ top: 0, behavior: "auto" }); }}
-                  onComplete={(door, answers, ctx) => { setGlobalCtx(ctx); setGuideEntry({ door, answers, ctx }); goTab("result"); }}
+                  onComplete={(door, answers, ctx) => { setGlobalCtx(ctx); setGuideEntry({ door, answers, ctx }); setEasyResume({ door, answers, qIndex: 99, nonce: Date.now() }); goTab("result"); }}
                   onScanFirst={(goal, ctx) => { setGlobalCtx(ctx); setScanEntry({ goal, nonce: Date.now(), ctx }); goTab("file"); }} />
                 {easyPhase === "purpose" && (
                 <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore}
@@ -334,7 +344,7 @@ export function App() {
                 onSeeMore={(door: EasyDoor) => goTab(door)}
                 onOpenFileBuilder={() => goTab("file")}
                 onOpenUniversities={() => goTab("universities")}
-                onChangeAnswers={() => { setEasyResume({ door: guideEntry.door, answers: guideEntry.answers, gStep: -1, nonce: Date.now() }); goTab("start"); }}
+                onChangeAnswers={() => { setEasyResume({ door: guideEntry.door, answers: guideEntry.answers, gStep: -1, qIndex: 99, nonce: Date.now() }); goTab("start"); }}
                 onChangeDestination={() => { setEasyResume({ door: guideEntry.door, answers: guideEntry.answers, gStep: 3, nonce: Date.now() }); goTab("start"); }}
                 onRestart={() => { setEasyResume({ door: null, answers: {}, gStep: 0, nonce: Date.now() }); goTab("start"); }} />
             ) : (
@@ -355,6 +365,9 @@ export function App() {
             {tab === "work" && <WorkDoor data={dashboard.data} L={L} invalidate={invalidate} />}
             {tab === "visit" && <VisitDoor data={dashboard.data} L={L} invalidate={invalidate} />}
             {tab === "hajj" && <div className="mt-5"><HajjDoor lang={lang} nationality={globalCtx.nationality || profileFor(nationalityCode).name} residence={globalCtx.residence || profileFor(residenceCode).name} currency={currency} /></div>}
+            {(tab === "business" || tab === "family" || tab === "medical" || tab === "transit") && (
+              <CategoryDoorPage lang={lang} door={tab} onStart={(door) => { setEasyResume({ door, answers: {}, gStep: 3, nonce: Date.now() }); setEasyPhase("region"); goTab("start"); }} />
+            )}
             {tab === "universities" && <GlobalUniversities key={`uni-${globalCtx.destination}`} L={L} lang={lang} saved={dashboard.data?.saved ?? []} invalidate={invalidate}
               initialCountry={globalCtx.destination !== "any" ? globalCtx.destination : ""} />}
             {tab === "official" && <OfficialWebsites L={L} lang={lang} />}

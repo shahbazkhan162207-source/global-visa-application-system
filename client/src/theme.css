@@ -44,6 +44,10 @@
   --door-work: #177e70;
   --door-visit: #2e7fa8;
   --door-hajj: #1e6b4f;
+  --door-business: #5b3a8a;
+  --door-family: #8a2d4d;
+  --door-medical: #0e6b7a;
+  --door-transit: #7a4a0e;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface2);
   --space-muted: var(--dim);

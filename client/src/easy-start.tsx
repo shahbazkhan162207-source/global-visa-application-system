@@ -18,6 +18,8 @@ ALL_COUNTRIES_SORTED, CountryPicker, REGIONS, VisaRatioCard, directoryCountryFor
 countryTheme, flagEmoji, globalSummary, isPakistanOnlyText, loadGlobalContext, regionOf, regionTheme, saveGlobalContext,
 type GlobalContext,
 } from "./global-flow";
+import { downloadBlob, mergeToPdf, type MergeEntry } from "./file-tools";
+import { CATEGORY_CHECKLISTS, CATEGORY_DOORS, CATEGORY_META, CATEGORY_QUESTIONS, categoryResults, type CategoryDoor } from "./visa-categories";
 import { LEVEL_LABELS, directoryMatchesFieldSelection, fieldGroup, groupDirectoryByField, groupListingsByField, isExactSubfield, listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield } from "./field-groups";
 
 // Easy Start — the main entry for a simple applicant.
@@ -26,7 +28,7 @@ import { LEVEL_LABELS, directoryMatchesFieldSelection, fieldGroup, groupDirector
 // Guidance only: results link to the official site; the user applies and
 // pays there themselves. No success percentage, ever.
 
-export type EasyDoor = "study" | "work" | "visit" | "hajj";
+export type EasyDoor = "study" | "work" | "visit" | "hajj" | CategoryDoor;
 
 interface Option { id: string; icon: LucideIcon; label: Quad; hint?: Quad }
 interface Question { id: string; q: Quad; help: Quad; options: Option[] }
@@ -46,6 +48,13 @@ const DOORS: (Option & { id: EasyDoor })[] = [
     hint: ["Official route & deadlines", "Official route aur deadlines", "سرکاری راستہ اور تاریخیں", "المسار الرسمي والمواعيد"] },
 ];
 
+/* New categories (22 Dec 2026) sit behind "More visa types" on page 1
+   so the first screen stays simple: 4 big buttons + one clear More. */
+const MORE_DOORS: (Option & { id: EasyDoor })[] = CATEGORY_DOORS.map((id) => ({
+  id, icon: CATEGORY_META[id].icon, label: CATEGORY_META[id].label, hint: CATEGORY_META[id].hint,
+}));
+const ALL_DOORS: (Option & { id: EasyDoor })[] = [...DOORS, ...MORE_DOORS];
+
 /* Each purpose page has its own professional theme (owner order
    21 Dec 2026), one family: deep colour + gold accent. */
 export const PURPOSE_THEMES: Record<EasyDoor, { primary: string; accent: string; soft: string }> = {
@@ -53,6 +62,10 @@ export const PURPOSE_THEMES: Record<EasyDoor, { primary: string; accent: string;
   work: { primary: "#0f5f54", accent: "#d9b45c", soft: "#e2f0ec" },
   visit: { primary: "#1d6488", accent: "#d9b45c", soft: "#e4eff5" },
   hajj: { primary: "#0b3d2e", accent: "#c9a227", soft: "#e6efe9" },
+  business: CATEGORY_META.business.theme,
+  family: CATEGORY_META.family.theme,
+  medical: CATEGORY_META.medical.theme,
+  transit: CATEGORY_META.transit.theme,
 };
 
 const QUESTIONS: Record<EasyDoor, Question[]> = {
@@ -243,6 +256,7 @@ const QUESTIONS: Record<EasyDoor, Question[]> = {
         { id: "children", icon: Users, label: ["Family and small children", "Family aur chotay bachay", "خاندان اور چھوٹے بچے", "العائلة وأطفال صغار"] },
       ] },
   ],
+  ...CATEGORY_QUESTIONS,
 };
 
 
@@ -488,6 +502,7 @@ const CHECKLISTS: Record<EasyDoor, Quad[]> = {
     ["Official booking proof (Pak Hajj app / Nusuk)", "Official booking proof (Pak Hajj app / Nusuk)", "سرکاری بکنگ ثبوت (Pak Hajj app / نسک)", "إثبات حجز رسمي (Pak Hajj / نسك)"],
     ["Official payment receipt", "Official payment receipt", "سرکاری ادائیگی رسید", "إيصال دفع رسمي"],
   ],
+  ...CATEGORY_CHECKLISTS,
 };
 
 const firstSentence = (s: string) => {
@@ -1390,11 +1405,21 @@ export function EasyResultGuide(props: {
   const gctx = props.ctx;
   const t = (q: Quad) => pick(lang, q);
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  /* Chosen option (owner order 22 Dec 2026): requirements, document
+     adding and missing-item warnings appear AFTER the user chooses a
+     university/option — not at the start. Files stay on this device:
+     only names are kept in page state, nothing is uploaded. */
+  const [chosenKey, setChosenKey] = useState<string | null>(null);
+  const [attached, setAttached] = useState<Record<string, string>>({});
+  const [attachedFiles, setAttachedFiles] = useState<Record<string, File>>({});
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfNote, setPdfNote] = useState("");
   const results = useMemo<EasyResult[]>(() => {
     if (door === "study") return studyResults(answers, t, lang, gctx);
     if (door === "work") return workResults(answers, t, gctx);
     if (door === "visit") return visitResults(answers, t, gctx);
-    return hajjResults(answers, t);
+    if (door === "hajj") return hajjResults(answers, t);
+    return categoryResults(door, answers, t, gctx);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [door, answers, lang, gctx]);
   const destRegion = REGIONS.find((r) => r.id === gctx.destinationRegion);
@@ -1450,7 +1475,7 @@ export function EasyResultGuide(props: {
                   {t(["Your Guide page — everything in one place", "Aap ka Guide page — sab kuch ek jagah", "آپ کا گائیڈ پیج — سب کچھ ایک جگہ", "صفحة دليلك — كل شيء في مكان واحد"])}
                 </span>
                 <span className="mt-0.5 block text-3xl font-extrabold leading-tight">
-                  {destLabel} — {t(DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)}
+                  {destLabel} — {t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)}
                 </span>
               </span>
             </div>
@@ -1572,6 +1597,15 @@ export function EasyResultGuide(props: {
                   </ul>
                 </div>
               )}
+              <button type="button"
+                onClick={() => { setChosenKey(r.key); window.setTimeout(() => document.getElementById("chosen-option-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
+                aria-pressed={chosenKey === r.key}
+                className={`mt-4 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-base font-extrabold ${chosenKey === r.key ? "bg-[#177245] text-white" : "border-2 border-[#177245] bg-[#177245]/8"}`}>
+                <CheckCircle2 size={22} aria-hidden />
+                {chosenKey === r.key
+                  ? t(["Chosen — requirements & my file below", "Choose ho gaya — requirements aur meri file neeche hai", "منتخب ہو گیا — تقاضے اور میری فائل نیچے ہے", "تم الاختيار — المتطلبات وملفي أدناه"])
+                  : t(["I choose this — show requirements & make my file", "Main yeh choose karta hoon — requirements dikhayein aur meri file banayein", "میں یہ منتخب کرتا ہوں — تقاضے دکھائیں اور میری فائل بنائیں", "أختار هذا — أرني المتطلبات واصنع ملفي"])}
+              </button>
               {r.url && (
                 <a href={r.url} target="_blank" rel="noreferrer"
                   aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(r.url)}`}
@@ -1590,34 +1624,186 @@ export function EasyResultGuide(props: {
             </article>
           ))}
 
-          {/* Simple document checklist */}
-          <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["Your documents checklist", "Aap ke documents ki list", "آپ کی دستاویزات کی فہرست", "قائمة مستنداتك"])}>
-            <h3 className="flex items-center gap-2 text-xl font-extrabold">
-              <ListChecks className="text-[var(--gold)]" aria-hidden />
-              {t(["Your documents — tick when ready", "Aap ke documents — tayyar hon to tick karein", "آپ کی دستاویزات — تیار ہوں تو ٹک کریں", "مستنداتك — ضع علامة عند الجاهزية"])}
-            </h3>
-            <p className="mt-1 text-base font-semibold text-[var(--dim)]" aria-live="polite">
-              {CHECKLISTS[door].filter((_, i) => ticked[`${door}-${i}`]).length} / {CHECKLISTS[door].length}{" "}
-              {t(["ready", "tayyar", "تیار", "جاهز"])}
-            </p>
-            <div className="mt-3 space-y-2">
-              {CHECKLISTS[door].map((item, i) => {
-                const id = `${door}-${i}`;
-                const done = !!ticked[id];
-                return (
-                  <label key={id} className={`flex min-h-[60px] cursor-pointer items-center gap-3.5 rounded-2xl border-2 p-3.5 text-base font-bold ${done ? "border-[#177245] bg-[#177245]/10" : "border-[var(--border)] bg-[var(--surface)]"}`}>
-                    <input type="checkbox" checked={done} onChange={(e) => setTicked((s) => ({ ...s, [id]: e.target.checked }))}
-                      aria-label={t(item)} className="h-7 w-7 shrink-0 accent-[#177245]" />
-                    <span className={done ? "line-through opacity-70" : ""}>{t(item)}</span>
-                  </label>
-                );
-              })}
-            </div>
-            <button type="button" onClick={props.onOpenFileBuilder}
-              className="mt-4 flex min-h-[64px] w-full items-center justify-center gap-2 rounded-2xl bg-[#177245] px-5 py-4 text-lg font-extrabold text-white">
-              <ShieldCheck size={24} aria-hidden />
-              {t(["Make my file (documents stay on my phone)", "Meri file banayein (documents phone par hi rahenge)", "میری فائل بنائیں (دستاویزات فون پر ہی رہیں گی)", "اصنع ملفي (المستندات تبقى على هاتفي)"])}
-            </button>
+          {/* Chosen option: requirements + add documents + missing
+              items, shown only after choosing (owner order 22 Dec 2026). */}
+          <section id="chosen-option-panel" className="rounded-3xl border-2 border-[#177245]/60 bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["Your chosen option — requirements and file", "Aap ka chosen option — requirements aur file", "آپ کا منتخب آپشن — تقاضے اور فائل", "خيارك المختار — المتطلبات والملف"])}>
+            {(() => {
+              const chosen = results.find((r) => r.key === chosenKey) ?? null;
+              if (!chosen) return (<>
+                <h3 className="flex items-center gap-2 text-xl font-extrabold">
+                  <ListChecks className="text-[var(--gold)]" aria-hidden />
+                  {t(["Optional — choose an option above first", "Pehle upar ek option choose karein", "پہلے اوپر ایک آپشن منتخب کریں", "اختر خياراً أعلاه أولاً"])}
+                </h3>
+                <p className="mt-2 text-base leading-relaxed">
+                  {t(["Tap “I choose this” on any university / job / visa option above. Then — and only then — we show that option's full requirements, let you add your documents here, tell you exactly what is missing, and help you make one professional file for applying. Documents stay on your phone; nothing is uploaded.",
+                      "Upar kisi university / job / visa option par “Main yeh choose karta hoon” dabayein. Phir — sirf tab — hum us option ki poori requirements dikhayenge, yahin documents dalne denge, exact kami batayenge, aur apply ke liye ek professional file banane mein madad karenge. Documents phone par hi rehte hain; kuch upload nahi hota.",
+                      "اوپر کسی یونیورسٹی / نوکری / ویزا آپشن پر ”میں یہ منتخب کرتا ہوں“ دبائیں۔ پھر — صرف تب — ہم اس آپشن کے پورے تقاضے دکھائیں گے، یہیں دستاویزات ڈالنے دیں گے، درست کمی بتائیں گے، اور اپلائی کے لیے ایک پیشہ ورانہ فائل بنانے میں مدد کریں گے۔ دستاویزات فون پر ہی رہتی ہیں؛ کچھ اپلوڈ نہیں ہوتا۔",
+                      "اضغط «أختار هذا» على أي خيار جامعة / وظيفة / تأشيرة أعلاه. عندها فقط نعرض متطلبات ذلك الخيار كاملة، ونتيح إضافة مستنداتك هنا، ونخبرك بالناقص بالضبط، ونساعدك في صنع ملف احترافي واحد للتقديم. المستندات تبقى على هاتفك؛ لا يُرفع شيء."])}
+                </p>
+              </>);
+              const items = CHECKLISTS[door];
+              const readyCount = items.filter((_, i) => ticked[`${door}-${i}`] || attached[`${door}-${i}`]).length;
+              const missingItems = items.filter((_, i) => !ticked[`${door}-${i}`] && !attached[`${door}-${i}`]);
+              const downloadSummary = () => {
+                const lines = [
+                  chosen.title, "",
+                  `${t(["Destination", "Manzil", "منزل", "الوجهة"])}: ${destLabel}`,
+                  `${t(["Official website", "Official website", "سرکاری ویب سائٹ", "الموقع الرسمي"])}: ${chosen.url || "-"}`,
+                  `${t(["Source", "Source", "ماخذ", "المصدر"])}: ${chosen.source} · ${t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])} ${chosen.checked}`,
+                  "", t(["Requirements", "Requirements", "تقاضے", "المتطلبات"]), chosen.canApply, chosen.documents,
+                  "", t(["Cost", "Kharcha", "خرچہ", "التكلفة"]), chosen.cost,
+                  "", t(["Last date", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"]), chosen.lastDate,
+                  "", t(["Documents added / ready", "Documents dalay / tayyar", "دستاویزات ڈالیں / تیار", "المستندات المضافة / الجاهزة"]),
+                  ...items.map((item, i) => `${ticked[`${door}-${i}`] || attached[`${door}-${i}`] ? "[x]" : "[ ]"} ${t(item)}${attached[`${door}-${i}`] ? ` — ${attached[`${door}-${i}`]}` : ""}`),
+                  "", t(["Still missing", "Abhi kami hai", "ابھی کمی ہے", "ما زال ناقصاً"]),
+                  ...(missingItems.length ? missingItems.map((m) => `- ${t(m)}`) : [t(["Nothing from this checklist — confirm the exact list on the official site.", "Is checklist se kuch nahi — exact list official site par confirm karein.", "اس چیک لسٹ سے کچھ نہیں — درست فہرست سرکاری سائٹ پر تصدیق کریں۔", "لا شيء من هذه القائمة — أكّد القائمة الدقيقة في الموقع الرسمي."])]),
+                  "", t(["Guidance only. Apply and pay yourself on the official website. No guarantee.", "Sirf guidance. Apply aur payment khud official website par karein. Koi guarantee nahi.", "صرف رہنمائی۔ اپلائی اور ادائیگی خود سرکاری ویب سائٹ پر کریں۔ کوئی ضمانت نہیں۔", "إرشاد فقط. قدّم وادفع بنفسك في الموقع الرسمي. لا ضمان."]),
+                ];
+                const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(blob);
+                a.download = "my-application-file.txt";
+                a.click();
+                URL.revokeObjectURL(a.href);
+              };
+              const makePdf = async () => {
+                const chosenFiles = items.map((item, i) => ({ item, file: attachedFiles[`${door}-${i}`] })).filter((x) => x.file);
+                if (!chosenFiles.length) {
+                  setPdfNote(t(["Add at least one PDF/JPG/PNG document above first, then tap this button.",
+                    "Pehle upar kam az kam ek PDF/JPG/PNG document dalain, phir yeh button dabayein.",
+                    "پہلے اوپر کم از کم ایک PDF/JPG/PNG دستاویز ڈالیں، پھر یہ بٹن دبائیں۔",
+                    "أضف مستند PDF/JPG/PNG واحداً على الأقل أعلاه أولاً، ثم اضغط هذا الزر."]));
+                  return;
+                }
+                setPdfBusy(true); setPdfNote("");
+                try {
+                  const entries: MergeEntry[] = [];
+                  for (const { item, file } of chosenFiles) {
+                    const name = file!.name.toLowerCase();
+                    const isPdf = file!.type === "application/pdf" || name.endsWith(".pdf");
+                    const isPng = file!.type === "image/png" || name.endsWith(".png");
+                    entries.push({
+                      name: `${item[0]} — ${file!.name}`,
+                      kind: isPdf ? "pdf" : "image",
+                      bytes: new Uint8Array(await file!.arrayBuffer()),
+                      imageType: isPdf ? undefined : isPng ? "png" : "jpg",
+                      rotation: 0,
+                    });
+                  }
+                  const ascii = (x: string) => x.replace(/[^\x20-\x7E]/g, "");
+                  const bytes = await mergeToPdf(entries, {
+                    coverTitle: ascii(chosen.title) || "Application File",
+                    coverLines: [
+                      ascii(`${t(["Destination", "Manzil", "منزل", "الوجهة"])}: ${destLabel}`),
+                      ascii(`${t(["Official website", "Official website", "سرکاری ویب سائٹ", "الموقع الرسمي"])}: ${chosen.url || "-"}`),
+                      ascii(`${t(["Documents included", "Documents shamil", "دستاویزات شامل", "المستندات المضمنة"])}: ${entries.length} / ${items.length}`),
+                      ...(missingItems.length
+                        ? [ascii(t(["Still missing:", "Abhi kami hai:", "ابھی کمی ہے:", "ما زال ناقصاً:"])), ...missingItems.map((m) => ascii(`- ${m[0]}`))]
+                        : [ascii(t(["Checklist complete - confirm exact list on official site.", "Checklist poori hai - exact list official site par confirm karein.", "چیک لسٹ پوری ہے - درست فہرست سرکاری سائٹ پر تصدیق کریں۔", "القائمة كاملة - أكّد القائمة الدقيقة في الموقع الرسمي."]))]),
+                      ascii(t(["Guidance only. Apply and pay yourself on the official website. No guarantee.", "Sirf guidance. Apply aur payment khud official website par karein. Koi guarantee nahi.", "صرف رہنمائی۔ اپلائی اور ادائیگی خود سرکاری ویب سائٹ پر کریں۔ کوئی ضمانت نہیں۔", "إرشاد فقط. قدّم وادفع بنفسك في الموقع الرسمي. لا ضمان."])),
+                    ],
+                  });
+                  downloadBlob(new Blob([bytes as BlobPart], { type: "application/pdf" }), "My-Application-File.pdf");
+                  setPdfNote(t(["Your professional PDF file is downloading — cover page first, then your documents in checklist order. Missing items are listed on the cover.",
+                    "Aap ki professional PDF file download ho rahi hai — pehle cover page, phir documents checklist order mein. Kami cover par likhi hai.",
+                    "آپ کی پیشہ ورانہ PDF فائل ڈاؤن لوڈ ہو رہی ہے — پہلے کور پیج، پھر دستاویزات چیک لسٹ ترتیب میں۔ کمی کور پر لکھی ہے۔",
+                    "ملف PDF الاحترافي يُنزّل الآن — صفحة غلاف أولاً، ثم مستنداتك بترتيب القائمة. الناقص مكتوب على الغلاف."]));
+                } catch {
+                  setPdfNote(t(["Sorry — one file could not be read. Use clear PDF/JPG/PNG files, or open the File Builder below.",
+                    "Maaf karein — ek file parhi nahi ja saki. Saaf PDF/JPG/PNG files use karein, ya neeche File Builder kholein.",
+                    "معاف کیجیے — ایک فائل پڑھی نہیں جا سکی۔ صاف PDF/JPG/PNG فائلیں استعمال کریں، یا نیچے فائل بلڈر کھولیں۔",
+                    "عذراً — تعذّرت قراءة ملف. استخدم ملفات PDF/JPG/PNG واضحة، أو افتح منشئ الملف أدناه."]));
+                } finally { setPdfBusy(false); }
+              };
+              return (<>
+                <h3 className="flex items-center gap-2 text-xl font-extrabold">
+                  <ListChecks className="text-[var(--gold)]" aria-hidden />
+                  {t(["Your chosen option — requirements & file", "Aap ka chosen option — requirements aur file", "آپ کا منتخب آپشن — تقاضے اور فائل", "خيارك المختار — المتطلبات والملف"])}
+                </h3>
+                <p className="mt-1 text-lg font-extrabold leading-snug">{chosen.title}</p>
+                <dl className="mt-3 space-y-2.5 text-base leading-relaxed">
+                  <div><dt className="font-extrabold">{t(["Who can apply", "Kon apply kar sakta hai", "کون اپلائی کر سکتا ہے", "من يمكنه التقديم"])}</dt><dd className="text-[var(--dim)]">{chosen.canApply}</dd></div>
+                  <div><dt className="font-extrabold">{t(["Documents needed for this option", "Is option ke liye documents chahiye", "اس آپشن کے لیے دستاویزات چاہئیں", "المستندات المطلوبة لهذا الخيار"])}</dt><dd className="text-[var(--dim)]">{chosen.documents}</dd></div>
+                  <div><dt className="font-extrabold">{t(["Total real cost", "Kul asal kharcha", "کل اصل خرچہ", "التكلفة الحقيقية الكاملة"])}</dt><dd className="text-[var(--dim)]">{chosen.cost}</dd></div>
+                  <div><dt className="font-extrabold">{t(["Last date", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"])}</dt><dd className="text-[var(--dim)]">{chosen.lastDate}</dd></div>
+                </dl>
+                {chosen.missing.length > 0 && (
+                  <div className="mt-3 rounded-2xl bg-[#a67c1f]/10 p-3.5">
+                    <p className="font-extrabold text-[var(--amber)]">{t(["Be careful for this option", "Is option ke liye ehtiyaat", "اس آپشن کے لیے احتیاط", "انتبه لهذا الخيار"])}</p>
+                    <ul className="mt-1 list-disc space-y-1 pl-5 text-base leading-relaxed">
+                      {chosen.missing.map((m) => <li key={m}>{m}</li>)}
+                    </ul>
+                  </div>
+                )}
+                <p className="mt-4 text-base font-extrabold" aria-live="polite">
+                  {readyCount} / {items.length} {t(["documents ready", "documents tayyar", "دستاویزات تیار", "مستندات جاهزة"])}
+                </p>
+                <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-valuenow={readyCount} aria-valuemin={0} aria-valuemax={items.length} aria-label={t(["Documents ready", "Documents tayyar", "دستاویزات تیار", "المستندات الجاهزة"])}>
+                  <div className="h-full rounded-full bg-[#177245] transition-all" style={{ width: `${items.length ? (readyCount / items.length) * 100 : 0}%` }} />
+                </div>
+                <div className="mt-3 space-y-2">
+                  {items.map((item, i) => {
+                    const id = `${door}-${i}`;
+                    const done = !!ticked[id] || !!attached[id];
+                    return (
+                      <div key={id} className={`rounded-2xl border-2 p-3.5 ${done ? "border-[#177245] bg-[#177245]/10" : "border-[var(--border)] bg-[var(--surface)]"}`}>
+                        <label className="flex min-h-[44px] cursor-pointer items-center gap-3.5 text-base font-bold">
+                          <input type="checkbox" checked={!!ticked[id]} onChange={(e) => setTicked((s) => ({ ...s, [id]: e.target.checked }))}
+                            aria-label={t(item)} className="h-7 w-7 shrink-0 accent-[#177245]" />
+                          <span className={done ? "line-through opacity-70" : ""}>{t(item)}</span>
+                        </label>
+                        <div className="mt-2 flex flex-wrap items-center gap-2 ps-10">
+                          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border-2 border-[#0c3d4f] px-3.5 py-2 text-sm font-extrabold dark:border-[#a67c1f]">
+                            {attached[id]
+                              ? t(["Change document", "Document badlein", "دستاویز بدلیں", "غيّر المستند"])
+                              : t(["Add document from my phone", "Phone se document dalain", "فون سے دستاویز ڈالیں", "أضف مستنداً من هاتفي"])}
+                            <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" aria-label={`${t(["Add document", "Document dalain", "دستاویز ڈالیں", "أضف مستنداً"])}: ${t(item)}`}
+                              onChange={(e) => { const f = e.target.files?.[0]; if (f) { setAttached((s) => ({ ...s, [id]: f.name })); setAttachedFiles((s) => ({ ...s, [id]: f })); } }} />
+                          </label>
+                          {attached[id] && <span className="min-w-0 break-all text-sm font-bold text-[var(--teal)]">✓ {attached[id]}</span>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-4 rounded-2xl bg-[#a67c1f]/10 p-3.5" aria-live="polite">
+                  <p className="font-extrabold text-[var(--amber)]">
+                    {missingItems.length
+                      ? t([`Still missing (${missingItems.length}) — complete these before applying:`, `Abhi kami hai (${missingItems.length}) — apply se pehle yeh pooray karein:`, `ابھی کمی ہے (${missingItems.length}) — اپلائی سے پہلے یہ پورے کریں:`, `ما زال ناقصاً (${missingItems.length}) — أكمل هذه قبل التقديم:`])
+                      : t(["Checklist complete — now confirm the exact document list on the official website before applying.", "Checklist poori hai — ab apply se pehle exact document list official website par confirm karein.", "چیک لسٹ پوری ہے — اب اپلائی سے پہلے درست دستاویز فہرست سرکاری ویب سائٹ پر تصدیق کریں۔", "القائمة كاملة — الآن أكّد قائمة المستندات الدقيقة في الموقع الرسمي قبل التقديم."])}
+                  </p>
+                  {missingItems.length > 0 && (
+                    <ul className="mt-1 list-disc space-y-1 pl-5 text-base leading-relaxed">
+                      {missingItems.map((m) => <li key={m[0]}>{t(m)}</li>)}
+                    </ul>
+                  )}
+                </div>
+                <p className="mt-3 text-sm font-semibold leading-relaxed text-[var(--dim)]">
+                  {t(["Documents stay on your phone — files are kept only in this page on your device and merged here; nothing is uploaded to any server. PDF, JPG and PNG files merge into the PDF; other types (Word etc.) cannot merge — convert them to PDF first, or use the File Builder.",
+                      "Documents phone par hi rehte hain — files sirf is page mein aap ke device par rehti hain aur yahin merge hoti hain; server par kuch upload nahi hota. PDF, JPG aur PNG files PDF mein merge hoti hain; doosri types (Word waghera) merge nahi hotin — pehle PDF bana lein, ya File Builder use karein.",
+                      "دستاویزات فون پر ہی رہتی ہیں — فائلیں صرف اس صفحے میں آپ کے آلے پر رہتی ہیں اور یہیں ضم ہوتی ہیں؛ سرور پر کچھ اپلوڈ نہیں ہوتا۔ PDF، JPG اور PNG فائلیں PDF میں ضم ہوتی ہیں؛ دیگر اقسام (Word وغیرہ) ضم نہیں ہوتیں — پہلے PDF بنائیں، یا فائل بلڈر استعمال کریں۔",
+                      "المستندات تبقى على هاتفك — الملفات تبقى في هذه الصفحة على جهازك وتُدمج هنا؛ لا يُرفع شيء لأي خادم. ملفات PDF وJPG وPNG تُدمج في PDF؛ الأنواع الأخرى (Word وغيرها) لا تُدمج — حوّلها إلى PDF أولاً أو استخدم منشئ الملف."])}
+                </p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <button type="button" onClick={downloadSummary}
+                    className="flex min-h-[60px] items-center justify-center gap-2 rounded-2xl border-2 border-[#0c3d4f] px-4 py-3 text-base font-extrabold dark:border-[#a67c1f]">
+                    {t(["Download my file summary", "Meri file summary download karein", "میری فائل خلاصہ ڈاؤن لوڈ کریں", "نزّل ملخص ملفي"])}
+                  </button>
+                  <button type="button" onClick={makePdf} disabled={pdfBusy}
+                    className="flex min-h-[60px] items-center justify-center gap-2 rounded-2xl bg-[#177245] px-4 py-3 text-base font-extrabold text-white disabled:opacity-60">
+                    <ShieldCheck size={22} aria-hidden />
+                    {pdfBusy
+                      ? t(["Making your PDF…", "Aap ki PDF ban rahi hai…", "آپ کی PDF بن رہی ہے…", "يُصنع ملف PDF…"])
+                      : t(["Make my professional PDF file here", "Meri professional PDF file yahin banayein", "میری پیشہ ورانہ PDF فائل یہیں بنائیں", "اصنع ملف PDF الاحترافي هنا"])}
+                  </button>
+                </div>
+                {pdfNote && <p role="status" aria-live="polite" className="mt-3 rounded-2xl bg-[#177245]/10 p-3.5 text-base font-bold leading-relaxed">{pdfNote}</p>}
+                <button type="button" onClick={props.onOpenFileBuilder}
+                  className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[var(--border)] px-4 py-3 text-base font-extrabold">
+                  {t(["Advanced: open File Builder (scan, rename, zip)", "Advanced: File Builder kholein (scan, rename, zip)", "ایڈوانسڈ: فائل بلڈر کھولیں (اسکین، نام بدلیں، زپ)", "متقدم: افتح منشئ الملف (مسح، إعادة تسمية، ضغط)"])}
+                </button>
+              </>);
+            })()}
           </section>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -1647,6 +1833,7 @@ export function EasyStart(props: {
   initialDoor?: EasyDoor | null;
   initialAnswers?: Record<string, string>;
   initialGStep?: number;
+  initialQIndex?: number;
   /* App hides all top tabs/options once the process starts (owner
      order 21 Dec 2026): chrome only on the start page. */
   onPhaseChange?: (phase: string) => void;
@@ -1668,9 +1855,14 @@ export function EasyStart(props: {
     props.initialGStep === 3 && props.initialDoor ? "region"
     : props.initialDoor ? "questions"
     : "purpose");
-  const [qIndex, setQIndex] = useState(0);
+  const [qIndex, setQIndex] = useState(() => {
+    if (!props.initialDoor || props.initialQIndex === undefined) return 0;
+    const qs = questionsFor(props.initialDoor, props.initialAnswers ?? {});
+    return Math.max(0, Math.min(props.initialQIndex, qs.length - 1));
+  });
   const [editHome, setEditHome] = useState<"residence" | "passport" | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [showMoreDoors, setShowMoreDoors] = useState(false);
   const [voiceNote, setVoiceNote] = useState("");
   const [gctx, setGctx] = useState<GlobalContext>(() => loadGlobalContext());
   const updateCtx = (patch: Partial<GlobalContext>) => {
@@ -1721,7 +1913,7 @@ export function EasyStart(props: {
   const go = (next: Phase) => { setHelpOpen(false); setPhase(next); };
   const choosePurpose = (d: EasyDoor) => {
     trackUsage(`door:${d}`);
-    setDoor(d); setAnswers({}); setQIndex(0); setEditHome(null);
+    if (d !== door) { setAnswers({}); setQIndex(0); } setDoor(d); setEditHome(null);
     if (d === "hajj") {
       // Hajj/Umrah destination is Saudi Arabia — straight to its page.
       updateCtx({ destinationRegion: "middle-east-gulf", destination: "Saudi Arabia" });
@@ -1766,12 +1958,12 @@ export function EasyStart(props: {
   };
   const back = () => {
     setHelpOpen(false);
-    if (phase === "region") { setDoor(null); go("purpose"); return; }
+    if (phase === "region") { go("purpose"); return; }
     if (phase === "country") { go("region"); return; }
     if (phase === "home") {
       if (editHome === "passport") { setEditHome("residence"); return; }
       if (editHome === "residence") { setEditHome(null); return; }
-      if (door === "hajj") { setDoor(null); go("purpose"); return; }
+      if (door === "hajj") { go("purpose"); return; }
       go(gctx.destinationRegion ? "country" : "region"); return;
     }
     if (phase === "universities") { setQIndex(0); go("questions"); return; }
@@ -1874,8 +2066,8 @@ export function EasyStart(props: {
       {helpOpen && (
         <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 text-base leading-relaxed">
           {question ? t(question.help) : t([
-            "One question per page. Tap one big button and the next page opens by itself. First choose Study, Job, Visit or Hajj/Umrah. Then choose the region and the specific country you want to go to. Then that country's page opens with its flag and your options. At the end, your separate Guide page shows everything step by step. We only show the path — you apply and pay yourself on the official website. No agent in the middle.",
-            "Har page par ek sawal. Ek bara button dabayein, agla page khud khul jayega. Pehle Study, Job, Visit ya Hajj/Umrah choose karein. Phir region aur specific mulk choose karein jahan jana hai. Phir us mulk ka page us ke flag aur aap ke options ke saath khulay ga. Aakhir mein aap ka alag Guide page sab kuch step by step dikhayega. Hum sirf rasta dikhatay hain — apply aur payment aap khud official website par karein. Agent beech mein nahi.",
+            "One question per page. Tap one big button and the next page opens by itself. First choose Study, Job, Visit or Hajj/Umrah — or tap More visa types for Business, Family/Spouse, Medical and Transit. Then choose the region and the specific country you want to go to. Then that country's page opens with its flag and your options. At the end, your separate Guide page shows everything step by step. We only show the path — you apply and pay yourself on the official website. No agent in the middle.",
+            "Har page par ek sawal. Ek bara button dabayein, agla page khud khul jayega. Pehle Study, Job, Visit ya Hajj/Umrah choose karein — ya Business, Family/Spouse, Medical aur Transit ke liye Mazeed visa types dabayein. Phir region aur specific mulk choose karein jahan jana hai. Phir us mulk ka page us ke flag aur aap ke options ke saath khulay ga. Aakhir mein aap ka alag Guide page sab kuch step by step dikhayega. Hum sirf rasta dikhatay hain — apply aur payment aap khud official website par karein. Agent beech mein nahi.",
             "ہر صفحے پر ایک سوال۔ ایک بڑا بٹن دبائیں، اگلا صفحہ خود کھل جائے گا۔ پہلے اسٹڈی، جاب، وزٹ یا حج/عمرہ منتخب کریں۔ پھر خطہ اور مخصوص ملک منتخب کریں جہاں جانا ہے۔ پھر اس ملک کا صفحہ اس کے جھنڈے اور آپ کے آپشنز کے ساتھ کھلے گا۔ آخر میں آپ کا الگ گائیڈ پیج سب کچھ قدم بہ قدم دکھائے گا۔ ہم صرف راستہ دکھاتے ہیں — اپلائی اور ادائیگی آپ خود سرکاری ویب سائٹ پر کریں۔ ایجنٹ بیچ میں نہیں۔",
             "سؤال واحد في كل صفحة. اضغط زراً كبيراً واحداً وستُفتح الصفحة التالية بنفسها. اختر أولاً الدراسة أو العمل أو الزيارة أو الحج/العمرة. ثم اختر المنطقة والبلد المحدد الذي تريد الذهاب إليه. ثم تُفتح صفحة ذلك البلد بعلمه وخياراتك. في النهاية تعرض صفحة دليلك المنفصلة كل شيء خطوة بخطوة. نُريك الطريق فقط — وأنت تقدّم وتدفع بنفسك في الموقع الرسمي. لا وكيل في الوسط."])}
         </p>
@@ -1908,6 +2100,40 @@ export function EasyStart(props: {
               );
             })}
           </div>
+          <button type="button" onClick={() => setShowMoreDoors((v) => !v)} aria-expanded={showMoreDoors}
+            aria-label={t(["More visa types — Business, Family, Medical, Transit", "Mazeed visa types — Business, Family, Medical, Transit", "مزید ویزا اقسام — کاروبار، خاندان، طبی، ٹرانزٹ", "أنواع تأشيرات أخرى — أعمال، عائلة، علاج، عبور"])}
+            className="mt-3 flex min-h-[64px] w-full items-center justify-between gap-3 rounded-3xl border-2 border-[#a67c1f] bg-[#a67c1f]/10 px-5 py-4 text-left shadow-sm">
+            <span>
+              <span className="block text-xl font-extrabold leading-tight">{t(["More visa types", "Mazeed visa types", "مزید ویزا اقسام", "أنواع تأشيرات أخرى"])}</span>
+              <span className="mt-0.5 block text-base font-semibold leading-snug text-[var(--dim)]">{t(["Business · Family / Spouse · Medical · Transit", "Business · Family / Spouse · Medical · Transit", "کاروبار · خاندان / شریک حیات · طبی · ٹرانزٹ", "أعمال · عائلة / زوج · علاج · عبور"])}</span>
+            </span>
+            <span aria-hidden className="shrink-0 text-3xl font-extrabold">{showMoreDoors ? "−" : "+"}</span>
+          </button>
+          {showMoreDoors && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {MORE_DOORS.map((d) => {
+              const Icon = d.icon;
+              const th = PURPOSE_THEMES[d.id];
+              return (
+                <button key={d.id} type="button" onClick={() => choosePurpose(d.id)}
+                  aria-label={`${t(d.label)} — ${t(["open next page", "agla page kholein", "اگلا صفحہ کھولیں", "افتح الصفحة التالية"])}`}
+                  className="overflow-hidden rounded-3xl text-left text-white shadow-md"
+                  style={{ background: `linear-gradient(120deg, ${th.primary} 55%, ${th.accent} 180%)` }}>
+                  <span className="flex min-h-[80px] items-center gap-3.5 p-4">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15">
+                      <Icon size={32} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-2xl font-extrabold leading-tight">{t(d.label)}</span>
+                      {d.hint && <span className="mt-1 block text-base leading-snug text-white/90">{t(d.hint)}</span>}
+                    </span>
+                    <span aria-hidden className="shrink-0 text-3xl font-extrabold">→</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          )}
         </div>
       )}
 
@@ -1915,7 +2141,7 @@ export function EasyStart(props: {
       {phase === "region" && door && (
         <div className="mt-5">
           {headerPanel(purposeTheme,
-            t(DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label),
+            t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label),
             t(["Which region?", "Konsa region?", "کونسا خطہ؟", "أي منطقة؟"]),
             t(["First choose the region. Then we show only that region's countries, and you choose the specific country.",
                "Pehle region choose karein. Phir hum sirf usi region ke mulk dikhayenge, aur aap specific mulk choose karenge.",
@@ -1955,7 +2181,7 @@ export function EasyStart(props: {
       {phase === "country" && door && (
         <div className="mt-5">
           {headerPanel(regionTheme(gctx.destinationRegion),
-            `${t(DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)} · ${destRegion ? t(destRegion.label) : ""}`,
+            `${t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)} · ${destRegion ? t(destRegion.label) : ""}`,
             t(["Choose country", "Mulk choose karein", "ملک منتخب کریں", "اختر البلد"]),
             t(["Tap one country. That country's page will open with its flag, theme and your options.",
                "Ek mulk dabayein. Us mulk ka page us ke flag, theme aur aap ke options ke saath khulay ga.",
@@ -1980,10 +2206,10 @@ export function EasyStart(props: {
       {phase === "home" && door && (
         <div className="mt-5">
           {headerPanel(cTheme,
-            `${t(DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)}${destRegion ? ` · ${t(destRegion.label)}` : ""}`,
+            `${t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)}${destRegion ? ` · ${t(destRegion.label)}` : ""}`,
             destLabel,
-            t([`You are now on the ${destLabel} page. Everything below is for ${destLabel} and your ${t(DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)} plan.`,
-               `Aap ab ${destLabel} page par hain. Neeche sab kuch ${destLabel} aur aap ke ${t(DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)} plan ke liye hai.`,
+            t([`You are now on the ${destLabel} page. Everything below is for ${destLabel} and your ${t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)} plan.`,
+               `Aap ab ${destLabel} page par hain. Neeche sab kuch ${destLabel} aur aap ke ${t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)} plan ke liye hai.`,
                `آپ اب ${destLabel} پیج پر ہیں۔ نیچے سب کچھ ${destLabel} اور آپ کے منصوبے کے لیے ہے۔`,
                `أنت الآن في صفحة ${destLabel}. كل ما يلي لبلد ${destLabel} وخطتك.`]),
             cTheme.flag)}
@@ -2047,7 +2273,7 @@ export function EasyStart(props: {
                       : t(["Continue — first question →", "Agay barhein — pehla sawal →", "آگے بڑھیں — پہلا سوال ←", "تابع — السؤال الأول ←"])}
                   </button>
                   <button type="button" onClick={() => props.onScanFirst(door, gctx)}
-                    aria-label={`${t(DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)} — ${t(["scan my CV or documents", "meri CV ya documents scan karein", "میری CV یا دستاویزات اسکین کریں", "امسح سيرتي الذاتية أو مستنداتي"])}`}
+                    aria-label={`${t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)} — ${t(["scan my CV or documents", "meri CV ya documents scan karein", "میری CV یا دستاویزات اسکین کریں", "امسح سيرتي الذاتية أو مستنداتي"])}`}
                     className="mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl border-2 bg-[var(--surface)] px-5 py-3 text-base font-extrabold"
                     style={{ borderColor: cTheme.primary, color: cTheme.primary }}>
                     <ScanSearch size={22} aria-hidden />
@@ -2059,7 +2285,7 @@ export function EasyStart(props: {
                 </>
               )}
 
-              {(door === "visit" || door === "hajj") && (
+              {(door !== "study" && door !== "work") && (
                 <>
                   <button type="button" onClick={() => { setQIndex(0); go("questions"); }}
                     className="mt-3 flex min-h-[64px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 text-lg font-extrabold text-white shadow-md"
@@ -2111,7 +2337,7 @@ export function EasyStart(props: {
               <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15 text-3xl">{cTheme.flag}</span>
               <span className="min-w-0">
                 <span className="block text-sm font-extrabold uppercase tracking-wide text-white/85">
-                  {destRegion ? `${t(destRegion.label)} · ` : ""}{t(DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)}
+                  {destRegion ? `${t(destRegion.label)} · ` : ""}{t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)}
                 </span>
                 <span className="block text-2xl font-extrabold leading-tight sm:text-3xl">{destLabel}</span>
               </span>

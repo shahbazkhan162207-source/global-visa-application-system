@@ -651,7 +651,7 @@ export function LocalFileBuilder(props: {
           ))}
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Other options">
-          {ROUTES.filter((r) => r.id === "visit" || r.id === "hajj").map((r) => (
+          {ROUTES.filter((r) => r.id !== "study" && r.id !== "work").map((r) => (
             <button key={r.id} type="button" aria-pressed={route === r.id} onClick={() => setRoute(r.id)}
               aria-label={r.id === "hajj" ? t(["Hajj and Umrah — separate section", "Hajj aur Umrah — alag section", "حج و عمرہ — الگ سیکشن", "الحج والعمرة — قسم منفصل"]) : L(r.en, r.ur)}
               className={`min-h-[52px] rounded-2xl border-2 px-3 py-3 text-base font-extrabold ${route === r.id ? "text-white" : "border-[var(--border)]"}`}
@@ -811,7 +811,7 @@ export function LocalFileBuilder(props: {
           nameMismatch={nameMismatches(scannedFiles.map((f) => f.scan!.fields.name))}
           data={props.data}
           invalidate={props.invalidate}
-          initialGoal={route}
+          initialGoal={route === "study" || route === "work" || route === "visit" || route === "hajj" ? route : undefined}
           globalCtx={props.globalCtx}
           onOpenReport={props.onOpenReport}
           onOpenPrivacy={props.onOpenPrivacy}
