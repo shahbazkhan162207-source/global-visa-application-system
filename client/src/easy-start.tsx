@@ -18,7 +18,7 @@ ALL_COUNTRIES_SORTED, CountryPicker, REGIONS, VisaRatioCard, directoryCountryFor
 countryTheme, flagEmoji, globalSummary, isPakistanOnlyText, loadGlobalContext, regionOf, regionTheme, saveGlobalContext,
 type GlobalContext,
 } from "./global-flow";
-import { fieldGroup, groupDirectoryByField, groupListingsByField } from "./field-groups";
+import { directoryMatchesFieldSelection, fieldGroup, groupDirectoryByField, groupListingsByField, isExactSubfield, listingMatchesFieldSelection, listingMatchesSubfield } from "./field-groups";
 
 // Easy Start — the main entry for a simple applicant.
 // One question per screen, very large tap targets, plain words, Listen
@@ -531,38 +531,11 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
   // arranged by field, and each route card shows its own levels.
   const field = answers.field ?? "all";
   const subfield = answers.subfield ?? "";
-  const SUB_KEYS: Record<string, string[]> = {
-    dentist: ["dentistry"], doctor: ["medicine (mbbs"], nurse: ["nursing"],
-    pharmacy: ["pharmacy"], physio: ["physiotherapy"],
-    lab: ["medical laboratory", "radiology"], publichealth: ["public health"],
-    vet: ["veterinary"], cs: ["computer science"], software: ["software", "computer science"],
-    ai: ["artificial intelligence"], data: ["data science", "statistics"],
-    cyber: ["cyber", "information security", "computer science"],
-    itnetworks: ["information systems", "computer science"],
-    civil: ["civil engineering"], electrical: ["electrical engineering"],
-    mechanical: ["mechanical engineering"], chemical: ["chemical engineering"],
-    "computer-eng": ["computer engineering"], architecture: ["architecture", "urban planning"],
-    management: ["management"], accounting: ["accounting"],
-    finance: ["finance"], marketing: ["marketing"], economics: ["economics"],
-    education: ["education"], law: ["law"], psychology: ["psychology"],
-    media: ["journalism", "media"], social: ["public policy", "social"],
-    llb: ["law"], "international-law": ["international law", "law"],
-    "business-law": ["business law", "law"], physics: ["physical sciences", "physics"],
-    chemistry: ["chemistry"], biology: ["bioscience", "biological"],
-    maths: ["mathematics", "statistics"], environment: ["environment"],
-    "agriculture-general": ["agriculture"], crop: ["crop", "agriculture"],
-    animal: ["animal science", "agriculture"], food: ["food science", "nutrition"],
-    urban: ["urban planning"], graphic: ["design"],
-    hotel: ["hospitality", "tourism"], tourism: ["tourism"], culinary: ["culinary", "tourism"],
-  };
-  const subKeys = SUB_KEYS[subfield] ?? [];
-  const subLabel = subfield && !subfield.startsWith("other")
+  const subLabel = isExactSubfield(subfield)
     ? (STUDY_SUBFIELDS[field] ?? []).find((o) => o.id === subfield)?.label ?? ""
     : "";
-  const exactSub = (x: StudyListing) => subKeys.length > 0 &&
-    subKeys.some((k) => [...(x.medicalFields ?? []), ...(x.fieldTags ?? [])].join(" ").toLowerCase().includes(k));
-  const fieldMatch = (s: StudyListing) =>
-    field === "all" ? true : fieldGroup(field).matches(s);
+  const exactSub = (x: StudyListing) => listingMatchesSubfield(x, subfield);
+  const fieldMatch = (s: StudyListing) => listingMatchesFieldSelection(s, field, subfield);
   const dest = ctx.destination !== "any" ? ctx.destination : (answers.country && answers.country !== "any" ? answers.country : "");
   const scored = STUDY
     .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isExpired(s.deadline)) // closed / not-open / deadline-expired routes are never shown as apply-able
@@ -574,6 +547,10 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
     // Funding type chosen right after the country decides what shows:
     // Fully Funded never shows a discount/self-funded route, and so on.
     .filter((s) => fundingMatches(answers.funding, s))
+    // Owner order 22 Dec 2026: a selected field shows ONLY that field's
+    // routes (Medical -> only medical, IT/CS -> only IT/CS), and an exact
+    // sub-field shows only routes verified for that exact sub-field.
+    .filter((s) => fieldMatch(s))
     .map((s) => {
       let score = 0;
       const why: string[] = [];
@@ -602,14 +579,15 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
   // A specific chosen country must never end in an empty screen: show its
   // closest verified routes, or an honest country roadmap when we have
   // no verified route loaded for it yet (never an invented one).
-  const picked = strong.length ? strong : dest ? scored.slice(0, 2) : [];
+  const picked = strong.length ? strong : (dest || field !== "all") ? scored.slice(0, 3) : [];
+  const fieldLabel = subLabel || (field !== "all" ? t(fieldGroup(field).label) : "");
   if (dest && picked.length === 0) {
     return [{
-      key: `study-generic-${dest}`,
+      key: `study-generic-${dest}-${field}-${subfield}`,
       title: `${dest} — ${t(["Study", "Parhai (Study)", "پڑھائی (اسٹڈی)", "الدراسة"])}`,
       canApply: t([
-        `We do not have a verified ${fundingAnswerLabel(answers.funding, t)} study route loaded for ${dest} yet, so we will not invent fees, deadlines or links. Go Back and choose another funding type to see other routes in ${dest}. Use the universities in ${dest} shown on this page: open the official university website, find Admissions / Apply, and check your exact programme, teaching language, fees and deadline there.`,
-        `Hamary paas abhi ${dest} ke liye verified ${fundingAnswerLabel(answers.funding, t)} study route load nahi hai, is liye fees, deadlines ya links invent nahi karenge. Wapas ja kar doosri funding type choose karein taake ${dest} ke doosray routes dikhein. Is page par dikhai gayi ${dest} ki universities use karein: official university website kholein, Admissions / Apply dhoondhein, aur apna exact programme, teaching language, fees aur deadline wahan check karein.`,
+        `We do not have a verified ${fundingAnswerLabel(answers.funding, t)}${fieldLabel ? ` ${fieldLabel}` : ""} study route loaded for ${dest} yet — only ${fieldLabel || "your chosen field"} routes are shown for your field, never other fields, so this list is honestly empty rather than filled with unrelated options, and we will not invent fees, deadlines or links. Go Back and choose another funding type to see other routes in ${dest}. Use the universities in ${dest} shown on this page: open the official university website, find Admissions / Apply, and check your exact programme, teaching language, fees and deadline there.`,
+        `Hamary paas abhi ${dest} ke liye verified ${fundingAnswerLabel(answers.funding, t)}${fieldLabel ? ` ${fieldLabel}` : ""} study route load nahi hai — aap ki field ke liye sirf ${fieldLabel || "usi field"} ke routes dikhaye jatay hain, doosri fields kabhi nahi, is liye yeh list ghair-related options se bharne ke bajaye sach mein khaali hai, aur fees, deadlines ya links invent nahi karenge. Wapas ja kar doosri funding type choose karein taake ${dest} ke doosray routes dikhein. Is page par dikhai gayi ${dest} ki universities use karein: official university website kholein, Admissions / Apply dhoondhein, aur apna exact programme, teaching language, fees aur deadline wahan check karein.`,
         `ہمارے پاس ابھی ${dest} کے لیے تصدیق شدہ اسٹڈی راستہ لوڈ نہیں ہے، اس لیے فیس، تاریخیں یا لنکس ایجاد نہیں کریں گے۔ اس صفحے پر دکھائی گئی ${dest} کی یونیورسٹیاں استعمال کریں: سرکاری یونیورسٹی ویب سائٹ کھولیں، داخلہ/اپلائی تلاش کریں، اور اپنا درست پروگرام، تدریسی زبان، فیس اور آخری تاریخ وہاں چیک کریں۔`,
         `ليس لدينا مسار دراسة موثّق محمّل لـ${dest} بعد، فلن نخترع رسوماً أو مواعيد أو روابط. استخدم جامعات ${dest} المعروضة في هذه الصفحة: افتح موقع الجامعة الرسمي، وابحث عن القبول/التقديم، وتحقق من برنامجك الدقيق ولغة التدريس والرسوم والموعد هناك.`]),
       cost: t(["Pay only the fee shown inside the official university/government portal. Admission is never guaranteed and nobody can sell it to you.",
@@ -1110,6 +1088,10 @@ function DestinationSpotlight(props: {
   ctx: GlobalContext;
   door?: "study" | "work";
   funding?: string;
+  /** Selected study field / exact sub-field: when set, ONLY that
+   *  field's universities and routes show here (owner 22 Dec 2026). */
+  field?: string;
+  subfield?: string;
   onOpenUniversities?: () => void;
 }) {
   const { lang, ctx } = props;
@@ -1124,9 +1106,21 @@ function DestinationSpotlight(props: {
   });
   const dirCountry = countriesQ.data ? directoryCountryFor(dest, countriesQ.data.countries) : null;
   const uniQ = useQuery({
-    queryKey: ["universities-field-groups", dirCountry],
+    queryKey: ["universities-field-groups", dirCountry, props.field ?? "", props.subfield ?? ""],
     queryFn: async () => {
-      const terms = ["", "medical", "technology", "business", "agriculture", "computer", "law"];
+      const SUB_TERMS: Record<string, string> = {
+        dentist: "dental", doctor: "medical", nurse: "nursing", pharmacy: "pharmacy",
+        physio: "physiotherapy", vet: "veterinary", publichealth: "public health",
+        cs: "computer", software: "software", ai: "artificial intelligence", data: "data",
+        cyber: "cyber", itnetworks: "information technology", civil: "civil",
+        electrical: "electrical", mechanical: "mechanical", chemical: "chemical",
+        architecture: "architecture", education: "education", psychology: "psychology",
+        media: "media", tourism: "tourism", hotel: "hospitality", culinary: "culinary",
+      };
+      const fieldTerm = (props.subfield && SUB_TERMS[props.subfield])
+        || ({ medical: "medical", computer: "computer", engineering: "technology", business: "business", law: "law", science: "science", agriculture: "agriculture", design: "design", arts: "education", hospitality: "tourism" } as Record<string, string>)[props.field ?? ""]
+        || "";
+      const terms = [...new Set([fieldTerm, "", "medical", "technology", "business", "agriculture", "computer", "law"])];
       const pages = await Promise.all(terms.map((term) =>
         api.searchUniversities({ query: term, country: dirCountry ?? "", limit: term ? 8 : 12, offset: 0 })));
       const seen = new Set<string>();
@@ -1145,14 +1139,22 @@ function DestinationSpotlight(props: {
     .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isExpired(s.deadline))
     .filter((s) => ctx.nationality === "Pakistan" || !isPakistanOnlyText(`${s.title} ${s.eligibility}`))
     .filter((s) => s.country === dest || s.country.includes("Multiple"))
-    .filter((s) => fundingMatches(props.funding, s));
+    .filter((s) => fundingMatches(props.funding, s))
+    .filter((s) => listingMatchesFieldSelection(s, props.field, props.subfield));
   const workChannels = JOB_CHANNELS
     .filter((j) => ctx.nationality === "Pakistan" || !/beoe|oec|pakistan/i.test(`${j.id} ${j.title} ${j.source}`))
     .filter((j) => j.countries.includes(dest))
     .slice(0, 4);
   const uniLoading = showStudy && (countriesQ.isPending || (!!dirCountry && uniQ.isPending));
-  const universities = uniQ.data?.merged ?? [];
+  const allUniversities = uniQ.data?.merged ?? [];
+  const universities = allUniversities.filter((u) =>
+    directoryMatchesFieldSelection(u.name, props.field, props.subfield));
   const uniTotal = uniQ.data?.totalMatches ?? 0;
+  const fieldSelected = !!props.field && props.field !== "all";
+  const subLabel = isExactSubfield(props.subfield)
+    ? (STUDY_SUBFIELDS[props.field ?? ""] ?? []).find((o) => o.id === props.subfield)?.label ?? ""
+    : "";
+  const fieldLabel = subLabel || (fieldSelected ? t(fieldGroup(props.field!).label) : "");
 
   return (
     <section className="mt-4 rounded-3xl border-2 border-[#177245]/50 bg-[#177245]/5 p-4 sm:p-5"
@@ -1172,7 +1174,7 @@ function DestinationSpotlight(props: {
         <div className="mt-4">
           <h4 className="flex items-center gap-2 text-lg font-extrabold">
             <GraduationCap className="shrink-0 text-[var(--gold)]" aria-hidden />
-            {t([`Universities in ${dest}`, `${dest} ki universities`, `${dest} کی یونیورسٹیاں`, `جامعات ${dest}`])}
+            {fieldLabel ? t([`${fieldLabel} universities in ${dest} — only your field`, `${dest} mein ${fieldLabel} universities — sirf aap ki field`, `${dest} میں ${fieldLabel} یونیورسٹیاں — صرف آپ کی فیلڈ`, `جامعات ${fieldLabel} في ${dest} — مجالك فقط`]) : t([`Universities in ${dest}`, `${dest} ki universities`, `${dest} کی یونیورسٹیاں`, `جامعات ${dest}`])}
           </h4>
           {uniLoading ? (
             <p role="status" className="mt-2 text-base font-semibold text-[var(--dim)]">
@@ -1181,7 +1183,12 @@ function DestinationSpotlight(props: {
           ) : universities.length > 0 ? (
             <>
               <p className="mt-1.5 text-base leading-relaxed">
-                {t([`${uniTotal} universities in our directory for ${dest}. Open the official university website and find Admissions / Apply there yourself.`,
+                {fieldLabel
+                  ? t([`Showing only ${fieldLabel} universities (${universities.length} found by field words in the university name) out of ${uniTotal} in our directory for ${dest}. Other fields and general universities are hidden because you selected ${fieldLabel}. Open the official university website and confirm the exact ${fieldLabel} programme there yourself.`,
+                       `Sirf ${fieldLabel} universities dikh rahi hain (${universities.length} mili, university ke naam ke field alfaz se) — ${dest} ki directory ki kul ${uniTotal} mein se. Doosri fields aur general universities chhupayi gayi hain kyunke aap ne ${fieldLabel} select kiya. Official university website khol kar exact ${fieldLabel} programme khud confirm karein.`,
+                       `صرف ${fieldLabel} یونیورسٹیاں دکھائی جا رہی ہیں (${universities.length} ملیں، یونیورسٹی کے نام کے فیلڈ الفاظ سے) — ${dest} کی ڈائریکٹری کی کل ${uniTotal} میں سے۔ دوسری فیلڈز اور عمومی یونیورسٹیاں چھپائی گئی ہیں کیونکہ آپ نے ${fieldLabel} منتخب کیا۔ سرکاری یونیورسٹی ویب سائٹ کھول کر درست ${fieldLabel} پروگرام خود تصدیق کریں۔`,
+                       `تظهر جامعات ${fieldLabel} فقط (${universities.length} وُجدت بكلمات المجال في اسم الجامعة) من أصل ${uniTotal} في دليلنا لـ${dest}. المجالات الأخرى والجامعات العامة مخفية لأنك اخترت ${fieldLabel}. افتح موقع الجامعة الرسمي وأكّد برنامج ${fieldLabel} الدقيق بنفسك.`])
+                  : t([`${uniTotal} universities in our directory for ${dest}. Open the official university website and find Admissions / Apply there yourself.`,
                     `${dest} ke liye hamari directory mein ${uniTotal} universities hain. Official university website khol kar Admissions / Apply khud dhoondhein.`,
                     `${dest} کے لیے ہماری ڈائریکٹری میں ${uniTotal} یونیورسٹیاں ہیں۔ سرکاری یونیورسٹی ویب سائٹ کھول کر داخلہ/اپلائی خود تلاش کریں۔`,
                     `${uniTotal} جامعة في دليلنا لـ${dest}. افتح موقع الجامعة الرسمي وابحث عن القبول/التقديم بنفسك.`])}
@@ -1192,7 +1199,7 @@ function DestinationSpotlight(props: {
                     "ہر یونیورسٹی کے نام کے الفاظ سے فیلڈ کے حساب سے ترتیب (Medical، Technology، Business…)؛ عمومی یونیورسٹیاں الگ ہیں۔ ڈائریکٹری فیلڈ یا فنڈنگ نہیں بتاتی — درست پروگرام سرکاری ویب سائٹ پر تصدیق کریں۔",
                     "مرتبة حسب المجال من كلمات في اسم كل جامعة (طبية، تقنية، أعمال…)؛ والجامعات العامة منفصلة. الدليل لا يذكر مجالاً أو تمويلاً — أكّد برنامجك الدقيق في الموقع الرسمي."])}
               </p>
-              {groupDirectoryByField(universities).map(({ group, items }) => {
+              {groupDirectoryByField(universities).filter(({ group }) => !fieldSelected || group.id === props.field).map(({ group, items }) => {
                 const Icon = group.icon;
                 const colour = FIELD_COLOURS[group.id] ?? "#38505c";
                 return (
@@ -1228,7 +1235,12 @@ function DestinationSpotlight(props: {
             </>
           ) : (
             <p className="mt-2 rounded-2xl bg-[var(--surface2)] p-3.5 text-base leading-relaxed">
-              {t([`No universities loaded for ${dest} in our directory yet. This is the truth — we will not invent one. Search the full directory below.`,
+              {fieldLabel
+                ? t([`No ${fieldLabel}-named university was found for ${dest} in the directory list shown here, so this section is honestly empty — we will not fill it with other fields or general universities. Search the full directory below by name, or change your field.`,
+                     `${dest} ke liye yahan dikhayi directory list mein ${fieldLabel} naam wali university nahi mili, is liye yeh section sach mein khaali hai — hum ise doosri fields ya general universities se nahi bharenge. Neeche poori directory naam se search karein, ya field badlein.`,
+                     `${dest} کے لیے یہاں دکھائی ڈائریکٹری فہرست میں ${fieldLabel} نام والی یونیورسٹی نہیں ملی، اس لیے یہ سیکشن سچ میں خالی ہے — ہم اسے دوسری فیلڈز یا عمومی یونیورسٹیوں سے نہیں بھریں گے۔ نیچے پوری ڈائریکٹری نام سے تلاش کریں، یا فیلڈ بدلیں۔`,
+                     `لم تُوجد جامعة باسم ${fieldLabel} لـ${dest} في قائمة الدليل المعروضة هنا، فهذا القسم فارغ بصدق — لن نملأه بمجالات أخرى أو جامعات عامة. ابحث في الدليل الكامل أدناه بالاسم، أو غيّر مجالك.`])
+                : t([`No universities loaded for ${dest} in our directory yet. This is the truth — we will not invent one. Search the full directory below.`,
                   `${dest} ke liye hamari directory mein abhi universities load nahi hain. Yeh sach hai — hum jhooti university nahi banayenge. Neeche poori directory search karein.`,
                   `${dest} کے لیے ہماری ڈائریکٹری میں ابھی یونیورسٹیاں لوڈ نہیں ہیں۔ یہ سچ ہے — ہم جھوٹی یونیورسٹی نہیں بنائیں گے۔ نیچے پوری ڈائریکٹری تلاش کریں۔`,
                   `لا جامعات محمّلة لـ${dest} في دليلنا بعد. هذه الحقيقة — لن نخترع جامعة. ابحث في الدليل الكامل أدناه.`])}
@@ -1245,9 +1257,9 @@ function DestinationSpotlight(props: {
 
           <h4 className="mt-5 flex items-center gap-2 text-lg font-extrabold">
             <Sparkles className="shrink-0 text-[var(--gold)]" aria-hidden />
-            {t([`Study routes & scholarships in ${dest}, arranged by field`, `${dest} mein study routes aur scholarships, field ke hisab se arrange`, `${dest} میں اسٹڈی راستے اور اسکالرشپس، فیلڈ کے حساب سے ترتیب`, `مسارات الدراسة والمنح في ${dest}، مرتبة حسب المجال`])}
+            {fieldLabel ? t([`${fieldLabel} study routes & scholarships in ${dest} — only your field`, `${dest} mein ${fieldLabel} study routes aur scholarships — sirf aap ki field`, `${dest} میں ${fieldLabel} اسٹڈی راستے اور اسکالرشپس — صرف آپ کی فیلڈ`, `مسارات ومنح ${fieldLabel} في ${dest} — مجالك فقط`]) : t([`Study routes & scholarships in ${dest}, arranged by field`, `${dest} mein study routes aur scholarships, field ke hisab se arrange`, `${dest} میں اسٹڈی راستے اور اسکالرشپس، فیلڈ کے حساب سے ترتیب`, `مسارات الدراسة والمنح في ${dest}، مرتبة حسب المجال`])}
           </h4>
-          {studyRoutes.length > 0 ? groupListingsByField(studyRoutes).map(({ group, items }) => {
+          {studyRoutes.length > 0 ? groupListingsByField(studyRoutes).filter(({ group }) => !fieldSelected || group.id === props.field).map(({ group, items }) => {
             const Icon = group.icon;
             const colour = FIELD_COLOURS[group.id] ?? "#0c3d4f";
             return (
@@ -1279,7 +1291,12 @@ function DestinationSpotlight(props: {
             );
           }) : (
             <p className="mt-2 rounded-2xl bg-[var(--surface2)] p-3.5 text-base leading-relaxed">
-              {t([`We have no verified study route loaded for ${dest} yet. Check the universities above and the official embassy website — never pay an agent for admission.`,
+              {fieldLabel
+                ? t([`We have no verified ${fieldLabel} study route loaded for ${dest} yet, so this section is honestly empty — other fields are not shown. Check the ${fieldLabel} universities above and the official embassy website — never pay an agent for admission.`,
+                     `${dest} ke liye hamary paas abhi verified ${fieldLabel} study route load nahi hai, is liye yeh section sach mein khaali hai — doosri fields nahi dikhayi jatin. Oopar ${fieldLabel} universities aur official embassy website check karein — admission ke liye agent ko paisay kabhi na dein.`,
+                     `${dest} کے لیے ہمارے پاس ابھی تصدیق شدہ ${fieldLabel} اسٹڈی راستہ لوڈ نہیں ہے، اس لیے یہ سیکشن سچ میں خالی ہے — دوسری فیلڈز نہیں دکھائی جاتیں۔ اوپر ${fieldLabel} یونیورسٹیاں اور سرکاری سفارت خانہ ویب سائٹ چیک کریں — داخلے کے لیے ایجنٹ کو پیسے کبھی نہ دیں۔`,
+                     `ليس لدينا مسار دراسة موثّق لـ${fieldLabel} محمّل لـ${dest} بعد، فهذا القسم فارغ بصدق — لا تظهر مجالات أخرى. تحقق من جامعات ${fieldLabel} أعلاه وموقع السفارة الرسمي — لا تدفع لوكيل مقابل القبول أبداً.`])
+                : t([`We have no verified study route loaded for ${dest} yet. Check the universities above and the official embassy website — never pay an agent for admission.`,
                   `${dest} ke liye hamary paas abhi verified study route load nahi hai. Oopar universities aur official embassy website check karein — admission ke liye agent ko paisay kabhi na dein.`,
                   `${dest} کے لیے ہمارے پاس ابھی تصدیق شدہ اسٹڈی راستہ لوڈ نہیں ہے۔ اوپر یونیورسٹیاں اور سرکاری سفارت خانہ ویب سائٹ چیک کریں — داخلے کے لیے ایجنٹ کو پیسے کبھی نہ دیں۔`,
                   `ليس لدينا مسار دراسة موثّق محمّل لـ${dest} بعد. تحقق من الجامعات أعلاه وموقع السفارة الرسمي — لا تدفع لوكيل مقابل القبول أبداً.`])}
@@ -1460,7 +1477,7 @@ export function EasyResultGuide(props: {
 
           <VisaRatioCard lang={lang} ctx={gctx} door={door} />
           {gctx.destination !== "any" && (door === "study" || door === "work") && (
-            <DestinationSpotlight lang={lang} ctx={gctx} door={door} funding={door === "study" ? answers.funding : undefined} onOpenUniversities={props.onOpenUniversities} />
+            <DestinationSpotlight lang={lang} ctx={gctx} door={door} funding={door === "study" ? answers.funding : undefined} field={door === "study" ? answers.field : undefined} subfield={door === "study" ? answers.subfield : undefined} onOpenUniversities={props.onOpenUniversities} />
           )}
           <details className="rounded-2xl bg-[var(--surface2)] p-4">
             <summary className="text-base font-extrabold">{t(["How your passport & residence change this", "Aap ka passport aur residence isay kaisay badalte hain", "آپ کا پاسپورٹ اور رہائش اسے کیسے بدلتے ہیں", "كيف يغيّر جوازك وإقامتك هذا"])}</summary>
