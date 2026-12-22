@@ -10,7 +10,7 @@ import { pick, type LFn, type Lang, type Quad } from "./i18n";
 import { downloadBlob, textDocumentPdf } from "./file-tools";
 import { GUIDES } from "./visa-data";
 import { directoryCountryFor } from "./global-flow";
-import { SUBFIELD_LABELS, directoryMatchesFieldSelection, groupDirectoryByField, groupIdForFieldLabel, groupListingsByField } from "./field-groups";
+import { SUBFIELD_LABELS, directoryMatchesFieldSelection, groupDirectoryByField, groupIdForFieldLabel, groupListingsByField, listingMatchesLevel } from "./field-groups";
 const FIELDS = actionFields<typeof Actions>();
 
 const card = "rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm";
@@ -72,7 +72,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
   const fields = useMemo(() => [...new Set(STUDY.flatMap((s) => [...s.subjects, ...(s.fieldTags ?? []), ...(s.medicalFields ?? [])]))].filter((f) => f !== "All subjects").sort(), []);
   const verified = STUDY.filter((s) =>
     (sector === "All" || studySector(s) === sector) &&
-    (level === "All" || s.level.toLowerCase().includes(level.toLowerCase())) &&
+    (level === "All" || listingMatchesLevel(s, level)) &&
     // Owner order 22 Dec 2026: a selected field shows ONLY that field —
     // exact verified label match; "All subjects"/broad tags never count.
     (field === "All" || verifiedFields(s).includes(field) || s.subjects.includes(field)) &&
@@ -285,7 +285,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
           <label className="block"><span className="mb-1 block text-sm font-bold">{L("Level", "Level")}</span>
             <select aria-label="Verified route level filter" className={inputCls} value={level} onChange={(e) => setLevel(e.target.value)}>
               <option value="All">{L("All levels", "Saaray levels")}</option>
-              <option value="Bachelor">Bachelor / BS</option><option value="Master">Master / MS</option><option value="PhD">PhD</option>
+              <option value="diploma">Diploma / Certificate</option><option value="bachelor">Bachelor / BS</option><option value="master">Master / MS</option><option value="phd">PhD / Doctorate</option><option value="foundation">Foundation / Language / Preparatory</option>
             </select></label>
           <label className="block"><span className="mb-1 block text-sm font-bold">{L("Field", "Field")}</span>
             <select aria-label="Verified route field filter" className={inputCls} value={field} onChange={(e) => setField(e.target.value)}>
@@ -309,7 +309,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
             {L("Tuition stated officially", "Tuition officially likhi ho")}
           </label>
         </div>
-        <p role="status" className="mt-3 font-bold"><strong>{verified.length}</strong> {L("verified routes shown, arranged by field — Computer/IT separate, Medical separate, and every other field separate. No degree selection is needed; each route shows its own levels.", "verified routes dikh rahe hain, field ke hisab se arrange — Computer/IT alag, Medical alag, aur har doosri field alag. Degree select karne ki zarurat nahi; har route apne levels dikhata hai.")}</p>
+        <p role="status" className="mt-3 font-bold"><strong>{verified.length}</strong> {L("verified routes shown for the selected field and level only, arranged by field — Computer/IT separate, Medical separate, and every other field separate.", "verified routes sirf selected field aur level ke dikh rahe hain, field ke hisab se arrange — Computer/IT alag, Medical alag, aur har doosri field alag.")}</p>
         {verified.length === 0 ? (
           <div className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 text-center">
             <p className="font-bold">{L("No verified route matches those filters.", "Un filters par koi verified route nahi mila.")}</p>

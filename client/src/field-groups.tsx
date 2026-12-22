@@ -329,3 +329,38 @@ export function groupIdForFieldLabel(label: string): string | null {
   if (/arts|history|languages|journalism|media|islamic|social|public policy|international relations|political|sociology|education/.test(l)) return "arts";
   return null;
 }
+
+/* ---- Study level filtering (owner order 22 Dec 2026) ----
+   "Jab study ka poochain to saath yeh bhi ho: konsa BS, MS ya jo jo
+   bhi hote hain." The user picks a level (Diploma / Bachelor-BS /
+   Master-MS / PhD / Foundation-Language / All) and only routes whose
+   stated level includes it show, together with the field filter.
+   Directory universities state no level, so they are never claimed
+   to offer a level — the exact programme is confirmed officially. */
+export const LEVEL_LABELS: Record<string, string> = {
+  diploma: "Diploma / Certificate",
+  bachelor: "Bachelor / BS",
+  master: "Master / MS",
+  phd: "PhD / Doctorate",
+  foundation: "Foundation / Language / Preparatory",
+  all: "All levels",
+};
+
+export function listingMatchesLevel(s: StudyListing, level?: string): boolean {
+  if (!level || level === "all") return true;
+  const text = s.level.toLowerCase();
+  switch (level) {
+    case "diploma":
+      return /diploma|certificate|associate|vocational/.test(text);
+    case "bachelor":
+      return /bachelor|undergraduate|\bbs\b|\bba\b|\bbsc\b|mbbs|bds|pharmd|\bllb\b|beng/.test(text);
+    case "master":
+      return /master|postgraduate|\bms\b|\bma\b|\bmsc\b|mba|mphil/.test(text.replace(/undergraduate/g, ""));
+    case "phd":
+      return /phd|doctorate|doctoral|dphil|research fellowship/.test(text);
+    case "foundation":
+      return /foundation|preparatory|language|pathway/.test(text);
+    default:
+      return true;
+  }
+}

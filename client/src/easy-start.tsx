@@ -18,7 +18,7 @@ ALL_COUNTRIES_SORTED, CountryPicker, REGIONS, VisaRatioCard, directoryCountryFor
 countryTheme, flagEmoji, globalSummary, isPakistanOnlyText, loadGlobalContext, regionOf, regionTheme, saveGlobalContext,
 type GlobalContext,
 } from "./global-flow";
-import { directoryMatchesFieldSelection, fieldGroup, groupDirectoryByField, groupListingsByField, isExactSubfield, listingMatchesFieldSelection, listingMatchesSubfield } from "./field-groups";
+import { LEVEL_LABELS, directoryMatchesFieldSelection, fieldGroup, groupDirectoryByField, groupListingsByField, isExactSubfield, listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield } from "./field-groups";
 
 // Easy Start — the main entry for a simple applicant.
 // One question per screen, very large tap targets, plain words, Listen
@@ -79,10 +79,10 @@ const QUESTIONS: Record<EasyDoor, Question[]> = {
       ] },
     { id: "field",
       q: ["What do you want to study?", "Aap kya parhna chahte hain?", "آپ کیا پڑھنا چاہتے ہیں؟", "ماذا تريد أن تدرس؟"],
-      help: ["Universities are arranged field by field — Computer/IT separate, Medical separate, and every other field separate. Choose your field; no degree selection is needed.",
-             "Universities field ke hisab se arrange hain — Computer/IT alag, Medical alag, aur har doosri field alag. Apni field choose karein; degree select karne ki zarurat nahi.",
-             "یونیورسٹیاں فیلڈ کے حساب سے ترتیب ہیں — کمپیوٹر/آئی ٹی الگ، طبی الگ، اور ہر دوسری فیلڈ الگ۔ اپنی فیلڈ منتخب کریں؛ ڈگری منتخب کرنے کی ضرورت نہیں۔",
-             "الجامعات مرتبة حسب المجال — الحاسوب منفصل، والطب منفصل، وكل مجال آخر منفصل. اختر مجالك؛ لا حاجة لاختيار درجة."],
+      help: ["Universities are arranged field by field — Computer/IT separate, Medical separate, and every other field separate. Choose your field; next we ask your exact field and your level (BS, MS, PhD…).",
+             "Universities field ke hisab se arrange hain — Computer/IT alag, Medical alag, aur har doosri field alag. Apni field choose karein; aglay pages par exact field aur level (BS, MS, PhD…) poochha jayega.",
+             "یونیورسٹیاں فیلڈ کے حساب سے ترتیب ہیں — کمپیوٹر/آئی ٹی الگ، طبی الگ، اور ہر دوسری فیلڈ الگ۔ اپنی فیلڈ منتخب کریں؛ اگلے صفحات پر درست فیلڈ اور لیول (BS، MS، PhD…) پوچھا جائے گا۔",
+             "الجامعات مرتبة حسب المجال — الحاسوب منفصل، والطب منفصل، وكل مجال آخر منفصل. اختر مجالك؛ في الصفحات التالية نسأل عن مجالك الدقيق ومستواك (BS وMS وPhD…)."],
       options: [
         { id: "computer", icon: Cpu, label: ["Computer / IT / AI", "Computer / IT / AI", "کمپیوٹر / آئی ٹی / اے آئی", "حاسوب / تقنية / ذكاء اصطناعي"],
           hint: ["CS, Software, AI, Data, Cyber Security", "CS, Software, AI, Data, Cyber Security", "سی ایس، سافٹ ویئر، اے آئی، ڈیٹا، سائبر سیکیورٹی", "علوم الحاسوب، البرمجيات، الذكاء الاصطناعي، البيانات"] },
@@ -101,6 +101,25 @@ const QUESTIONS: Record<EasyDoor, Question[]> = {
           hint: ["Teacher, Arts, Media, Public Policy", "Teacher, Arts, Media, Public Policy", "ٹیچر، آرٹس، میڈیا، پبلک پالیسی", "تعليم، آداب، إعلام، سياسة عامة"] },
         { id: "hospitality", icon: Plane, label: ["Hospitality & Tourism", "Hospitality aur Tourism", "مہمان نوازی اور سیاحت", "الضيافة والسياحة"] },
         { id: "all", icon: Globe2, label: ["All fields — show me everything", "Saari fields — sab kuch dikhayein", "تمام فیلڈز — سب کچھ دکھائیں", "كل المجالات — أرني كل شيء"] },
+      ] },
+    { id: "level",
+      q: ["Which level do you want to study?", "Konsa level parhna hai — BS, MS ya konsa?", "کونسا لیول پڑھنا ہے — BS، MS یا کونسا؟", "أي مستوى تريد أن تدرس؟"],
+      help: ["Choose your level: Diploma/Certificate, Bachelor/BS (first degree, incl. MBBS/BDS/PharmD/LLB), Master/MS (after Bachelor, incl. MBA/MPhil), PhD/Doctorate (research after Master), or Foundation/Language/Preparatory year before a degree. After this, only routes of this level and your field show — never all levels.",
+             "Apna level choose karein: Diploma/Certificate, Bachelor/BS (pehli degree, MBBS/BDS/PharmD/LLB samait), Master/MS (Bachelor ke baad, MBA/MPhil samait), PhD/Doctorate (Master ke baad research), ya degree se pehle Foundation/Language/Preparatory saal. Is ke baad sirf isi level aur aap ki field ke routes dikhenge — saaray levels kabhi nahi.",
+             "اپنا لیول منتخب کریں: ڈپلوما/سرٹیفکیٹ، بیچلر/BS (پہلی ڈگری، MBBS/BDS/PharmD/LLB سمیت)، ماسٹر/MS (بیچلر کے بعد، MBA/MPhil سمیت)، PhD/ڈاکٹریٹ (ماسٹر کے بعد تحقیق)، یا ڈگری سے پہلے فاؤنڈیشن/زبان/تیاری کا سال۔ اس کے بعد صرف اسی لیول اور آپ کی فیلڈ کے راستے دکھیں گے — سارے لیول کبھی نہیں۔",
+             "اختر مستواك: دبلوم/شهادة، بكالوريوس/BS (أول درجة، تشمل MBBS/BDS/PharmD/LLB)، ماجستير/MS (بعد البكالوريوس، تشمل MBA/MPhil)، دكتوراه/PhD (بحث بعد الماجستير)، أو سنة تأسيسية/لغة/تحضيرية قبل الدرجة. بعد هذا تظهر مسارات هذا المستوى ومجالك فقط — لا كل المستويات أبداً."],
+      options: [
+        { id: "diploma", icon: FileCheck2, label: ["Diploma / Certificate", "Diploma / Certificate", "ڈپلوما / سرٹیفکیٹ", "دبلوم / شهادة"],
+          hint: ["Short diploma or certificate course", "Chota diploma ya certificate course", "مختصر ڈپلوما یا سرٹیفکیٹ کورس", "دبلوم قصير أو دورة شهادة"] },
+        { id: "bachelor", icon: GraduationCap, label: ["Bachelor / BS", "Bachelor / BS", "بیچلر / BS", "بكالوريوس / BS"],
+          hint: ["First degree — BS, BA, BEng, MBBS, BDS, PharmD, LLB", "Pehli degree — BS, BA, BEng, MBBS, BDS, PharmD, LLB", "پہلی ڈگری — BS، BA، BEng، MBBS، BDS، PharmD، LLB", "أول درجة — BS وBA وBEng وMBBS وBDS وPharmD وLLB"] },
+        { id: "master", icon: BookOpen, label: ["Master / MS", "Master / MS", "ماسٹر / MS", "ماجستير / MS"],
+          hint: ["After Bachelor — MS, MA, MSc, MBA, MPhil", "Bachelor ke baad — MS, MA, MSc, MBA, MPhil", "بیچلر کے بعد — MS، MA، MSc، MBA، MPhil", "بعد البكالوريوس — MS وMA وMSc وMBA وMPhil"] },
+        { id: "phd", icon: FlaskConical, label: ["PhD / Doctorate", "PhD / Doctorate", "PhD / ڈاکٹریٹ", "دكتوراه / PhD"],
+          hint: ["Research degree after Master", "Master ke baad research degree", "ماسٹر کے بعد تحقیقی ڈگری", "درجة بحث بعد الماجستير"] },
+        { id: "foundation", icon: Sparkles, label: ["Foundation / Language / Preparatory", "Foundation / Language / Preparatory saal", "فاؤنڈیشن / زبان / تیاری کا سال", "سنة تأسيسية / لغة / تحضيرية"],
+          hint: ["Year before the degree — language or preparation", "Degree se pehle ka saal — zaban ya tayyari", "ڈگری سے پہلے کا سال — زبان یا تیاری", "سنة قبل الدرجة — لغة أو تحضير"] },
+        { id: "all", icon: Globe2, label: ["All levels — show me everything", "Saaray levels — sab kuch dikhayein", "سارے لیول — سب کچھ دکھائیں", "كل المستويات — أرني كل شيء"] },
       ] },
     { id: "country",
       q: ["Which country?", "Konsa mulk?", "کونسا ملک؟", "أي بلد؟"],
@@ -551,11 +570,14 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
     // routes (Medical -> only medical, IT/CS -> only IT/CS), and an exact
     // sub-field shows only routes verified for that exact sub-field.
     .filter((s) => fieldMatch(s))
+    // Owner order 22 Dec 2026: the chosen level (BS/MS/PhD/Diploma…)
+    // also hard-filters — only routes stating that level show.
+    .filter((s) => listingMatchesLevel(s, answers.level))
     .map((s) => {
       let score = 0;
       const why: string[] = [];
       const missing: string[] = [];
-      why.push(t([`Levels in this route: ${s.level}. Choose the exact programme on the official site — no degree selection was needed here.`, `Is route mein levels: ${s.level}. Exact programme official site par choose karein — yahan degree select karne ki zarurat nahi thi.`, `اس راستے میں لیولز: ${s.level}۔ درست پروگرام سرکاری ویب سائٹ پر منتخب کریں — یہاں ڈگری منتخب کرنے کی ضرورت نہیں تھی۔`, `المستويات في هذا المسار: ${s.level}. اختر البرنامج الدقيق في الموقع الرسمي — لم تكن هناك حاجة لاختيار درجة هنا.`]));
+      why.push(t([`Level match: you chose ${LEVEL_LABELS[answers.level ?? "all"] ?? "All levels"}; this route states: ${s.level}. Choose the exact programme on the official site.`, `Level match: aap ne ${LEVEL_LABELS[answers.level ?? "all"] ?? "All levels"} choose kiya; is route mein likha hai: ${s.level}. Exact programme official site par choose karein.`, `لیول میل: آپ نے ${LEVEL_LABELS[answers.level ?? "all"] ?? "All levels"} منتخب کیا؛ اس راستے میں لکھا ہے: ${s.level}۔ درست پروگرام سرکاری ویب سائٹ پر منتخب کریں۔`, `تطابق المستوى: اخترت ${LEVEL_LABELS[answers.level ?? "all"] ?? "All levels"}؛ هذا المسار يذكر: ${s.level}. اختر البرنامج الدقيق في الموقع الرسمي.`]));
       if (field !== "all" && fieldMatch(s)) { score += 4; why.push(t(["Your field is available here (checked on the official site).", "Aap ki field yahan mojood hai (official site par check kiya gaya).", "آپ کی فیلڈ یہاں موجود ہے (سرکاری ویب سائٹ پر چیک کیا گیا)۔", "مجالك متوفر هنا (تم التحقق في الموقع الرسمي)."])); }
       if (subLabel && exactSub(s)) { score += 3; why.push(t([`Your exact field — ${subLabel} — is named in the official programme list for this option.`, `Aap ki exact field — ${subLabel} — is option ki official programme list mein naam ke saath hai.`, `آپ کی درست فیلڈ — ${subLabel} — اس آپشن کی سرکاری پروگرام فہرست میں نام کے ساتھ ہے۔`, `مجالك الدقيق — ${subLabel} — مذكور بالاسم في قائمة البرامج الرسمية لهذا الخيار.`])); }
       else if (subLabel) { missing.push(t([`Confirm the exact ${subLabel} programme on the official programme finder before applying — a broad field name alone does not prove ${subLabel} is offered or funded here.`, `Apply karne se pehle official programme finder par exact ${subLabel} programme confirm karein — sirf broad field ka naam yeh saboot nahi ke ${subLabel} yahan offered ya funded hai.`, `اپلائی کرنے سے پہلے سرکاری پروگرام فائنڈر پر درست ${subLabel} پروگرام تصدیق کریں — صرف بڑی فیلڈ کا نام یہ ثبوت نہیں کہ ${subLabel} یہاں پیش یا فنڈ ہوتا ہے۔`, `أكّد برنامج ${subLabel} الدقيق في مكتشف البرامج الرسمي قبل التقديم — اسم المجال الواسع وحده لا يثبت أن ${subLabel} يُقدَّم أو يُموَّل هنا.`])); }
@@ -580,10 +602,11 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
   // closest verified routes, or an honest country roadmap when we have
   // no verified route loaded for it yet (never an invented one).
   const picked = strong.length ? strong : (dest || field !== "all") ? scored.slice(0, 3) : [];
-  const fieldLabel = subLabel || (field !== "all" ? t(fieldGroup(field).label) : "");
+  const levelLabel = answers.level && answers.level !== "all" ? LEVEL_LABELS[answers.level] ?? "" : "";
+  const fieldLabel = [subLabel || (field !== "all" ? t(fieldGroup(field).label) : ""), levelLabel].filter(Boolean).join(" · ");
   if (dest && picked.length === 0) {
     return [{
-      key: `study-generic-${dest}-${field}-${subfield}`,
+      key: `study-generic-${dest}-${field}-${subfield}-${answers.level ?? ""}`,
       title: `${dest} — ${t(["Study", "Parhai (Study)", "پڑھائی (اسٹڈی)", "الدراسة"])}`,
       canApply: t([
         `We do not have a verified ${fundingAnswerLabel(answers.funding, t)}${fieldLabel ? ` ${fieldLabel}` : ""} study route loaded for ${dest} yet — only ${fieldLabel || "your chosen field"} routes are shown for your field, never other fields, so this list is honestly empty rather than filled with unrelated options, and we will not invent fees, deadlines or links. Go Back and choose another funding type to see other routes in ${dest}. Use the universities in ${dest} shown on this page: open the official university website, find Admissions / Apply, and check your exact programme, teaching language, fees and deadline there.`,
@@ -1092,6 +1115,8 @@ function DestinationSpotlight(props: {
    *  field's universities and routes show here (owner 22 Dec 2026). */
   field?: string;
   subfield?: string;
+  /** Selected study level (BS/MS/PhD…): only routes stating it show. */
+  level?: string;
   onOpenUniversities?: () => void;
 }) {
   const { lang, ctx } = props;
@@ -1140,7 +1165,8 @@ function DestinationSpotlight(props: {
     .filter((s) => ctx.nationality === "Pakistan" || !isPakistanOnlyText(`${s.title} ${s.eligibility}`))
     .filter((s) => s.country === dest || s.country.includes("Multiple"))
     .filter((s) => fundingMatches(props.funding, s))
-    .filter((s) => listingMatchesFieldSelection(s, props.field, props.subfield));
+    .filter((s) => listingMatchesFieldSelection(s, props.field, props.subfield))
+    .filter((s) => listingMatchesLevel(s, props.level));
   const workChannels = JOB_CHANNELS
     .filter((j) => ctx.nationality === "Pakistan" || !/beoe|oec|pakistan/i.test(`${j.id} ${j.title} ${j.source}`))
     .filter((j) => j.countries.includes(dest))
@@ -1154,7 +1180,8 @@ function DestinationSpotlight(props: {
   const subLabel = isExactSubfield(props.subfield)
     ? (STUDY_SUBFIELDS[props.field ?? ""] ?? []).find((o) => o.id === props.subfield)?.label ?? ""
     : "";
-  const fieldLabel = subLabel || (fieldSelected ? t(fieldGroup(props.field!).label) : "");
+  const levelLabel = props.level && props.level !== "all" ? LEVEL_LABELS[props.level] ?? "" : "";
+  const fieldLabel = [subLabel || (fieldSelected ? t(fieldGroup(props.field!).label) : ""), levelLabel].filter(Boolean).join(" · ");
 
   return (
     <section className="mt-4 rounded-3xl border-2 border-[#177245]/50 bg-[#177245]/5 p-4 sm:p-5"
@@ -1184,8 +1211,8 @@ function DestinationSpotlight(props: {
             <>
               <p className="mt-1.5 text-base leading-relaxed">
                 {fieldLabel
-                  ? t([`Showing only ${fieldLabel} universities (${universities.length} found by field words in the university name) out of ${uniTotal} in our directory for ${dest}. Other fields and general universities are hidden because you selected ${fieldLabel}. Open the official university website and confirm the exact ${fieldLabel} programme there yourself.`,
-                       `Sirf ${fieldLabel} universities dikh rahi hain (${universities.length} mili, university ke naam ke field alfaz se) — ${dest} ki directory ki kul ${uniTotal} mein se. Doosri fields aur general universities chhupayi gayi hain kyunke aap ne ${fieldLabel} select kiya. Official university website khol kar exact ${fieldLabel} programme khud confirm karein.`,
+                  ? t([`Showing only ${fieldLabel} universities (${universities.length} found by field words in the university name) out of ${uniTotal} in our directory for ${dest}. Other fields and general universities are hidden because you selected ${fieldLabel}. Open the official university website and confirm the exact ${fieldLabel} programme there yourself — the directory does not state levels, so only the official programme page proves your level is offered.`,
+                       `Sirf ${fieldLabel} universities dikh rahi hain (${universities.length} mili, university ke naam ke field alfaz se) — ${dest} ki directory ki kul ${uniTotal} mein se. Doosri fields aur general universities chhupayi gayi hain kyunke aap ne ${fieldLabel} select kiya. Official university website khol kar exact ${fieldLabel} programme khud confirm karein — directory level nahi batati, sirf official programme page hi saboot hai ke aap ka level wahan hai.`,
                        `صرف ${fieldLabel} یونیورسٹیاں دکھائی جا رہی ہیں (${universities.length} ملیں، یونیورسٹی کے نام کے فیلڈ الفاظ سے) — ${dest} کی ڈائریکٹری کی کل ${uniTotal} میں سے۔ دوسری فیلڈز اور عمومی یونیورسٹیاں چھپائی گئی ہیں کیونکہ آپ نے ${fieldLabel} منتخب کیا۔ سرکاری یونیورسٹی ویب سائٹ کھول کر درست ${fieldLabel} پروگرام خود تصدیق کریں۔`,
                        `تظهر جامعات ${fieldLabel} فقط (${universities.length} وُجدت بكلمات المجال في اسم الجامعة) من أصل ${uniTotal} في دليلنا لـ${dest}. المجالات الأخرى والجامعات العامة مخفية لأنك اخترت ${fieldLabel}. افتح موقع الجامعة الرسمي وأكّد برنامج ${fieldLabel} الدقيق بنفسك.`])
                   : t([`${uniTotal} universities in our directory for ${dest}. Open the official university website and find Admissions / Apply there yourself.`,
@@ -1477,7 +1504,7 @@ export function EasyResultGuide(props: {
 
           <VisaRatioCard lang={lang} ctx={gctx} door={door} />
           {gctx.destination !== "any" && (door === "study" || door === "work") && (
-            <DestinationSpotlight lang={lang} ctx={gctx} door={door} funding={door === "study" ? answers.funding : undefined} field={door === "study" ? answers.field : undefined} subfield={door === "study" ? answers.subfield : undefined} onOpenUniversities={props.onOpenUniversities} />
+            <DestinationSpotlight lang={lang} ctx={gctx} door={door} funding={door === "study" ? answers.funding : undefined} field={door === "study" ? answers.field : undefined} subfield={door === "study" ? answers.subfield : undefined} level={door === "study" ? answers.level : undefined} onOpenUniversities={props.onOpenUniversities} />
           )}
           <details className="rounded-2xl bg-[var(--surface2)] p-4">
             <summary className="text-base font-extrabold">{t(["How your passport & residence change this", "Aap ka passport aur residence isay kaisay badalte hain", "آپ کا پاسپورٹ اور رہائش اسے کیسے بدلتے ہیں", "كيف يغيّر جوازك وإقامتك هذا"])}</summary>
@@ -1721,8 +1748,8 @@ export function EasyStart(props: {
     setQIndex((i) => i + 1);
   };
   /* Choosing a field section on the universities page IS the field
-     selection (no degree step): straight to the exact sub-field page,
-     or to the Guide page for All Subjects. */
+     selection: straight to the exact sub-field page, then the level
+     page (BS/MS/PhD…); All Fields goes straight to the level page. */
   const chooseFieldFromUniversities = (fieldId: string) => {
     const nextAnswers: Record<string, string> = { ...answers, field: fieldId };
     delete nextAnswers.subfield;
@@ -1730,10 +1757,10 @@ export function EasyStart(props: {
     delete nextAnswers.education;
     setAnswers(nextAnswers);
     setHelpOpen(false);
-    if (fieldId === "all") { props.onComplete("study", nextAnswers, gctx); return; }
     const nextQuestions = questionsFor("study", nextAnswers).filter((x) =>
       !(gctx.destination !== "any" && (x.id === "country" || x.id === "region")));
-    const idx = nextQuestions.findIndex((x) => x.id === "subfield");
+    // All fields: still ask the level (BS/MS/PhD…) before the Guide.
+    const idx = nextQuestions.findIndex((x) => x.id === (fieldId === "all" ? "level" : "subfield"));
     setQIndex(idx >= 0 ? idx : 1);
     go("questions");
   };
@@ -1749,7 +1776,7 @@ export function EasyStart(props: {
     }
     if (phase === "universities") { setQIndex(0); go("questions"); return; }
     if (phase === "questions") {
-      if (door === "study" && answers.funding && (qIndex === 1 || question?.id === "subfield")) { go("universities"); return; }
+      if (door === "study" && answers.funding && (qIndex === 1 || question?.id === "subfield" || (question?.id === "level" && answers.field === "all"))) { go("universities"); return; }
       if (qIndex > 0) { setQIndex((i) => i - 1); return; }
       go("home"); return;
     }
@@ -1770,9 +1797,9 @@ export function EasyStart(props: {
     ? `${t(question.q)} ${question.options.map((o) => t(o.label)).join(". ")}`
     : t(phaseTitle);
 
-  /* Study always counts the exact sub-field page, so the total never
-     jumps mid-flow (funding 5, universities 6, field 7, sub-field 8). */
-  const totalScreens = door === "study" ? 8 + (gctx.destination === "any" ? 1 : 0)
+  /* Study always counts the exact sub-field + level pages, so the total
+     never jumps mid-flow (funding 5, universities 6, field 7, sub-field 8, level 9). */
+  const totalScreens = door === "study" ? 9 + (gctx.destination === "any" ? 1 : 0)
     : door === "hajj" ? 2 + questions.length : 4 + (door ? questions.length : 3);
   const currentScreen =
     phase === "purpose" ? 1
