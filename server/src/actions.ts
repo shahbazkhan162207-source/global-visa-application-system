@@ -172,13 +172,21 @@ const MONTHS: Record<string, number> = {
   jan: 0, feb: 1, mar: 2, apr: 3, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8,
   oct: 9, nov: 10, dec: 11,
 };
+
+type SearchHit = { url?: string; title?: string; snippet?: string; source?: string };
+function searchHits(content: unknown): SearchHit[] {
+  if (!content || typeof content !== "object" || !("results" in content)) return [];
+  const results = (content as { results?: unknown }).results;
+  if (!Array.isArray(results)) return [];
+  return results.filter((r): r is SearchHit => !!r && typeof r === "object");
+}
 function canonicalUrl(url: string): string {
   try {
     const u = new URL(url);
     u.hash = "";
-    for (const k of [...u.searchParams.keys()]) {
-      if (/^(utm_|fbclid|gclid|ref$|source$)/i.test(k)) u.searchParams.delete(k);
-    }
+    const drop: string[] = [];
+    u.searchParams.forEach((_v, k) => { if (/^(utm_|fbclid|gclid|ref$|source$)/i.test(k)) drop.push(k); });
+    for (const k of drop) u.searchParams.delete(k);
     return u.toString().replace(/\/$/, "").toLowerCase();
   } catch { return url.toLowerCase(); }
 }
@@ -691,7 +699,7 @@ export const Actions = {
             await Promise.all(queries.slice(i, i + 4).map(async ({ category, q }) => {
               try {
                 const res = await ctx.tool.web_search(q, { language_code: "en", timeout_secs: 50 });
-                for (const r of res.content.results) {
+                for (const r of searchHits(res.content)) {
                   if (!r.url || !r.title) continue;
                   if (!isOfficialUrl(r.url)) continue; // official domains only
                   const snippet = (r.snippet ?? "")
@@ -1079,7 +1087,7 @@ export const Actions = {
       await Promise.all(queries.map(async (q) => {
         try {
           const res = await ctx.tool.web_search(q, { language_code: "en", timeout_secs: 45 });
-          for (const r of res.content.results) {
+          for (const r of searchHits(res.content)) {
             if (!r.url || !r.title || !isOfficialUrl(r.url)) continue;
             const title = r.title.replace(/\s*[|\u2013-]\s*(Last Updated|Last Crawl)[^|]*$/i, "").replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").trim();
             if (title.length < 8) continue;

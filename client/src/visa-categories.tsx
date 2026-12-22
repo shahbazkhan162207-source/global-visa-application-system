@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { pick, type Lang, type Quad } from "./i18n";
 import { GUIDES } from "./visa-data";
+import { ProcessSteps } from "./process-steps";
 import type { GlobalContext } from "./global-flow";
 
 /* New visa categories (owner order 22 Dec 2026): Business, Family/Spouse,
@@ -541,6 +542,17 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
           </p>
         </article>
       ))}
+      <section className="rounded-3xl border-2 border-[#a67c1f]/60 bg-[#a67c1f]/8 p-4 sm:p-5">
+        <h3 className="flex items-center gap-2 text-xl font-extrabold"><ListChecks className="text-[var(--gold)]" aria-hidden />
+          {t(["Full process — step by step, with official links", "Poora process — step by step, official links ke saath", "مکمل عمل — قدم بہ قدم، سرکاری لنکس کے ساتھ", "العملية الكاملة — خطوة بخطوة، مع روابط رسمية"])}</h3>
+        <p className="mt-1 text-base font-bold leading-relaxed">
+          {t(["Where to go, what to do, documents and fees at each step. Apply and pay yourself only on the official links.",
+              "Har step par kahan jana hai, kya karna hai, documents aur fees. Apply aur payment sirf official links par khud karein.",
+              "ہر قدم پر کہاں جانا ہے، کیا کرنا ہے، دستاویزات اور فیس۔ اپلائی و ادائیگی صرف سرکاری لنکس پر خود کریں۔",
+              "في كل خطوة أين تذهب وماذا تفعل والمستندات والرسوم. قدّم وادفع بنفسك في الروابط الرسمية فقط."])}
+        </p>
+        <ProcessSteps lang={lang} door={door} />
+      </section>
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
         <h3 className="flex items-center gap-2 text-xl font-extrabold"><ListChecks className="text-[var(--gold)]" aria-hidden />
           {t(["Documents usually needed", "Aam tor par chahiye documents", "عام طور پر چاہیے دستاویزات", "المستندات المطلوبة عادة"])}</h3>

@@ -19,6 +19,7 @@ countryTheme, flagEmoji, globalSummary, isPakistanOnlyText, loadGlobalContext, r
 type GlobalContext,
 } from "./global-flow";
 import { downloadBlob, mergeToPdf, type MergeEntry } from "./file-tools";
+import { ProcessSteps } from "./process-steps";
 import { CATEGORY_CHECKLISTS, CATEGORY_DOORS, CATEGORY_META, CATEGORY_QUESTIONS, categoryResults, type CategoryDoor } from "./visa-categories";
 import { LEVEL_LABELS, directoryMatchesFieldSelection, fieldGroup, groupDirectoryByField, groupListingsByField, isExactSubfield, listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield } from "./field-groups";
 
@@ -1507,14 +1508,24 @@ export function EasyResultGuide(props: {
               <ListChecks className="text-[var(--gold)]" aria-hidden />
               {t(["Step by step — what to do now", "Step by step — ab kya karna hai", "قدم بہ قدم — اب کیا کرنا ہے", "خطوة بخطوة — ماذا تفعل الآن"])}
             </h3>
-            <ol className="mt-3 space-y-2.5">
-              {roadmap.map((stepText, i) => (
-                <li key={i} className="flex gap-3 text-base leading-relaxed">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#177245] text-sm font-extrabold text-white">{i + 1}</span>
-                  <span className="pt-0.5">{stepText}</span>
-                </li>
-              ))}
-            </ol>
+            <p className="mt-1 text-base font-bold leading-relaxed">
+              {t(["Full process for this category — where to go, what to do, documents, fees, with official links at each step.",
+                  "Is category ka poora process — kahan jana hai, kya karna hai, documents, fees, har step par official links ke saath.",
+                  "اس زمرے کا مکمل عمل — کہاں جانا ہے، کیا کرنا ہے، دستاویزات، فیس، ہر قدم پر سرکاری لنکس کے ساتھ۔",
+                  "العملية الكاملة لهذه الفئة — أين تذهب، ماذا تفعل، المستندات، الرسوم، مع روابط رسمية في كل خطوة."])}
+            </p>
+            <ProcessSteps lang={lang} door={door} />
+            <details className="mt-3 rounded-2xl bg-[var(--surface)]/70 p-3.5">
+              <summary className="text-base font-extrabold">{t(["General roadmap (all categories)", "General roadmap (sab categories)", "عمومی روڈ میپ (تمام زمرے)", "خارطة طريق عامة (كل الفئات)"])}</summary>
+              <ol className="mt-2 space-y-2.5">
+                {roadmap.map((stepText, i) => (
+                  <li key={i} className="flex gap-3 text-base leading-relaxed">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#177245] text-sm font-extrabold text-white">{i + 1}</span>
+                    <span className="pt-0.5">{stepText}</span>
+                  </li>
+                ))}
+              </ol>
+            </details>
           </section>
           <h3 className="pt-2 text-2xl font-extrabold leading-tight">
             {t(["Your best options", "Aap ke behtareen options", "آپ کے بہترین آپشنز", "أفضل خياراتك"])}
@@ -2134,6 +2145,25 @@ export function EasyStart(props: {
             })}
           </div>
           )}
+          <section className="mt-5 rounded-3xl border-2 border-[#177245]/50 bg-[#177245]/5 p-4 sm:p-5" aria-label={t(["What you get here — free help", "Yahan aap ko kya milta hai — free madad", "یہاں آپ کو کیا ملتا ہے — مفت مدد", "ما تحصل عليه هنا — مساعدة مجانية"])}>
+            <h3 className="text-xl font-extrabold">{t(["You apply yourself — we make it easy. Free help here:", "Apply aap khud karte hain — hum asaan karte hain. Yahan free madad:", "اپلائی آپ خود کرتے ہیں — ہم آسان کرتے ہیں۔ یہاں مفت مدد:", "تقدّم بنفسك — ونحن نجعلها سهلة. مساعدة مجانية هنا:"])}</h3>
+            <ul className="mt-3 grid gap-2.5 text-base font-semibold leading-relaxed sm:grid-cols-2">
+              {[
+                ["✓ Right university / job / visa route for you, by field, level and funding", "✓ Aap ke liye sahi university / job / visa route, field, level aur funding ke hisaab se", "✓ آپ کے لیے درست یونیورسٹی / نوکری / ویزا راستہ، فیلڈ، لیول اور فنڈنگ کے مطابق", "✓ الجامعة / الوظيفة / مسار التأشيرة المناسب لك حسب المجال والمستوى والتمويل"],
+                ["✓ Full process step by step, with official links at every step", "✓ Poora process step by step, har step par official links ke saath", "✓ مکمل عمل قدم بہ قدم، ہر قدم پر سرکاری لنکس کے ساتھ", "✓ العملية الكاملة خطوة بخطوة، مع روابط رسمية في كل خطوة"],
+                ["✓ Requirements + documents check — we tell you what is missing", "✓ Requirements + documents check — jo kami hai hum batate hain", "✓ تقاضے + دستاویزات چیک — جو کمی ہے ہم بتاتے ہیں", "✓ المتطلبات + فحص المستندات — نخبرك بما هو ناقص"],
+                ["✓ Professional PDF file + CV made on your phone, documents never uploaded", "✓ Professional PDF file + CV phone par banta hai, documents kabhi upload nahi hote", "✓ پیشہ ورانہ PDF فائل + CV فون پر بنتا ہے، دستاویزات کبھی اپلوڈ نہیں ہوتیں", "✓ ملف PDF احترافي + سيرة ذاتية على هاتفك، المستندات لا تُرفع أبداً"],
+                ["✓ Real fees and total cost — agent extra shown separately", "✓ Asal fees aur total kharcha — agent extra alag dikhta hai", "✓ اصل فیس اور کل خرچ — ایجنٹ اضافی الگ دکھتا ہے", "✓ الرسوم الحقيقية والتكلفة الكلية — زيادة الوكيل تظهر منفصلة"],
+                ["✓ Scam protection, deadline alerts and daily official updates", "✓ Scam se bachao, deadline alerts aur roz official updates", "✓ اسکیم سے بچاؤ، ڈیڈ لائن الرٹس اور روز سرکاری اپڈیٹس", "✓ حماية من الاحتيال، تنبيهات مواعيد وتحديثات رسمية يومية"],
+              ].map((b) => <li key={b[0]} className="rounded-2xl bg-[var(--surface)] px-3.5 py-3">{t(b as [string, string, string, string])}</li>)}
+            </ul>
+            <p className="mt-3 text-base font-bold leading-relaxed">
+              {t(["Agent takes money for this same information. Here it is free and official — you only pay the official fee on the official website.",
+                  "Agent isi maloomat ke paisay leta hai. Yahan ye free aur official hai — aap sirf official fees official website par dete hain.",
+                  "ایجنٹ اسی معلومات کے پیسے لیتا ہے۔ یہاں یہ مفت اور سرکاری ہے — آپ صرف سرکاری فیس سرکاری ویب سائٹ پر دیتے ہیں۔",
+                  "الوكيل يأخذ مالاً مقابل هذه المعلومات نفسها. هنا مجانية ورسمية — تدفع فقط الرسوم الرسمية في الموقع الرسمي."])}
+            </p>
+          </section>
         </div>
       )}
 
