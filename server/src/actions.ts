@@ -1,0 +1,1134 @@
+import {
+defineAction,
+refreshData,
+refreshStatus,
+refreshStatusSchema,
+z,
+type ActionsModule,
+} from "@hatch/space-sdk";
+import { and, asc, desc, eq } from "drizzle-orm";
+import * as schema from "./schema";
+import { AuthActions, requireAccountId, resolveAccountId } from "./auth";
+
+const UPDATES_KEY = "visa-updates";
+
+/* Global university directory.
+   Source: Hipo university-domains-list (MIT licence), raw JSON tested
+   17 Dec 2026: 10,278 records / 201 countries. This is broad but NOT every
+   university in the world (~21,000 recognised / up to ~32,000 broader).
+   Fields complete: name, country, alpha code, domains, web pages.
+   Partial: state/province sometimes. Not in source: city, government/private,
+   fields, levels, tuition, scholarships, language, deadlines, recognition —
+   the UI marks those "check official university site", never guesses.
+   Recognition checking links to WHED (IAU/UNESCO); WHED bulk data is not
+   copied (IP/permission). Daily refresh re-fetches and re-verifies counts. */
+const UNIVERSITY_SOURCE_URL =
+  "https://raw.githubusercontent.com/Hipo/university-domains-list/master/world_universities_and_domains.json";
+const UNIVERSITY_REPO_URL = "https://github.com/Hipo/university-domains-list";
+interface UniversityRecord {
+  name: string;
+  country: string;
+  alphaTwoCode: string;
+  stateProvince: string;
+  domains: string[];
+  webPages: string[];
+}
+let universityCache: { records: UniversityRecord[]; countries: string[]; fetchedAt: number } | null = null;
+const UNIVERSITY_TTL_MS = 24 * 60 * 60 * 1000;
+
+function asStringArray(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.trim());
+}
+
+async function loadUniversities(force: boolean): Promise<{ records: UniversityRecord[]; countries: string[]; fetchedAt: number; stale: boolean }> {
+  const now = Date.now();
+  if (!force && universityCache && now - universityCache.fetchedAt < UNIVERSITY_TTL_MS) {
+    return { ...universityCache, stale: false };
+  }
+  try {
+    const res = await fetch(UNIVERSITY_SOURCE_URL, { signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new Error(`University directory source returned ${res.status}`);
+    const raw: unknown = await res.json();
+    if (!Array.isArray(raw)) throw new Error("University directory source was not a list");
+    const seen = new Set<string>();
+    const records: UniversityRecord[] = [];
+    for (const item of raw) {
+      if (!item || typeof item !== "object") continue;
+      const r = item as Record<string, unknown>;
+      const name = typeof r["name"] === "string" ? r["name"].trim() : "";
+      const country = typeof r["country"] === "string" ? r["country"].trim() : "";
+      if (!name || !country) continue;
+      const domains = asStringArray(r["domains"]).slice(0, 4);
+      const webPages = asStringArray(r["web_pages"]).slice(0, 3);
+      const key = `${name.toLowerCase()}|${country.toLowerCase()}|${domains[0] ?? webPages[0] ?? ""}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      records.push({
+        name: name.slice(0, 200),
+        country: country.slice(0, 100),
+        alphaTwoCode: typeof r["alpha_two_code"] === "string" ? r["alpha_two_code"].trim().slice(0, 4) : "",
+        stateProvince: typeof r["state-province"] === "string" ? r["state-province"].trim().slice(0, 120) : "",
+        domains,
+        webPages,
+      });
+    }
+    if (records.length < 1000) throw new Error("University directory source returned too few records");
+    const countries = [...new Set(records.map((r) => r.country))].sort((a, b) => a.localeCompare(b));
+    universityCache = { records, countries, fetchedAt: now };
+    return { ...universityCache, stale: false };
+  } catch (e) {
+    if (universityCache) return { ...universityCache, stale: true };
+    throw e instanceof Error ? e : new Error("University directory could not be loaded. Please try again.");
+  }
+}
+
+const applicationSchema = z.object({
+  id: z.number(),
+  nationality: z.string(),
+  residence: z.string(),
+  destination: z.string(),
+  purpose: z.string(),
+  profileJson: z.string(),
+  readinessScore: z.number(),
+  stage: z.string(),
+  targetDate: z.string().nullable(),
+  appointmentDate: z.string().nullable(),
+  notes: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  checklist: z.array(
+    z.object({
+      id: z.number(),
+      label: z.string(),
+      detail: z.string(),
+      done: z.boolean(),
+    }),
+  ),
+});
+
+type AppRow = typeof schema.applications.$inferSelect;
+type ItemRow = typeof schema.checklistItems.$inferSelect;
+
+function toApplication(row: AppRow, items: ItemRow[]) {
+  return {
+    id: row.id,
+    nationality: row.nationality,
+    residence: row.residence,
+    destination: row.destination,
+    purpose: row.purpose,
+    profileJson: row.profileJson,
+    readinessScore: row.readinessScore,
+    stage: row.stage,
+    targetDate: row.targetDate,
+    appointmentDate: row.appointmentDate,
+    notes: row.notes,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    checklist: items
+      .filter((i) => i.applicationId === row.id)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((i) => ({ id: i.id, label: i.label, detail: i.detail, done: i.done === 1 })),
+  };
+}
+
+/* Official-source gate: an update is shown as exact ONLY when it comes from
+   an official government / university / programme domain. Anything else is
+   dropped, never presented as an official announcement. */
+const OFFICIAL_SUFFIXES = [
+  "gov.uk", "canada.ca", "state.gov", "europa.eu", "mne.gov.pt",
+  "auswaertiges-amt.de", "homeaffairs.gov.au", "u.ae", "gouv.fr",
+  "daad.de", "stipendiumhungaricum.hu", "turkiyeburslari.gov.tr",
+  "esteri.it", "kaust.edu.sa", "hbku.edu.qa", "qu.edu.qa",
+  "beoe.gov.pk", "oec.gov.pk", "make-it-in-germany.com",
+  "mora.gov.pk", "haj.gov.sa", "nusuk.sa", "ksavisa.sa", "hajjinfo.org",
+  "nhs.uk", "govt.nz", "ssw.go.jp", "mohre.gov.ae", "hukoomi.gov.qa",
+  "enterprise.gov.ie", "thaievisa.go.th", "ica.gov.sg",
+  "aus.edu", "aub.edu.lb", "whed.net", "iau.global", "pmdc.pk",
+  "universitaly.it", "tpf.hu", "hec.gov.pk", "github.com",
+  "home-affairs.ec.europa.eu", "travel.state.gov", "campusfrance.org",
+  "a-star.edu.sg", "emb-japan.go.jp",
+];
+function isOfficialUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    if (OFFICIAL_SUFFIXES.some((d) => host === d || host.endsWith(`.${d}`))) return true;
+    // Government domains worldwide: .gov.xx / .gob.xx / .gouv.xx / .go.xx
+    return /\.(gov|gob|gouv|go)\.[a-z]{2}$/.test(host) || host.endsWith(".gov");
+  } catch { return false; }
+}
+
+/* ---- Honest feed status helpers (20 Dec 2026 fix) ----
+   Rules: disappearing from capped search results is NEVER a closure.
+   CLOSED only when the official page itself says applications/
+   registration are closed or the deadline has passed. CHANGED only on
+   a meaningful diff (fees, dates, rule keywords) — snippet rotation
+   and dynamic counts (e.g. BEOE job totals) never mark CHANGED.
+   NEW means first seen here; an announcement whose official
+   publication date is over 90 days old is never marked NEW. */
+const MONTHS: Record<string, number> = {
+  january: 0, february: 1, march: 2, april: 3, may: 4, june: 5, july: 6,
+  august: 7, september: 8, october: 9, november: 10, december: 11,
+  jan: 0, feb: 1, mar: 2, apr: 3, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8,
+  oct: 9, nov: 10, dec: 11,
+};
+function canonicalUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    u.hash = "";
+    for (const k of [...u.searchParams.keys()]) {
+      if (/^(utm_|fbclid|gclid|ref$|source$)/i.test(k)) u.searchParams.delete(k);
+    }
+    return u.toString().replace(/\/$/, "").toLowerCase();
+  } catch { return url.toLowerCase(); }
+}
+/* Per-country fee tables must carry the country in the title — never
+   four identical "Visa Application Fees" rows. Country comes from the
+   official URL path (e.g. visa-fees.homeoffice.gov.uk/y/cuba/...) or
+   an explicit "in <Country>" in the snippet. */
+function enrichTitle(title: string, url: string, snippet: string): string {
+  const generic = /^(visa application fees?|visa fees?|application fees?|fees?|visa information)$/i.test(title.trim());
+  if (!generic) return title;
+  let country = "";
+  try {
+    const parts = new URL(url).pathname.split("/").filter(Boolean);
+    const yi = parts.indexOf("y");
+    const slug = yi >= 0 ? parts[yi + 1] : undefined;
+    if (slug && /^[a-z-]+$/.test(slug)) {
+      country = slug.split("-").map((w) => w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+      if (country === "UAE") country = "United Arab Emirates (UAE)";
+      if (country === "USA") country = "United States (USA)";
+    }
+  } catch { /* keep generic */ }
+  if (!country) {
+    const m = snippet.match(/\b(?:in|for)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)\b/);
+    if (m?.[1]) country = m[1] ?? "";
+  }
+  return country ? `${title.trim()} — ${country}` : title;
+}
+function topicKey(title: string, url: string): string {
+  let host = "";
+  try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { /* noop */ }
+  return `${host}|${title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 90)}`;
+}
+/* Official publication date stated in the text/URL, or null. Month-only
+   dates are stored as the 1st and displayed as month + year. */
+function extractPublishedDate(text: string, url: string): Date | null {
+  const d = extractPublishedDateRaw(text, url);
+  // A future date is a deadline/effective date, never a publication date.
+  return d && d.getTime() <= Date.now() ? d : null;
+}
+function extractPublishedDateRaw(text: string, url: string): Date | null {
+  const t = ` ${text} `;
+  let m = t.match(/\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b/i);
+  if (m) return new Date(Date.UTC(Number(m[3] ?? ""), MONTHS[(m[2] ?? "").toLowerCase()] ?? 0, Number(m[1] ?? "")));
+  m = t.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(20\d{2})\b/i);
+  if (m) return new Date(Date.UTC(Number(m[3] ?? ""), MONTHS[(m[1] ?? "").toLowerCase()] ?? 0, Number(m[2] ?? "")));
+  m = t.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b/i);
+  if (m) return new Date(Date.UTC(Number(m[2] ?? ""), MONTHS[(m[1] ?? "").toLowerCase()] ?? 0, 1));
+  m = url.match(/\/(20\d{2})\/(0[1-9]|1[0-2])\//);
+  if (m) return new Date(Date.UTC(Number(m[1] ?? ""), Number(m[2] ?? "") - 1, 1));
+  return null;
+}
+const RULE_KEYWORDS = [
+  "deadline", "fee", "fees", "closed", "open", "eligible", "eligibility",
+  "salary", "threshold", "registration", "announcement", "instalment",
+  "installment", "refund", "quota", "permit", "sponsorship", "processing",
+  "requirement", "documents", "balloting", "first-come", "lump sum",
+];
+/* Meaningful signature: money amounts, dates, percentages and rule
+   keywords only. Dynamic counts and snippet wording are ignored. */
+function meaningfulSignature(text: string): string {
+  const clean = text
+    .replace(/\b\d[\d,]*\s+(jobs?|vacancies|openings|results?|listings?|demands?)\b/gi, " ")
+    .replace(/\btotal of\s+\d[\d,]*/gi, " ");
+  const tokens = new Set<string>();
+  for (const m of clean.matchAll(/(?:£|\$|€|Rs\.?|PKR|USD|EUR|GBP|AED|QAR)\s?[\d,]+(?:\.\d+)?/gi)) {
+    tokens.add(m[0] ?? "".toLowerCase().replace(/[\s,]/g, ""));
+  }
+  for (const m of clean.matchAll(/\b\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+20\d{2}\b/gi)) {
+    tokens.add(m[0] ?? "".toLowerCase().replace(/\s+/g, " "));
+  }
+  for (const m of clean.matchAll(/\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+20\d{2}\b/gi)) {
+    tokens.add(m[0] ?? "".toLowerCase().replace(/\s+/g, " "));
+  }
+  for (const m of clean.matchAll(/\b\d+(?:\.\d+)?%/g)) tokens.add(m[0] ?? "");
+  const lower = clean.toLowerCase();
+  for (const k of RULE_KEYWORDS) if (lower.includes(k)) tokens.add(`kw:${k}`);
+  return [...tokens].sort().join("|").slice(0, 1200);
+}
+function signatureDiffNote(prevSig: string, nextSig: string): string | null {
+  if (!prevSig || !nextSig || prevSig === nextSig) return null;
+  const prev = new Set(prevSig.split("|").filter(Boolean));
+  const next = new Set(nextSig.split("|").filter(Boolean));
+  const added = [...next].filter((x) => !prev.has(x));
+  const removed = [...prev].filter((x) => !next.has(x));
+  if (added.length === 0 && removed.length === 0) return null;
+  const show = (xs: string[]) => xs.slice(0, 6).map((x) => x.replace(/^kw:/, "")).join(", ");
+  const parts: string[] = [];
+  if (added.length) parts.push(`now mentions: ${show(added)}`);
+  if (removed.length) parts.push(`no longer mentions: ${show(removed)}`);
+  return `Official fee/date/rule details changed in this check — ${parts.join("; ")}. Open the official page to see the full current wording.`;
+}
+/* Explicit official closure wording only. Returns the matched phrase. */
+function closurePhrase(text: string): string | null {
+  const patterns = [
+    /applications?\s+(are\s+)?(now\s+)?closed/i,
+    /registration\s+(is\s+)?(now\s+)?closed/i,
+    /deadline\s+has\s+(now\s+)?passed/i,
+    /no longer accepting applications/i,
+    /scheme\s+(is\s+)?closed\s+to\s+new/i,
+    /intake\s+(is\s+)?closed/i,
+    /call\s+(is\s+)?closed/i,
+  ];
+  for (const p of patterns) {
+    const m = text.match(p);
+    if (m) {
+      const i = Math.max(0, (m.index ?? 0) - 60);
+      return text.slice(i, (m.index ?? 0) + (m[0] ?? "").length + 60).replace(/\s+/g, " ").trim();
+    }
+  }
+  return null;
+}
+/* Standing reference pages (per-country fee tables, statistics /
+   refusal-rate pages, child-visitor fee pages) are useful background,
+   never announcements: they must never be marked NEW or CHANGED, and
+   neither may an announcement whose official date is over 90 days
+   old (e.g. a 2023 notice found today). NEW is only for a genuinely
+   new official announcement. */
+function isReferencePage(title: string, url: string): boolean {
+  const t = `${title} ${url}`.toLowerCase();
+  return /visa application fees|application fees|visa fees|refusal rate|statistics|statistical|child visitor|visitor.*child|fee table|fees table/.test(t);
+}
+function neverNewOrChanged(title: string, url: string, publishedAt: Date | null): boolean {
+  if (isReferencePage(title, url)) return true;
+  return !!publishedAt && Date.now() - publishedAt.getTime() > 90 * 24 * 3600 * 1000;
+}
+function stripHtml(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&").replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"').replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+interface FeedRow {
+  title: string; snippet: string; url: string; source: string; category: string;
+  publishedAt: Date | null; signature: string; closureText: string; watchlist: boolean;
+}
+/* Fixed official URL watchlist — checked directly every run, so the
+   feed never depends only on ranked search results and caps. Every
+   URL below was verified on its official site (see DATA-PLAN.md). */
+const WATCHLIST: { title: string; url: string; source: string; category: string; note: string }[] = [
+  { title: "Pakistan Hajj scheme announcements — Ministry of Religious Affairs", url: "https://www.mora.gov.pk/LatestNews", source: "mora.gov.pk", category: "hajj-umrah", note: "Official Hajj announcements for Pakistan. Open for the latest registration, instalment and policy notice — that page is final before you pay anyone." },
+  { title: "Umrah visa and permits — Nusuk (official Saudi platform)", url: "https://www.nusuk.sa/en/umrah-visa/", source: "nusuk.sa", category: "hajj-umrah", note: "Official Umrah visa route and free permits. Never pay anyone for a permit." },
+  { title: "Umrah visa fees and rules — KSA Visa (official)", url: "https://ksavisa.sa/visa/umrah/details", source: "ksavisa.sa", category: "hajj-umrah", note: "Official Umrah visa fee and validity rules." },
+  { title: "Hajj/Umrah services and permits — Saudi Ministry of Hajj and Umrah", url: "https://haj.gov.sa/en/E-Services/Umrah-Permit-Application?sc_lang=en", source: "haj.gov.sa", category: "hajj-umrah", note: "Official Umrah permit service (free)." },
+  { title: "KAUST admission timelines — Fall 2027 deadline (Saudi Arabia)", url: "https://admissions.kaust.edu.sa/how-to-apply/admission-timelines", source: "admissions.kaust.edu.sa", category: "scholarship", note: "Official KAUST MS/MS-PhD/PhD admission timeline. KAUST says dates are tentative." },
+  { title: "Stipendium Hungaricum 2027/28 — application deadline (Hungary)", url: "https://stipendiumhungaricum.hu/news/apply-for-the-2027-2028-stipendium-hungaricum-scholarship-programme/", source: "stipendiumhungaricum.hu", category: "scholarship", note: "Official Stipendium Hungaricum call and deadline." },
+  { title: "Chinese Government Scholarship 2027-28 via HEC — Pakistan", url: "https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx", source: "hec.gov.pk", category: "scholarship", note: "Official HEC announcement: seats, eligibility and HEC portal deadline for Pakistan." },
+  { title: "DAAD scholarship database — Germany (check Pakistan eligibility)", url: "https://www2.daad.de/deutschland/stipendium/datenbank/en/21148-scholarship-database?detail=50076777", source: "daad.de", category: "scholarship", note: "Official DAAD programme page. Set country of origin to Pakistan in the DAAD database before planning." },
+  { title: "UK Health and Care Worker visa — official rules", url: "https://www.gov.uk/health-care-worker-visa/print", source: "gov.uk", category: "job", note: "Official UK Health and Care Worker visa rules, salary and sponsorship." },
+  { title: "UK Standard Visitor visa — official rules and fee", url: "https://www.gov.uk/standard-visitor", source: "gov.uk", category: "visa", note: "Official UK Standard Visitor visa rules and fee." },
+  { title: "Visa Application Fees — Pakistan (UK Home Office)", url: "https://visa-fees.homeoffice.gov.uk/y/pakistan/pkr/visit/all", source: "visa-fees.homeoffice.gov.uk", category: "visa", note: "Official UK visa fees for applications in Pakistan, in PKR." },
+  { title: "Australia Visitor visa (subclass 600) — official rules", url: "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/visitor-600", source: "immi.homeaffairs.gov.au", category: "visa", note: "Official Australian Visitor visa rules and charge." },
+  { title: "BEOE — how to get emigrant protection (Pakistan)", url: "https://beoe.gov.pk/how-to-get-emigrants-protection", source: "beoe.gov.pk", category: "job", note: "Official Bureau of Emigration and Overseas Employment protector guidance." },
+  { title: "Germany Opportunity Card (Chancenkarte) — official points and funds", url: "https://www.make-it-in-germany.com/en/visa-recognition/opportunity-card", source: "make-it-in-germany.com", category: "job", note: "Official Chancenkarte points, funds and application rules." },
+];
+
+export const Actions = {
+  getDashboard: defineAction({
+    description:
+      "Lists the logged-in user's own saved visa applications with checklists, profile, saved items, file checklist, scam checks and encrypted vault, plus the public official updates feed. Without a valid session token it returns ONLY the public feed and empty personal sections — one user never sees another user's data, and legacy unowned rows are hidden from everyone.",
+    request: z.object({ token: z.string().max(200).optional() }),
+    response: z.object({
+      applications: z.array(applicationSchema),
+      updates: z.array(
+        z.object({
+          id: z.number(),
+          title: z.string(),
+          snippet: z.string(),
+          url: z.string(),
+          source: z.string(),
+          category: z.string(),
+          status: z.string(),
+          fetchedAt: z.string(),
+          firstSeenAt: z.string().nullable(),
+          changedAt: z.string().nullable(),
+          publishedAt: z.string().nullable(),
+          changeNote: z.string(),
+        }),
+      ),
+      status: refreshStatusSchema,
+      profileJson: z.string(),
+      cvJson: z.string(),
+      saved: z.array(z.object({ id: z.number(), kind: z.string(), refId: z.string(), title: z.string(), deadline: z.string().nullable() })),
+      fileItems: z.array(z.object({ id: z.number(), name: z.string(), category: z.string(), status: z.string(), expiryDate: z.string().nullable(), note: z.string() })),
+      scamChecks: z.array(z.object({ id: z.number(), title: z.string(), verdict: z.string(), createdAt: z.string() })),
+      vaultCiphertext: z.string(),
+      authenticated: z.boolean(),
+    }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const accountId = await resolveAccountId(ctx, args.token);
+      const apps = accountId === null ? [] : await db
+        .select()
+        .from(schema.applications)
+        .where(eq(schema.applications.accountId, accountId))
+        .orderBy(desc(schema.applications.updatedAt));
+      const items = accountId === null ? [] : await db
+        .select()
+        .from(schema.checklistItems)
+        .where(eq(schema.checklistItems.accountId, accountId))
+        .orderBy(asc(schema.checklistItems.sortOrder));
+      const updates = await db
+        .select()
+        .from(schema.visaUpdates)
+        .orderBy(desc(schema.visaUpdates.id))
+        .limit(110);
+      return {
+        applications: apps.map((a) => toApplication(a, items)),
+        updates: updates.map((u) => ({
+          id: u.id,
+          title: u.title,
+          snippet: u.snippet,
+          url: u.url,
+          source: u.source,
+          category: u.category,
+          // Display honesty: standing fee/statistics reference pages
+          // and old announcements are never shown NEW/CHANGED, even
+          // if an older refresh marked them that way.
+          status: (u.status === "new" || u.status === "changed") &&
+            neverNewOrChanged(u.title, u.url, u.publishedAt) ? "current" : u.status,
+          fetchedAt: u.fetchedAt.toISOString(),
+          firstSeenAt: u.firstSeenAt ? u.firstSeenAt.toISOString() : null,
+          changedAt: u.changedAt ? u.changedAt.toISOString() : null,
+          publishedAt: u.publishedAt ? u.publishedAt.toISOString() : null,
+          changeNote: u.changeNote,
+        })),
+        status: await refreshStatus(ctx, UPDATES_KEY),
+        profileJson: accountId === null ? "{}" :
+          (await db.select().from(schema.userProfile).where(eq(schema.userProfile.accountId, accountId)))[0]?.dataJson ?? "{}",
+        cvJson: accountId === null ? "{}" :
+          (await db.select().from(schema.userProfile).where(eq(schema.userProfile.accountId, accountId)))[0]?.cvJson ?? "{}",
+        saved: accountId === null ? [] :
+          (await db.select().from(schema.savedItems).where(eq(schema.savedItems.accountId, accountId)).orderBy(desc(schema.savedItems.id))).map((x) => ({ id: x.id, kind: x.kind, refId: x.refId, title: x.title, deadline: x.deadline })),
+        fileItems: accountId === null ? [] :
+          (await db.select().from(schema.fileItems).where(eq(schema.fileItems.accountId, accountId)).orderBy(asc(schema.fileItems.sortOrder), asc(schema.fileItems.id))).map((x) => ({ id: x.id, name: x.name, category: x.category, status: x.status, expiryDate: x.expiryDate, note: x.note })),
+        scamChecks: accountId === null ? [] :
+          (await db.select().from(schema.scamChecks).where(eq(schema.scamChecks.accountId, accountId)).orderBy(desc(schema.scamChecks.id)).limit(20)).map((x) => ({ id: x.id, title: x.title, verdict: x.verdict, createdAt: x.createdAt.toISOString() })),
+        vaultCiphertext: accountId === null ? "" :
+          (await db.select().from(schema.userVault).where(eq(schema.userVault.accountId, accountId)))[0]?.ciphertext ?? "",
+        authenticated: accountId !== null,
+      };
+    },
+  }),
+
+  createApplication: defineAction({
+    description:
+      "Saves a new self-apply visa plan (route, purpose, profile answers, readiness score and personalised document checklist) to the logged-in user's own account so they can continue later. Login required — guest plans are never stored in a shared pool. Never stores passport numbers, passwords or payment details.",
+    request: z.object({
+      token: z.string().max(200).optional(),
+      nationality: z.string().trim().min(1).max(80),
+      residence: z.string().trim().min(1).max(80),
+      destination: z.string().trim().min(1).max(80),
+      purpose: z.string().trim().min(1).max(40),
+      profileJson: z.string().max(4000),
+      readinessScore: z.number().int().min(0).max(100),
+      checklist: z
+        .array(
+          z.object({
+            label: z.string().trim().min(1).max(160),
+            detail: z.string().max(320),
+          }),
+        )
+        .min(1)
+        .max(60),
+    }),
+    response: z.object({ id: z.number() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const [row] = await db
+        .insert(schema.applications)
+        .values({
+          accountId,
+          nationality: args.nationality,
+          residence: args.residence,
+          destination: args.destination,
+          purpose: args.purpose,
+          profileJson: args.profileJson,
+          readinessScore: args.readinessScore,
+        })
+        .returning();
+      if (!row) throw new Error("Could not save your application plan. Please try again.");
+      await db.insert(schema.checklistItems).values(
+        args.checklist.map((c, i) => ({
+          accountId,
+          applicationId: row.id,
+          label: c.label,
+          detail: c.detail,
+          sortOrder: i,
+        })),
+      );
+      ctx.invalidateQueries();
+      return { id: row.id };
+    },
+  }),
+
+  updateApplication: defineAction({
+    description:
+      "Updates one of the logged-in user's own saved applications (tracker stage, target travel date, appointment date, personal notes). Another user's application can never be touched.",
+    request: z.object({
+      token: z.string().max(200).optional(),
+      id: z.number().int().positive(),
+      stage: z.string().trim().min(1).max(40),
+      targetDate: z.string().max(10).nullable(),
+      appointmentDate: z.string().max(10).nullable(),
+      notes: z.string().max(2000),
+    }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .update(schema.applications)
+        .set({
+          stage: args.stage,
+          targetDate: args.targetDate || null,
+          appointmentDate: args.appointmentDate || null,
+          notes: args.notes,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(schema.applications.id, args.id), eq(schema.applications.accountId, accountId)))
+        .returning();
+      if (rows.length === 0) throw new Error("Yeh application aap ke account mein nahi mili. / This application was not found in your account.");
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  toggleChecklistItem: defineAction({
+    description: "Marks one of the logged-in user's own document-checklist items as ready or not ready.",
+    request: z.object({
+      token: z.string().max(200).optional(),
+      itemId: z.number().int().positive(),
+      done: z.boolean(),
+    }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .update(schema.checklistItems)
+        .set({ done: args.done ? 1 : 0 })
+        .where(and(eq(schema.checklistItems.id, args.itemId), eq(schema.checklistItems.accountId, accountId)))
+        .returning();
+      if (rows.length === 0) throw new Error("Yeh checklist item aap ke account mein nahi mila. / This checklist item was not found in your account.");
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  deleteApplication: defineAction({
+    description: "Deletes one of the logged-in user's own saved application plans and its checklist.",
+    request: z.object({ token: z.string().max(200).optional(), id: z.number().int().positive() }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const owned = (await db.select().from(schema.applications)
+        .where(and(eq(schema.applications.id, args.id), eq(schema.applications.accountId, accountId))))[0];
+      if (!owned) throw new Error("Yeh application aap ke account mein nahi mili. / This application was not found in your account.");
+      await db
+        .delete(schema.checklistItems)
+        .where(and(eq(schema.checklistItems.applicationId, args.id), eq(schema.checklistItems.accountId, accountId)));
+      await db.delete(schema.applications)
+        .where(and(eq(schema.applications.id, args.id), eq(schema.applications.accountId, accountId)));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  searchUniversities: defineAction({
+    description:
+      "Searches the global university directory (Hipo university-domains-list, MIT) by university name, city/state, country or domain, returning official university websites with full domains plus total coverage counts. Sector, fields, tuition and deadlines are not in this source and are never guessed.",
+    request: z.object({
+      query: z.string().trim().max(120),
+      country: z.string().trim().max(100),
+      limit: z.number().int().min(1).max(50),
+      offset: z.number().int().min(0).max(20000),
+    }),
+    response: z.object({
+      totalInstitutions: z.number(),
+      totalCountries: z.number(),
+      totalMatches: z.number(),
+      countries: z.array(z.string()),
+      sourceUrl: z.string(),
+      repoUrl: z.string(),
+      fetchedAt: z.string(),
+      stale: z.boolean(),
+      results: z.array(
+        z.object({
+          name: z.string(),
+          country: z.string(),
+          alphaTwoCode: z.string(),
+          stateProvince: z.string(),
+          domains: z.array(z.string()),
+          webPages: z.array(z.string()),
+        }),
+      ),
+    }),
+    async handler(_ctx, args) {
+      const data = await loadUniversities(false);
+      const q = args.query.trim().toLowerCase();
+      const country = args.country.trim().toLowerCase();
+      const terms = q.split(/\s+/).filter(Boolean);
+      const scored: { r: UniversityRecord; score: number }[] = [];
+      for (const r of data.records) {
+        if (country && r.country.toLowerCase() !== country) continue;
+        if (terms.length === 0) { scored.push({ r, score: 1 }); continue; }
+        const hay = `${r.name} ${r.country} ${r.stateProvince} ${r.domains.join(" ")} ${r.webPages.join(" ")}`.toLowerCase();
+        if (!terms.every((t) => hay.includes(t))) continue;
+        const name = r.name.toLowerCase();
+        const score = name === q ? 100 : name.startsWith(q) ? 80 : name.includes(q) ? 60 : r.domains.some((d) => d.toLowerCase().includes(q)) ? 50 : 20;
+        scored.push({ r, score });
+      }
+      scored.sort((a, b) => b.score - a.score || a.r.country.localeCompare(b.r.country) || a.r.name.localeCompare(b.r.name));
+      return {
+        totalInstitutions: data.records.length,
+        totalCountries: data.countries.length,
+        totalMatches: scored.length,
+        countries: data.countries,
+        sourceUrl: UNIVERSITY_SOURCE_URL,
+        repoUrl: UNIVERSITY_REPO_URL,
+        fetchedAt: new Date(data.fetchedAt).toISOString(),
+        stale: data.stale,
+        results: scored.slice(args.offset, args.offset + args.limit).map((x) => x.r),
+      };
+    },
+  }),
+
+
+  refreshVisaUpdates: defineAction({
+    description:
+      "Official updates engine: checks a fixed watchlist of official pages directly plus official-domain search (government, university and programme domains; Hajj/Umrah via mora.gov.pk, nusuk.sa, ksavisa.sa, haj.gov.sa) for announcements and changed fees, deadlines and rules across Study, Job, Visit and the separate Hajj/Umrah page. Honest marks: NEW means first seen here (announcements published over 90 days ago are never NEW), CHANGED only on a meaningful fee/date/rule diff with a plain-words note, CLOSED only when the official page itself says applications/registration are closed or the deadline has passed — disappearing from search results is archived as 'not in latest check', never closed. Runs twice daily, on page open when stale, and from Refresh; never changes user applications or saved data.",
+    request: z.object({}),
+    response: z.object({ status: refreshStatusSchema }),
+    async handler(ctx) {
+      const db = ctx.db<typeof schema>();
+      const failedCategories = new Set<string>();
+      const failedWatchlistUrls = new Set<string>();
+      const status = await refreshData(ctx, UPDATES_KEY, {
+        label: "official updates (scholarships, jobs, visa rules, Hajj/Umrah announcements)",
+        timeoutMs: 300_000,
+        fetch: async (signal): Promise<FeedRow[]> => {
+          signal.throwIfAborted();
+          const found: FeedRow[] = [];
+          // 1) Fixed official watchlist — fetched directly every run.
+          for (let i = 0; i < WATCHLIST.length; i += 4) {
+            signal.throwIfAborted();
+            await Promise.all(WATCHLIST.slice(i, i + 4).map(async (w) => {
+              try {
+                const res = await fetch(w.url, {
+                  redirect: "follow",
+                  signal: AbortSignal.timeout(35_000),
+                  headers: { "user-agent": "Mozilla/5.0 (compatible; GlobalVisaGuidance/1.0)", accept: "text/html,application/xhtml+xml" },
+                });
+                if (!res.ok) throw new Error(`watchlist ${res.status}`);
+                const html = (await res.text()).slice(0, 600_000);
+                const text = stripHtml(html).slice(0, 120_000);
+                const meta = html.match(/<meta[^>]+(?:name|property)=["'](?:description|og:description)["'][^>]+content=["']([^"']+)["']/i)?.[1]
+                  ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:description|og:description)["']/i)?.[1];
+                const snippet = (meta ? stripHtml(meta) : w.note).slice(0, 420);
+                // Signature from keyword sentences only, so page chrome,
+                // counters and rotating banners never mark CHANGED.
+                const keywordText = text.split(/(?<=[.!?])\s+/)
+                  .filter((sent) => RULE_KEYWORDS.some((k) => sent.toLowerCase().includes(k)))
+                  .join(" ").slice(0, 20_000);
+                found.push({
+                  title: w.title, snippet, url: w.url, source: w.source, category: w.category,
+                  publishedAt: extractPublishedDate(`${w.title} ${snippet}`, w.url),
+                  signature: meaningfulSignature(`${w.title} ${keywordText}`),
+                  closureText: closurePhrase(keywordText) ?? "",
+                  watchlist: true,
+                });
+              } catch {
+                failedWatchlistUrls.add(canonicalUrl(w.url));
+              }
+            }));
+          }
+          // 2) Official-domain search for new announcements.
+          const queries: { category: string; q: string }[] = [
+            { category: "visa", q: "site:gov.uk OR site:canada.ca OR site:travel.state.gov OR site:home-affairs.ec.europa.eu visa fees processing times changes" },
+            { category: "visa", q: "site:vistos.mne.gov.pt OR site:auswaertiges-amt.de OR site:immi.homeaffairs.gov.au OR site:u.ae OR site:france-visas.gouv.fr visa application updates" },
+            { category: "scholarship", q: "site:daad.de OR site:erasmus-plus.ec.europa.eu OR site:stipendiumhungaricum.hu OR site:turkiyeburslari.gov.tr scholarship application deadline" },
+            { category: "scholarship", q: "site:studyinitaly.esteri.it OR site:kaust.edu.sa OR site:hbku.edu.qa OR site:qu.edu.qa scholarship deadline application" },
+            { category: "scholarship", q: "site:stipendiumhungaricum.hu OR site:studyfinder.tpf.hu OR site:turkiyeburslari.gov.tr medicine dentistry nursing pharmacy physiotherapy scholarship" },
+            { category: "scholarship", q: "site:pmdc.pk OR site:universitaly.it OR site:daad.de foreign medical dental graduates recognition IMAT admission" },
+            { category: "scholarship", q: "site:studyfinder.tpf.hu OR site:qu.edu.qa OR site:hbku.edu.qa OR site:kaust.edu.sa engineering computer science artificial intelligence business law scholarship programme" },
+            { category: "job", q: "site:beoe.gov.pk OR site:oec.gov.pk OR site:eures.europa.eu foreign jobs overseas employment" },
+            { category: "job", q: "site:make-it-in-germany.com OR site:eures.europa.eu Chancenkarte Ausbildung jobs application" },
+            { category: "hajj-umrah", q: "site:mora.gov.pk Hajj scheme announcement registration" },
+            { category: "hajj-umrah", q: "site:haj.gov.sa OR site:nusuk.sa OR site:ksavisa.sa Umrah visa permit Rawdah announcement" },
+            { category: "job", q: "site:gov.uk OR site:jobs.nhs.uk OR site:canada.ca OR site:immigration.govt.nz skilled worker health care visa salary sponsorship" },
+            { category: "job", q: "site:ssw.go.jp OR site:mohre.gov.ae OR site:hukoomi.gov.qa OR site:enterprise.gov.ie work permit employment" },
+            { category: "visa", q: "site:thaievisa.go.th OR site:ica.gov.sg OR site:travel.state.gov visitor visa fee processing" },
+            { category: "scholarship", q: "site:aus.edu OR site:aub.edu.lb scholarship tuition deadline admissions" },
+            { category: "university", q: "site:whed.net OR site:iau.global recognised higher education institutions accreditation" },
+            { category: "hajj-umrah", q: "site:mora.gov.pk Hajj announcement registration instalment policy notification" },
+            { category: "hajj-umrah", q: "site:nusuk.sa OR site:ksavisa.sa OR site:haj.gov.sa Umrah visa fee validity announcement" },
+            { category: "visa", q: "site:gov.uk OR site:canada.ca OR site:travel.state.gov visa fee increase announcement effective date" },
+            { category: "scholarship", q: "site:daad.de OR site:stipendiumhungaricum.hu OR site:turkiyeburslari.gov.tr OR site:kaust.edu.sa application deadline announcement extension" },
+            { category: "visa", q: "site:home-affairs.ec.europa.eu Schengen short-stay visa statistics refusal rate" },
+            { category: "visa", q: "site:travel.state.gov adjusted refusal rate B visas nationality fiscal year" },
+            { category: "visa", q: "site:gov.uk immigration system statistics entry clearance visa outcomes nationality" },
+            { category: "visa", q: "site:canada.ca study permit approval rate country of residence statistics" },
+          ];
+          for (let i = 0; i < queries.length; i += 4) {
+            signal.throwIfAborted();
+            await Promise.all(queries.slice(i, i + 4).map(async ({ category, q }) => {
+              try {
+                const res = await ctx.tool.web_search(q, { language_code: "en", timeout_secs: 50 });
+                for (const r of res.content.results) {
+                  if (!r.url || !r.title) continue;
+                  if (!isOfficialUrl(r.url)) continue; // official domains only
+                  const snippet = (r.snippet ?? "")
+                    .replace(/Last Updated:[^\n]*/gi, "")
+                    .replace(/Last Crawl:[^\n]*/gi, "")
+                    .replace(/\n{2,}/g, "\n").trim().slice(0, 420);
+                  const cleanTitle = enrichTitle(
+                    r.title.replace(/\s*[|\u2013-]\s*(Last Updated|Last Crawl)[^|]*$/i, "").trim(),
+                    r.url, snippet);
+                  if (cleanTitle.length < 8) continue;
+                  found.push({
+                    title: cleanTitle.slice(0, 220),
+                    snippet,
+                    url: r.url,
+                    source: (r.source ?? "").slice(0, 120),
+                    category,
+                    publishedAt: extractPublishedDate(`${cleanTitle} ${snippet}`, r.url),
+                    signature: meaningfulSignature(`${cleanTitle} ${snippet}`),
+                    closureText: closurePhrase(`${cleanTitle} ${snippet}`) ?? "",
+                    watchlist: false,
+                  });
+                }
+              } catch {
+                failedCategories.add(category);
+              }
+            }));
+          }
+          // 3) Global university directory re-verification.
+          try {
+            const uni = await loadUniversities(true);
+            const title = `Global university directory re-verified: ${uni.records.length.toLocaleString()} universities in ${uni.countries.length} countries`;
+            const snippet = "Directory source re-checked in this refresh. Name, country, domain and official website are complete; government/private, fields, tuition and deadlines must be checked on each official university site. Recognition: check WHED and HEC/PM&DC where relevant.";
+            found.push({
+              title, snippet, url: UNIVERSITY_REPO_URL,
+              source: "Hipo university-domains-list (MIT)", category: "university",
+              publishedAt: null, signature: meaningfulSignature(title),
+              closureText: "", watchlist: true,
+            });
+          } catch {
+            failedWatchlistUrls.add(canonicalUrl(UNIVERSITY_REPO_URL));
+          }
+          // Dedupe: one row per canonical URL and per topic+country.
+          // Watchlist rows win; otherwise the longer snippet wins.
+          const byKey = new Map<string, FeedRow>();
+          for (const f of found) {
+            for (const key of [`url:${canonicalUrl(f.url)}`, `topic:${topicKey(f.title, f.url)}`]) {
+              const existing = byKey.get(key);
+              if (!existing || (f.watchlist && !existing.watchlist) ||
+                  (f.watchlist === existing.watchlist && f.snippet.length > existing.snippet.length)) {
+                byKey.set(key, f);
+              }
+            }
+          }
+          const unique = [...new Set(byKey.values())];
+          // Balance search categories; watchlist is always kept.
+          const caps: Record<string, number> = { scholarship: 18, visa: 14, job: 12, "hajj-umrah": 10, university: 4 };
+          const counts: Record<string, number> = {};
+          return unique.filter((f) => {
+            if (f.watchlist) return true;
+            const cap = caps[f.category] ?? 10;
+            counts[f.category] = (counts[f.category] ?? 0) + 1;
+            return (counts[f.category] ?? 0) <= cap;
+          }).slice(0, 72);
+        },
+        save: async (rows) => {
+          if (rows.length === 0) return;
+          const previous = await db.select().from(schema.visaUpdates);
+          const prevByUrl = new Map(previous.map((p) => [canonicalUrl(p.url), p]));
+          const prevByTopic = new Map(previous.map((p) => [topicKey(p.title, p.url), p]));
+          const now = new Date();
+          const dayMs = 24 * 3600 * 1000;
+          const fmtDay = (d: Date) => d.toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", day: "numeric", month: "short", year: "numeric" });
+          const marked = rows.map((r) => {
+            const prev = prevByUrl.get(canonicalUrl(r.url)) ?? prevByTopic.get(topicKey(r.title, r.url));
+            const publishedAt = r.publishedAt ?? prev?.publishedAt ?? null;
+            const firstSeenAt = prev?.firstSeenAt ?? prev?.fetchedAt ?? now;
+            let status = "current";
+            let changedAt: Date | null = prev?.changedAt ?? null;
+            let changeNote = prev?.changeNote ?? "";
+            const reference = neverNewOrChanged(r.title, r.url, publishedAt);
+            if (r.closureText && !isReferencePage(r.title, r.url)) {
+              // CLOSED only on the official page's own closure wording.
+              status = "closed";
+              if (prev?.status !== "closed") {
+                changedAt = now;
+                changeNote = `The official page itself says: "${r.closureText}" (noticed ${fmtDay(now)} PKT). Do not apply or pay for this route unless the official page reopens it.`;
+              }
+            } else if (!prev) {
+              if (reference) {
+                // Standing fee/statistics reference page or old
+                // announcement: background information, never NEW.
+                status = "current";
+                changeNote = publishedAt && now.getTime() - publishedAt.getTime() > 90 * dayMs
+                  ? `First seen here ${fmtDay(now)} PKT, but the official announcement is older (date stated in official text: ${fmtDay(publishedAt)}), so it is not marked NEW.`
+                  : `Standing official reference page (fees/statistics), first seen here ${fmtDay(now)} PKT — shown as Current, never as a new announcement.`;
+              } else {
+                status = "new";
+                changedAt = now;
+                changeNote = publishedAt
+                  ? `Date stated in official text: ${fmtDay(publishedAt)}; first seen here ${fmtDay(now)} PKT.`
+                  : `First seen here ${fmtDay(now)} PKT. The official page did not state a date.`;
+              }
+            } else if (prev.status === "closed" || prev.status === "archived") {
+              // Returning from archived is NOT a change — it only means
+              // search found it again. Only a page that was officially
+              // CLOSED and no longer shows closure wording is CHANGED
+              // (and never for reference pages / old announcements).
+              status = prev.status === "closed" && !reference ? "changed" : "current";
+              if (status === "changed") changedAt = now;
+              changeNote = prev.status === "closed"
+                ? `This official page no longer shows the closure wording and is back in the latest check (${fmtDay(now)} PKT) — verify the current status on the official page before applying or paying.`
+                : `Back in the latest check (${fmtDay(now)} PKT) after being absent from search results. Absence never meant closed; verify on the official page.`;
+            } else {
+              const diff = reference ? null : signatureDiffNote(prev.contentSignature, r.signature);
+              if (diff) {
+                status = "changed";
+                changedAt = now;
+                changeNote = diff;
+              } else if (reference && (prev.status === "new" || prev.status === "changed")) {
+                status = "current";
+              } else if (prev.status === "new" && now.getTime() - firstSeenAt.getTime() > 14 * dayMs) {
+                status = "current";
+              } else if (prev.status === "new" && publishedAt && now.getTime() - publishedAt.getTime() > 90 * dayMs) {
+                status = "current";
+                changeNote = `First seen here ${fmtDay(firstSeenAt)} PKT; the official announcement is older (date stated in official text: ${fmtDay(publishedAt)}), so it is not marked NEW.`;
+              } else {
+                status = prev.status === "changed" && changedAt && now.getTime() - changedAt.getTime() < 14 * dayMs
+                  ? "changed" : "current";
+                if (status === "current" && prev.status === "changed") changeNote = prev.changeNote;
+              }
+            }
+            return {
+              title: r.title, snippet: r.snippet, url: r.url, source: r.source,
+              category: r.category, status, fetchedAt: now,
+              firstSeenAt, changedAt, publishedAt, changeNote,
+              contentSignature: r.signature,
+            };
+          });
+          const currentKeys = new Set(rows.flatMap((r) => [canonicalUrl(r.url), topicKey(r.title, r.url)]));
+          const missing = previous.filter((p) =>
+            !currentKeys.has(canonicalUrl(p.url)) && !currentKeys.has(topicKey(p.title, p.url)));
+          const kept = missing.flatMap((p) => {
+            const lastSeen = p.fetchedAt;
+            const ageDays = (now.getTime() - lastSeen.getTime()) / dayMs;
+            const base = {
+              title: p.title, snippet: p.snippet, url: p.url, source: p.source,
+              category: p.category, fetchedAt: p.fetchedAt,
+              firstSeenAt: p.firstSeenAt ?? p.fetchedAt, changedAt: p.changedAt,
+              publishedAt: p.publishedAt, contentSignature: p.contentSignature,
+            };
+            if (failedCategories.has(p.category) || failedWatchlistUrls.has(canonicalUrl(p.url))) {
+              // Source could not be checked: keep last-verified state.
+              return [{ ...base, status: p.status === "new" ? "current" : p.status, changeNote: p.changeNote }];
+            }
+            if (p.status === "closed") {
+              // Official closure stays known for 30 days, then drops.
+              return ageDays <= 30 ? [{ ...base, status: "closed", changeNote: p.changeNote }] : [];
+            }
+            // Disappeared from search: neutral archive, NEVER closed.
+            if (ageDays > 45) return [];
+            return [{
+              ...base, status: "archived",
+              changeNote: `Not in the latest check (last seen in this feed ${fmtDay(lastSeen)} PKT). Disappearing from search results does not mean closed — check the official page for its current status.`,
+            }];
+          }).sort((a, b) => b.fetchedAt.getTime() - a.fetchedAt.getTime()).slice(0, 24);
+          const all = [...marked, ...kept];
+          const seenKeys = new Set<string>();
+          const deduped = all.filter((r) => {
+            const k = canonicalUrl(r.url);
+            const tk = topicKey(r.title, r.url);
+            if (seenKeys.has(k) || seenKeys.has(tk)) return false;
+            seenKeys.add(k); seenKeys.add(tk);
+            return true;
+          });
+          await db.delete(schema.visaUpdates);
+          await db.insert(schema.visaUpdates).values(deduped);
+        },
+      });
+      ctx.invalidateQueries();
+      return { status };
+    },
+  }),
+  saveProfile: defineAction({
+    description: "Saves the logged-in user's own reusable Study/Work/Visit profile and CV details. Login required. Never store passport/CNIC numbers, passwords or bank details.",
+    request: z.object({ token: z.string().max(200).optional(), profileJson: z.string().max(6000), cvJson: z.string().max(6000) }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const existing = (await db.select().from(schema.userProfile).where(eq(schema.userProfile.accountId, accountId)))[0];
+      if (existing) {
+        await db.update(schema.userProfile).set({ dataJson: args.profileJson, cvJson: args.cvJson, updatedAt: new Date() }).where(eq(schema.userProfile.id, existing.id));
+      } else {
+        await db.insert(schema.userProfile).values({ accountId, dataJson: args.profileJson, cvJson: args.cvJson });
+      }
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  toggleSaved: defineAction({
+    description: "Saves or unsaves a scholarship, university route or job channel in the logged-in user's own account for deadline alerts. Login required.",
+    request: z.object({
+      token: z.string().max(200).optional(),
+      kind: z.string().trim().min(1).max(30),
+      refId: z.string().trim().min(1).max(80),
+      title: z.string().trim().min(1).max(200),
+      deadline: z.string().max(10).nullable(),
+    }),
+    response: z.object({ saved: z.boolean() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const rows = await db.select().from(schema.savedItems).where(eq(schema.savedItems.accountId, accountId));
+      const found = rows.find((r) => r.kind === args.kind && r.refId === args.refId);
+      if (found) {
+        await db.delete(schema.savedItems).where(and(eq(schema.savedItems.id, found.id), eq(schema.savedItems.accountId, accountId)));
+        ctx.invalidateQueries();
+        return { saved: false };
+      }
+      await db.insert(schema.savedItems).values({ accountId, kind: args.kind, refId: args.refId, title: args.title, deadline: args.deadline });
+      ctx.invalidateQueries();
+      return { saved: true };
+    },
+  }),
+
+  addFileItem: defineAction({
+    description: "Adds a document name/status to the logged-in user's own file checklist (checklist metadata only — actual documents are never uploaded or stored with us; they stay on the user's own phone/computer). Login required.",
+    request: z.object({
+      token: z.string().max(200).optional(),
+      name: z.string().trim().min(1).max(160),
+      category: z.string().trim().min(1).max(60),
+      status: z.string().trim().min(1).max(30),
+      expiryDate: z.string().max(10).nullable(),
+      note: z.string().max(500),
+    }),
+    response: z.object({ id: z.number() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const all = await db.select().from(schema.fileItems).where(eq(schema.fileItems.accountId, accountId));
+      const { token: _token, ...fields } = args;
+      const [row] = await db.insert(schema.fileItems).values({ accountId, ...fields, sortOrder: all.length }).returning();
+      if (!row) throw new Error("Could not add document. Please try again.");
+      ctx.invalidateQueries();
+      return { id: row.id };
+    },
+  }),
+
+  updateFileItem: defineAction({
+    description: "Updates one of the logged-in user's own file-checklist items (name, status, expiry date, note; checklist only, no documents stored).",
+    request: z.object({ token: z.string().max(200).optional(), id: z.number().int().positive(), status: z.string().trim().min(1).max(30), expiryDate: z.string().max(10).nullable(), name: z.string().trim().min(1).max(160).optional(), note: z.string().max(500).optional() }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const rows = await db.update(schema.fileItems).set({
+        status: args.status, expiryDate: args.expiryDate,
+        ...(args.name !== undefined ? { name: args.name } : {}),
+        ...(args.note !== undefined ? { note: args.note } : {}),
+      }).where(and(eq(schema.fileItems.id, args.id), eq(schema.fileItems.accountId, accountId))).returning();
+      if (rows.length === 0) throw new Error("Yeh document item aap ke account mein nahi mila. / This document item was not found in your account.");
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  deleteFileItem: defineAction({
+    description: "Removes an item from the logged-in user's own file checklist.",
+    request: z.object({ token: z.string().max(200).optional(), id: z.number().int().positive() }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      await db.delete(schema.fileItems).where(and(eq(schema.fileItems.id, args.id), eq(schema.fileItems.accountId, accountId)));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  saveScamCheck: defineAction({
+    description: "Saves a scam-checker result in the logged-in user's own account so they can review red flags later. Login required.",
+    request: z.object({ token: z.string().max(200).optional(), title: z.string().trim().min(1).max(200), verdict: z.string().trim().min(1).max(60), answersJson: z.string().max(3000) }),
+    response: z.object({ id: z.number() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const { token: _token, ...fields } = args;
+      const [row] = await db.insert(schema.scamChecks).values({ accountId, ...fields }).returning();
+      if (!row) throw new Error("Could not save check.");
+      ctx.invalidateQueries();
+      return { id: row.id };
+    },
+  }),
+
+  saveVault: defineAction({
+    description: "Saves the logged-in user's own private notes vault as client-side encrypted ciphertext only. The server cannot read it; only the user's own PIN, entered in their browser, can decrypt it. Empty string clears the vault. Login required.",
+    request: z.object({ token: z.string().max(200).optional(), ciphertext: z.string().max(60000) }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const existing = (await db.select().from(schema.userVault).where(eq(schema.userVault.accountId, accountId)))[0];
+      if (existing) {
+        await db.update(schema.userVault).set({ ciphertext: args.ciphertext, updatedAt: new Date() }).where(eq(schema.userVault.id, existing.id));
+      } else {
+        await db.insert(schema.userVault).values({ accountId, ciphertext: args.ciphertext });
+      }
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  deleteAllMyData: defineAction({
+    description: "Permanently deletes the logged-in user's OWN account and saved data only: their applications, checklists, profile, CV details, saved items, file-checklist names, scam checks, encrypted vault and sessions. Other users' data and legacy unowned rows are never touched. Documents were never stored here.",
+    request: z.object({ token: z.string().max(200).optional(), confirm: z.literal(true) }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      await db.delete(schema.checklistItems).where(eq(schema.checklistItems.accountId, accountId));
+      await db.delete(schema.applications).where(eq(schema.applications.accountId, accountId));
+      await db.delete(schema.userProfile).where(eq(schema.userProfile.accountId, accountId));
+      await db.delete(schema.savedItems).where(eq(schema.savedItems.accountId, accountId));
+      await db.delete(schema.fileItems).where(eq(schema.fileItems.accountId, accountId));
+      await db.delete(schema.scamChecks).where(eq(schema.scamChecks.accountId, accountId));
+      await db.delete(schema.userVault).where(eq(schema.userVault.accountId, accountId));
+      await db.delete(schema.userSessions).where(eq(schema.userSessions.accountId, accountId));
+      await db.delete(schema.userAccount).where(eq(schema.userAccount.id, accountId));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+
+  researchRelated: defineAction({
+    description:
+      "Live research for things related to the user's scanned CV/documents: searches official government/university/programme sources only, using only non-sensitive terms the user approves (goal, field, education, trade, nationality, destination) — never name, document text or any number. Returns official links with searched date/time; non-official results are dropped and nothing is invented.",
+    request: z.object({
+      goal: z.enum(["study", "work", "visit", "hajj"]),
+      field: z.string().trim().max(80),
+      education: z.string().trim().max(60),
+      trade: z.string().trim().max(80),
+      nationality: z.string().trim().max(80),
+      destination: z.string().trim().max(80),
+    }),
+    response: z.object({
+      searchedAt: z.string(),
+      basedOn: z.string(),
+      results: z.array(z.object({
+        title: z.string(), snippet: z.string(), url: z.string(), source: z.string(),
+      })),
+    }),
+    async handler(ctx, args) {
+      const clean = (v: string) => v.replace(/[^a-zA-Z0-9 /&()'.,-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+      const field = clean(args.field);
+      const trade = clean(args.trade);
+      const education = clean(args.education);
+      const nationality = clean(args.nationality);
+      const destination = clean(args.destination);
+      const subject = trade || field || "general";
+      const dest = destination && destination.toLowerCase() !== "any" ? destination : "";
+      const queries: string[] = args.goal === "study"
+        ? [
+            `site:daad.de OR site:stipendiumhungaricum.hu OR site:turkiyeburslari.gov.tr OR site:kaust.edu.sa OR site:hbku.edu.qa ${subject} scholarship application deadline`,
+            `${subject} scholarship ${education} ${nationality} students ${dest} official application deadline`.trim(),
+            `site:gov.uk OR site:canada.ca OR site:home-affairs.ec.europa.eu OR site:studyinitaly.esteri.it ${subject} study scholarship visa`.trim(),
+          ]
+        : args.goal === "work"
+          ? [
+              `site:eures.europa.eu OR site:make-it-in-germany.com OR site:gov.uk OR site:canada.ca ${subject} jobs work permit`.trim(),
+              `${subject} jobs work permit ${dest} official government application`.trim(),
+              `site:beoe.gov.pk OR site:oec.gov.pk OR site:ssw.go.jp OR site:mohre.gov.ae ${subject} overseas jobs`.trim(),
+            ]
+          : args.goal === "hajj"
+            ? [
+                "site:mora.gov.pk Hajj scheme announcement registration",
+                "site:nusuk.sa OR site:ksavisa.sa OR site:haj.gov.sa Umrah visa announcement",
+              ]
+            : [
+                `site:gov.uk OR site:canada.ca OR site:travel.state.gov OR site:home-affairs.ec.europa.eu ${dest} visitor visa application`.trim(),
+                `${dest} visit visa official government application fees`.trim(),
+              ];
+      const found: { title: string; snippet: string; url: string; source: string }[] = [];
+      await Promise.all(queries.map(async (q) => {
+        try {
+          const res = await ctx.tool.web_search(q, { language_code: "en", timeout_secs: 45 });
+          for (const r of res.content.results) {
+            if (!r.url || !r.title || !isOfficialUrl(r.url)) continue;
+            const title = r.title.replace(/\s*[|\u2013-]\s*(Last Updated|Last Crawl)[^|]*$/i, "").replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").trim();
+            if (title.length < 8) continue;
+            found.push({
+              title: title.slice(0, 220),
+              snippet: (r.snippet ?? "").replace(/Last Updated:[^\n]*/gi, "").replace(/Last Crawl:[^\n]*/gi, "").replace(/^#+\s*/gm, "").replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").replace(/\n{2,}/g, "\n").trim().slice(0, 420),
+              url: r.url,
+              source: (r.source ?? "").slice(0, 120),
+            });
+          }
+        } catch { /* one failed query must not fail the research */ }
+      }));
+      // Drop country-specific programmes for OTHER nationalities (e.g. a
+      // Stipendium partner page for another country, or "for Yemenis in
+      // Jordan") so research never presents ineligible items as related.
+      const nat = nationality.toLowerCase();
+      const DEMONYMS = ["yemenis","tunisia","tunisian","ghana","ghanaian","turkiye","turkish","nigeria","nigerian","bangladesh","bangladeshi","india","indian","nepal","nepali","sri lanka","ethiopia","ethiopian","kenya","kenyan","egypt","egyptian","morocco","moroccan","algeria","algerian","indonesia","indonesian","vietnam","vietnamese","philippines","filipino","myanmar","cambodia","laos","afghanistan","afghan","iraq","iraqi","syria","syrian","sudan","sudanese","somalia","somali","uganda","ugandan","tanzania","zambia","zimbabwe","mozambique","angola","cameroon","senegal","mali","niger","chad","eritrea","rwanda","burundi","malawi","madagascar","botswana","namibia","lesotho","eswatini","gambia","guinea","benin","togo","burkina","liberia","sierra leone","mauritania","djibouti","comoros","haiti","haitian","bolivia","peru","ecuador","colombia","venezuela","guatemala","honduras","nicaragua","paraguay","uruguay","argentina","chile","brazil","brazilian","mexico","mexican","ukraine","ukrainian","georgia","georgian","armenia","armenian","azerbaijan","moldova","belarus","kazakhstan","uzbekistan","kyrgyzstan","tajikistan","turkmenistan","mongolia","mongolian","bhutan","maldives","fiji","papua","solomon","vanuatu","samoa","tonga","kiribati","palau","marshall","micronesia","tuvalu","nauru","lebanon","lebanese","jordan","jordanian","palestine","palestinian","yemen","oman","bahrain","kuwait","qatar","emirates","saudi"];
+      const eligible = found.filter((f) => {
+        const partner = f.url.match(/[?&]partner=([a-z-]+)/i)?.[1]?.toLowerCase();
+        if (partner && nat && !nat.includes(partner.replace(/-/g, " ")) && !partner.includes(nat.split(" ")[0] ?? "")) return false;
+        const title = f.title.toLowerCase();
+        for (const d of DEMONYMS) {
+          if (nat.includes(d)) continue;
+          if (title.includes(`for ${d}`) || title.includes(`from ${d}`) || title.includes(`${d} students`) || title.includes(`${d} nationals`) || title.includes(`in ${d} `) && title.includes("scholarship for")) return false;
+        }
+        return true;
+      });
+      // Rank true opportunities first; forms/news/screening pages last.
+      const rankOf = (f: { title: string; snippet: string }) => {
+        const t = `${f.title} ${f.snippet}`.toLowerCase();
+        let r = 0;
+        if (t.includes("scholarship")) r += 3;
+        if (t.includes("deadline") || t.includes("apply")) r += 2;
+        if (subject !== "general" && t.includes(subject.toLowerCase().split(" ")[0] ?? "")) r += 2;
+        if (/screening|form \(imm|teacher of|press release|new industry-backed/.test(t)) r -= 4;
+        return r;
+      };
+      eligible.sort((a, b) => rankOf(b) - rankOf(a));
+      const seen = new Set<string>();
+      const results = eligible.filter((f) => {
+        const key = f.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 70);
+        if (seen.has(f.url) || seen.has(key)) return false;
+        seen.add(f.url); seen.add(key);
+        return true;
+      }).slice(0, 8);
+      const basedOn = [subject !== "general" ? subject : "", education, nationality, dest].filter(Boolean).join(" · ") || args.goal;
+      return { searchedAt: new Date().toISOString(), basedOn, results };
+    },
+  }),
+
+  ...AuthActions,
+} satisfies ActionsModule;

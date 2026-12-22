@@ -1,0 +1,8 @@
+{
+  "description": "A global self-apply guidance system for Study, Job, Visit and Hajj/Umrah, with Study and Jobs deepest: official links, document scan on-device, file builder, daily updates and scam warnings. Guidance only; users apply and pay themselves on official websites.",
+  "entry": "client/dist/index.html",
+  "name": "Global Visa Application System",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "global-visa-application-system"
+}

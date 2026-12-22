@@ -1,0 +1,402 @@
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --font-display: "Sora", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #f3f7f7;
+  --surface: #ffffff;
+  --surface2: #e4eef0;
+  --text: #14252e;
+  --dim: #38505c;
+  --border: #a8c0c7;
+  --border-strong: #7fa3ad;
+  --accent: #0c3d4f;
+  --on-accent: #ffffff;
+  --gold: #8a6414;
+  --teal: #14663d;
+  --amber: #8a5705;
+  --red: #a51f18;
+  --radius: 16px;
+  --primary: #0c3d4f;
+  --on-primary: #ffffff;
+  --door-study: #3d5a99;
+  --door-work: #177e70;
+  --door-visit: #2e7fa8;
+  --door-hajj: #1e6b4f;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #08181f;
+    --surface: #0f2733;
+    --surface2: #1a3a49;
+    --text: #eef6f7;
+    --dim: #c2d6dc;
+    --border: #3d6474;
+    --border-strong: #5b8698;
+    --accent: #d9b45c;
+    --on-accent: #10222b;
+    --gold: #d9b45c;
+    --teal: #5fd3a5;
+    --amber: #f0bd72;
+    --red: #ff9d8f;
+  }
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.5rem;
+  }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1, h2, h3, .font-display { font-family: var(--font-display); }
+  /* RTL languages: Nastaliq needs generous line-height; logical layout via dir=rtl */
+  [lang="ur"] { font-family: "Noto Nastaliq Urdu", system-ui, sans-serif; line-height: 2; }
+  [lang="ur"] h1, [lang="ur"] h2, [lang="ur"] h3 { font-family: "Noto Nastaliq Urdu", system-ui, sans-serif; line-height: 1.9; }
+  [lang="ar"] { font-family: "Noto Naskh Arabic", system-ui, sans-serif; line-height: 1.8; }
+  [lang="ar"] h1, [lang="ar"] h2, [lang="ar"] h3 { font-family: "Noto Naskh Arabic", system-ui, sans-serif; }
+  /* Added languages: correct script fonts + breathing room (Pashto/Sindhi RTL) */
+  [lang="bn"] { font-family: "Noto Sans Bengali", system-ui, sans-serif; line-height: 1.75; }
+  [lang="hi"] { font-family: "Noto Sans Devanagari", system-ui, sans-serif; line-height: 1.75; }
+  [lang="pa"] { font-family: "Noto Sans Gurmukhi", system-ui, sans-serif; line-height: 1.75; }
+  [lang="ps"], [lang="sd"] { font-family: "Noto Naskh Arabic", system-ui, sans-serif; line-height: 1.95; }
+  [lang="bn"] h1, [lang="bn"] h2, [lang="bn"] h3,
+  [lang="hi"] h1, [lang="hi"] h2, [lang="hi"] h3,
+  [lang="pa"] h1, [lang="pa"] h2, [lang="pa"] h3,
+  [lang="ps"] h1, [lang="ps"] h2, [lang="ps"] h3,
+  [lang="sd"] h1, [lang="sd"] h2, [lang="sd"] h3 { font-family: inherit; }
+}
+
+/* Professional polish (17 Dec 2026): tap targets, focus, wrapping, motion */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.75rem;
+  }
+  :focus-visible {
+    outline: 3px solid var(--door-visit);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  body { overflow-x: clip; }
+  p, li, td, th, h1, h2, h3, h4 { overflow-wrap: break-word; }
+  img, video { max-width: 100%; height: auto; }
+  ::selection { background: #d9b45c; color: #10222b; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Layout + mobile-fit pass (17 Dec 2026): calm palette, cheap-phone fit.
+   Primary petrol #0c3d4f, muted gold accent, success/warning/error only
+   for their meaning, door colours one family (study indigo, work teal,
+   visit sky, Hajj/Umrah deep green). */
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { overflow-x: clip; }
+  /* Every tappable control is at least 44px tall. */
+  button, [role="button"], select, summary, a[class*="rounded"],
+  input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.75rem;
+  }
+  summary { display: flex; align-items: center; cursor: pointer; }
+  /* Long words, URLs and file names wrap instead of pushing the page wide. */
+  p, li, td, th, h1, h2, h3, h4, span, a { overflow-wrap: break-word; }
+  img, video, canvas, svg { max-width: 100%; }
+  table { display: block; max-width: 100%; overflow-x: auto; }
+  /* Popups/dialogs always fit inside small screens with safe margins. */
+  [role="dialog"] > div { max-width: min(100%, 28rem); }
+  /* Inputs never force zoom on iOS and never overflow their card. */
+  input, select, textarea { font-size: 1rem; max-width: 100%; }
+  /* RTL: keep numbers/dates readable inside Urdu/Arabic text. */
+  [dir="rtl"] input[type="date"], [dir="rtl"] input[type="number"] { direction: ltr; text-align: right; }
+}
+
+/* =====================================================================
+   Text clarity + separation + highlight + bold + buttons (17 Dec 2026)
+   Owner rules: text must never mix/overlap, everything separate and
+   distinct, key facts highlighted, key things bold, buttons lovely,
+   user friendly. One system for every screen and all four languages.
+   ===================================================================== */
+@layer base {
+  body { line-height: 1.6; }
+  main { font-variant-numeric: tabular-nums; }
+  /* Headings and key words are clearly bold; body text stays normal. */
+  h1, h2, h3, h4 { font-weight: 800; line-height: 1.28; text-wrap: balance; }
+  strong, b { font-weight: 800; }
+  dt { font-weight: 800; }
+  th { font-weight: 800; text-align: start; }
+  td, th { vertical-align: top; }
+  label > span:first-child { font-weight: 700; }
+  summary { font-weight: 800; line-height: 1.45; }
+  /* Comfortable reading lines — lines never sit on top of each other. */
+  p, li, dd, td { line-height: 1.65; }
+  /* Flex/grid children may shrink and wrap instead of pushing text out. */
+  main :where(div, span, p, li, article, section, dd, dt) { min-width: 0; }
+  main svg { flex-shrink: 0; }
+  /* Long links, emails and file names wrap inside their card. */
+  a, code { overflow-wrap: anywhere; }
+  /* Lovely buttons: bold label, roomy, smooth press, obvious disabled. */
+  button, [role="button"] {
+    font-weight: 700;
+    line-height: 1.4;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: filter 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+  }
+  button:disabled, [role="button"][aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+    filter: saturate(0.55);
+  }
+  @media (hover: hover) {
+    button:not(:disabled):hover, a[class*="rounded"]:hover { filter: brightness(1.07); }
+  }
+  button:not(:disabled):active { transform: scale(0.99); }
+  /* Form fields clearly separated from each other and from the card. */
+  input:not([type="checkbox"], [type="radio"]), select, textarea {
+    line-height: 1.45;
+    box-shadow: inset 0 1px 2px rgb(12 61 79 / 0.07);
+  }
+  input[type="checkbox"], input[type="radio"] { flex-shrink: 0; }
+  /* FAQ / expandable blocks read as their own distinct block. */
+  details > summary { gap: 0.75rem; }
+  details[open] > summary { margin-bottom: 0.5rem; }
+  hr { border-color: var(--border); margin-block: 1.25rem; }
+}
+
+/* --- Unlayered: these must win over utility classes where noted --- */
+
+/* Small text still gets breathing room (source lines, chips, badges). */
+main .text-xs { line-height: 1.55; }
+main .text-sm { line-height: 1.62; }
+main button.text-sm, main button.text-xs { line-height: 1.4; }
+
+/* Cards/sections stand apart: firmer border + soft shadow, never blended. */
+main article,
+main section[class*="rounded-3xl"],
+main section[class*="rounded-2xl"] {
+  border-color: var(--border);
+  box-shadow: 0 2px 12px rgb(12 61 79 / 0.09), 0 1px 3px rgb(12 61 79 / 0.08);
+}
+@media (prefers-color-scheme: dark) {
+  main article,
+  main section[class*="rounded-3xl"],
+  main section[class*="rounded-2xl"] {
+    box-shadow: 0 2px 12px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.4);
+  }
+}
+/* Inputs get a firmer edge so each field is its own clear box. */
+main input:not([type="checkbox"], [type="radio"]),
+main select,
+main textarea { border-width: 1.5px; border-color: var(--border-strong); }
+main input:focus, main select:focus, main textarea:focus { border-color: #a67c1f; }
+
+/* Selected / active state is unmistakable: bold + gold ring. */
+main [aria-pressed="true"] {
+  font-weight: 800;
+  box-shadow: inset 0 0 0 2px #a67c1f, 0 2px 8px rgb(12 61 79 / 0.16);
+}
+main [aria-current="step"] { box-shadow: inset 0 0 0 2px #a67c1f; }
+
+/* Warnings look like warnings — distinct from normal information. */
+main [role="alert"] {
+  border-inline-start: 5px solid currentColor;
+  font-weight: 700;
+  line-height: 1.6;
+}
+/* Success / status messages are clearly their own block. */
+main [role="status"] { line-height: 1.6; }
+
+/* Fact rows (cost, deadline, documents, next step) stay separated. */
+main dl > div { padding-block: 0.35rem; }
+main dl > div + div { border-top: 1px dashed var(--border); }
+
+/* --- Urdu / Arabic: script must never be squeezed or letter-spaced --- */
+/* Letter-spacing breaks joined Urdu/Arabic letters — always off. */
+[lang="ur"] *, [lang="ar"] * { letter-spacing: normal !important; }
+/* Nastaliq needs tall lines; tight utility classes must not clip it. */
+[lang="ur"] :where(p, li, dd, dt, td, th, span, button, a, label, summary) { line-height: 2.05; }
+[lang="ur"] :where(h1, h2, h3, h4) { line-height: 1.95; }
+[lang="ar"] :where(p, li, dd, dt, td, th, span, button, a, label, summary) { line-height: 1.9; }
+[lang="ar"] :where(h1, h2, h3, h4) { line-height: 1.65; }
+/* Numbers, dates, domains and English names stay readable inside RTL. */
+[dir="rtl"] bdi, [dir="rtl"] [dir="ltr"] { unicode-bidi: isolate; }
+[dir="rtl"] input[type="email"], [dir="rtl"] input[type="tel"],
+[dir="rtl"] input[type="url"], [dir="rtl"] input[inputmode="numeric"],
+[dir="rtl"] input[inputmode="decimal"] { direction: ltr; text-align: right; }
+
+/* --- RTL: physical left/right utilities follow the reading direction --- */
+[dir="rtl"] .text-left { text-align: right; }
+[dir="rtl"] .text-right { text-align: left; }
+[dir="rtl"] ul.list-disc, [dir="rtl"] ol.list-decimal {
+  padding-inline-start: 1.25rem;
+  padding-left: 0;
+}
+[dir="rtl"] .pl-5 { padding-left: 0; padding-right: 1.25rem; }
+[dir="rtl"] .pl-3 { padding-left: 0.25rem; padding-right: 0.75rem; }
+[dir="rtl"] .pr-1 { padding-right: 0.75rem; padding-left: 0.25rem; }
+[dir="rtl"] .pr-3 { padding-right: 0; padding-left: 0.75rem; }
+[dir="rtl"] .mr-1 { margin-right: 0; margin-left: 0.25rem; }
+[dir="rtl"] .mr-1\.5 { margin-right: 0; margin-left: 0.375rem; }
+[dir="rtl"] .mr-2 { margin-right: 0; margin-left: 0.5rem; }
+[dir="rtl"] .ml-2 { margin-left: 0; margin-right: 0.5rem; }
+/* Search icon + its input padding mirror in RTL so text never runs under it. */
+[dir="rtl"] .left-3\.5 { left: auto; right: 0.875rem; }
+[dir="rtl"] input.pl-10 { padding-left: 0.875rem; padding-right: 2.5rem; }
+[dir="rtl"] input.pl-11 { padding-left: 0.875rem; padding-right: 2.75rem; }
+
+/* Final typography standard (17 Dec 2026): H1-H6 hierarchy, readable sizes.
+   Body 16px/1.65, small print minimum 13px, buttons bold 15-16px.
+   Urdu/Arabic keep taller line-height above; letter-spacing stays normal. */
+@layer base {
+  body { font-size: 16px; }
+  h1 { font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.22; margin-block: 0 0.75rem; }
+  h2 { font-size: clamp(1.375rem, 4.5vw, 1.75rem); line-height: 1.3; margin-block: 0 0.625rem; }
+  h3 { font-size: clamp(1.125rem, 3.8vw, 1.375rem); line-height: 1.38; margin-block: 0 0.5rem; }
+  h4 { font-size: 1.0625rem; line-height: 1.45; margin-block: 0 0.375rem; }
+  h5 { font-size: 1rem; line-height: 1.5; margin-block: 0 0.3125rem; font-weight: 800; }
+  h6 { font-size: 0.875rem; line-height: 1.55; margin-block: 0 0.25rem; font-weight: 800; letter-spacing: 0.01em; }
+  p, li, dd { margin-block: 0 0.625rem; }
+  li:last-child, p:last-child, dd:last-child { margin-bottom: 0; }
+  button, [role="button"] { font-size: 0.9375rem; }
+  input, select, textarea { font-size: 1rem; }
+}
+main .text-xs { font-size: 0.8125rem; }
+main .text-sm { font-size: 0.9375rem; }
+main .text-base { font-size: 1rem; }
+[lang="ur"] body, [lang="ar"] body { font-size: 17px; }
+[lang="ur"] h6, [lang="ar"] h6 { letter-spacing: normal; }
+
+/* =====================================================================
+   Professional layout pass — web + mobile (17 Dec 2026, owner order)
+   One spacing/alignment system for every screen: calm background,
+   separated cards, clear hierarchy, popups that always fit, print
+   without navigation. RTL rules above still win for Urdu/Arabic.
+   ===================================================================== */
+@layer base {
+  body {
+    background:
+      radial-gradient(1100px 420px at 50% -180px, rgb(12 61 79 / 0.10), transparent 70%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  @media (prefers-color-scheme: dark) {
+    body {
+      background:
+        radial-gradient(1100px 420px at 50% -180px, rgb(217 180 92 / 0.08), transparent 70%),
+        var(--bg);
+      background-attachment: fixed;
+    }
+  }
+  h1, h2, h3 { letter-spacing: -0.012em; }
+  p { text-wrap: pretty; }
+  a { text-underline-offset: 3px; }
+  ::placeholder { color: var(--dim); opacity: 0.75; }
+  th { background: var(--surface2); }
+  /* Thin, quiet scrollbars on desktop; touch scrolling untouched. */
+  @media (hover: hover) {
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; border: 2px solid var(--bg); }
+    ::-webkit-scrollbar-track { background: transparent; }
+  }
+}
+
+/* Cards: gentle depth on hover-capable devices only (no lift on touch). */
+@media (hover: hover) {
+  main article { transition: box-shadow 0.18s ease, border-color 0.18s ease; }
+  main article:hover {
+    border-color: var(--border-strong);
+    box-shadow: 0 6px 22px rgb(12 61 79 / 0.14), 0 2px 6px rgb(12 61 79 / 0.10);
+  }
+}
+
+/* Phone fit: roomy cards keep breathing room without eating the screen. */
+@media (max-width: 639px) {
+  main .p-5 { padding: 1.125rem; }
+  main .p-6 { padding: 1.25rem; }
+  main .rounded-3xl { border-radius: 1.375rem; }
+}
+
+/* Popups/dialogs: always inside the screen, scroll inside themselves. */
+[role="dialog"] > div {
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Sticky primary navigation: solid, separated, never see-through. */
+.app-nav-primary {
+  box-shadow: 0 6px 20px rgb(12 61 79 / 0.16), 0 1px 4px rgb(12 61 79 / 0.12);
+  backdrop-filter: blur(8px);
+}
+
+/* Print: content only — no navigation, no buttons. */
+@media print {
+  nav, footer button { display: none !important; }
+  body { background: #fff; }
+}
+
+/* Touch floor (unlayered so it always wins): every control >= 44px. */
+button, [role="button"], select, summary { min-height: 2.75rem; }
+
+/* =====================================================================
+   Simple, attractive UI/UX + popup forms + buttons (22 Dec 2026)
+   Owner: complications khatam, user bore na ho, forms popup mein,
+   buttons bare aur saaf, layout professional, mobile fit.
+   ===================================================================== */
+/* Popup forms are wide enough for fields, always inside the screen. */
+[role="dialog"] > div { max-width: min(100%, 42rem); }
+[role="dialog"][hidden] { display: none !important; }
+/* Buttons: big, clear, lovely — obvious press, never cramped. */
+main button, main a[class*="rounded"] {
+  min-height: 3rem;
+  border-radius: 1rem;
+  font-weight: 800;
+}
+main button:not(:disabled):active { transform: scale(0.985); }
+@media (hover: hover) {
+  main button:not(:disabled):hover { filter: brightness(1.06); }
+}
+/* One calm spacing rhythm: sections separate, text never mixes. */
+main section, main article { scroll-margin-top: 1rem; }
+main h2, main h3 { text-wrap: balance; }
+/* Form fields: one clear box per field, roomy on phones. */
+main label > input, main label > select, main label > textarea {
+  min-height: 3.25rem;
+  border-radius: 0.875rem;
+  padding: 0.75rem 0.875rem;
+}
+/* Phone: comfortable side padding, no edge-to-edge text. */
+@media (max-width: 639px) {
+  main { padding-inline: 0.875rem; }
+}

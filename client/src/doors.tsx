@@ -1,0 +1,1740 @@
+import { useEffect, useMemo, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import {
+AlertTriangle, Bell, Bookmark, BookmarkCheck, Briefcase, Calculator, CalendarClock,
+CheckCircle2, ChevronDown, Download, ExternalLink, FileStack, GraduationCap, Plane,
+Search, ShieldAlert, ShieldCheck, Trash2, UserRound, Wallet, X,
+} from "lucide-react";
+import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
+import type { Actions } from "../../server/src/actions";
+import { api, getSessionToken, type ApiResponse } from "./api";
+import { trackZeroSearch } from "./quality";
+import { GUIDES } from "./visa-data";
+import {
+FEE_ROUTES, FUNDING_LABELS, FUNDING_TAGS, JOB_CHANNELS, MEDICAL_CHECKED, MEDICAL_FIELDS,
+PROTECTOR_STEPS, STUDY, SUBJECT_FIELDS, TRADES,
+closestBroadRoutes, daysUntil, deadlineSortKey, displayTitle, effectiveStatus, fieldForQuery, fundingKind, fundingTags, isExpired, jobSector,
+listingMatchesQuery, studySector, verifiedFields, type StudyListing
+} from "./catalogue";
+import { requirementFor } from "./requirements";
+import type { Lang as UiLang } from "./i18n";
+import { CompareButton, CompareTray, defaultCompareLabels, useCompare, type CompareItem } from "./compare";
+import { VoiceSearchButton, domainOf } from "./more-features";
+import { designedCvPdf, downloadBlob, pdfPageCount } from "./file-tools";
+const FIELDS = actionFields<typeof Actions>();
+
+type Dashboard = ApiResponse<typeof api, "getDashboard">;
+export type Lang = "en" | "ur";
+type LFn = (en: string, ur: string) => string;
+
+export interface UserProfile {
+  name: string; education: string; subject: string; marks: string; budget: string;
+  ielts: string; passport: string; experience: string; trade: string; countries: string; email: string;
+}
+export const EMPTY_USER: UserProfile = {
+  name: "", education: "", subject: "", marks: "", budget: "", ielts: "",
+  passport: "", experience: "", trade: "", countries: "", email: "",
+};
+export interface CvCustomSection { title: string; body: string }
+export interface CvData {
+  headline: string; skills: string; experienceSummary: string; languages: string; phone: string; city: string;
+  name: string; email: string; country: string; purpose: "Study" | "Job"; objective: string;
+  educationLine: string; achievements: string; certifications: string; workRights: string;
+  includePhoto: boolean; customSections: CvCustomSection[];
+}
+export const EMPTY_CV: CvData = {
+  headline: "", skills: "", experienceSummary: "", languages: "", phone: "", city: "",
+  name: "", email: "", country: "Germany", purpose: "Job", objective: "", educationLine: "",
+  achievements: "", certifications: "", workRights: "", includePhoto: false, customSections: [],
+};
+
+export function parseProfile(json: string | undefined): UserProfile {
+  try { return { ...EMPTY_USER, ...(JSON.parse(json ?? "{}") as Partial<UserProfile>) }; } catch { return EMPTY_USER; }
+}
+export function parseCv(json: string | undefined): CvData {
+  try { return { ...EMPTY_CV, ...(JSON.parse(json ?? "{}") as Partial<CvData>) }; } catch { return EMPTY_CV; }
+}
+
+const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-base outline-none focus:border-[#a67c1f]";
+const btnGold = "rounded-2xl bg-[#0c3d4f] px-5 py-3.5 font-bold text-white disabled:opacity-60 dark:bg-[#a67c1f] dark:text-[#0c3d4f]";
+const card = "rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6";
+
+function Field(props: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-semibold">{props.label}</span>
+      {props.children}
+    </label>
+  );
+}
+
+/* ---------------- One profile for all doors ---------------- */
+export function ProfileForm(props: {
+  data: Dashboard | undefined; L: LFn; invalidate: () => void;
+}) {
+  const { L } = props;
+  const saved = parseProfile(props.data?.profileJson);
+  const savedCv = parseCv(props.data?.cvJson);
+  const [p, setP] = useState<UserProfile | null>(null);
+  const [msg, setMsg] = useState("");
+  const profile = p ?? saved;
+  const set = (k: keyof UserProfile, v: string) => setP({ ...profile, [k]: v });
+  const save = useMutation({
+    mutationFn: () => api.saveProfile({ token: getSessionToken() || undefined, profileJson: JSON.stringify(profile), cvJson: JSON.stringify(savedCv) }),
+    onSuccess: () => { setMsg(L("Profile saved ✓ — Study, Work, Visit and Hajj/Umrah will use it.", "Profile save ho gaya ✓ — Study, Work, Visit aur Hajj/Umrah yahi use karein ge.")); props.invalidate(); },
+    onError: (e) => setMsg(e instanceof Error ? e.message : "Save failed."),
+  });
+  return (
+    <section className={card}>
+      <h2 className="flex items-center gap-2 text-xl font-bold">
+        <UserRound className="text-[var(--gold)]" aria-hidden />
+        {L("My profile — fill once, use everywhere", "Mera profile — ek dafa bharein, har jagah use ho")}
+      </h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        {L("Matching uses this to show reasons and gaps — never a fake success percentage. Never write passport/CNIC numbers, passwords or bank details here.",
+           "Matching is se wajah aur kamiyan dikhati hai — jhooti success percentage kabhi nahi. Yahan passport/CNIC number, password ya bank details kabhi na likhein.")}
+      </p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field label={L("Your name (optional)", "Aap ka naam (optional)")}>
+          <input aria-label="Your name" className={inputCls} value={profile.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Ahmed Khan" />
+        </Field>
+        <Field label={L("Email (optional, for your record)", "Email (optional, aap ke record ke liye)")}>
+          <input aria-label="Email for alerts" type="email" className={inputCls} value={profile.email} onChange={(e) => set("email", e.target.value)} placeholder="you@example.com" />
+        </Field>
+        <Field label={L("Education level", "Taleem ki level")}>
+          <select aria-label="Education level" className={inputCls} value={profile.education} onChange={(e) => set("education", e.target.value)}>
+            <option value="">{L("Select…", "Choose karein…")}</option>
+            {["Matric", "FSc / Intermediate", "Diploma (DAE)", "Bachelor", "Master", "PhD"].map((x) => <option key={x}>{x}</option>)}
+          </select>
+        </Field>
+        <Field label={L("Subject / field", "Subject / field")}>
+          <input aria-label="Subject" className={inputCls} value={profile.subject} onChange={(e) => set("subject", e.target.value)} placeholder={L("e.g. Computer Science, Pre-Engineering", "masalan Computer Science, Pre-Engineering")} />
+        </Field>
+        <Field label={L("Marks / CGPA % (approx.)", "Marks / CGPA % (takreeban)")}>
+          <input aria-label="Marks percent" inputMode="numeric" className={inputCls} value={profile.marks} onChange={(e) => set("marks", e.target.value)} placeholder="e.g. 78" />
+        </Field>
+        <Field label={L("Budget (PKR, total you can arrange)", "Budget (PKR, kul jo arrange kar sakte hain)")}>
+          <select aria-label="Budget" className={inputCls} value={profile.budget} onChange={(e) => set("budget", e.target.value)}>
+            <option value="">{L("Select…", "Choose karein…")}</option>
+            <option value="scholarship-only">{L("Scholarship only / almost zero", "Sirf scholarship / taqreeban zero")}</option>
+            <option value="under-10lakh">Under Rs 10 lakh</option>
+            <option value="10-25lakh">Rs 10–25 lakh</option>
+            <option value="25-50lakh">Rs 25–50 lakh</option>
+            <option value="50lakh-plus">Rs 50 lakh+</option>
+          </select>
+        </Field>
+        <Field label={L("IELTS / English test", "IELTS / English test")}>
+          <select aria-label="IELTS status" className={inputCls} value={profile.ielts} onChange={(e) => set("ielts", e.target.value)}>
+            <option value="">{L("Select…", "Choose karein…")}</option>
+            <option value="6.5+">IELTS 6.5+</option>
+            <option value="6.0">IELTS 6.0</option>
+            <option value="5.5">IELTS 5.5 or below</option>
+            <option value="preparing">{L("Preparing / booked", "Tayyari / booking ho gayi")}</option>
+            <option value="none">{L("Not done yet", "Abhi nahi kiya")}</option>
+          </select>
+        </Field>
+        <Field label={L("Passport", "Passport")}>
+          <select aria-label="Passport status" className={inputCls} value={profile.passport} onChange={(e) => set("passport", e.target.value)}>
+            <option value="">{L("Select…", "Choose karein…")}</option>
+            <option value="valid">{L("Valid 12+ months", "12+ months valid")}</option>
+            <option value="short">{L("Valid less than 12 months", "12 months se kam valid")}</option>
+            <option value="none">{L("No passport yet", "Abhi passport nahi")}</option>
+          </select>
+        </Field>
+        <Field label={L("Trade / skill (for Work)", "Trade / hunar (Work ke liye)")}>
+          <input aria-label="Trade or skill" className={inputCls} value={profile.trade} onChange={(e) => set("trade", e.target.value)} placeholder={L("e.g. Electrician, Plumber, Nurse", "masalan Electrician, Plumber, Nurse")} />
+        </Field>
+        <Field label={L("Work experience (years)", "Kaam ka tajurba (saal)")}>
+          <input aria-label="Experience years" inputMode="numeric" className={inputCls} value={profile.experience} onChange={(e) => set("experience", e.target.value)} placeholder="e.g. 3" />
+        </Field>
+        <Field label={L("Preferred countries", "Pasandeeda mulk")}>
+          <input aria-label="Preferred countries" className={inputCls} value={profile.countries} onChange={(e) => set("countries", e.target.value)} placeholder={L("e.g. Germany, Hungary, Saudi Arabia", "masalan Germany, Hungary, Saudi Arabia")} />
+        </Field>
+      </div>
+      {msg && <p role="status" className="mt-3 text-sm font-semibold">{msg}</p>}
+      <button type="button" className={`${btnGold} mt-4 w-full sm:w-auto`} disabled={save.isPending} onClick={() => save.mutate()}>
+        {save.isPending ? L("Saving…", "Save ho raha hai…") : L("Save my profile", "Mera profile save karein")}
+      </button>
+    </section>
+  );
+}
+
+/* ---------------- Matching (explainable, no success %) ---------------- */
+function matchStudy(listing: StudyListing, p: UserProfile, L: LFn): { reasons: string[]; gaps: string[] } {
+  const reasons: string[] = []; const gaps: string[] = [];
+  const marks = Number(p.marks);
+  if (listing.scholarship && p.budget === "scholarship-only")
+    reasons.push(L("Scholarship route — fits a scholarship-only budget.", "Scholarship route hai — scholarship-only budget ke liye theek."));
+  if (p.subject && [...listing.subjects, ...(listing.medicalFields ?? [])].some((s) => s.toLowerCase().includes(p.subject.toLowerCase()) || p.subject.toLowerCase().includes(s.toLowerCase())))
+    reasons.push(L(`Your subject (${p.subject}) matches this route.`, `Aap ka subject (${p.subject}) is route se match karta hai.`));
+  if (p.countries && p.countries.toLowerCase().includes(listing.country.toLowerCase().split(" ")[0] ?? ""))
+    reasons.push(L(`${listing.country} is in your preferred countries.`, `${listing.country} aap ke pasandeeda mulkon mein hai.`));
+  if (listing.minMarks !== null) {
+    if (marks >= listing.minMarks) reasons.push(L(`Your marks (${marks}%) meet the ${listing.minMarks}% minimum.`, `Aap ke marks (${marks}%) ${listing.minMarks}% minimum par poora utarte hain.`));
+    else gaps.push(L(`Needs minimum ${listing.minMarks}% marks${p.marks ? ` — your profile shows ${p.marks}%` : " — add your marks to profile"}.`, `Kam az kam ${listing.minMarks}% marks chahiye${p.marks ? ` — profile mein ${p.marks}% hain` : " — profile mein marks likhein"}.`));
+  }
+  if (listing.ielts === "Required" && (p.ielts === "none" || p.ielts === "preparing" || p.ielts === ""))
+    gaps.push(L("English test required — book IELTS early.", "English test lazmi hai — IELTS jald book karein."));
+  if (listing.level.includes("Master") && (p.education === "Matric" || p.education === "FSc / Intermediate"))
+    gaps.push(L("Master's route — first complete a bachelor's degree (or choose a bachelor route).", "Master route hai — pehle bachelor mukammal karein (ya bachelor route choose karein)."));
+  if (listing.level === "Bachelor" && p.education === "Matric")
+    gaps.push(L("Bachelor route usually needs FSc/Intermediate completed.", "Bachelor route ke liye aam tor par FSc/Intermediate mukammal chahiye."));
+  if (p.passport === "none") gaps.push(L("No passport yet — apply for passport first, it is needed everywhere.", "Passport nahi hai — pehle passport banwayein, har jagah chahiye."));
+  const eff = effectiveStatus(listing);
+  if (eff === "closed") gaps.push(isExpired(listing.deadline)
+    ? L("CLOSED — the stated deadline has passed. Prepare for the next cycle; do not pay anyone promising a place now.", "BAND — likhi hui deadline guzar gayi. Agli dafa ki tayari karein; ab jagah ka wada karne wale ko paisay na dein.")
+    : L("Currently closed — prepare for the next cycle and check the official page.", "Abhi band hai — agli dafa ki tayari karein aur official page check karein."));
+  if (eff === "upcoming") gaps.push(L("Upcoming only — exact dates are not officially announced yet, so this is not open to apply today.", "Sirf upcoming hai — exact dates abhi officially announce nahi huin, is liye aaj apply open nahi."));
+  if (eff === "discontinued") gaps.push(L("DISCONTINUED — this programme no longer accepts applications. Do not prepare for a next cycle or pay anyone for a place; use the replacement route named in the listing.", "DISCONTINUED — is programme mein ab applications nahi li ja rahi. Agli cycle ki tayari ya jagah ke paisay na dein; listing mein diya replacement route dekhein."));
+  if (eff === "not-open-pakistan") gaps.push(L("NOT OPEN TO PAKISTAN — do not apply or pay anyone for this route.", "PAKISTAN KE LIYE OPEN NAHI — is route ke liye apply ya payment kisi ko na karein."));
+  if (eff === "unconfirmed") gaps.push(L("Deadline not confirmed here — check the official page before planning or paying anything.", "Deadline yahan confirm nahi — planning ya payment se pehle official page check karein."));
+  if (reasons.length === 0) reasons.push(eff === "open"
+    ? L("Open route — check eligibility notes against your profile.", "Open route hai — eligibility notes apne profile se match karke dekhein.")
+    : L("Listed route — check the status and eligibility notes above against your profile.", "Listed route hai — oopar status aur eligibility notes apne profile se match karke dekhein."));
+  return { reasons, gaps };
+}
+
+function DeadlineBadge({ deadline, note, status, L }: { deadline: string | null; note: string; status?: string; L: LFn }) {
+  const d = daysUntil(deadline);
+  if (!deadline || d === null) {
+    const label = status === "upcoming"
+      ? L("UPCOMING — exact dates not announced yet", "UPCOMING — exact dates abhi announce nahi huin")
+      : status === "discontinued"
+        ? L("DISCONTINUED — no applications accepted", "DISCONTINUED — applications nahi li ja rahi")
+        : status === "closed"
+          ? L("CLOSED — next cycle not confirmed", "BAND — agla cycle confirm nahi")
+          : status === "not-open-pakistan"
+          ? L("NOT OPEN TO PAKISTAN", "PAKISTAN KE LIYE OPEN NAHI")
+          : L("DEADLINE NOT CONFIRMED — check official page", "DEADLINE CONFIRM NAHI — official page check karein");
+    return (
+      <p className="text-sm">
+        <span className="mr-2 inline-block rounded-full bg-[#a67c1f]/20 px-2.5 py-1 text-xs font-extrabold text-[var(--amber)]">{label}</span>
+        <span><CalendarClock size={15} className="mr-1 inline" aria-hidden />{note}</span>
+      </p>
+    );
+  }
+  // Calendar-day difference so deadline day itself reads "today",
+  // and a closed listing's future date reads as the NEXT window,
+  // never as open-now days left (e.g. Slovakia NSP, Russia quota).
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const cal = Math.round((new Date(`${deadline}T00:00:00`).getTime() - today.getTime()) / 86400000);
+  const label = status === "discontinued"
+    ? L("DISCONTINUED — do not apply", "DISCONTINUED — apply na karein")
+    : status === "not-open-pakistan"
+      ? L("UPCOMING for eligible countries — NOT OPEN TO PAKISTAN", "Eligible mulkon ke liye UPCOMING — PAKISTAN KE LIYE OPEN NAHI")
+      : cal < 0
+        ? L("CLOSED — deadline passed", "BAND — deadline guzar gayi")
+        : status === "closed"
+          ? L("Closed now — next window deadline", "Abhi band — agli window ki deadline")
+          : status === "upcoming"
+            ? L("Upcoming — not open yet", "Upcoming — abhi open nahi")
+      : cal === 0
+        ? L("Deadline today — apply today!", "Deadline aaj hai — aaj hi apply karein!")
+        : L(`${cal} days left`, `${cal} din baqi`);
+  return (
+    <p className="text-sm">
+      <span className={`mr-2 inline-block rounded-full px-2.5 py-1 text-xs font-extrabold ${cal <= 30 || status === "closed" || status === "discontinued" || status === "not-open-pakistan" || status === "upcoming" ? "bg-[#b3261e]/10 text-[var(--red)]" : "bg-[#177245]/15 text-[var(--teal)]"}`}>
+        {label}
+      </span>
+      <span><strong>{status === "not-open-pakistan" ? L("Eligible-country closing date:", "Eligible mulkon ki closing date:") : L("Deadline:", "Deadline:")} {new Date(`${deadline}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</strong> — {note}</span>
+    </p>
+  );
+}
+
+function SaveButton(props: {
+  data: Dashboard | undefined; kind: string; refId: string; title: string; deadline: string | null;
+  L: LFn; invalidate: () => void;
+}) {
+  const saved = (props.data?.saved ?? []).some((s) => s.kind === props.kind && s.refId === props.refId);
+  const toggle = useMutation({
+    mutationFn: () => api.toggleSaved({ token: getSessionToken() || undefined, kind: props.kind, refId: props.refId, title: props.title, deadline: props.deadline }),
+    onSettled: props.invalidate,
+  });
+  return (
+    <button type="button" disabled={toggle.isPending} onClick={() => toggle.mutate()}
+      aria-label={saved ? `Remove saved ${props.title}` : `Save ${props.title} for deadline alerts`}
+      className={`flex items-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-bold ${saved ? "border-[#a67c1f] bg-[#a67c1f]/15" : "border-[var(--border)]"}`}>
+      {saved ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}
+      {saved ? props.L("Saved", "Save ho gaya") : props.L("Save + alert", "Save + alert")}
+    </button>
+  );
+}
+
+
+/* Editable filter chips + live count (search/filter v2) */
+function FilterChips(props: {
+  chips: { label: string; onRemove: () => void }[];
+  count: number; countLabel: string; clearLabel: string; onClearAll: () => void;
+}) {
+  return (
+    <div className="mt-3">
+      <p aria-live="polite" className="text-sm font-bold">{props.count} {props.countLabel}</p>
+      {props.chips.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Active filters">
+          {props.chips.map((c) => (
+            <span key={c.label} className="flex items-center gap-1 rounded-full bg-[#a67c1f]/15 py-1 pl-3 pr-1 text-sm font-bold">
+              {c.label}
+              <button type="button" aria-label={`Remove filter ${c.label}`} onClick={c.onRemove}
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)]">
+                <X size={13} aria-hidden />
+              </button>
+            </span>
+          ))}
+          <button type="button" onClick={props.onClearAll} className="min-h-11 rounded-full px-3 py-2.5 text-sm font-extrabold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
+            {props.clearLabel}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- STUDY door ---------------- */
+export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalidate: () => void }) {
+  const { L } = props;
+  const profile = parseProfile(props.data?.profileJson);
+  const [query, setQuery] = useState("");
+  const [subject, setSubject] = useState("All subjects");
+  const [region, setRegion] = useState("All");
+  const [scholarshipOnly, setScholarshipOnly] = useState(false);
+  const [level, setLevel] = useState("All");
+  const [sector, setSector] = useState("All");
+  const [funding, setFunding] = useState("All");
+  const [fundingTag, setFundingTag] = useState("All");
+  const [sort, setSort] = useState("deadline");
+  const compare = useCompare();
+  const compareLabels = defaultCompareLabels(L);
+  const live = STUDY.filter((s) => !isExpired(s.deadline));
+  const queryField = fieldForQuery(query);
+  const activeField = subject !== "All subjects" ? subject : queryField;
+  const activeMedicalField = activeField;
+  const list = useMemo(() => {
+    const filtered = STUDY.filter((s) =>
+      listingMatchesQuery(s, query) &&
+      // Specific fields match ONLY verified field tags — an
+      // "All subjects"/broad tag never proves a specific branch exists.
+      (subject === "All subjects" || verifiedFields(s).includes(subject)) &&
+      (region === "All" || s.region === region || s.region === "Europe + Gulf" || s.region === "Global") &&
+      (!scholarshipOnly || (s.scholarship && s.status !== "not-open-pakistan" && s.status !== "discontinued")) &&
+      (sector === "All" || studySector(s) === sector) &&
+      (funding === "All" || fundingKind(s) === funding) &&
+      (fundingTag === "All" || fundingTags(s).includes(fundingTag as never)) &&
+      (level === "All" || s.level.includes(level)),
+    );
+    const rank = (s: StudyListing) => {
+      if (isExpired(s.deadline)) return 5; // passed deadline: shown CLOSED, always last
+      const e = effectiveStatus(s);
+      return e === "open" ? 0 : e === "unconfirmed" ? 1 : e === "upcoming" ? 2 : e === "closed" ? 3 : 4; // discontinued + not-open warnings last
+    };
+    return [...filtered].sort((a, b) => {
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
+      if (sort === "deadline") return deadlineSortKey(a) - deadlineSortKey(b);
+      if (sort === "match") return matchStudy(b, profile, L).gaps.length - matchStudy(a, profile, L).gaps.length;
+      return a.country.localeCompare(b.country);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, subject, region, scholarshipOnly, level, sector, funding, fundingTag, sort, props.data?.profileJson]);
+  useEffect(() => {
+    if (!query.trim() || list.length > 0) return;
+    const id = setTimeout(() => trackZeroSearch(query), 1200);
+    return () => clearTimeout(id);
+  }, [query, list.length]);
+
+  return (
+    <div className="mt-5 space-y-4">
+      <section className="rounded-3xl bg-[#0c3d4f] p-5 text-white shadow-lg sm:p-6">
+        <h2 className="flex items-center gap-2 text-2xl font-extrabold"><GraduationCap className="text-[#d9b45c]" aria-hidden /> {L("Study — universities & scholarships", "Study — universities aur scholarships")}</h2>
+        <p className="mt-2 leading-relaxed text-white/85">
+          {L(`${STUDY.length} verified Study routes worldwide (${STUDY.filter((x) => studySector(x) === "government").length} government/public, ${STUDY.filter((x) => studySector(x) === "private").length} private universities; ${STUDY.filter((x) => fundingKind(x) === "fully-funded").length} fully funded, ${STUDY.filter((x) => ["partial","tuition-only","discount","check-official"].includes(fundingKind(x))).length} partial/tuition/discount scholarships) — Europe, Gulf, Asia, UK, USA and Australia — each with its official link and last-checked date. OPEN NOW routes come first; CLOSED yearly scholarships (Chevening, Fulbright, Commonwealth, GKS, MEXT…) are labelled prepare-for-next, and routes NOT OPEN to Pakistan are labelled as warnings so no agent can sell them to you. We have no link with any university — you apply yourself on the official site.`,
+             "Government/public aur private universities dono, fully funded aur partial/discount scholarships alag label ke saath — har route official link aur last-checked date ke saath. ABHI OPEN pehle; BAND par aglay cycle ki tayyari, NOT OPEN TO PAKISTAN par warning. Kisi university se hamara koi link nahi — apply khud official site par karein.")}
+        </p>
+        <p className="mt-2 rounded-2xl bg-white/10 p-3 text-sm leading-relaxed">
+          {L("Catalogue freshness: each listing below shows its own last-checked date (current listings verified 16–22 Dec 2026; Chinese Government Scholarship (HEC Type A + separate Type B note), Swedish Institute Global Professionals + Pioneering Women in STEM (both NOT OPEN to Pakistan) and Swiss Government Excellence (CLOSED for Pakistan, deadline was 31 Oct 2026), Australia Awards Pakistan (UPCOMING, reopens early 2027, exact dates not published), Gates Cambridge 2027 entry (OPEN only for 6 Jan 2027 funding-deadline courses) and Ireland GOI-IES (UPCOMING, 2027 call not yet announced), JJ/WBGSP 2027 (UPCOMING windows, Pakistan eligible, admission first), ADB-Japan Scholarship (OPEN via designated institutions, Pakistan eligible, APU remaining deadline 8 Jan 2027) and VLIR-UOS ICP Connect Belgium (NOT OPEN to Pakistan) re-verified 22 Dec 2026; Türkiye Scholarships, AUB Beirut, Chevening, Fulbright, DAAD, Stipendium Hungaricum, Commonwealth Shared Scholarships, Erasmus Mundus, KAUST, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada, Eiffel France and Manaaki New Zealand re-verified 21 Dec 2026; Slovakia NSP and Russian Government Quota channel re-verified 20 Dec 2026). A passed deadline always shows CLOSED, and a listing with no confirmed deadline says so — check the official page. This catalogue is NOT re-checked twice a day — the twice-daily check applies only to the Official Updates feed. Always confirm deadline and fee on the official site before applying.",
+             "Catalogue freshness: neeche har listing apni last-checked date dikhati hai (current listings 16–22 Dec 2026 verified; Chinese Government Scholarship (HEC Type A + alag Type B note), Swedish Institute Global Professionals + Pioneering Women in STEM (dono Pakistan ke liye NOT OPEN) aur Swiss Government Excellence (Pakistan ke liye CLOSED, deadline 31 Oct 2026 thi), Australia Awards Pakistan (UPCOMING, early 2027 reopen, exact dates publish nahi), Gates Cambridge 2027 entry (sirf 6 Jan 2027 funding-deadline courses ke liye OPEN) aur Ireland GOI-IES (UPCOMING, 2027 call abhi announce nahi), JJ/WBGSP 2027 (UPCOMING windows, Pakistan eligible, pehle admission), ADB-Japan Scholarship (designated institutions ke through OPEN, Pakistan eligible, APU ki remaining deadline 8 Jan 2027) aur VLIR-UOS ICP Connect Belgium (Pakistan ke liye NOT OPEN) 22 Dec 2026 dobara verify hue; Türkiye Scholarships, AUB Beirut, Chevening, Fulbright, DAAD, Stipendium Hungaricum, Commonwealth Shared Scholarships, Erasmus Mundus, KAUST, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada, Eiffel France aur Manaaki New Zealand 21 Dec 2026 dobara verify hue; Slovakia NSP aur Russian Government Quota channel 20 Dec 2026 dobara verify hue). Guzri hui deadline hamesha BAND dikhti hai, aur jis listing ki deadline confirm nahi woh saaf likha hota hai — official page check karein. Yeh catalogue roz 2 dafa re-check NAHI hota — roz 2 dafa wala check sirf Official Updates feed ke liye hai. Apply se pehle deadline aur fee official site par lazmi confirm karein.")}
+        </p>
+      </section>
+
+      <section className={card} aria-label="Medical and health fields">
+        <h3 className="text-xl font-bold">{L("Medical & health fields — all fields", "Medical aur health fields — saari fields")}</h3>
+        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+          {L("Tap your field, or just search a simple word: dentist, BDS, doctor, MBBS, nurse, physio, DPT, pharmacist, PharmD, lab technician, vet, DVM. A field is shown on a route only when verified on the official programme finder/source (checked " + MEDICAL_CHECKED + "). \"All subjects\" or a generic \"Health\" tag is never proof that MBBS/BDS or a clinical programme is available.",
+             "Apni field par tap karein, ya asaan lafz search karein: dentist, BDS, doctor, MBBS, nurse, physio, DPT, pharmacist, PharmD, lab technician, vet, DVM. Field kisi route par sirf tab dikhti hai jab official programme finder/source se verify ho (check " + MEDICAL_CHECKED + "). \"All subjects\" ya generic \"Health\" tag kabhi is baat ka saboot nahi ke MBBS/BDS ya clinical programme available hai.")}
+        </p>
+        {[...new Set(MEDICAL_FIELDS.map((f) => f.group))].map((group) => (
+          <div key={group} className="mt-3">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">{group}</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {MEDICAL_FIELDS.filter((f) => f.group === group).map((f) => {
+                const count = live.filter((s) => (s.medicalFields ?? []).includes(f.label)).length;
+                const active = subject === f.label;
+                return (
+                  <button key={f.label} type="button" aria-label={`Filter by ${f.label}`}
+                    onClick={() => { setSubject(active ? "All subjects" : f.label); setQuery(""); }}
+                    className={`rounded-full border px-3 py-2 text-sm font-semibold ${active ? "border-[#a67c1f] bg-[#a67c1f]/20" : "border-[var(--border)] bg-[var(--surface2)]"}`}>
+                    {f.label} · {count > 0 ? `${count} ${L("verified route(s)", "verified route")}` : L("no verified route yet", "abhi verified route nahi")}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+        <details className="mt-4 rounded-2xl border border-[var(--border)] p-4">
+          <summary className="flex cursor-pointer items-center justify-between font-bold">
+            {L("Before you choose a medical field abroad — read this", "Bahir medical field choose karne se pehle — yeh parhein")}
+            <ChevronDown size={17} aria-hidden />
+          </summary>
+          <div className="mt-3 space-y-3 text-sm leading-relaxed">
+            <p><strong>{L("1. Recognition in Pakistan:", "1. Pakistan mein recognition:")}</strong> {L("For MBBS/BDS, check the Pakistan Medical & Dental Council (PM&DC) official site before you take admission abroad — foreign graduates face registration/equivalence examinations (NRE/NEB) and provisional-registration rules that change; an unrecognised institution can block your licence in Pakistan. For nursing, pharmacy, physiotherapy and allied health, check the relevant Pakistani council/HEC equivalence for your exact degree title before paying any fee.", "MBBS/BDS ke liye bahir admission se pehle Pakistan Medical & Dental Council (PM&DC) ki official site check karein — foreign graduates ko registration/equivalence exams (NRE/NEB) aur provisional registration rules ka samna hota hai jo badalte rehte hain; unrecognised institution Pakistan mein licence rok sakta hai. Nursing, pharmacy, physiotherapy aur allied health ke liye apni exact degree title ki relevant Pakistani council/HEC equivalence koi fee dene se pehle check karein.")}</p>
+            <p><strong>{L("2. Admission ≠ licence to practise:", "2. Admission ≠ practice licence:")}</strong> {L("Getting admission, or even graduating, does not give you a licence to treat patients. Every country has its own regulator, state/registration exam, supervised training (house job/internship) and good-standing checks. Plan for that exam and training from day one — nobody can guarantee admission or a licence, and we never show a success percentage.", "Admission milna, hatta ke graduate hona, mareezon ka ilaaj karne ka licence nahi deta. Har mulk ka apna regulator, state/registration exam, supervised training (house job/internship) aur good-standing check hota hai. Us exam aur training ki planning pehle din se karein — admission ya licence ki guarantee koi nahi de sakta, aur hum success percentage kabhi nahi dikhatay.")}</p>
+            <p><strong>{L("3. Clinical language:", "3. Clinical language:")}</strong> {L("Classes may be in English, but patients usually speak the local language. Germany's medical/dentistry programmes normally require strong German (DAAD: lectures/exams usually in German, some institutions C2 by enrolment); Türkiye health programmes are largely Turkish-taught; Hungary programmes above list B2 English plus entrance exams. Always check the teaching AND clinical language on the official programme page.", "Classes English mein ho sakti hain, lekin mareez aam tor par local zuban boltay hain. Germany ke medicine/dentistry programmes mein aam tor par mazboot German chahiye (DAAD: lectures/exams aam tor par German mein, kuch institutions enrolment tak C2 mangtay hain); Türkiye health programmes zyada tar Turkish mein hain; oopar Hungary programmes B2 English + entrance exam likhtay hain. Official programme page par teaching AUR clinical language hamesha check karein.")}</p>
+            <p><strong>{L("4. Entrance / equivalence tests:", "4. Entrance / equivalence tests:")}</strong> {L("Examples: Italy's English-taught medicine/dentistry/veterinary use the national IMAT test via Universitaly; Hungary health programmes set entrance exams/interviews; Türkiye medicine/dentistry/pharmacy need minimum 90% at Bachelor's level and graduate health sciences are not awarded. Dates, fees and eligibility change every cycle — the official page for the current cycle is final.", "Misalein: Italy ke English-taught medicine/dentistry/veterinary ke liye Universitaly par national IMAT test hota hai; Hungary health programmes entrance exam/interview rakhte hain; Türkiye medicine/dentistry/pharmacy ke liye Bachelor level par kam az kam 90% chahiye aur graduate health sciences award nahi hoti. Dates, fees aur eligibility har cycle badalti hai — current cycle ka official page hi final hai.")}</p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {[
+                ["PM&DC Pakistan (official) — pmdc.pk", "https://pmdc.pk/"],
+                ["Hungary Study Finder (official)", "https://studyfinder.tpf.hu?level=one-tier-master&scholarship%5B0%5D=sh"],
+                ["Türkiye Scholarships (official)", "https://turkiyeburslari.gov.tr/fulltimeprograms"],
+                ["Italy IMAT — Universitaly (official)", "https://www.universitaly.it/en/imat"],
+                ["DAAD Medicine & Health (official)", "https://www.daad.de/en/studying-in-germany/universities/subject-groups/medicine-health-sciences/"],
+              ].map(([label, url]) => (
+                <a key={url} href={url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-2.5 font-semibold">
+                  {label} <ExternalLink size={14} aria-hidden />
+                </a>
+              ))}
+            </div>
+            <p className="text-[var(--dim)]">{L("Guidance only: we have no link with any university, council or embassy, we submit nothing for you, and you apply and pay yourself only on official sites. Sources checked " + MEDICAL_CHECKED + ".", "Sirf guidance: kisi university, council ya embassy se hamara koi link nahi, hum aap ki taraf se kuch submit nahi karte, aur apply/payment aap khud sirf official sites par karte hain. Sources check " + MEDICAL_CHECKED + ".")}</p>
+          </div>
+        </details>
+      </section>
+
+      <section className={card} aria-label="All subject fields">
+        <h3 className="text-xl font-bold">{L("All subject fields — engineering, AI, business, law & more", "Saari subject fields — engineering, AI, business, law aur mazeed")}</h3>
+        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+          {L("Every field is listed here, even when no verified route exists yet — so you can see honestly what is covered and what is not. A field appears on a route only when verified on an official programme finder/catalogue with source and checked date. Search simple words too: AI, data science, MBA, LLB, civil, pilot, hotel, chef, DAE. Medical fields are in the section above.",
+             "Har field yahan likhi hai, chahe abhi verified route na ho — taake saaf nazar aye kya covered hai aur kya nahi. Field kisi route par sirf tab aati hai jab official programme finder/catalogue se source aur checked date ke saath verify ho. Asaan alfaz bhi search karein: AI, data science, MBA, LLB, civil, pilot, hotel, chef, DAE. Medical fields oopar wale section mein hain.")}
+        </p>
+        {[...new Set(SUBJECT_FIELDS.map((f) => f.group))].map((group) => (
+          <details key={group} className="mt-3 rounded-2xl border border-[var(--border)] p-3.5">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between font-bold">
+              {group}
+              <ChevronDown size={17} aria-hidden />
+            </summary>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {SUBJECT_FIELDS.filter((f) => f.group === group).map((f) => {
+                const count = live.filter((x) => verifiedFields(x).includes(f.label)).length;
+                const active = subject === f.label;
+                return (
+                  <button key={f.label} type="button" aria-label={`Filter by ${f.label}`}
+                    onClick={() => { setSubject(active ? "All subjects" : f.label); setQuery(""); }}
+                    className={`min-h-11 rounded-full border px-3 py-2 text-sm font-semibold ${active ? "border-[#a67c1f] bg-[#a67c1f]/20" : "border-[var(--border)] bg-[var(--surface2)]"}`}>
+                    {f.label} · {count > 0 ? `${count} ${L("verified route(s)", "verified route")}` : L("no verified route yet", "abhi verified route nahi")}
+                  </button>
+                );
+              })}
+            </div>
+          </details>
+        ))}
+      </section>
+
+      <section className={card}>
+        <div className="relative">
+          <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" aria-hidden />
+          <input aria-label="Search universities and scholarships" value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder={L("Search: dentist, AI, data science, MBA, law, civil, pilot, university, country…", "Search: dentist, AI, data science, MBA, law, civil, pilot, university, mulk…")}
+            className={`${inputCls} pl-10`} />
+        </div>
+        <div className="mt-2"><VoiceSearchButton L={L} onText={setQuery} /></div>
+        <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <select aria-label="Filter by subject" className={inputCls} value={subject} onChange={(e) => setSubject(e.target.value)}>
+            <option>All subjects</option>
+            {[...new Set(SUBJECT_FIELDS.map((f) => f.group))].map((g) => (
+              <optgroup key={g} label={g}>
+                {SUBJECT_FIELDS.filter((f) => f.group === g).map((f) => <option key={f.label}>{f.label}</option>)}
+              </optgroup>
+            ))}
+            <optgroup label={L("Medical & health", "Medical aur health")}>
+              {MEDICAL_FIELDS.map((f) => <option key={f.label}>{f.label}</option>)}
+            </optgroup>
+          </select>
+          <select aria-label="Filter by region" className={inputCls} value={region} onChange={(e) => setRegion(e.target.value)}>
+            <option value="All">{L("All regions", "Sab regions")}</option>
+            <option value="Europe">Europe</option>
+            <option value="Gulf">Gulf</option>
+            <option value="Asia">Asia</option>
+            <option value="North America">North America</option>
+            <option value="Oceania">Oceania</option>
+          </select>
+          <select aria-label="Filter by level" className={inputCls} value={level} onChange={(e) => setLevel(e.target.value)}>
+            <option value="All">{L("All levels", "Sab levels")}</option>
+            <option>Bachelor</option><option>Master</option><option>PhD</option>
+          </select>
+          <select aria-label="Sort listings" className={inputCls} value={sort} onChange={(e) => setSort(e.target.value)}>
+            <option value="deadline">{L("Deadline soonest", "Deadline pehle")}</option>
+            <option value="match">{L("Fewest gaps for me", "Mere liye kam kamiyan")}</option>
+            <option value="country">{L("Country A–Z", "Mulk A–Z")}</option>
+          </select>
+          <select aria-label="Filter by government or private university" className={inputCls} value={sector} onChange={(e) => setSector(e.target.value)}>
+            <option value="All">{L("Government + Private (Both)", "Government + Private (Dono)")}</option>
+            <option value="government">{L("Government / public only", "Sirf Government / public")}</option>
+            <option value="private">{L("Private university only", "Sirf Private university")}</option>
+          </select>
+          <select aria-label="Filter by funding level" className={inputCls} value={funding} onChange={(e) => setFunding(e.target.value)}>
+            <option value="All">{L("All funding levels", "Sab funding levels")}</option>
+            {Object.entries(FUNDING_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <select aria-label="Filter by scholarship type" className={inputCls} value={fundingTag} onChange={(e) => setFundingTag(e.target.value)}>
+            <option value="All">{L("All scholarship types", "Sab scholarship types")}</option>
+            {FUNDING_TAGS.map((t) => <option key={t} value={t}>{t} ({live.filter((x) => fundingTags(x).includes(t)).length})</option>)}
+          </select>
+        </div>
+        <label className="mt-3 flex cursor-pointer items-center gap-2.5 font-semibold">
+          <input type="checkbox" checked={scholarshipOnly} onChange={(e) => setScholarshipOnly(e.target.checked)} className="h-5 w-5 accent-[#177245]" aria-label="Scholarships only" />
+          {L("Scholarships only (no tuition routes)", "Sirf scholarships (tuition wale routes nahi)")}
+        </label>
+        <FilterChips
+          count={list.length}
+          countLabel={L("routes shown · matching explains reasons + gaps, never a success %", "routes dikh rahe hain · matching wajah + kamiyan batati hai, success % kabhi nahi")}
+          clearLabel={L("Clear all filters", "Saaray filters clear karein")}
+          onClearAll={() => { setQuery(""); setSubject("All subjects"); setRegion("All"); setLevel("All"); setSector("All"); setFunding("All"); setFundingTag("All"); setScholarshipOnly(false); }}
+          chips={[
+            ...(query.trim() ? [{ label: `${L("Search", "Search")}: ${query.trim()}`, onRemove: () => setQuery("") }] : []),
+            ...(subject !== "All subjects" ? [{ label: subject, onRemove: () => setSubject("All subjects") }] : []),
+            ...(region !== "All" ? [{ label: region, onRemove: () => setRegion("All") }] : []),
+            ...(level !== "All" ? [{ label: level, onRemove: () => setLevel("All") }] : []),
+            ...(scholarshipOnly ? [{ label: L("Scholarships only", "Sirf scholarships"), onRemove: () => setScholarshipOnly(false) }] : []),
+            ...(sector !== "All" ? [{ label: sector === "private" ? L("Private university", "Private university") : L("Government / public", "Government / public"), onRemove: () => setSector("All") }] : []),
+            ...(funding !== "All" ? [{ label: FUNDING_LABELS[funding as keyof typeof FUNDING_LABELS] ?? funding, onRemove: () => setFunding("All") }] : []),
+            ...(fundingTag !== "All" ? [{ label: fundingTag, onRemove: () => setFundingTag("All") }] : []),
+          ]}
+        />
+      </section>
+
+      {list.map((s) => {
+        const m = matchStudy(s, profile, L);
+        return (
+          <article key={s.id} className={card}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-lg font-bold leading-snug">{displayTitle(s)}</h3>
+                <p className="text-sm text-[var(--dim)]">{s.institution} · {s.country} · {s.level}</p>
+              </div>
+              <span className="flex min-w-0 max-w-full flex-wrap gap-1.5">
+                {effectiveStatus(s) === "open" && <span className="rounded-full bg-[#177245] px-3 py-1 text-xs font-extrabold text-white">{L("OPEN NOW", "ABHI OPEN")}</span>}
+                {effectiveStatus(s) === "upcoming" && <span className="rounded-full bg-[#a67c1f]/20 px-3 py-1 text-xs font-extrabold text-[var(--amber)]">{L("UPCOMING — NOT OPEN YET", "UPCOMING — ABHI OPEN NAHI")}</span>}
+                {effectiveStatus(s) === "unconfirmed" && <span className="rounded-full bg-[#a67c1f]/20 px-3 py-1 text-xs font-extrabold text-[var(--amber)]">{L("DEADLINE NOT CONFIRMED", "DEADLINE CONFIRM NAHI")}</span>}
+                {effectiveStatus(s) === "closed" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{isExpired(s.deadline) ? L("CLOSED — DEADLINE PASSED", "BAND — DEADLINE GUZAR GAYI") : L("CLOSED — PREPARE FOR NEXT", "BAND — AGLAY KE LIYE TAYYARI")}</span>}
+                {effectiveStatus(s) === "not-open-pakistan" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{L("NOT OPEN TO PAKISTAN", "PAKISTAN KE LIYE OPEN NAHI")}</span>}
+                {effectiveStatus(s) === "discontinued" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{L("DISCONTINUED — CLOSED", "DISCONTINUED — BAND")}</span>}
+                {s.scholarship && s.status !== "not-open-pakistan" && s.status !== "discontinued" && <span className="rounded-full bg-[#177245]/15 px-3 py-1 text-xs font-extrabold text-[var(--teal)]">{L("SCHOLARSHIP", "SCHOLARSHIP")}</span>}
+                <button type="button" aria-label={`Filter by ${studySector(s)}`} onClick={() => setSector(studySector(s))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#0c3d4f] px-3 py-2 text-left text-xs font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">{studySector(s) === "private" ? L("PRIVATE UNIVERSITY", "PRIVATE UNIVERSITY") : L("GOVERNMENT / PUBLIC", "GOVERNMENT / PUBLIC")}</button>
+                <button type="button" aria-label={`Filter by funding ${FUNDING_LABELS[fundingKind(s)]}`} onClick={() => setFunding(fundingKind(s))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#a67c1f]/20 px-3 py-2 text-left text-xs font-extrabold leading-snug text-[var(--amber)]">{FUNDING_LABELS[fundingKind(s)]}</button>
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {s.subjects.slice(0, 7).map((x) => <span key={x} className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-xs font-semibold">{x}</span>)}
+              {(s.medicalFields ?? []).map((x) => <span key={x} className="rounded-full bg-[#177245]/15 px-2.5 py-1 text-xs font-bold text-[var(--teal)]">✓ {x}</span>)}
+              {(s.fieldTags ?? []).map((x) => <span key={x} className="rounded-full bg-[#177245]/15 px-2.5 py-1 text-xs font-bold text-[var(--teal)]">✓ {x}</span>)}
+              <span className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-xs font-semibold">IELTS: {requirementFor(s).ieltsAnswer.split("—")[0]?.trim()}</span>
+              <span className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-xs font-semibold">{L("Budget", "Budget")}: {s.budget}</span>
+            </div>
+            {s.medicalNote && (
+              <p className="mt-3 rounded-2xl bg-[#177245]/5 p-3.5 text-sm leading-relaxed">
+                <strong>{L("Medical fields:", "Medical fields:")}</strong> {s.medicalNote}{" "}
+                {s.medicalSourceUrl && (
+                  <a href={s.medicalSourceUrl} target="_blank" rel="noreferrer" className="font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
+                    {L("Official programme finder/source", "Official programme finder/source")}
+                  </a>
+                )}{" "}
+                <span className="text-[var(--dim)]">({L("checked", "check")} {MEDICAL_CHECKED})</span>
+              </p>
+            )}
+            {s.fieldNote && (
+              <p className="mt-3 rounded-2xl bg-[#177245]/5 p-3.5 text-sm leading-relaxed">
+                <strong>{L("Verified fields (✓):", "Verified fields (✓):")}</strong> {s.fieldNote}{" "}
+                {s.fieldSourceUrl && (
+                  <a href={s.fieldSourceUrl} target="_blank" rel="noreferrer" className="font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
+                    {L("Official programme finder/catalogue", "Official programme finder/catalogue")}
+                  </a>
+                )}{" "}
+                <span className="text-[var(--dim)]">({L("checked", "check")} {s.fieldChecked ?? s.lastChecked})</span>
+              </p>
+            )}
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {fundingTags(s).map((t) => (
+                <button key={t} type="button" aria-label={`Filter by scholarship type ${t}`} onClick={() => setFundingTag(t)}
+                  className="min-h-11 rounded-full border border-[#a67c1f]/60 bg-[#a67c1f]/10 px-3 py-2 text-xs font-extrabold">{t}</button>
+              ))}
+              <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{s.country}</span>
+              <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{s.level}</span>
+            </div>
+            <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
+              <div><dt className="inline">{L("Funding / what is covered:", "Funding / kya cover hai:")} </dt><dd className="inline">{s.funding}</dd></div>
+              {s.tuitionNote && <div><dt className="inline">{L("Tuition / total cost:", "Tuition / kul kharcha:")} </dt><dd className="inline">{s.tuitionNote}</dd></div>}
+              {s.recognitionNote && <div><dt className="inline">{L("Recognition warning:", "Recognition warning:")} </dt><dd className="inline">{s.recognitionNote}</dd></div>}
+            </dl>
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]"><strong className="text-[var(--text)]">{L("Who can apply:", "Kaun apply kar sakta hai:")}</strong> {s.eligibility}</p>
+            <div className="mt-2"><DeadlineBadge deadline={s.deadline} note={s.deadlineNote} status={effectiveStatus(s)} L={L} /></div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl bg-[#177245]/5 p-3.5">
+                <p className="text-sm font-bold text-[var(--teal)]">{L("Why this may fit you", "Yeh aap ke liye kyun theek ho sakta hai")}</p>
+                <ul className="mt-1 space-y-1 text-sm leading-relaxed">
+                  {m.reasons.map((r) => <li key={r} className="flex gap-1.5"><CheckCircle2 size={15} className="mt-0.5 shrink-0 text-[var(--teal)]" aria-hidden />{r}</li>)}
+                </ul>
+              </div>
+              <div className="rounded-2xl bg-[#9a6206]/5 p-3.5">
+                <p className="text-sm font-bold text-[var(--amber)]">{L("Gaps to fix", "Theek karne wali kamiyan")}</p>
+                <ul className="mt-1 space-y-1 text-sm leading-relaxed">
+                  {m.gaps.length === 0 && <li>{L("No gap found from your profile — still verify every requirement officially.", "Profile se koi kami nahi mili — phir bhi har requirement official verify karein.")}</li>}
+                  {m.gaps.map((g) => <li key={g} className="flex gap-1.5"><AlertTriangle size={15} className="mt-0.5 shrink-0 text-[var(--amber)]" aria-hidden />{g}</li>)}
+                </ul>
+              </div>
+            </div>
+            <details className="mt-3 rounded-2xl border-2 border-[#a67c1f]/50 p-3.5">
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-extrabold">
+                {L("Documents + IELTS — each and every detail", "Documents + IELTS — har ek detail")}
+                <ChevronDown size={17} aria-hidden />
+              </summary>
+              {(() => { const r = requirementFor(s); return (
+              <div className="mt-2 space-y-2 text-sm leading-relaxed">
+                <p><strong>{L("IELTS needed?", "IELTS chahiye?")}</strong> {r.ieltsAnswer}</p>
+                <p><strong>{L("Minimum bands:", "Minimum bands:")}</strong> {r.ieltsOverall}</p>
+                <p><strong>{L("Each module (Listening/Reading/Writing/Speaking):", "Har module (Listening/Reading/Writing/Speaking):")}</strong> {r.ieltsEachModule}</p>
+                <p><strong>{L("Other tests accepted:", "Doosray tests jo chaltay hain:")}</strong> {r.alternatives}</p>
+                <p><strong>{L("MOI letter (degree in English):", "MOI letter (degree English mein):")}</strong> {r.moi}</p>
+                <p><strong>{L("Score validity:", "Score kitni dair valid:")}</strong> {r.validity}</p>
+                <p><strong>{L("Other tests (GRE/GMAT/HSK…):", "Doosray tests (GRE/GMAT/HSK…):")}</strong> {r.otherTests}</p>
+                <p><strong>{L("Minimum marks/CGPA:", "Minimum marks/CGPA:")}</strong> {r.minMarks} <strong>{L("Experience:", "Experience:")}</strong> {r.experience} <strong>{L("Age:", "Umar:")}</strong> {r.age}</p>
+                <p className="font-extrabold">{L("Documents you need:", "Kon kon se documents chahiye:")}</p>
+                <ul className="list-disc space-y-1 pl-5">{r.documents.map((d) => <li key={d}>{d}</li>)}</ul>
+                <p className="text-xs text-[var(--dim)]">{r.verified ? L("Checked on official source", "Official source par check kiya") : L("Programme-dependent — check official programme page", "Programme par depend karta hai — official programme page check karein")} {r.checked}: <a href={r.sourceUrl} target="_blank" rel="noreferrer" className="font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">{domainOf(r.sourceUrl)}</a></p>
+              </div>); })()}
+            </details>
+            <details className="mt-3 rounded-2xl border border-[var(--border)] p-3.5">
+              <summary className="flex cursor-pointer items-center justify-between font-bold">
+                {L("Step-by-step: how to apply yourself", "Step-by-step: khud apply kaisay karein")}
+                <ChevronDown size={17} aria-hidden />
+              </summary>
+              <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
+                {s.steps.map((x) => <li key={x}>{x}</li>)}
+              </ol>
+            </details>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <a href={s.url} target="_blank" rel="noreferrer"
+                className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#0c3d4f] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+                {effectiveStatus(s) === "open"
+                  ? L("Apply on official site", "Official site par apply karein")
+                  : effectiveStatus(s) === "unconfirmed"
+                    ? L("Official site — check deadline, then apply there", "Official site — deadline check karein, phir wahan apply karein")
+                    : L("Check official site (not open now)", "Official site check karein (abhi open nahi)")} · <bdi dir="ltr">{domainOf(s.url)}</bdi> <ExternalLink size={16} aria-hidden />
+              </a>
+              <SaveButton data={props.data} kind="study" refId={s.id} title={s.title} deadline={s.deadline} L={L} invalidate={props.invalidate} />
+              <CompareButton active={compare.ids.includes(s.id)} title={s.title} labels={compareLabels}
+                onToggle={() => compare.toggle(s.id, compareLabels.maxThree)} />
+            </div>
+            <p className="mt-2 text-xs text-[var(--dim)]">{L("Source", "Source")}: {s.source} · {L("Last checked", "Last check")} {s.lastChecked} · {L("Verify deadline/fee on official site before applying.", "Apply se pehle deadline/fee official site par verify karein.")}</p>
+          </article>
+        );
+      })}
+      {list.length === 0 && (
+        <section className={`${card} text-center`} aria-label="No verified route yet">
+          <p className="font-bold">
+            {activeMedicalField
+              ? L(`No verified route for ${activeMedicalField} has been added yet.`, `${activeMedicalField} ke liye abhi koi verified route add nahi hua.`)
+              : L("No route matches these filters.", "In filters par koi route nahi mila.")}
+          </p>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]">
+            {activeMedicalField
+              ? L("This does not mean the field does not exist abroad — it means we have not verified a route for it from an official source yet, so we will not guess. Check officially: the exact programme name and degree title, teaching language (and clinical language for health fields), entrance test, total fees, accreditation, and recognition/licence rules in Pakistan and in the destination country. New scholarships are watched in Daily Updates.", "Is ka matlab yeh nahi ke yeh field bahir maujood nahi — matlab sirf yeh hai ke hum ne abhi tak official source se is ka route verify nahi kiya, is liye andaza nahi lagayenge. Officially yeh check karein: exact programme naam aur degree title, teaching + clinical language, entrance test, kul fees, accreditation, aur Pakistan aur destination mulk mein recognition/licence rules. Nayi medical scholarships Daily Updates mein dekhi jati hain.")
+              : L("Clear the search or choose All subjects.", "Search clear karein ya All subjects choose karein.")}
+          </p>
+          {activeField && closestBroadRoutes(activeField, live).length > 0 && (
+            <div className="mx-auto mt-4 max-w-xl text-left">
+              <p className="font-bold">{L("Closest routes to check officially (broad routes — NOT verified for this exact field):", "Qareebi routes jo officially check karein (broad routes — is exact field ke liye verified NAHI):")}</p>
+              <ul className="mt-2 space-y-2">
+                {closestBroadRoutes(activeField, live).map((x) => (
+                  <li key={x.id} className="rounded-2xl border border-[var(--border)] p-3.5 text-sm">
+                    <span className="font-bold">{x.title}</span>
+                    <span className="block text-[var(--dim)]">{x.country} · {x.level} · {L("Broad subjects", "Broad subjects")}: {x.subjects.join(", ")}</span>
+                    <a href={x.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
+                      {L("Check exact programme on official site", "Exact programme official site par check karein")} <ExternalLink size={13} aria-hidden />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            <button type="button" aria-label="Clear search and filters" onClick={() => { setQuery(""); setSubject("All subjects"); setRegion("All"); setLevel("All"); setSector("All"); setFunding("All"); setFundingTag("All"); setScholarshipOnly(false); }}
+              className="rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+              {L("Show all routes", "Saaray routes dikhayein")}
+            </button>
+            <a href="https://studyfinder.tpf.hu?level=one-tier-master&scholarship%5B0%5D=sh" target="_blank" rel="noreferrer"
+              className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-4 py-2.5 font-bold">
+              {L("Check Hungary official Study Finder", "Hungary official Study Finder check karein")} <ExternalLink size={14} aria-hidden />
+            </a>
+          </div>
+        </section>
+      )}
+      <CompareTray
+        labels={compareLabels} message={compare.message}
+        onRemove={(id) => compare.toggle(id, compareLabels.maxThree)} onClear={compare.clear}
+        items={compare.ids.map((id) => STUDY.find((x) => x.id === id)).filter(Boolean).map((x) => {
+          const s = x as StudyListing;
+          return {
+            id: s.id, title: s.title, subtitle: `${s.institution} · ${s.country} · ${s.level}`,
+            url: s.url, source: `${s.source} · ${L("checked", "check")} ${s.lastChecked}`,
+            rows: [
+              { label: L("Cost / budget", "Cost / budget"), value: `${s.budget}. ${s.funding}` },
+              { label: L("Deadline", "Deadline"), value: isExpired(s.deadline) ? `CLOSED — deadline passed (${s.deadline}). ${s.deadlineNote}` : s.deadline ? `${s.deadline} — ${s.deadlineNote}` : `Deadline not confirmed — check official page. ${s.deadlineNote}` },
+              { label: L("Eligibility", "Eligibility"), value: s.eligibility },
+              { label: L("IELTS + documents", "IELTS + documents"), value: `${requirementFor(s).ieltsAnswer} Minimum: ${requirementFor(s).ieltsOverall}; each module: ${requirementFor(s).ieltsEachModule}. Documents: ${requirementFor(s).documents.join("; ")}` },
+              { label: L("Government / Private", "Government / Private"), value: studySector(s) === "private" ? L("Private university", "Private university") : L("Government / public route", "Government / public route") },
+              { label: L("Funding level + type", "Funding level + type"), value: `${FUNDING_LABELS[fundingKind(s)]}${fundingTags(s).length ? ` · ${fundingTags(s).join(", ")}` : ""}. ${s.funding}${s.tuitionNote ? ` ${s.tuitionNote}` : ""}` },
+              { label: L("Verified fields", "Verified fields"), value: verifiedFields(s).length ? verifiedFields(s).join(", ") : L("No specific field verified yet — broad subjects only, check the official programme finder.", "Abhi koi specific field verified nahi — sirf broad subjects, official programme finder check karein.") },
+            ],
+          } satisfies CompareItem;
+        })}
+      />
+    </div>
+  );
+}
+
+/* ---------------- WORK door + CV builder ---------------- */
+export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidate: () => void }) {
+  const { L } = props;
+  const profile = parseProfile(props.data?.profileJson);
+  const [query, setQuery] = useState("");
+  const [trade, setTrade] = useState("All trades");
+  const [region, setRegion] = useState("All");
+  const [sector, setSector] = useState("All");
+  const [sponsorship, setSponsorship] = useState("All");
+  const compare = useCompare();
+  const compareLabels = defaultCompareLabels(L);
+  const list = JOB_CHANNELS.filter((j) => {
+    const q = query.trim().toLowerCase();
+    return (!q || q.split(/\s+/).every((w) => `${j.title} ${j.countries.join(" ")} ${j.trades.join(" ")} ${j.employer ?? ""} ${j.skillLevel ?? ""}`.toLowerCase().includes(w))) &&
+      (trade === "All trades" || j.trades.includes(trade) || j.trades.includes("All trades")) &&
+      (sector === "All" || jobSector(j) === sector) &&
+      (sponsorship === "All" || (sponsorship === "stated" ? !!j.sponsorship && !j.sponsorship.toLowerCase().startsWith("not stated") : !j.sponsorship || j.sponsorship.toLowerCase().includes("not stated") || j.sponsorship.toLowerCase().includes("only where"))) &&
+      (region === "All" || j.region === region || j.region === "Global");
+  });
+  return (
+    <div className="mt-5 space-y-4">
+      <section className="rounded-3xl bg-[#0c3d4f] p-5 text-white shadow-lg sm:p-6">
+        <h2 className="flex items-center gap-2 text-2xl font-extrabold"><Briefcase className="text-[#d9b45c]" aria-hidden /> {L("Work — government + private jobs, verified sources only", "Work — government + private jobs, sirf verified sources")}</h2>
+        <p className="mt-2 leading-relaxed text-white/85">
+          {L(`${JOB_CHANNELS.length} verified job routes (${JOB_CHANNELS.filter((j) => jobSector(j) === "government").length} government/official, ${JOB_CHANNELS.filter((j) => jobSector(j) === "private").length} private employer routes). Live demands change daily, so we link you to the live official/employer list instead of copying stale jobs. Never pay anyone for a job. Verify BEOE licence and Permission Number where relevant. We have no link with any employer or agency, we place nobody, and we never charge workers.`,
+             "Live demands neeche official BEOE/OEC/EURES lists par hain — roz badalti hain, is liye purani jobs copy karne ke bajaye live official list ka link diya hai. Work channels roz re-check hotay hain aur 7 din unchecked hon to chhup jatay hain. Kisi employer ya agency se hamara koi link nahi, hum kisi ko job par nahi lagwatay, aur hum kisi se kabhi koi paisa nahi lete.")}
+        </p>
+        {profile.trade && <p className="mt-2 rounded-xl bg-white/10 p-3 text-sm">{L("Your trade", "Aap ka hunar")}: <strong>{profile.trade}</strong>{profile.experience ? ` · ${profile.experience} ${L("years experience", "saal tajurba")}` : ""}</p>}
+      </section>
+
+      <section className={card}>
+        <div className="relative">
+          <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" aria-hidden />
+          <input aria-label="Search jobs by trade or country" value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder={L("Search trade or country… e.g. Plumber Saudi", "Trade ya mulk search karein… masalan Plumber Saudi")}
+            className={`${inputCls} pl-10`} />
+        </div>
+        <div className="mt-2"><VoiceSearchButton L={L} onText={setQuery} /></div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <select aria-label="Filter by trade" className={inputCls} value={trade} onChange={(e) => setTrade(e.target.value)}>
+            {TRADES.map((t) => <option key={t}>{t}</option>)}
+          </select>
+          <select aria-label="Filter by job region" className={inputCls} value={region} onChange={(e) => setRegion(e.target.value)}>
+            <option value="All">{L("All regions", "Sab regions")}</option>
+            <option value="Gulf">Gulf</option><option value="Europe">Europe</option><option value="Asia">Asia</option>
+            <option value="North America">North America</option><option value="Oceania">Oceania</option><option value="Global">Global</option>
+          </select>
+          <select aria-label="Filter by government or private job" className={inputCls} value={sector} onChange={(e) => setSector(e.target.value)}>
+            <option value="All">{L("Government + Private (Both)", "Government + Private (Dono)")}</option>
+            <option value="government">{L("Government / official route only", "Sirf Government / official route")}</option>
+            <option value="private">{L("Private job only", "Sirf Private job")}</option>
+          </select>
+          <select aria-label="Filter by visa sponsorship" className={inputCls} value={sponsorship} onChange={(e) => setSponsorship(e.target.value)}>
+            <option value="All">{L("Sponsorship: all", "Sponsorship: sab")}</option>
+            <option value="stated">{L("Sponsorship clearly stated", "Sponsorship saaf likhi hai")}</option>
+            <option value="check">{L("Sponsorship not stated / check posting", "Sponsorship nahi likhi / posting check karein")}</option>
+          </select>
+        </div>
+        <FilterChips
+          count={list.length}
+          countLabel={L("verified job routes shown", "verified job routes dikh rahe hain")}
+          clearLabel={L("Clear all filters", "Saaray filters clear karein")}
+          onClearAll={() => { setQuery(""); setTrade("All trades"); setRegion("All"); setSector("All"); setSponsorship("All"); }}
+          chips={[
+            ...(query.trim() ? [{ label: `${L("Search", "Search")}: ${query.trim()}`, onRemove: () => setQuery("") }] : []),
+            ...(trade !== "All trades" ? [{ label: trade, onRemove: () => setTrade("All trades") }] : []),
+            ...(region !== "All" ? [{ label: region, onRemove: () => setRegion("All") }] : []),
+            ...(sector !== "All" ? [{ label: sector === "private" ? L("Private job", "Private job") : L("Government / official", "Government / official"), onRemove: () => setSector("All") }] : []),
+            ...(sponsorship !== "All" ? [{ label: sponsorship === "stated" ? L("Sponsorship stated", "Sponsorship likhi hai") : L("Sponsorship check", "Sponsorship check"), onRemove: () => setSponsorship("All") }] : []),
+          ]}
+        />
+      </section>
+
+      {list.map((j) => (
+        <article key={j.id} className={card}>
+          <h3 className="text-lg font-extrabold leading-snug">{j.title}</h3>
+          <p className="text-sm text-[var(--dim)]">{j.source} · {j.countries.join(", ")}{j.employer ? ` · ${L("Employer", "Employer")}: ${j.employer}` : ""}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button type="button" aria-label={`Filter by ${jobSector(j)} job`} onClick={() => setSector(jobSector(j))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#0c3d4f] px-3 py-2 text-left text-xs font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">{jobSector(j) === "private" ? L("PRIVATE JOB", "PRIVATE JOB") : L("GOVERNMENT / OFFICIAL ROUTE", "GOVERNMENT / OFFICIAL ROUTE")}</button>
+            {j.skillLevel && <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{j.skillLevel}</span>}
+            {j.countries.slice(0, 3).map((c) => <button key={c} type="button" aria-label={`Search jobs in ${c}`} onClick={() => setQuery(c)} className="min-h-11 rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{c}</button>)}
+            {j.trades.slice(0, 8).map((t) => <button key={t} type="button" aria-label={`Filter by trade ${t}`} onClick={() => setTrade(TRADES.includes(t) ? t : "All trades")} className="min-h-11 rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{t}</button>)}
+          </div>
+          <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
+            <div><dt className="inline"><Wallet size={15} className="mr-1 inline text-[var(--gold)]" aria-hidden />{L("Salary / pay:", "Salary / pay:")} </dt><dd className="inline">{j.salaryNote}</dd></div>
+            {j.whoCanApply && <div><dt className="inline">{L("Who can apply:", "Kaun apply kar sakta hai:")} </dt><dd className="inline">{j.whoCanApply}</dd></div>}
+            {j.visaRoute && <div><dt className="inline">{L("Visa / work permit:", "Visa / work permit:")} </dt><dd className="inline">{j.visaRoute}</dd></div>}
+            {j.sponsorship && <div><dt className="inline">{L("Sponsorship:", "Sponsorship:")} </dt><dd className="inline"><strong>{j.sponsorship}</strong></dd></div>}
+            {j.costNote && <div><dt className="inline">{L("Real cost:", "Asal kharcha:")} </dt><dd className="inline">{j.costNote}</dd></div>}
+            {j.documents && <div><dt className="inline">{L("Documents needed:", "Documents chahiye:")} </dt><dd className="inline">{j.documents}</dd></div>}
+            <div><dt className="inline">{L("Deadline:", "Deadline:")} </dt><dd className="inline"><strong>{j.deadlineNote ?? L("Check official list — live demands change daily.", "Official list check karein — live demands roz badalti hain.")}</strong></dd></div>
+            <div><dt className="inline">{L("Next step:", "Agla qadam:")} </dt><dd className="inline">{j.how[0] ?? ""}</dd></div>
+          </dl>
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
+            {j.how.map((h) => <li key={h}>{h}</li>)}
+          </ol>
+          <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[#b3261e]/5 p-3 text-sm leading-relaxed">
+            <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[var(--red)]" aria-hidden /><span><strong>{L("Scam check:", "Scam check:")}</strong> {j.scamCheck}</span>
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a href={j.url} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#0c3d4f] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+              {jobSector(j) === "private" ? L("Apply on employer site", "Employer site par apply karein") : L("Open official job list", "Official job list kholein")} · <bdi dir="ltr">{domainOf(j.url)}</bdi> <ExternalLink size={16} aria-hidden />
+            </a>
+            <SaveButton data={props.data} kind="work" refId={j.id} title={j.title} deadline={null} L={L} invalidate={props.invalidate} />
+            <CompareButton active={compare.ids.includes(j.id)} title={j.title} labels={compareLabels}
+              onToggle={() => compare.toggle(j.id, compareLabels.maxThree)} />
+          </div>
+          <p className="mt-2 text-xs text-[var(--dim)]">{L("Last checked", "Last check")} {j.lastChecked} · {L("Live list changes daily — salary/permission on the official listing is final.", "Live list roz badalti hai — official listing ki salary/permission hi final hai.")}</p>
+        </article>
+      ))}
+      {list.length === 0 && (
+        <section className={`${card} text-center`} aria-label="No job channel found">
+          <p className="font-bold">{L("No official channel matches these filters.", "In filters par koi official channel nahi mila.")}</p>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]">
+            {L("This does not mean no jobs exist — live demands change daily on the official BEOE/OEC/EURES lists. Clear the filters, or check the closest official channels below. Never pay anyone for a job.", "Is ka matlab yeh nahi ke jobs nahi hain — live demands official BEOE/OEC/EURES lists par roz badalti hain. Filters clear karein, ya neeche qareebi official channels check karein. Job ke liye kisi ko kabhi paisa na dein.")}
+          </p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            <button type="button" aria-label="Clear job filters" onClick={() => { setQuery(""); setTrade("All trades"); setRegion("All"); setSector("All"); setSponsorship("All"); }}
+              className="min-h-11 rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+              {L("Show all channels", "Saaray channels dikhayein")}
+            </button>
+            {JOB_CHANNELS.slice(0, 2).map((j) => (
+              <a key={j.id} href={j.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--border)] px-4 py-2.5 font-bold">
+                {j.title.split("—")[0]} <ExternalLink size={14} aria-hidden />
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+      <CompareTray
+        labels={compareLabels} message={compare.message}
+        onRemove={(id) => compare.toggle(id, compareLabels.maxThree)} onClear={compare.clear}
+        items={compare.ids.map((id) => JOB_CHANNELS.find((x) => x.id === id)).filter(Boolean).map((x) => {
+          const j = x as (typeof JOB_CHANNELS)[number];
+          return {
+            id: j.id, title: j.title, subtitle: `${j.source} · ${j.countries.join(", ")}`,
+            url: j.url, source: `${j.source} · ${L("checked", "check")} ${j.lastChecked}`,
+            rows: [
+              { label: L("Government / Private", "Government / Private"), value: jobSector(j) === "private" ? `${L("Private job", "Private job")}${j.employer ? ` — ${j.employer}` : ""}` : L("Government / official route", "Government / official route") },
+              { label: L("Cost / salary", "Cost / salary"), value: `${j.salaryNote}${j.costNote ? ` ${j.costNote}` : ""}` },
+              { label: L("Deadline", "Deadline"), value: j.deadlineNote ?? L("Live official list — demands change daily; the listing's permission/validity dates are final.", "Live official list — demands roz badalti hain; listing ki permission/validity dates hi final hain.") },
+              { label: L("Eligibility / visa / sponsorship", "Eligibility / visa / sponsorship"), value: `${j.whoCanApply ?? ""} ${j.visaRoute ?? ""} ${j.sponsorship ?? ""} ${L("Trades", "Trades")}: ${j.trades.join(", ")}.` },
+              { label: L("Documents", "Documents"), value: j.documents ?? L("Check the official listing.", "Official listing check karein.") },
+              { label: L("Language", "Zuban"), value: L("Check the official listing/programme — e.g. EPS Korea needs Korean (EPS-TOPIK), Chancenkarte needs German A1 or English B2.", "Official listing/programme check karein — masalan EPS Korea ke liye Korean (EPS-TOPIK), Chancenkarte ke liye German A1 ya English B2 chahiye.") },
+              { label: L("Funding / fees", "Funding / fees"), value: L("Nobody may charge you for a job. Government fees only by official challan/receipt where the official process states them.", "Job ke liye koi aap se paisa nahi le sakta. Government fees sirf official challan/receipt se, jahan official process likhta hai.") },
+              { label: L("Scam check", "Scam check"), value: j.scamCheck },
+            ],
+          } satisfies CompareItem;
+        })}
+      />
+
+      <section className={card}>
+        <h3 className="flex items-center gap-2 text-xl font-bold"><ShieldCheck className="text-[var(--teal)]" aria-hidden /> {L("Protector process — step by step", "Protector process — step by step")}</h3>
+        <ol className="mt-3 space-y-3">
+          {PROTECTOR_STEPS.map((s) => (
+            <li key={s.title} className="border-l-2 border-[#a67c1f]/50 pl-4">
+              <p className="font-bold">{L(s.titleEn, s.title)}</p>
+              <p className="text-sm leading-relaxed text-[var(--dim)]">{L(s.detailEn, s.detail)}</p>
+            </li>
+          ))}
+        </ol>
+        <a href="https://beoe.gov.pk/how-to-get-emigrants-protection" target="_blank" rel="noreferrer"
+          className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[#0c3d4f] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+          {L("BEOE: How to get Emigrant's Protection (official)", "BEOE: Protector kaisay lein (official)")} <ExternalLink size={16} aria-hidden />
+        </a>
+      </section>
+
+      <CvBuilder data={props.data} L={L} invalidate={props.invalidate} />
+    </div>
+  );
+}
+
+
+/* ---------------- VISIT door ---------------- */
+export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalidate: () => void }) {
+  const { L } = props;
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState("All");
+  const compare = useCompare();
+  const compareLabels = defaultCompareLabels(L);
+  const list = GUIDES.filter((g) => {
+    const q = query.trim().toLowerCase();
+    const hay = `${g.destination} ${g.authority} ${g.formName} ${g.whereApply} ${g.feeNote} ${g.timeNote} ${g.special.join(" ")}`.toLowerCase();
+    const matchesType = type === "All" || (type === "Schengen" ? g.schengen : !g.schengen);
+    return matchesType && (!q || q.split(/\s+/).every((w) => hay.includes(w)));
+  });
+  return (
+    <div className="mt-5 space-y-4">
+      <section className="rounded-3xl bg-[#0c3d4f] p-5 text-white shadow-lg sm:p-6">
+        <h2 className="flex items-center gap-2 text-2xl font-extrabold"><Plane className="text-[#d9b45c]" aria-hidden /> {L("Visit — official routes, fees and documents", "Visit — official routes, fees aur documents")}</h2>
+        <p className="mt-2 leading-relaxed text-white/85">
+          {L(`${GUIDES.length} visit country guides with the official authority, form, where to apply, fee note, processing-time note and official apply links with full domains. A visit visa never allows work. Nobody can guarantee a visa — the embassy/authority decides. Apply and pay only on the official site; never pay an agent for a guaranteed visa.`,
+             `${GUIDES.length} visit country guides official authority, form, apply kahan karna hai, fee note, processing-time note aur full domain ke saath official apply links ke saath. Visit visa par kaam kabhi allowed nahi. Visa ki guarantee koi nahi de sakta — faisla embassy/authority ka hota hai. Apply aur payment sirf official site par karein; guaranteed visa ke naam par agent ko paisay kabhi na dein.`)}
+        </p>
+      </section>
+      <section className={card}>
+        <div className="relative">
+          <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" aria-hidden />
+          <input aria-label="Search visit countries" value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder={L("Search country… e.g. Thailand, UK, Schengen", "Mulk search karein… masalan Thailand, UK, Schengen")}
+            className={`${inputCls} pl-10`} />
+        </div>
+        <div className="mt-2"><VoiceSearchButton L={L} onText={setQuery} /></div>
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={L("Filter visit type", "Visit type filter karein")}>
+          {([["All", L("All visit routes", "Sab visit routes")], ["Schengen", "Schengen"], ["Other", L("Other countries", "Doosray mulk")]] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={type === id} onClick={() => setType(id)}
+              className={`min-h-11 rounded-full px-4 py-2.5 font-extrabold ${type === id ? "bg-[#d9b45c] text-[#0c3d4f]" : "border border-[var(--border)]"}`}>{label}</button>
+          ))}
+        </div>
+        <FilterChips count={list.length} countLabel={L("visit guides shown", "visit guides dikh rahe hain")}
+          clearLabel={L("Clear all filters", "Saaray filters clear karein")}
+          onClearAll={() => { setQuery(""); setType("All"); }}
+          chips={[
+            ...(query.trim() ? [{ label: `${L("Search", "Search")}: ${query.trim()}`, onRemove: () => setQuery("") }] : []),
+            ...(type !== "All" ? [{ label: type, onRemove: () => setType("All") }] : []),
+          ]} />
+      </section>
+      {list.map((g) => {
+        const first = g.links[0];
+        return (
+          <article key={g.destination} className={card}>
+            <h3 className="text-lg font-extrabold leading-snug">{g.destination} — {L("Visit visa guide", "Visit visa guide")}</h3>
+            <p className="text-sm text-[var(--dim)]">{g.authority}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <button type="button" aria-label={`Search visit ${g.destination}`} onClick={() => setQuery(g.destination)} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#0c3d4f] px-3 py-2 text-left text-xs font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">{g.destination}</button>
+              <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{g.schengen ? "Schengen short-stay" : L("Visit visa", "Visit visa")}</span>
+              <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{L("No work allowed", "Kaam allowed nahi")}</span>
+            </div>
+            <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
+              <div><dt className="inline">{L("Official form / route:", "Official form / route:")} </dt><dd className="inline"><strong>{g.formName}</strong></dd></div>
+              <div><dt className="inline">{L("Where you apply yourself:", "Aap khud kahan apply karein:")} </dt><dd className="inline">{g.whereApply}</dd></div>
+              <div><dt className="inline">{L("Official fee:", "Official fee:")} </dt><dd className="inline"><strong>{g.feeNote}</strong></dd></div>
+              <div><dt className="inline">{L("Processing time:", "Processing time:")} </dt><dd className="inline">{g.timeNote}</dd></div>
+              <div><dt className="inline">{L("Documents / next step:", "Documents / agla qadam:")} </dt><dd className="inline">{L("Passport, photo, funds proof, travel plan, stay proof/invitation and insurance where the official list asks. Build the file, then submit yourself on the official portal.", "Passport, photo, funds proof, travel plan, stay proof/invitation aur jahan official list mange insurance. File banayein, phir official portal par khud submit karein.")}</dd></div>
+            </dl>
+            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
+              {g.special.map((x) => <li key={x}>{x}</li>)}
+            </ul>
+            <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[#b3261e]/5 p-3 text-sm leading-relaxed">
+              <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[var(--red)]" aria-hidden />
+              <span><strong>{L("Scam check:", "Scam check:")}</strong> {L("Never pay for a guaranteed visa, fake hotel booking, fake bank statement or appointment. Working on a visit visa can lead to refusal, deportation and bans.", "Guaranteed visa, jaali hotel booking, jaali bank statement ya appointment ke paisay kabhi na dein. Visit visa par kaam se refusal, deportation aur ban ho sakta hai.")}</span>
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {first && <a href={first.url} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#0c3d4f] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+                {L("Apply on official site", "Official site par apply karein")} · <bdi dir="ltr">{domainOf(first.url)}</bdi> <ExternalLink size={16} aria-hidden />
+              </a>}
+              <SaveButton data={props.data} kind="visit" refId={g.destination} title={`${g.destination} visit visa`} deadline={null} L={L} invalidate={props.invalidate} />
+              <CompareButton active={compare.ids.includes(g.destination)} title={`${g.destination} visit visa`} labels={compareLabels}
+                onToggle={() => compare.toggle(g.destination, compareLabels.maxThree)} />
+            </div>
+            {g.links.length > 1 && <div className="mt-2 flex flex-wrap gap-2">
+              {g.links.slice(1).map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm font-bold">{l.label} · <bdi dir="ltr">{domainOf(l.url)}</bdi> <ExternalLink size={14} aria-hidden /></a>)}
+            </div>}
+            <p className="mt-2 text-xs text-[var(--dim)]">{L("Source", "Source")}: {g.authority} · {L("Last checked", "Last check")} {g.lastChecked} · {L("Verify fee, validity and processing time on the official site before paying.", "Pay karne se pehle fee, validity aur processing time official site par verify karein.")}</p>
+          </article>
+        );
+      })}
+      {list.length === 0 && (
+        <section className={`${card} text-center`}>
+          <p className="font-bold">{L("No visit guide matches that search yet.", "Us search par abhi koi visit guide nahi mili.")}</p>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]">{L("Try Thailand, United Kingdom, Canada, Germany or Schengen. We never guess a government link.", "Thailand, United Kingdom, Canada, Germany ya Schengen try karein. Hum government link ka andaza kabhi nahi lagatay.")}</p>
+          <button type="button" onClick={() => { setQuery(""); setType("All"); }} className="mt-3 min-h-11 rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">{L("Show all visit guides", "Saaray visit guides dikhayein")}</button>
+        </section>
+      )}
+      <CompareTray labels={compareLabels} message={compare.message}
+        onRemove={(id) => compare.toggle(id, compareLabels.maxThree)} onClear={compare.clear}
+        items={compare.ids.map((id) => GUIDES.find((g) => g.destination === id)).filter(Boolean).map((g) => {
+          const guide = g as (typeof GUIDES)[number];
+          const first = guide.links[0];
+          return {
+            id: guide.destination, title: `${guide.destination} visit visa`, subtitle: guide.authority,
+            url: first?.url ?? "", source: `${guide.authority} · ${L("checked", "check")} ${guide.lastChecked}`,
+            rows: [
+              { label: L("Visa type / validity", "Visa type / validity"), value: guide.schengen ? "Schengen short-stay — up to 90 days in any 180 days." : guide.formName },
+              { label: L("Official fee", "Official fee"), value: guide.feeNote },
+              { label: L("Processing time", "Processing time"), value: guide.timeNote },
+              { label: L("Where to apply", "Apply kahan karein"), value: guide.whereApply },
+              { label: L("Warnings", "Warnings"), value: guide.special.join(" ") },
+            ],
+          } satisfies CompareItem;
+        })} />
+    </div>
+  );
+}
+
+/* Country CV guidance: common expectations only, never a guarantee.
+   Employer/university instructions always win. Europass + Canada Job Bank
+   guidance checked 17 Dec 2026 (see DATA-PLAN.md). */
+const CV_COUNTRIES: { country: string; style: string; photo: "common" | "optional" | "avoid"; dateFormat: string; pages: string; language: string; note: string; source?: string }[] = [
+  { country: "Germany", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD.MM.YYYY or Month YYYY", pages: "1–2 pages; academic CV may be longer", language: "List German/English level honestly (A1–C2)", note: "Reverse chronological. Tailor About Me. Professional photo is common but optional; never add passport/CNIC numbers.", source: "https://europass.europa.eu/en/create-europass-cv" },
+  { country: "Hungary", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD/MM/YYYY or Month YYYY", pages: "1–2 pages", language: "English/Hungarian level (A1–C2)", note: "Europass sections: About Me, Education and Training, Work Experience, Language Skills.", source: "https://europass.europa.eu/en/create-europass-cv" },
+  { country: "Italy", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD/MM/YYYY", pages: "1–2 pages", language: "Italian/English level (A1–C2)", note: "Europass format is familiar to Italian employers/universities.", source: "https://europass.europa.eu/en/create-europass-cv" },
+  { country: "France", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD/MM/YYYY", pages: "1 page preferred, 2 maximum", language: "French/English level (A1–C2)", note: "Short and tailored. Photo optional.", source: "https://europass.europa.eu/en/create-europass-cv" },
+  { country: "Netherlands", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD-MM-YYYY or Month YYYY", pages: "1–2 pages", language: "Dutch/English level (A1–C2)", note: "Reverse chronological, results first.", source: "https://europass.europa.eu/en/create-europass-cv" },
+  { country: "Spain", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD/MM/YYYY", pages: "1–2 pages", language: "Spanish/English level (A1–C2)", note: "Europass format; tailor to the vacancy/course.", source: "https://europass.europa.eu/en/create-europass-cv" },
+  { country: "Portugal", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD/MM/YYYY", pages: "1–2 pages", language: "Portuguese/English level (A1–C2)", note: "Europass format is widely recognised.", source: "https://europass.europa.eu/en/create-europass-cv" },
+  { country: "Poland", style: "Europass-style (Europe)", photo: "common", dateFormat: "DD.MM.YYYY", pages: "1–2 pages", language: "Polish/English level (A1–C2)", note: "Professional photo commonly included in Poland.", source: "https://europass.europa.eu/en/create-europass-cv" },
+  { country: "Romania", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD.MM.YYYY", pages: "1–2 pages", language: "Romanian/English level (A1–C2)", note: "Europass sections and reverse chronological order.", source: "https://europass.europa.eu/en/create-europass-cv" },
+  { country: "Croatia", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD.MM.YYYY", pages: "1–2 pages", language: "Croatian/English level (A1–C2)", note: "Europass format; tailor About Me.", source: "https://europass.europa.eu/en/create-europass-cv" },
+  { country: "Ireland", style: "Europass-style (Europe)", photo: "avoid", dateFormat: "DD/MM/YYYY", pages: "1–2 pages", language: "English level; Irish if relevant", note: "No photo/date of birth/marital status normally.", source: "https://europass.europa.eu/en/create-europass-cv" },
+  { country: "United Kingdom", style: "UK CV", photo: "avoid", dateFormat: "DD Month YYYY", pages: "1–2 pages maximum", language: "English test/level if relevant", note: "No photo, date of birth, marital status or nationality. Short personal statement, achievements with numbers." },
+  { country: "United States", style: "US Resume", photo: "avoid", dateFormat: "Month YYYY", pages: "1 page early career; 2 maximum", language: "Languages only if relevant to role", note: "No photo, age, marital status or ID numbers. Strong action verbs and measurable results." },
+  { country: "Canada", style: "Canadian Resume", photo: "avoid", dateFormat: "Month YYYY", pages: "2 pages maximum (Job Bank)", language: "English/French level honestly", note: "Job Bank: no picture, leave out age/marital status, never include SIN. Contact details at top.", source: "https://www.on.jobbank.gc.ca/findajob/resources/write-good-resume" },
+  { country: "Australia", style: "Australian Resume", photo: "avoid", dateFormat: "DD Month YYYY", pages: "2 pages typical; 3 experienced", language: "English level; other languages if relevant", note: "No photo/date of birth/marital status. State work rights only truthfully; referees on request." },
+  { country: "New Zealand", style: "New Zealand CV", photo: "avoid", dateFormat: "DD Month YYYY", pages: "2–3 pages typical", language: "English level; other languages if relevant", note: "No photo/personal details. Clear achievements and referees on request." },
+  { country: "United Arab Emirates", style: "Gulf CV", photo: "common", dateFormat: "DD Month YYYY", pages: "1–2 pages", language: "English/Arabic level", note: "Professional photo commonly expected. State visa/work status only truthfully; never passport number." },
+  { country: "Saudi Arabia", style: "Gulf CV", photo: "common", dateFormat: "DD Month YYYY", pages: "1–2 pages", language: "English/Arabic level", note: "Professional photo commonly expected. Iqama/visa status only if true and relevant; no ID numbers." },
+  { country: "Qatar", style: "Gulf CV", photo: "common", dateFormat: "DD Month YYYY", pages: "1–2 pages", language: "English/Arabic level", note: "Photo commonly included. Work-permit status only truthfully." },
+  { country: "Kuwait", style: "Gulf CV", photo: "common", dateFormat: "DD Month YYYY", pages: "1–2 pages", language: "English/Arabic level", note: "Photo commonly included; keep ID numbers off the CV." },
+  { country: "Oman", style: "Gulf CV", photo: "common", dateFormat: "DD Month YYYY", pages: "1–2 pages", language: "English/Arabic level", note: "Photo commonly included; visa status only truthfully." },
+  { country: "Bahrain", style: "Gulf CV", photo: "common", dateFormat: "DD Month YYYY", pages: "1–2 pages", language: "English/Arabic level", note: "Photo commonly included; no ID numbers." },
+  { country: "South Korea", style: "Korea CV", photo: "common", dateFormat: "YYYY.MM.DD or Month YYYY", pages: "1–2 pages", language: "Korean TOPIK/English level honestly", note: "Photo often expected in Korea. Follow employer/university form if they give one." },
+  { country: "Japan", style: "Japan CV / rirekisho guidance", photo: "common", dateFormat: "YYYY/MM/DD", pages: "Employer form or 1–2 pages", language: "Japanese JLPT/English level honestly", note: "Many employers use their own rirekisho form — use that form when asked; this PDF is a supporting CV." },
+  { country: "Malaysia", style: "Malaysia CV", photo: "optional", dateFormat: "DD Month YYYY", pages: "1–2 pages", language: "English/Malay level", note: "Photo optional. Clear education, skills and experience." },
+  { country: "Singapore", style: "Singapore Resume", photo: "avoid", dateFormat: "DD Month YYYY", pages: "1–2 pages", language: "English level; other languages if relevant", note: "No photo/personal details normally. Results and skills first." },
+  { country: "Pakistan", style: "Pakistan CV", photo: "common", dateFormat: "DD Month YYYY", pages: "1–2 pages", language: "Urdu/English level", note: "Photo commonly included locally. Never write CNIC/passport number on a CV you send widely." },
+  { country: "Other country", style: "International CV", photo: "optional", dateFormat: "DD Month YYYY", pages: "1–2 pages", language: "List language levels honestly", note: "General international format. Always follow the employer/university instructions first." },
+];
+
+function CvBuilder(props: { data: Dashboard | undefined; L: LFn; invalidate: () => void }) {
+  const { L } = props;
+  const profile = parseProfile(props.data?.profileJson);
+  const [cv, setCv] = useState<CvData | null>(null);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<{ bytes: Uint8Array; kind: "jpg" | "png"; url: string } | null>(null);
+  const localSaved = (() => {
+    try { const raw = localStorage.getItem("gvas-cv-v2"); return raw ? parseCv(raw) : null; } catch { return null; }
+  })();
+  const base: CvData = {
+    ...EMPTY_CV, ...(localSaved ?? {}),
+    name: (localSaved?.name || profile.name || ""),
+    email: (localSaved?.email || profile.email || ""),
+    headline: (localSaved?.headline || profile.trade || profile.subject || ""),
+    educationLine: (localSaved?.educationLine || [profile.education, profile.subject, profile.marks ? `${profile.marks}% / CGPA as recorded` : ""].filter(Boolean).join(" — ")),
+    languages: (localSaved?.languages || (profile.ielts ? `English — IELTS ${profile.ielts}` : "")),
+    experienceSummary: (localSaved?.experienceSummary || (profile.experience ? `${profile.trade || "Work"} experience: ${profile.experience} years.` : "")),
+    skills: (localSaved?.skills || profile.trade || ""),
+  };
+  const data = cv ?? base;
+  const set = <K extends keyof CvData>(k: K, v: CvData[K]) => setCv({ ...data, [k]: v });
+  const guide = CV_COUNTRIES.find((c) => c.country === data.country) ?? CV_COUNTRIES[CV_COUNTRIES.length - 1]!;
+  const skillTags = data.skills.split(",").map((x) => x.trim()).filter(Boolean);
+  const languageTags = data.languages.split(",").map((x) => x.trim()).filter(Boolean);
+  const today = new Date();
+  const dateLabel = guide.dateFormat.includes("YYYY.MM") || guide.dateFormat.includes("YYYY/MM")
+    ? today.toISOString().slice(0, 10).replaceAll("-", guide.dateFormat.includes("/") ? "/" : ".")
+    : guide.dateFormat === "Month YYYY"
+      ? today.toLocaleDateString("en-GB", { month: "long", year: "numeric" })
+      : today.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
+  const missing: string[] = [];
+  if (!data.name.trim()) missing.push(L("Add your full name exactly as on your documents.", "Apna pura naam documents wali spelling se likhein."));
+  if (!data.headline.trim()) missing.push(L("Add a headline: target job or study field.", "Headline likhein: target job ya study field."));
+  if (!data.email.trim() && !data.phone.trim()) missing.push(L("Add email or phone so they can contact you.", "Email ya phone likhein taake rabta ho sakay."));
+  if (!data.educationLine.trim()) missing.push(L("Add education: level, subject, institution, year, marks/CGPA.", "Education likhein: level, subject, institution, year, marks/CGPA."));
+  if (!skillTags.length) missing.push(L("Add real skills, comma separated.", "Asli skills comma se alag karke likhein."));
+  if (!data.experienceSummary.trim() && data.purpose === "Job") missing.push(L("Add experience summary, or projects/training if you are a fresher.", "Experience summary likhein, fresher hain to projects/training likhein."));
+  if (!languageTags.length) missing.push(L("Add languages with honest level.", "Zubanein sachhay level ke saath likhein."));
+  if (guide.photo === "avoid" && data.includePhoto) missing.push(L(`${data.country}: photo is normally NOT included — turn photo off.`, `${data.country}: photo aam tor par NAHI lagti — photo off karein.`));
+  const sections = () => {
+    const about = { title: guide.style.includes("Europass") ? "About Me" : data.purpose === "Study" ? "Study Objective" : "Professional Summary", body: data.objective, kind: "text" as const };
+    const education = { title: guide.style.includes("Europass") ? "Education and Training" : "Education", bullets: data.educationLine.split("\n").filter(Boolean), kind: "entries" as const };
+    const experience = { title: guide.style.includes("Europass") ? "Work Experience" : "Professional Experience", body: data.experienceSummary, kind: "text" as const };
+    const skills = { title: "Core Skills", tags: skillTags, kind: "skills" as const };
+    const languages = { title: guide.style.includes("Europass") ? "Language Skills" : "Languages", tags: languageTags, kind: "languages" as const };
+    const certs = { title: "Certifications & Training", bullets: data.certifications.split("\n").filter(Boolean), kind: "entries" as const };
+    const achievements = { title: "Achievements", bullets: data.achievements.split("\n").filter(Boolean), kind: "text" as const };
+    const custom = data.customSections.map((s) => ({ title: s.title || "Additional Information", body: s.body, kind: "text" as const }));
+    // Standard recruiter/ATS order: study leads with education, job leads
+    // with summary + core skills, then experience (reverse chronological).
+    return data.purpose === "Study"
+      ? [about, education, skills, languages, certs, achievements, experience, ...custom]
+      : [about, skills, experience, education, certs, languages, achievements, ...custom];
+  };
+  const saveLocal = () => {
+    try { localStorage.setItem("gvas-cv-v2", JSON.stringify(data)); setMsg(L("CV saved on this device only ✓ — not sent to our server.", "CV sirf is device par save hua ✓ — hamaray server par nahi gaya.")); }
+    catch { setMsg(L("Could not save on this device. Download the PDF to keep it.", "Is device par save nahi hua. PDF download karke rakh lein.")); }
+  };
+  const downloadPdf = async () => {
+    setBusy(true); setMsg("");
+    try {
+      const bytes = await designedCvPdf({
+        name: data.name || "Your Name", headline: data.headline || (data.purpose === "Study" ? "Study Applicant" : "Job Applicant"),
+        contact: [data.city, data.phone, data.email].filter(Boolean),
+        countryLabel: data.country, purposeLabel: data.purpose, dateLabel,
+        // Only a truthful work-rights/visa line belongs in the header;
+        // education/experience live in their own sections, never duplicated.
+        keyFacts: [
+          { label: "Work rights / visa", value: data.workRights },
+        ],
+        sections: sections(),
+        footerNote: "References available on request.",
+        photoBytes: data.includePhoto && guide.photo !== "avoid" ? photo?.bytes ?? null : null,
+        photoKind: data.includePhoto && guide.photo !== "avoid" ? photo?.kind ?? null : null,
+      });
+      const pages = await pdfPageCount(bytes);
+      downloadBlob(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${(data.name || "my").replace(/[^A-Za-z0-9]+/g, "-")}-${data.country.replace(/[^A-Za-z0-9]+/g, "-")}-${data.purpose}-CV.pdf`);
+      setMsg(L(`Professional CV PDF downloaded ✓ — ${pages} page(s), ${guide.pages} guidance for ${data.country}. Check every fact before sending.`,
+               `Professional CV PDF download ho gaya ✓ — ${pages} page, ${data.country} guidance: ${guide.pages}. Bhejne se pehle har fact check karein.`));
+    } catch { setMsg(L("PDF could not be made in this browser. Try again or use another browser.", "Is browser mein PDF nahi bana. Dobara try karein ya doosra browser use karein.")); }
+    setBusy(false);
+  };
+  const onPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    const kind = file.type === "image/png" ? "png" : file.type === "image/jpeg" ? "jpg" : null;
+    if (!kind) { setMsg(L("Photo must be JPG or PNG.", "Photo JPG ya PNG honi chahiye.")); return; }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    setPhoto({ bytes, kind, url: URL.createObjectURL(file) });
+    set("includePhoto", true);
+  };
+  return (
+    <section className={card}>
+      <h3 className="text-xl font-bold">{L("Professional CV Builder — executive PDF, country by country", "Professional CV Builder — executive PDF, har country ke hisaab se")}</h3>
+      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+        {L("A premium adult CV to current recruiter standards: clean white A4 page, single column, deep-navy headings with fine rules, standard section order and plain-text skills so employer software (ATS) reads every word. No coloured bands, icons or skill bars. It uses only your confirmed profile and what you type here — missing facts are flagged, never invented. CV edits and photo stay on this device; the PDF is made in your browser.",
+           "Current recruiter standard par premium adult CV: saaf safed A4 page, single column, deep-navy headings bareek lines ke saath, standard section order aur plain-text skills taake employer software (ATS) har lafz parh sakay. Koi coloured band, icon ya skill bar nahi. Sirf aap ka confirmed profile aur yahan likhi maloomat use hogi — missing fact flag hoga, invent kabhi nahi. CV edits aur photo is device par rehte hain; PDF browser mein banta hai.")}
+      </p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field label={L("Destination country", "Destination country")}>
+          <select aria-label="CV destination country" className={inputCls} value={data.country} onChange={(e) => set("country", e.target.value)}>
+            {CV_COUNTRIES.map((c) => <option key={c.country}>{c.country}</option>)}
+          </select>
+        </Field>
+        <Field label={L("Purpose", "Maqsad")}>
+          <select aria-label="CV purpose" className={inputCls} value={data.purpose} onChange={(e) => set("purpose", e.target.value as "Study" | "Job")}>
+            <option value="Study">Study</option><option value="Job">Job</option>
+          </select>
+        </Field>
+        <Field label={L("Full name (document spelling)", "Pura naam (document spelling)")}><input aria-label="CV full name" className={inputCls} value={data.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Ahmed Khan" /></Field>
+        <Field label={L("Headline — target job / study field", "Headline — target job / study field")}><input aria-label="CV headline" className={inputCls} value={data.headline} onChange={(e) => set("headline", e.target.value)} placeholder="e.g. Industrial Electrician / MS Computer Science Applicant" /></Field>
+        <Field label={L("City, Country", "Sheher, Country")}><input aria-label="CV city" className={inputCls} value={data.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g. Rawalpindi, Pakistan" /></Field>
+        <Field label={L("Phone (for employer/university)", "Phone (employer/university ke liye)")}><input aria-label="CV phone" className={inputCls} value={data.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+92 …" /></Field>
+        <Field label="Email"><input aria-label="CV email" type="email" className={inputCls} value={data.email} onChange={(e) => set("email", e.target.value)} placeholder="you@example.com" /></Field>
+        <Field label={L("Work rights / visa note (only if true)", "Work rights / visa note (sirf agar sach ho)")}><input aria-label="CV work rights" className={inputCls} value={data.workRights} onChange={(e) => set("workRights", e.target.value)} placeholder={L("e.g. Eligible to apply for work permit; no current work rights", "masalan Work permit apply karne ke eligible; abhi work rights nahi")} /></Field>
+      </div>
+      <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface2)] p-4" role="status">
+        <h4 className="font-extrabold">{data.country} · {guide.style} · {data.purpose}</h4>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {[guide.photo === "avoid" ? L("No photo", "Photo nahi") : guide.photo === "common" ? L("Photo common", "Photo aam hai") : L("Photo optional", "Photo optional"),
+            `${L("Date", "Date")}: ${guide.dateFormat}`, guide.pages].map((t) => (
+            <span key={t} className="rounded-full bg-[var(--surface)] px-3 py-1.5 text-sm font-bold">{t}</span>))}
+        </div>
+        <p className="mt-2 text-sm leading-relaxed"><strong>{L("Language section:", "Language section:")}</strong> {guide.language}</p>
+        <p className="mt-1 text-sm leading-relaxed">{guide.note}</p>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
+          {L("Guidance only, not a guarantee. Employer/university instructions always win.", "Sirf guidance hai, guarantee nahi. Employer/university ki instructions sab se pehle hain.")}
+          {guide.source && <> {L("Official guidance", "Official guidance")}: <a className="font-bold underline" href={guide.source} target="_blank" rel="noreferrer">{domainOf(guide.source)}</a> · {L("checked", "check")} 17 Dec 2026</>}
+        </p>
+      </div>
+      <div className="mt-4 grid gap-4">
+        <Field label={L(data.purpose === "Study" ? "Study objective (2–4 lines, your own words)" : "Professional summary (2–4 lines, your own words)", data.purpose === "Study" ? "Study objective (2–4 lines, apne alfaz)" : "Professional summary (2–4 lines, apne alfaz)")}>
+          <textarea aria-label="CV objective" className={inputCls} rows={3} value={data.objective} onChange={(e) => set("objective", e.target.value)} placeholder={L("Who you are, strongest evidence, what you want next. No invented claims.", "Aap kon hain, sab se mazboot saboot, agla maqsad. Jhoota dawa nahi.")} />
+        </Field>
+        <Field label={L("Education — one line per qualification (level, subject, institution, year, marks/CGPA)", "Education — har qualification ek line (level, subject, institution, year, marks/CGPA)")}>
+          <textarea aria-label="CV education" className={inputCls} rows={3} value={data.educationLine} onChange={(e) => set("educationLine", e.target.value)} />
+        </Field>
+        <Field label={L("Experience — newest first. Line 1: Role — Employer — Dates, then “- result with numbers” lines", "Experience — naya pehle. Line 1: Role — Employer — Dates, phir “- numbers ke saath result” lines")}>
+          <textarea aria-label="CV experience summary" className={inputCls} rows={4} value={data.experienceSummary} onChange={(e) => set("experienceSummary", e.target.value)}
+            placeholder={L("Computer Support Technician — ABC Services, Lahore — Jan 2024 – Present\n- Resolved 25+ support tickets per week\n- Reduced repeat faults by documenting fixes", "Computer Support Technician — ABC Services, Lahore — Jan 2024 – Present\n- Har haftay 25+ support tickets solve kiye\n- Fixes document karke repeat faults kam kiye")} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={L("Skills (comma separated)", "Skills (comma se alag)")}><input aria-label="CV skills" className={inputCls} value={data.skills} onChange={(e) => set("skills", e.target.value)} placeholder="Wiring, PLC basics, safety…" /></Field>
+          <Field label={L("Languages with level (comma separated)", "Zubanein level ke saath (comma se alag)")}><input aria-label="CV languages" className={inputCls} value={data.languages} onChange={(e) => set("languages", e.target.value)} placeholder="Urdu — native, English — IELTS 6.5" /></Field>
+          <Field label={L("Certifications & training (one per line)", "Certifications & training (ek line har ek)")}><textarea aria-label="CV certifications" className={inputCls} rows={2} value={data.certifications} onChange={(e) => set("certifications", e.target.value)} /></Field>
+          <Field label={L("Achievements (one per line, only real)", "Achievements (ek line har ek, sirf asli)")}><textarea aria-label="CV achievements" className={inputCls} rows={2} value={data.achievements} onChange={(e) => set("achievements", e.target.value)} /></Field>
+        </div>
+        {data.customSections.map((section, i) => (
+          <div key={i} className="rounded-2xl border border-[var(--border)] p-4">
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+              <Field label={L(`Extra section ${i + 1} heading`, `Extra section ${i + 1} heading`)}>
+                <input aria-label={`CV extra section ${i + 1} heading`} className={inputCls} value={section.title}
+                  onChange={(e) => set("customSections", data.customSections.map((x, j) => j === i ? { ...x, title: e.target.value } : x))} placeholder="e.g. Projects / Research / Volunteering" />
+              </Field>
+              <button type="button" className="min-h-11 self-end rounded-xl border border-[var(--border)] px-4 py-2.5 font-bold"
+                onClick={() => set("customSections", data.customSections.filter((_, j) => j !== i))}>
+                {L("Remove section", "Section remove karein")}
+              </button>
+            </div>
+            <textarea aria-label={`CV extra section ${i + 1} body`} className={`${inputCls} mt-3`} rows={3} value={section.body}
+              onChange={(e) => set("customSections", data.customSections.map((x, j) => j === i ? { ...x, body: e.target.value } : x))} />
+          </div>
+        ))}
+        <button type="button" className="min-h-11 justify-self-start rounded-xl border border-[var(--border)] px-4 py-2.5 font-bold"
+          onClick={() => set("customSections", [...data.customSections, { title: "", body: "" }])}>
+          + {L("Add section (Projects, Research, Volunteering…)", "Section add karein (Projects, Research, Volunteering…)")}
+        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex min-h-11 items-center gap-2 font-bold">
+            <input type="checkbox" className="h-5 w-5" checked={data.includePhoto} disabled={guide.photo === "avoid"}
+              onChange={(e) => set("includePhoto", e.target.checked)} />
+            {guide.photo === "avoid" ? L(`Photo off for ${data.country}`, `${data.country} ke liye photo off`) : L("Include my photo in PDF", "Meri photo PDF mein lagayein")}
+          </label>
+          {guide.photo !== "avoid" && (
+            <label className="flex min-h-11 cursor-pointer items-center rounded-xl border border-[var(--border)] px-4 py-2.5 font-bold">
+              {L("Choose photo (JPG/PNG, stays on device)", "Photo choose karein (JPG/PNG, device par rahegi)")}
+              <input aria-label="CV photo" type="file" accept="image/jpeg,image/png" className="sr-only" onChange={(e) => void onPhoto(e.target.files?.[0])} />
+            </label>
+          )}
+          {photo && guide.photo !== "avoid" && <img src={photo.url} alt={L("Your CV photo preview", "Aap ki CV photo preview")} className="h-20 w-16 border border-[var(--border)] object-cover" />}
+        </div>
+      </div>
+      {/* Executive preview — mirrors the PDF exactly: white page, deep navy,
+          hairline rules, plain-text skills. No bands, pills or icons. */}
+      <div aria-label="Designed CV preview" className="mt-5 border border-[#c7d1d9] bg-white text-[#21292f] shadow-sm">
+        <div className="px-5 pt-6 sm:px-8">
+          <div className="flex items-start justify-between gap-5">
+            <div className="min-w-0">
+              <p className="text-[26px] font-bold leading-tight text-[#13293d]">{data.name || L("Your Name", "Aap ka Naam")}</p>
+              <p className="mt-1.5 text-[13px] font-bold uppercase tracking-[0.14em] text-[#3d5466]">{data.headline || (data.purpose === "Study" ? "Study Applicant" : "Job Applicant")}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#616e78]">{[data.city, data.phone, data.email].filter(Boolean).join("   ·   ") || L("City · Phone · Email", "Sheher · Phone · Email")}</p>
+              {data.workRights.trim() && <p className="mt-1 text-sm leading-relaxed"><strong className="text-[#3d5466]">Work rights / visa:</strong> {data.workRights}</p>}
+            </div>
+            {photo && data.includePhoto && guide.photo !== "avoid" && <img src={photo.url} alt="" className="h-24 w-[76px] shrink-0 border border-[#c7d1d9] object-cover" />}
+          </div>
+          <div className="mt-4 border-t-[2.5px] border-[#13293d]" />
+          <div className="mt-[3px] border-t border-[#c7d1d9]" />
+        </div>
+        <div className="space-y-5 px-5 py-5 sm:px-8">
+          {sections().filter((s) => ("body" in s && s.body?.trim()) || ("bullets" in s && s.bullets?.length) || ("tags" in s && s.tags?.length)).map((s) => (
+            <div key={s.title}>
+              <h4 className="border-b border-[#c7d1d9] pb-1.5 text-[13px] font-bold uppercase tracking-[0.16em] text-[#13293d]">{s.title}</h4>
+              {"body" in s && s.body?.trim() && (
+                <div className="mt-2.5 space-y-1.5 leading-relaxed">
+                  {s.body.split("\n").map((l) => l.trim()).filter(Boolean).map((line, i) =>
+                    /^[•\-–]\s+/.test(line)
+                      ? <p key={i} className="pl-4 -indent-3">•&nbsp;&nbsp;{line.replace(/^[•\-–]\s+/, "")}</p>
+                      : /\s—\s/.test(line) && line.length <= 120 && /^[•\-–]\s+/.test((s.body ?? "").split("\n").map((x) => x.trim()).filter(Boolean)[i + 1] ?? "")
+                        ? <p key={i} className="pt-1"><strong>{line.split(/\s+—\s+/)[0]}</strong><span className="text-[#3d5466]">{"  ·  " + line.split(/\s+—\s+/).slice(1).join("  ·  ")}</span></p>
+                        : <p key={i}>{line}</p>)}
+                </div>
+              )}
+              {"bullets" in s && s.bullets && s.kind === "entries" && (
+                <div className="mt-2.5 space-y-2.5 leading-relaxed">
+                  {s.bullets.map((b) => (
+                    <div key={b}>
+                      <p><strong>{b.split(/\s+—\s+/)[0]}</strong></p>
+                      {b.split(/\s+—\s+/).length > 1 && <p className="text-[15px] text-[#3d5466]">{b.split(/\s+—\s+/).slice(1).join("  ·  ")}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {"bullets" in s && s.bullets && s.kind !== "entries" && <ul className="mt-2.5 list-disc space-y-1 pl-5 leading-relaxed">{s.bullets.map((b) => <li key={b}>{b}</li>)}</ul>}
+              {"tags" in s && s.tags && s.kind === "languages" && (
+                <dl className="mt-2.5 space-y-1.5 leading-relaxed">
+                  {s.tags.map((t) => {
+                    const parts = t.split(/\s+—\s+|\s+–\s+|\s+-\s+|:\s+/).map((p) => p.trim()).filter(Boolean);
+                    return (
+                      <div key={t} className="flex flex-wrap gap-x-4">
+                        <dt className="w-36 shrink-0 font-bold">{parts[0] ?? t}</dt>
+                        <dd>{parts.slice(1).join(" — ")}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              )}
+              {"tags" in s && s.tags && s.kind !== "languages" && <p className="mt-2.5 leading-relaxed">{s.tags.join("   ·   ")}</p>}
+            </div>
+          ))}
+          {missing.length > 0 && (
+            <div role="alert" className="border border-[#e3c98a] bg-[#fffaf0] p-4 text-[#6b4a00]">
+              <p className="font-extrabold">{L("Final mistake-check — fix before sending:", "Final mistake-check — bhejne se pehle theek karein:")}</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">{missing.map((m) => <li key={m}>{m}</li>)}</ul>
+            </div>
+          )}
+          <p className="border-t border-[#c7d1d9] pt-2 text-xs text-[#616e78]">{data.country} · {data.purpose} · {dateLabel}</p>
+        </div>
+      </div>
+      {msg && <p role="status" className="mt-3 font-semibold leading-relaxed">{msg}</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className={btnGold} disabled={busy} onClick={() => void downloadPdf()}>
+          <span className="flex items-center gap-2"><Download size={18} aria-hidden /> {busy ? L("Making PDF…", "PDF ban raha hai…") : L(`Download ${data.country} ${data.purpose} CV (PDF)`, `${data.country} ${data.purpose} CV download karein (PDF)`)}</span>
+        </button>
+        <button type="button" onClick={saveLocal} className="min-h-11 rounded-2xl border border-[var(--border)] px-5 py-3.5 font-bold">{L("Save on this device", "Is device par save karein")}</button>
+      </div>
+      <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{L("Send only to a verified employer/university. Never put passport/CNIC/bank numbers on a CV.", "Sirf verified employer/university ko bhejein. CV par passport/CNIC/bank number kabhi na likhein.")}</p>
+    </section>
+  );
+}
+
+/* ---------------- Real Fees Calculator ---------------- */
+export function FeesCalculator(props: { L: LFn; currency?: string }) {
+  const { L } = props;
+  const CUR = props.currency ?? "PKR";
+  const [routeId, setRouteId] = useState(FEE_ROUTES[0]?.id ?? "");
+  const [agentQuote, setAgentQuote] = useState("");
+  const [otherCosts, setOtherCosts] = useState("");
+  const [rate, setRate] = useState("");
+  const route = FEE_ROUTES.find((r) => r.id === routeId) ?? FEE_ROUTES[0];
+  const agent = Number(agentQuote.replace(/[^0-9.]/g, "")) || 0;
+  const other = Number(otherCosts.replace(/[^0-9.]/g, "")) || 0;
+  const rateNum = Number(rate.replace(/[^0-9.]/g, "")) || 0;
+  if (!route) return null;
+  // First fixed official amount in a foreign currency (€90, £135, AED 210…).
+  const fixed = route.official
+    .map((i) => i.amount.match(/(€|£|\$|AED)\s?([\d,]+(?:\.\d+)?)/))
+    .find((m) => m && !/re-verify|varies|market/i.test(route.official.find((i) => i.amount.includes(m[0]))?.amount ?? ""));
+  const foreignAmount = fixed ? Number((fixed[2] ?? "0").replace(/,/g, "")) : 0;
+  const foreignSymbol = fixed?.[1] ?? "€";
+  const officialConverted = foreignAmount > 0 && rateNum > 0 ? foreignAmount * rateNum : 0;
+  // Dated range, never fake-exact: ±3% around the user's own entered rate.
+  const rangeLow = Math.round((officialConverted * 0.97 + other) / 100) * 100;
+  const rangeHigh = Math.round((officialConverted * 1.03 + other) / 100) * 100;
+  const today = new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const estimateItems = route.official.filter((i) => /varies|market|re-verify|shown|depends|displayed|as announced/i.test(i.amount));
+  const fixedItems = route.official.filter((i) => !estimateItems.includes(i));
+  const agentExtra = agent > 0 ? Math.max(0, agent - officialConverted - other) : 0;
+  return (
+    <section className={card}>
+      <h2 className="flex items-center gap-2 text-xl font-bold"><Calculator className="text-[var(--gold)]" aria-hidden /> {L("Real Fees — total cost first, no fake-exact numbers", "Real Fees — kul kharcha sab se pehle, jhoota exact number nahi")}</h2>
+      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+        {L("Official fee, other real costs and estimates are kept separate. Currency conversion uses only the rate you enter, shown as a dated range — we never invent a live rate. Verify every fee on the official site before paying; fees older than 45 days need a re-check.",
+           "Official fee, doosray asal kharchay aur estimates alag alag rakhe hain. Currency conversion sirf aap ke likhe rate par hota hai, date ke saath range mein — hum live rate kabhi invent nahi karte. Pay karne se pehle har fee official site par verify karein; 45 din se purani fees re-check mangti hain.")}
+      </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Field label={L("Route", "Route")}>
+          <select aria-label="Fee route" className={inputCls} value={routeId} onChange={(e) => setRouteId(e.target.value)}>
+            {FEE_ROUTES.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
+          </select>
+        </Field>
+        <Field label={L(`${foreignSymbol}1 = ${CUR} (your bank rate today)`, `${foreignSymbol}1 = ${CUR} (aaj ka aap ka bank rate)`)}>
+          <input aria-label="Exchange rate" inputMode="decimal" className={inputCls} value={rate} onChange={(e) => setRate(e.target.value)} placeholder={L("e.g. check your bank app", "masalan bank app se check karein")} />
+        </Field>
+        <Field label={L(`Other real costs you expect (${CUR}) — tests/insurance/travel`, `Doosray asal kharchay (${CUR}) — tests/insurance/travel`)}>
+          <input aria-label="Other real costs" inputMode="numeric" className={inputCls} value={otherCosts} onChange={(e) => setOtherCosts(e.target.value)} placeholder="e.g. 85000" />
+        </Field>
+        <Field label={L(`Agent quote you were given (${CUR}, optional)`, `Agent ne jo quote di (${CUR}, optional)`)}>
+          <input aria-label="Agent quote" inputMode="numeric" className={inputCls} value={agentQuote} onChange={(e) => setAgentQuote(e.target.value)} placeholder="e.g. 1500000" />
+        </Field>
+      </div>
+
+      {/* Total first */}
+      <div className="mt-4 rounded-3xl bg-[#0c3d4f] p-5 text-white" aria-live="polite">
+        <p className="text-sm font-bold uppercase tracking-wide text-[#d9b45c]">{L("Your total cost (estimate range)", "Aap ka kul kharcha (estimate range)")}</p>
+        {officialConverted > 0 || other > 0 ? (
+          <>
+            <p className="mt-1 text-3xl font-extrabold">{CUR} {rangeLow.toLocaleString()} – {rangeHigh.toLocaleString()}</p>
+            <p className="mt-1 text-sm leading-relaxed text-white/85">
+              {foreignAmount > 0 && rateNum > 0
+                ? L(`Official ${foreignSymbol}${foreignAmount.toLocaleString()} converted at your rate (${foreignSymbol}1 = ${CUR} ${rateNum}, entered ${today}, ±3% range) + your other real costs ${CUR} ${other.toLocaleString()}. Bank/centre rate on payment day may differ.`,
+                    `Official ${foreignSymbol}${foreignAmount.toLocaleString()} aap ke rate par convert (${foreignSymbol}1 = ${CUR} ${rateNum}, ${today} ko likha, ±3% range) + aap ke doosray asal kharchay ${CUR} ${other.toLocaleString()}. Payment wale din bank/centre rate mukhtalif ho sakta hai.`)
+                : L(`Your other real costs only — enter your bank rate above to include the official ${foreignSymbol} fee in the total.`,
+                    `Sirf aap ke doosray asal kharchay — official ${foreignSymbol} fee shamil karne ke liye oopar apna bank rate likhein.`)}
+            </p>
+          </>
+        ) : (
+          <p className="mt-1 leading-relaxed text-white/90">
+            {L(`Enter your bank rate and expected other costs above — your total range will appear here first, before any breakdown. Official amounts for this route are listed below.`,
+               `Oopar apna bank rate aur mutawaqqa doosray kharchay likhein — kul range sab se pehle yahan aayegi, breakdown baad mein. Is route ki official rakmein neeche hain.`)}
+          </p>
+        )}
+        {agent > 0 && (
+          <p className="mt-2 rounded-2xl bg-white/10 p-3 text-sm leading-relaxed">
+            <strong>{L("Agent extra (estimate):", "Agent extra (estimate):")}</strong>{" "}
+            {CUR} {agentExtra.toLocaleString()} — {L(`agent quote ${CUR} ${agent.toLocaleString()} minus official + real costs above. Applying yourself saves this difference.`,
+              `agent quote ${CUR} ${agent.toLocaleString()} minus oopar wale official + asal kharchay. Khud apply karne se yeh farq bachta hai.`)}
+          </p>
+        )}
+      </div>
+
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        <div className="rounded-2xl bg-[#177245]/5 p-4">
+          <p className="font-extrabold text-[var(--teal)]">1 · {L("Official fees (stated)", "Official fees (likhi hui)")}</p>
+          <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
+            {fixedItems.map((i) => <li key={i.item}><strong>{i.amount}</strong> — {i.item}</li>)}
+            {fixedItems.length === 0 && <li className="text-[var(--dim)]">{L("No fixed official amount stated — see estimates to verify.", "Koi fixed official rakam likhi nahi — estimates verify karein.")}</li>}
+          </ul>
+          {officialConverted > 0 && (
+            <p className="mt-2 text-sm font-bold">
+              ≈ {CUR} {Math.round(officialConverted * 0.97).toLocaleString()} – {Math.round(officialConverted * 1.03).toLocaleString()}
+              <span className="block text-xs font-semibold text-[var(--dim)]">{L(`Range at your rate, ${today}. Not a live rate.`, `Aap ke rate par range, ${today}. Live rate nahi hai.`)}</span>
+            </p>
+          )}
+        </div>
+        <div className="rounded-2xl bg-[var(--surface2)] p-4">
+          <p className="font-extrabold">2 · {L("Other real costs (yours)", "Doosray asal kharchay (aap ke)")}</p>
+          <p className="mt-2 text-2xl font-extrabold">{CUR} {other.toLocaleString()}</p>
+          <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{L("Your entered estimate: language test, insurance, translations, travel to centre, blocked-account/living proof where required (that money stays yours).", "Aap ka estimate: language test, insurance, translations, centre ka safar, blocked account/living proof jahan lazmi ho (woh paisa aap ka hi rehta hai).")}</p>
+        </div>
+        <div className="rounded-2xl bg-[#9a6206]/5 p-4">
+          <p className="font-extrabold text-[var(--amber)]">3 · {L("Estimates — verify officially", "Estimates — officially verify karein")}</p>
+          <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
+            {estimateItems.map((i) => <li key={i.item}><strong>{i.amount}</strong> — {i.item}</li>)}
+            {estimateItems.length === 0 && <li className="text-[var(--dim)]">{L("Nothing estimated on this route — still verify before paying.", "Is route par kuch estimated nahi — phir bhi pay karne se pehle verify karein.")}</li>}
+          </ul>
+          {agent > 0
+            ? <p className="mt-2 text-sm font-bold text-[var(--red)]">{L("Agent extra", "Agent extra")}: {CUR} {agentExtra.toLocaleString()} ({L("estimate", "estimate")})</p>
+            : <p className="mt-2 text-sm text-[var(--dim)]">{L("Enter an agent quote above to see the extra amount clearly.", "Agent quote oopar likhein, extra rakam saaf nazar aayegi.")}</p>}
+        </div>
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-[var(--dim)]">{route.note}</p>
+      <a href={route.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
+        {L("Verify on official site", "Official site par verify karein")} <ExternalLink size={15} aria-hidden />
+      </a>
+    </section>
+  );
+}
+
+/* ---------------- File Builder ---------------- */
+const FILE_CATEGORIES = ["Identity", "Education", "Funds proof (record only)", "Purpose proof", "Employment", "Family", "Medical / Police", "Forms & Receipts", "Other"];
+export function FileBuilder(props: { data: Dashboard | undefined; L: LFn; invalidate: () => void }) {
+  const { L } = props;
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState(FILE_CATEGORIES[0] ?? "Other");
+  const [expiry, setExpiry] = useState("");
+  const [error, setError] = useState("");
+  const [editId, setEditId] = useState<number | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editNote, setEditNote] = useState("");
+  const [confirmDelId, setConfirmDelId] = useState<number | null>(null);
+  const [undoItem, setUndoItem] = useState<{ name: string; category: string; status: string; expiryDate: string | null; note: string } | null>(null);
+  const items = props.data?.fileItems ?? [];
+  const add = useMutation({
+    mutationFn: () => api.addFileItem({ token: getSessionToken() || undefined, name: name.trim(), category, status: "needed", expiryDate: expiry || null, note: "" }),
+    onSuccess: () => { setName(""); setExpiry(""); setError(""); props.invalidate(); },
+    onError: (e) => setError(e instanceof Error ? e.message : "Could not add."),
+  });
+  const update = useMutation({
+    mutationFn: (v: { id: number; status: string; expiryDate: string | null; name?: string; note?: string }) => api.updateFileItem({ token: getSessionToken() || undefined, ...v }),
+    onSettled: props.invalidate,
+  });
+  const del = useMutation({ mutationFn: (id: number) => api.deleteFileItem({ token: getSessionToken() || undefined, id }), onSettled: props.invalidate });
+  const undoDel = useMutation({
+    mutationFn: (v: { name: string; category: string; status: string; expiryDate: string | null; note: string }) =>
+      api.addFileItem({ token: getSessionToken() || undefined, name: v.name, category: v.category, status: v.status, expiryDate: v.expiryDate, note: v.note }),
+    onSuccess: () => { setUndoItem(null); props.invalidate(); },
+  });
+  const submit = () => {
+    if (!name.trim()) { setError(L("Write the document name first.", "Pehle document ka naam likhein.")); return; }
+    add.mutate();
+  };
+  return (
+    <section className={card}>
+      <h2 className="flex items-center gap-2 text-xl font-bold"><FileStack className="text-[var(--gold)]" aria-hidden /> {L("File checklist — correct order, documents stay with you", "File checklist — sahi tartib, documents aap ke paas rehte hain")}</h2>
+      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+        {L("This is only a checklist and file-order guide. Your documents are never uploaded to or stored with us — only the document names/status you type are saved as your checklist. Keep your actual documents, scans and bank statements on your own phone/computer, and upload them yourself directly on the official portal. Never share passport/CNIC/bank details in chat.",
+           "Yeh sirf ek checklist aur file ki tartib ki guide hai. Aap ke documents hamaray paas kabhi upload ya store NAHI hotay — sirf jo document naam/status aap likhte hain woh aap ki checklist ke tor par save hota hai. Asli documents, scans aur bank statements apne phone/computer par rakhein, aur official portal par khud direct upload karein. Passport/CNIC/bank details chat mein kabhi share na karein.")}
+      </p>
+      <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-[var(--dim)]">
+        <li>{L("Form + appointment/receipts on top", "Form + appointment/receipts sab se oopar")}</li>
+        <li>{L("Passport/ID copies, photos", "Passport/ID copies, photos")}</li>
+        <li>{L("Purpose proof (admission / job offer / invitation)", "Purpose proof (admission / job offer / invitation)")}</li>
+        <li>{L("Funds proof, then education/employment, family, medical/police", "Funds proof, phir education/employment, family, medical/police")}</li>
+      </ol>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <Field label={L("Document name", "Document ka naam")}>
+          <input aria-label="Document name" {...FIELDS.addFileItem.name} className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder={L("e.g. FSc transcript (attested)", "masalan FSc transcript (attested)")} />
+        </Field>
+        <Field label={L("Category", "Category")}>
+          <select aria-label="Document category" className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
+            {FILE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </Field>
+        <Field label={L("Expiry date (if any)", "Expiry date (agar hai)")}>
+          <input aria-label="Document expiry date" type="date" className={inputCls} value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+        </Field>
+      </div>
+      {error && <p role="alert" className="mt-2 text-sm font-semibold text-[var(--red)]">{error}</p>}
+      <button type="button" className={`${btnGold} mt-3`} disabled={add.isPending} onClick={submit}>
+        {add.isPending ? L("Adding…", "Add ho raha hai…") : L("+ Add to my checklist", "+ Meri checklist mein add karein")}
+      </button>
+      {undoItem && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--surface2)] p-3.5" role="status">
+          <p className="font-semibold">{L("Checklist item removed. Changed your mind?", "Checklist item hat gaya. Irada badal gaya?")}</p>
+          <button type="button" disabled={undoDel.isPending} onClick={() => undoDel.mutate(undoItem)}
+            className="min-h-[48px] rounded-2xl bg-[#0c3d4f] px-4 py-2.5 font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
+            {L("Undo", "Wapas layein")}
+          </button>
+        </div>
+      )}
+      <ul className="mt-4 space-y-2">
+        {items.map((it, idx) => {
+          const d = daysUntil(it.expiryDate);
+          return (
+            <li key={it.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] p-3.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] text-sm font-extrabold">{idx + 1}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{it.name}</span>
+                <span className="block text-sm text-[var(--dim)]">{it.category}{it.expiryDate ? ` · ${L("expires", "expiry")} ${it.expiryDate}` : ""}</span>
+                {it.note && <span className="block text-sm">{it.note}</span>}
+                {d !== null && d < 180 && (
+                  <span className="mt-0.5 block text-xs font-bold text-[var(--red)]">
+                    {d < 0 ? L("EXPIRED — renew before applying.", "EXPIRE ho gaya — apply se pehle renew karein.") : L(`Expires in ${d} days — renew soon.`, `${d} din mein expire — jald renew karein.`)}
+                  </span>
+                )}
+              </span>
+              <select aria-label={`Status for ${it.name}`} value={it.status}
+                onChange={(e) => update.mutate({ id: it.id, status: e.target.value, expiryDate: it.expiryDate })}
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2.5 text-sm font-semibold">
+                <option value="needed">{L("Needed", "Chahiye")}</option>
+                <option value="in-progress">{L("In progress", "Ban raha hai")}</option>
+                <option value="ready">{L("Ready ✓", "Tayyar ✓")}</option>
+              </select>
+              <button type="button" aria-label={`${L("Edit", "Edit karein")} ${it.name}`}
+                onClick={() => { setEditId(editId === it.id ? null : it.id); setEditName(it.name); setEditNote(it.note); }}
+                className="flex min-h-[48px] items-center gap-1.5 rounded-xl border-2 border-[var(--border)] px-3 py-2.5 font-bold">
+                {L("Edit", "Edit")}
+              </button>
+              {confirmDelId === it.id ? (
+                <span className="flex flex-wrap items-center gap-2" role="group" aria-label={`Confirm remove ${it.name}`}>
+                  <span className="text-sm font-bold">{L("Remove? You can Undo after.", "Hatayein? Baad mein Undo kar sakte hain.")}</span>
+                  <button type="button" className="min-h-[48px] rounded-xl bg-[#b3261e] px-3 py-2.5 font-extrabold text-white"
+                    onClick={() => { setUndoItem({ name: it.name, category: it.category, status: it.status, expiryDate: it.expiryDate, note: it.note }); setConfirmDelId(null); del.mutate(it.id); }}>
+                    {L("Yes, remove", "Haan, hatayein")}
+                  </button>
+                  <button type="button" className="min-h-[48px] rounded-xl border-2 border-[var(--border)] px-3 py-2.5 font-extrabold" onClick={() => setConfirmDelId(null)}>
+                    {L("Keep", "Rehne dein")}
+                  </button>
+                </span>
+              ) : (
+                <button type="button" aria-label={`${L("Remove", "Hatayein")} ${it.name}`} onClick={() => setConfirmDelId(it.id)}
+                  className="flex min-h-[48px] items-center gap-1.5 rounded-xl border-2 border-[#b3261e]/50 px-3 py-2.5 font-bold text-[var(--red)]">
+                  <Trash2 size={16} aria-hidden /> {L("Remove", "Hatayein")}
+                </button>
+              )}
+              {editId === it.id && (
+                <span className="grid w-full gap-2 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-bold">{L("Document name", "Document ka naam")}</span>
+                    <input aria-label={`Edit name for ${it.name}`} {...FIELDS.updateFileItem.name} className={inputCls} value={editName} onChange={(e) => setEditName(e.target.value)} />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-bold">{L("Note (your own reminder)", "Note (apni yaad-dahani)")}</span>
+                    <input aria-label={`Edit note for ${it.name}`} {...FIELDS.updateFileItem.note} className={inputCls} value={editNote} onChange={(e) => setEditNote(e.target.value)}
+                      placeholder={L("e.g. attested copy ready", "masalan attested copy tayyar hai")} />
+                  </label>
+                  <span className="flex flex-wrap gap-2 sm:col-span-2">
+                    <button type="button" disabled={update.isPending || !editName.trim()}
+                      className="min-h-[48px] rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-extrabold text-white disabled:opacity-50 dark:bg-[#d9b45c] dark:text-[#10222b]"
+                      onClick={() => { update.mutate({ id: it.id, status: it.status, expiryDate: it.expiryDate, name: editName.trim(), note: editNote }); setEditId(null); }}>
+                      {L("Save edit", "Edit save karein")}
+                    </button>
+                    <button type="button" className="min-h-[48px] rounded-xl border-2 border-[var(--border)] px-4 py-2.5 font-extrabold" onClick={() => setEditId(null)}>
+                      {L("Cancel", "Cancel")}
+                    </button>
+                  </span>
+                </span>
+              )}
+            </li>
+          );
+        })}
+        {items.length === 0 && <li className="rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">{L("Your checklist is empty — add your first document name above. The document itself stays with you.", "Aap ki checklist khaali hai — oopar pehle document ka naam add karein. Asli document aap ke paas hi rehta hai.")}</li>}
+      </ul>
+    </section>
+  );
+}
+
+/* ---------------- Scam Checker ---------------- */
+const SCAM_QUESTIONS: { key: string; en: string; ur: string; dangerWhen: boolean }[] = [
+  { key: "guarantee", en: "Does he promise guaranteed visa / 100% approval?", ur: "Kya woh guaranteed visa / 100% approval ka wada karta hai?", dangerWhen: true },
+  { key: "personalPay", en: "Is money asked into a personal bank/Easypaisa/JazzCash account?", ur: "Kya paisa personal bank/Easypaisa/JazzCash account mein manga gaya hai?", dangerWhen: true },
+  { key: "fakeDocs", en: "Are fake bank statement / documents / job offer offered?", ur: "Kya fake bank statement / documents / job offer diya ja raha hai?", dangerWhen: true },
+  { key: "licence", en: "For a job: can he show BEOE licence number + Permission Number?", ur: "Job ke liye: kya woh BEOE licence number + Permission Number dikha sakta hai?", dangerWhen: false },
+  { key: "officialPay", en: "Is government fee paid only on official portal/centre with receipt?", ur: "Kya government fee sirf official portal/centre par receipt ke saath di jati hai?", dangerWhen: false },
+  { key: "pressure", en: "Is there pressure: 'today only, pay now or seat gone'?", ur: "Kya pressure hai: 'sirf aaj, abhi pay karo warna seat gayi'?", dangerWhen: true },
+  { key: "passwords", en: "Did he ask for your password, OTP or account login?", ur: "Kya us ne aap ka password, OTP ya account login manga?", dangerWhen: true },
+];
+export function ScamChecker(props: { data: Dashboard | undefined; L: LFn; lang: UiLang; invalidate: () => void }) {
+  const { L } = props;
+  const [title, setTitle] = useState("");
+  const [answers, setAnswers] = useState<Record<string, boolean>>({});
+  const answered = SCAM_QUESTIONS.every((q) => q.key in answers);
+  const danger = SCAM_QUESTIONS.filter((q) => answers[q.key] === q.dangerWhen);
+  const verdict = !answered ? "" : danger.length >= 2 ? "HIGH RISK — do not pay" : danger.length === 1 ? "CAUTION — verify officially first" : "No red flags from answers — still verify officially";
+  const save = useMutation({
+    mutationFn: () => api.saveScamCheck({ token: getSessionToken() || undefined, title: title.trim() || "Scam check", verdict, answersJson: JSON.stringify(answers) }),
+    onSettled: props.invalidate,
+  });
+  return (
+    <section className={card}>
+      <h2 className="flex items-center gap-2 text-xl font-bold"><ShieldAlert className="text-[var(--red)]" aria-hidden /> {L("Scam Checker — check the agent before you pay", "Scam Checker — agent ko check karein, paisa baad mein")}</h2>
+      <div className="mt-3">
+        <Field label={L("Who are you checking? (name/company)", "Kis ko check kar rahe hain? (naam/company)")}>
+          <input aria-label="Who are you checking" {...FIELDS.saveScamCheck.title} className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L("e.g. ABC Travels, Lahore", "masalan ABC Travels, Lahore")} />
+        </Field>
+      </div>
+      <div className="mt-4 space-y-4">
+        {SCAM_QUESTIONS.map((q, i) => (
+          <fieldset key={q.key}>
+            <legend className="font-semibold">{i + 1}. {L(q.en, q.ur)}</legend>
+            <div className="mt-1.5 flex gap-2">
+              {([true, false] as const).map((v) => (
+                <button key={String(v)} type="button" aria-pressed={answers[q.key] === v}
+                  aria-label={`${L(q.en, q.ur)} — ${v ? L("Yes", "Haan") : L("No", "Nahi")}`}
+                  onClick={() => setAnswers({ ...answers, [q.key]: v })}
+                  className={`rounded-full border px-5 py-2.5 font-bold ${answers[q.key] === v ? "border-[#0c3d4f] bg-[#0c3d4f] text-white dark:border-[#a67c1f] dark:bg-[#a67c1f] dark:text-[#0c3d4f]" : "border-[var(--border)]"}`}>
+                  {v ? L("Yes", "Haan") : L("No", "Nahi")}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+      </div>
+      {answered && (
+        <div role="status" className={`mt-4 rounded-2xl p-4 ${danger.length >= 2 ? "bg-[#b3261e]/10" : danger.length === 1 ? "bg-[#9a6206]/10" : "bg-[#177245]/10"}`}>
+          <p className="text-lg font-extrabold">{L(verdict, verdict.startsWith("HIGH") ? "HIGH RISK — paisa bilkul na dein" : verdict.startsWith("CAUTION") ? "CAUTION — pehle official verify karein" : "Jawabaat mein red flags nahi — phir bhi official verify karein")}</p>
+          {danger.length > 0 && (
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+              {danger.map((q) => <li key={q.key}>{L(q.en, q.ur)}</li>)}
+            </ul>
+          )}
+          <p className="mt-2 text-sm leading-relaxed">
+            {L("Verify before any payment: BEOE licence + Permission Number for jobs; official portal for visas/scholarships. Information only — we have no link with any agent or agency, and this system never collects fees, documents, passwords or OTPs.",
+               "Koi payment se pehle verify karein: job ke liye BEOE licence + Permission Number; visa/scholarship ke liye official portal. Yeh sirf information hai — kisi agent ya agency se hamara koi link nahi, aur yeh system fees, documents, passwords ya OTP kabhi collect nahi karta.")}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a href="https://beoe.gov.pk/list-of-oeps?amp%3Border=asc&%3Bpage=7&pe=all&show=active&sort=licence_valid.licence_num&direction=desc&page=12" target="_blank" rel="noreferrer" className="rounded-xl bg-[#0c3d4f] px-4 py-2.5 text-sm font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+              {L("Verify OEP licence (BEOE)", "OEP licence verify karein (BEOE)")}
+            </a>
+            <button type="button" className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-bold" disabled={save.isPending} onClick={() => save.mutate()}>
+              {save.isPending ? L("Saving…", "Save ho raha hai…") : L("Save this check", "Yeh check save karein")}
+            </button>
+          </div>
+        </div>
+      )}
+      {(props.data?.scamChecks ?? []).length > 0 && (
+        <div className="mt-4">
+          <p className="font-bold">{L("Saved checks", "Saved checks")}</p>
+          <ul className="mt-1 space-y-1 text-sm text-[var(--dim)]">
+            {(props.data?.scamChecks ?? []).map((c) => (
+              <li key={c.id}>{c.title} — <strong className="text-[var(--text)]">{c.verdict}</strong> · {new Date(c.createdAt).toLocaleDateString()}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ---------------- Deadline alerts + Admin/data view ---------------- */
+export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
+  const { L } = props;
+  const saved = props.data?.saved ?? [];
+  const alerts = [...saved].sort((a, b) => deadlineSortKey(a) - deadlineSortKey(b));
+  const expiryAlerts = (props.data?.fileItems ?? []).filter((f) => f.expiryDate)
+    .sort((a, b) => (daysUntil(a.expiryDate) ?? 9999) - (daysUntil(b.expiryDate) ?? 9999));
+  const trackerAlerts = (props.data?.applications ?? []).flatMap((a) => [
+    ...(a.appointmentDate ? [{ key: `appt-${a.id}`, label: `${a.destination} — ${L("appointment", "appointment")}`, date: a.appointmentDate }] : []),
+    ...(a.targetDate ? [{ key: `tgt-${a.id}`, label: `${a.destination} — ${L("target travel date", "target travel date")}`, date: a.targetDate }] : []),
+  ]).sort((a, b) => (daysUntil(a.date) ?? 9999) - (daysUntil(b.date) ?? 9999));
+  const downloadCalendar = () => {
+    const events = [
+      ...alerts.filter((a) => a.deadline && !isExpired(a.deadline)).map((a) => ({ date: a.deadline as string, title: `Deadline: ${a.title}` })),
+      ...expiryAlerts.map((f) => ({ date: f.expiryDate as string, title: `Document expiry: ${f.name}` })),
+      ...trackerAlerts.map((t) => ({ date: t.date, title: t.label })),
+    ];
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+    const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Global Visa Application System//EN",
+      ...events.flatMap((e, i) => ["BEGIN:VEVENT", `UID:alert-${i}-${e.date}@visa-system`, `DTSTAMP:${stamp}`,
+        `DTSTART;VALUE=DATE:${e.date.replace(/-/g, "")}`, `SUMMARY:${e.title.replace(/[,;]/g, " ")}`,
+        "BEGIN:VALARM", "TRIGGER:-P7D", "ACTION:DISPLAY", "DESCRIPTION:One week left", "END:VALARM", "END:VEVENT"]),
+      "END:VCALENDAR"].join("\r\n");
+    const url = URL.createObjectURL(new Blob([body], { type: "text/calendar;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = "my-deadline-alerts.ics"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  const expiredStudy = STUDY.filter((s) => isExpired(s.deadline));
+  return (
+    <div className="space-y-4">
+      <section className={card}>
+        <h2 className="flex items-center gap-2 text-xl font-bold"><Bell className="text-[var(--gold)]" aria-hidden /> {L("Deadline alerts — your saved list", "Deadline alerts — aap ki saved list")}</h2>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          {L("Saved scholarships/routes appear here sorted by deadline, with days left — check this list regularly so no deadline is missed. Always confirm the final date on the official site.",
+             "Saved scholarships/routes yahan deadline ke hisab se aate hain, baqi dinon ke saath — yeh list regular check karein taake koi deadline miss na ho. Final date hamesha official site par confirm karein.")}
+        </p>
+        <ul className="mt-3 space-y-2">
+          {alerts.map((a) => {
+            const d = daysUntil(a.deadline);
+            return (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] p-3.5">
+                <span className="font-semibold">{a.title}</span>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${d !== null && d <= 30 ? "bg-[#b3261e]/10 text-[var(--red)]" : "bg-[var(--surface2)]"}`}>
+                  {a.deadline ? (d !== null && d < 0 ? L("Expired", "Expire ho gaya") : L(`${d} days left`, `${d} din baqi`)) : L("Check official date", "Official date check karein")}
+                </span>
+              </li>
+            );
+          })}
+          {expiryAlerts.map((f) => {
+            const d = daysUntil(f.expiryDate);
+            return (
+              <li key={`exp-${f.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] p-3.5">
+                <span className="font-semibold">{f.name} — {L("document expiry", "document expiry")} ({f.expiryDate})</span>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${d !== null && d <= 180 ? "bg-[#b3261e]/10 text-[var(--red)]" : "bg-[var(--surface2)]"}`}>
+                  {d !== null && d < 0 ? L("Expired — renew now", "Expire ho gaya — abhi renew karein") : L(`${d} days left`, `${d} din baqi`)}
+                </span>
+              </li>
+            );
+          })}
+          {trackerAlerts.map((t) => {
+            const d = daysUntil(t.date);
+            return (
+              <li key={t.key} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] p-3.5">
+                <span className="font-semibold">{t.label} ({t.date})</span>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${d !== null && d <= 30 ? "bg-[#b3261e]/10 text-[var(--red)]" : "bg-[var(--surface2)]"}`}>
+                  {d !== null && d < 0 ? L("Date passed", "Date guzar gayi") : L(`${d} days left`, `${d} din baqi`)}
+                </span>
+              </li>
+            );
+          })}
+          {alerts.length === 0 && expiryAlerts.length === 0 && trackerAlerts.length === 0 && <li className="rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">{L("Nothing saved yet — tap “Save + alert” on any scholarship or job channel and it will appear here with its deadline.", "Abhi kuch save nahi — kisi scholarship ya job channel par “Save + alert” dabayein, woh deadline ke saath yahan aa jayega.")}</li>}
+        </ul>
+        <button type="button" onClick={downloadCalendar}
+          className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#0c3d4f] px-5 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+          <Download size={20} aria-hidden /> {L("Add all alerts to my phone calendar", "Sab alerts phone calendar mein dalen")}
+        </button>
+        <p className="mt-2 text-sm text-[var(--dim)]">{L("The calendar file reminds you 7 days before each date. Email/SMS alerts will come with the public launch — we never ask for your password or OTP.", "Calendar file har date se 7 din pehle yaad dilati hai. Email/SMS alerts public launch ke saath ayenge — hum kabhi password ya OTP nahi mangtay.")}</p>
+      </section>
+
+      <section className={card}>
+        <h2 className="text-xl font-bold">{L("Data freshness — admin view", "Data freshness — admin view")}</h2>
+        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+          {L("Trust-and-calendar rules: every listing shows source + last-checked date; passed-deadline items always show CLOSED to users (never open, never near-deadline); work channels re-checked daily (hidden after 7 days unchecked); fees older than 45 days must be re-checked before presenting as current. Daily refresh searches official visa, scholarship and job sources.",
+             "Trust-and-calendar rules: har listing par source + last-checked date; guzri deadline wali items users ko hamesha BAND dikhti hain (open ya near-deadline kabhi nahi); work channels roz re-check (7 din unchecked hon to hide); 45 din se purani fees current kehne se pehle re-check lazmi. Daily refresh official visa, scholarship aur job sources search karta hai.")}
+        </p>
+        <ul className="mt-3 space-y-2">
+          {STUDY.map((s) => (
+            <li key={s.id} className="rounded-2xl border border-[var(--border)] p-3">
+              <p className="font-bold leading-snug">{s.title}</p>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+                <strong>{L("Deadline", "Deadline")}:</strong> {s.deadline ?? L("Per official call", "Official call ke mutabiq")} ·{" "}
+                <strong>{L("Last checked", "Last check")}:</strong> {s.lastChecked} ·{" "}
+                {isExpired(s.deadline) ? <span className="font-bold text-[var(--red)]">{L("CLOSED — deadline passed", "BAND — deadline guzar gayi")}</span> : <span className="font-bold text-[var(--teal)]">{effectiveStatus(s)}</span>}
+              </p>
+            </li>
+          ))}
+          {JOB_CHANNELS.map((j) => (
+            <li key={j.id} className="rounded-2xl border border-[var(--border)] p-3">
+              <p className="font-bold leading-snug">{j.title}</p>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+                <strong>{L("Deadline", "Deadline")}:</strong> {L("Live official list", "Live official list")} ·{" "}
+                <strong>{L("Last checked", "Last check")}:</strong> {j.lastChecked} ·{" "}
+                <span className="font-bold text-[var(--teal)]">{L("Live", "Live")}</span>
+              </p>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-[var(--dim)]">{expiredStudy.length} {L("study listings have a passed deadline and show CLOSED to users.", "study listings ki deadline guzar chuki hai aur woh users ko BAND dikhti hain.")}</p>
+      </section>
+    </div>
+  );
+}

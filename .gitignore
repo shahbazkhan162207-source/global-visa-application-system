@@ -1,0 +1,33 @@
+# Dependencies and build output
+node_modules/
+dist/
+client/dist/
+client/dist-cvm/
+server/dist/
+.space-build/
+.space-build-cvm/
+.space-build-cloudflare-staging/
+.bun-cache/
+*.tsbuildinfo
+*.tsbuildinfo.*
+
+# Local data — never commit user data or secrets
+app.db
+app.db-shm
+app.db-wal
+*.db
+*.db-shm
+*.db-wal
+blobs/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local tooling and test material
+.harness/
+audits/
+TEST-samples/
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*
