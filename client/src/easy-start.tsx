@@ -2604,6 +2604,7 @@ export function EasyStart(props: {
   const [door, setDoor] = useState<EasyDoor | null>(props.initialDoor ?? null);
   const [answers, setAnswers] = useState<Record<string, string>>(props.initialAnswers ?? {});
   const [phase, setPhase] = useState<Phase>(() => {
+    if (props.initialPickedCountry && props.initialDoor && props.initialDoor !== "hajj") return "questions";
     if (props.initialPickedCountry) return "countryPurpose";
     if (props.initialGStep === 3 && props.initialDoor) return "region";
     if (props.initialGStep === 4 && props.initialDoor) return "home";

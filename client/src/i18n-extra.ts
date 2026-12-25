@@ -2787,7 +2787,186 @@ export const EXTRA_DICTS: Record<string, Record<string, string>> = {
   sd: buildDict(SD), es: buildDict(ES),
 };
 
+
+/* Home launch chrome FR/ES (26 Dec 2026 verification): the 25 Dec launch
+   header/hero/footer + country-card strings were never added for French
+   and Spanish, so those two home screens leaked English. Supplemental
+   exact-key dict checked before the aligned arrays (appending to KEYS
+   would require editing all ten language arrays). Catalogue listing
+   titles and country names stay English by the stated banner policy. */
+const HOME_FR_ES: Record<string, Record<string, string>> = {
+  fr: {
+    "Home": "Accueil", "Main": "Principal", "Apply yourself": "Postulez vous-même",
+    "Jobs": "Emplois", "Updates": "Mises à jour", "Help": "Aide", "My Data": "Mes données",
+    "Study": "Études", "Visit": "Visite", "Universities": "Universités",
+    "Apply yourself. No agent in the middle.": "Postulez vous-même. Aucun agent au milieu.",
+    "Study, jobs, visit and Hajj/Umrah for every country — check your eligibility first, see only options you can really apply for, then apply and pay yourself on the official website.":
+      "Études, emplois, visite et Hajj/Omra pour chaque pays — vérifiez d'abord votre éligibilité, voyez seulement les options auxquelles vous pouvez vraiment postuler, puis postulez et payez vous-même sur le site officiel.",
+    "Free guidance": "Conseils gratuits", "Official links only": "Liens officiels uniquement",
+    "No login needed": "Aucune connexion requise", "Eligibility first": "Éligibilité d'abord",
+    "How it works": "Comment ça marche", "Your country": "Votre pays",
+    "Your purpose": "Votre but", "Eligibility check": "Vérification d'éligibilité",
+    "Official guide": "Guide officiel", "Back to Home": "Retour à l'accueil",
+    "Back": "Retour", "You selected": "Vous avez choisi", "You selected:": "Vous avez choisi :",
+    "Change country": "Changer de pays", "What do you want?": "Que voulez-vous ?",
+    "University / scholarship": "Université / bourse",
+    "Work abroad — legal way": "Travailler à l'étranger — voie légale",
+    "Holiday / family": "Vacances / famille",
+    "Official route & deadlines": "Voie officielle et échéances",
+    "More visa types — Business, Family, Medical, Transit": "Autres types de visa — Affaires, Famille, Médical, Transit",
+    "More visa types": "Autres types de visa",
+    "Business · Family / Spouse · Medical · Transit": "Affaires · Famille / Conjoint · Médical · Transit",
+    "Hide more options": "Masquer les autres options",
+    "Updates · Help · Tools · My Data": "Mises à jour · Aide · Outils · Mes données",
+    "New jobs & scholarships by country": "Nouveaux emplois et bourses par pays",
+    "Popular countries": "Pays populaires",
+    "Eligibility first — tap, answer simple questions, only eligible options show":
+      "Éligibilité d'abord — touchez, répondez à des questions simples, seules les options éligibles s'affichent",
+    "Updated": "Mis à jour", "NEW jobs": "NOUVEAUX emplois", "NEW scholarship": "NOUVELLE bourse",
+    "Jobs route open": "Voie emplois ouverte", "Scholarship open": "Bourse ouverte",
+    "Coming soon": "Bientôt", "Check eligibility": "Vérifier l'éligibilité",
+    "check my eligibility": "vérifier mon éligibilité",
+    "TYPE": "TYPE", "VALID / TIME": "VALIDITÉ / DÉLAI", "FEES": "FRAIS", "ROUTE": "VOIE",
+    "Direct — apply yourself": "Direct — postulez vous-même",
+    "Depends — official channel step": "Selon le cas — étape par canal officiel",
+    "deadline": "échéance", "days left": "jours restants", "last day today": "dernier jour aujourd'hui",
+    "Source: our verified guide · checked 16–17 Dec 2026": "Source : notre guide vérifié · vérifié les 16–17 déc. 2026",
+    "* Fee/time from our verified guides (checked 16–17 Dec 2026). PKR amount depends on your bank rate on payment day — convert with your own rate in the Fees Calculator; we never invent a live rate. Always verify the exact fee on the official website before paying — we never take visa fees.":
+      "* Frais/délai de nos guides vérifiés (vérifiés les 16–17 déc. 2026). Le montant en PKR dépend du taux de votre banque le jour du paiement — convertissez avec votre propre taux dans le calculateur de frais ; nous n'inventons jamais de taux en direct. Vérifiez toujours les frais exacts sur le site officiel avant de payer — nous ne prenons jamais de frais de visa.",
+    "Check official page for fee & time": "Voir la page officielle pour les frais et le délai",
+    "Short-stay fee normally €90 · decision about 15 days · checked 16 Dec 2026 — verify official":
+      "Frais de court séjour normalement 90 € · décision environ 15 jours · vérifié le 16 déc. 2026 — à vérifier officiellement",
+    "Schengen short-stay fee normally €90 · checked 16 Dec 2026 — verify official":
+      "Frais Schengen court séjour normalement 90 € · vérifié le 16 déc. 2026 — à vérifier officiellement",
+    "GOV.UK shows your exact fee before you pay · checked 16 Dec 2026":
+      "GOV.UK affiche vos frais exacts avant le paiement · vérifié le 16 déc. 2026",
+    "Visitor fee CAD 100 + biometrics CAD 85 · checked 17 Dec 2026 — verify official":
+      "Frais visiteur 100 CAD + biométrie 85 CAD · vérifié le 17 déc. 2026 — à vérifier officiellement",
+    "Visitor 600 from AUD 250 outside Australia · checked 16 Dec 2026 — verify official":
+      "Visiteur 600 à partir de 250 AUD hors d'Australie · vérifié le 16 déc. 2026 — à vérifier officiellement",
+    "Tourist eVisa for eligible nationalities only · Hajj has its own official route":
+      "eVisa touristique pour les nationalités éligibles seulement · le Hajj a sa propre voie officielle",
+    "e-Visa eligibility and fee depend on your nationality — official portal decides":
+      "L'éligibilité et les frais e-Visa dépendent de votre nationalité — le portail officiel décide",
+    "Official Thailand e-Visa · fee shown before payment · checked 16 Dec 2026":
+      "e-Visa officiel de Thaïlande · frais affichés avant paiement · vérifié le 16 déc. 2026",
+    "Government fee depends on visa type — verify on u.ae / ICP before paying anyone":
+      "Les frais gouvernementaux dépendent du type de visa — vérifiez sur u.ae / ICP avant de payer qui que ce soit",
+    "Guidance only — not a government website and not an agent. Apply and pay yourself on the official website. No visa guarantee.":
+      "Conseils uniquement — ni un site gouvernemental, ni un agent. Postulez et payez vous-même sur le site officiel. Aucune garantie de visa.",
+    "Explore": "Explorer", "Trust & safety": "Confiance et sécurité",
+    "Privacy & your data": "Confidentialité et vos données", "Terms": "Conditions",
+    "Scam check": "Vérification d'arnaque", "Official websites": "Sites officiels",
+    "Help & contact": "Aide et contact", "Stay safe": "Restez en sécurité",
+    "Never share passport, bank details, password or OTP with anyone. We never ask for them and never take visa fees.":
+      "Ne partagez jamais passeport, coordonnées bancaires, mot de passe ou code OTP avec qui que ce soit. Nous ne les demandons jamais et ne prenons jamais de frais de visa.",
+    "Free · Official links only · No login needed": "Gratuit · Liens officiels uniquement · Aucune connexion requise",
+    "No agent fee": "Aucun frais d'agent", "Search country": "Rechercher un pays",
+    "Search country — e.g. Germany": "Rechercher un pays — ex. Allemagne", "Country — e.g. Germany": "Pays — ex. Allemagne",
+    "Search": "Rechercher",
+    "Choose a purpose, search a country — eligibility questions come first, only eligible options show.":
+      "Choisissez un but, recherchez un pays — les questions d'éligibilité d'abord, seules les options éligibles s'affichent.",
+    "Apply yourself. No agent.": "Postulez vous-même. Aucun agent.",
+    "Study, Job, Visit, Hajj/Umrah — one clear path, official links only, no agent in the middle.":
+      "Études, Emploi, Visite, Hajj/Omra — un chemin clair, liens officiels uniquement, aucun agent au milieu.",
+  },
+  es: {
+    "Home": "Inicio", "Main": "Principal", "Apply yourself": "Solicita tú mismo",
+    "Jobs": "Empleos", "Updates": "Actualizaciones", "Help": "Ayuda", "My Data": "Mis datos",
+    "Study": "Estudios", "Visit": "Visita", "Universities": "Universidades",
+    "Apply yourself. No agent in the middle.": "Solicita tú mismo. Sin agente en el medio.",
+    "Study, jobs, visit and Hajj/Umrah for every country — check your eligibility first, see only options you can really apply for, then apply and pay yourself on the official website.":
+      "Estudios, empleos, visita y Hajj/Umrah para cada país — primero comprueba tu elegibilidad, ve solo las opciones a las que realmente puedes postular, y luego solicita y paga tú mismo en el sitio oficial.",
+    "Free guidance": "Guía gratuita", "Official links only": "Solo enlaces oficiales",
+    "No login needed": "Sin iniciar sesión", "Eligibility first": "Elegibilidad primero",
+    "How it works": "Cómo funciona", "Your country": "Tu país",
+    "Your purpose": "Tu propósito", "Eligibility check": "Comprobación de elegibilidad",
+    "Official guide": "Guía oficial", "Back to Home": "Volver al inicio",
+    "Back": "Atrás", "You selected": "Seleccionaste", "You selected:": "Seleccionaste:",
+    "Change country": "Cambiar país", "What do you want?": "¿Qué quieres?",
+    "University / scholarship": "Universidad / beca",
+    "Work abroad — legal way": "Trabajar en el extranjero — vía legal",
+    "Holiday / family": "Vacaciones / familia",
+    "Official route & deadlines": "Ruta oficial y fechas límite",
+    "More visa types — Business, Family, Medical, Transit": "Más tipos de visa — Negocios, Familia, Médico, Tránsito",
+    "More visa types": "Más tipos de visa",
+    "Business · Family / Spouse · Medical · Transit": "Negocios · Familia / Cónyuge · Médico · Tránsito",
+    "Hide more options": "Ocultar más opciones",
+    "Updates · Help · Tools · My Data": "Actualizaciones · Ayuda · Herramientas · Mis datos",
+    "New jobs & scholarships by country": "Nuevos empleos y becas por país",
+    "Popular countries": "Países populares",
+    "Eligibility first — tap, answer simple questions, only eligible options show":
+      "Elegibilidad primero — toca, responde preguntas simples, solo se muestran opciones elegibles",
+    "Updated": "Actualizado", "NEW jobs": "NUEVOS empleos", "NEW scholarship": "NUEVA beca",
+    "Jobs route open": "Ruta de empleos abierta", "Scholarship open": "Beca abierta",
+    "Coming soon": "Próximamente", "Check eligibility": "Comprobar elegibilidad",
+    "check my eligibility": "comprobar mi elegibilidad",
+    "TYPE": "TIPO", "VALID / TIME": "VALIDEZ / TIEMPO", "FEES": "TARIFAS", "ROUTE": "RUTA",
+    "Direct — apply yourself": "Directo — solicita tú mismo",
+    "Depends — official channel step": "Depende — paso por canal oficial",
+    "deadline": "fecha límite", "days left": "días restantes", "last day today": "hoy es el último día",
+    "Source: our verified guide · checked 16–17 Dec 2026": "Fuente: nuestra guía verificada · comprobado 16–17 dic 2026",
+    "* Fee/time from our verified guides (checked 16–17 Dec 2026). PKR amount depends on your bank rate on payment day — convert with your own rate in the Fees Calculator; we never invent a live rate. Always verify the exact fee on the official website before paying — we never take visa fees.":
+      "* Tarifa/tiempo de nuestras guías verificadas (comprobado 16–17 dic 2026). El monto en PKR depende de la tasa de tu banco el día del pago — convierte con tu propia tasa en la calculadora de tarifas; nunca inventamos una tasa en vivo. Verifica siempre la tarifa exacta en el sitio oficial antes de pagar — nunca cobramos tarifas de visa.",
+    "Check official page for fee & time": "Consulta la página oficial para tarifa y tiempo",
+    "Short-stay fee normally €90 · decision about 15 days · checked 16 Dec 2026 — verify official":
+      "Tarifa de estancia corta normalmente 90 € · decisión unos 15 días · comprobado 16 dic 2026 — verificar oficialmente",
+    "Schengen short-stay fee normally €90 · checked 16 Dec 2026 — verify official":
+      "Tarifa Schengen de estancia corta normalmente 90 € · comprobado 16 dic 2026 — verificar oficialmente",
+    "GOV.UK shows your exact fee before you pay · checked 16 Dec 2026":
+      "GOV.UK muestra tu tarifa exacta antes de pagar · comprobado 16 dic 2026",
+    "Visitor fee CAD 100 + biometrics CAD 85 · checked 17 Dec 2026 — verify official":
+      "Tarifa de visitante 100 CAD + biometría 85 CAD · comprobado 17 dic 2026 — verificar oficialmente",
+    "Visitor 600 from AUD 250 outside Australia · checked 16 Dec 2026 — verify official":
+      "Visitante 600 desde 250 AUD fuera de Australia · comprobado 16 dic 2026 — verificar oficialmente",
+    "Tourist eVisa for eligible nationalities only · Hajj has its own official route":
+      "eVisa de turista solo para nacionalidades elegibles · el Hajj tiene su propia ruta oficial",
+    "e-Visa eligibility and fee depend on your nationality — official portal decides":
+      "La elegibilidad y tarifa e-Visa dependen de tu nacionalidad — decide el portal oficial",
+    "Official Thailand e-Visa · fee shown before payment · checked 16 Dec 2026":
+      "e-Visa oficial de Tailandia · tarifa mostrada antes del pago · comprobado 16 dic 2026",
+    "Government fee depends on visa type — verify on u.ae / ICP before paying anyone":
+      "La tarifa del gobierno depende del tipo de visa — verifica en u.ae / ICP antes de pagar a nadie",
+    "Guidance only — not a government website and not an agent. Apply and pay yourself on the official website. No visa guarantee.":
+      "Solo guía — no es un sitio del gobierno ni un agente. Solicita y paga tú mismo en el sitio oficial. Sin garantía de visa.",
+    "Explore": "Explorar", "Trust & safety": "Confianza y seguridad",
+    "Privacy & your data": "Privacidad y tus datos", "Terms": "Términos",
+    "Scam check": "Comprobación de estafa", "Official websites": "Sitios oficiales",
+    "Help & contact": "Ayuda y contacto", "Stay safe": "Mantente seguro",
+    "Never share passport, bank details, password or OTP with anyone. We never ask for them and never take visa fees.":
+      "Nunca compartas pasaporte, datos bancarios, contraseña u OTP con nadie. Nunca los pedimos y nunca cobramos tarifas de visa.",
+    "Free · Official links only · No login needed": "Gratis · Solo enlaces oficiales · Sin iniciar sesión",
+    "No agent fee": "Sin tarifa de agente", "Search country": "Buscar país",
+    "Search country — e.g. Germany": "Buscar país — ej. Alemania", "Country — e.g. Germany": "País — ej. Alemania",
+    "Search": "Buscar",
+    "Choose a purpose, search a country — eligibility questions come first, only eligible options show.":
+      "Elige un propósito, busca un país — primero las preguntas de elegibilidad, solo se muestran opciones elegibles.",
+    "Apply yourself. No agent.": "Solicita tú mismo. Sin agente.",
+    "Study, Job, Visit, Hajj/Umrah — one clear path, official links only, no agent in the middle.":
+      "Estudios, Empleo, Visita, Hajj/Umrah — un camino claro, solo enlaces oficiales, sin agente en el medio.",
+  },
+};
+
+/* Dynamic home lines with a date inside (FR/ES): keep the date, translate
+   the words around it — never drop or invent the date. */
+function homeDynamic(lang: string, english: string): string | null {
+  const list = english.match(/^This list updates itself: countries with new jobs or scholarships come first(?: \(latest update (.+)\))?\. Tap a country, answer simple questions — only eligible options show\.$/);
+  if (list) {
+    const d = list[1];
+    if (lang === "fr") return `Cette liste se met à jour elle-même : les pays avec de nouveaux emplois ou bourses viennent en premier${d ? ` (dernière mise à jour ${d})` : ""}. Touchez un pays, répondez à des questions simples — seules les options éligibles s'affichent.`;
+    if (lang === "es") return `Esta lista se actualiza sola: los países con nuevos empleos o becas van primero${d ? ` (última actualización ${d})` : ""}. Toca un país, responde preguntas simples — solo se muestran opciones elegibles.`;
+  }
+  const src = english.match(/^Source: official feed \/ verified catalogue · updated (.+)$/);
+  if (src) {
+    if (lang === "fr") return `Source : flux officiel / catalogue vérifié · mis à jour ${src[1]}`;
+    if (lang === "es") return `Fuente: fuente oficial / catálogo verificado · actualizado ${src[1]}`;
+  }
+  return null;
+}
+
 export function translateExtra(lang: string, english: string): string | null {
+  const home = HOME_FR_ES[lang]?.[english] ?? homeDynamic(lang, english);
+  if (home) return home;
   const dict = EXTRA_DICTS[lang];
   if (!dict) return null;
   const exact = dict[english];

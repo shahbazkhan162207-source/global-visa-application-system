@@ -70,14 +70,14 @@ const html = `<!doctype html>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="Global self-apply guidance system for Study, Job, Visit, Business, Family, Medical, Transit and Hajj/Umrah visas. Guidance only — you apply and pay yourself on official websites." />
+    <meta name="description" content="Viyora — Apply yourself. No agent. Global self-apply guidance for Study, Job, Visit and Hajj/Umrah, plus Business, Family, Medical and Transit. Guidance only — you apply and pay yourself on official websites." />
     <link rel="icon" href="data:," />
-    <title>Global Visa Application System</title>
+    <title>Viyora — Apply yourself. No agent.</title>
     <style>${css}</style>
   </head>
   <body>
     <div data-generated-space-root=""></div>
-    <noscript><p style="font-family:system-ui;padding:2rem">Global Visa Application System needs JavaScript enabled.</p></noscript>
+    <noscript><p style="font-family:system-ui;padding:2rem">Viyora needs JavaScript enabled.</p></noscript>
     <script type="module">${js}</script>
   </body>
 </html>

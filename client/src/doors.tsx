@@ -1892,7 +1892,7 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
       ...trackerAlerts.map((t) => ({ date: t.date, title: t.label })),
     ];
     const stamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
-    const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Global Visa Application System//EN",
+    const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Viyora//EN",
       ...events.flatMap((e, i) => ["BEGIN:VEVENT", `UID:alert-${i}-${e.date}@visa-system`, `DTSTAMP:${stamp}`,
         `DTSTART;VALUE=DATE:${e.date.replace(/-/g, "")}`, `SUMMARY:${e.title.replace(/[,;]/g, " ")}`,
         ...(e.description ? [`DESCRIPTION:${e.description.replace(/[,;\n]/g, " ")}`] : []),

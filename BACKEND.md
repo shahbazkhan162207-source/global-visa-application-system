@@ -1,4 +1,4 @@
-# Backend — Global Visa Application System
+# Backend — Viyora
 
 This is **not front-end only**. The system has a real server backend
 (typed actions + SQLite database) plus a local on-device mode for the

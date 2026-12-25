@@ -921,3 +921,94 @@ main h2, main h3 { letter-spacing: -0.015em; }
     animation: brand-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) 0.85s forwards;
   }
 }
+
+/* =====================================================================
+   Viyora hero (26 Dec 2026, owner reference GlobalVista-style, adapted
+   to our brand — not copied): deep-blue landmark collage from our own
+   owned country photos, white headline, glass search card with purpose
+   tabs, trust strip. Phone-first: text never clipped, tabs/search big
+   tap targets, no clutter.
+   ===================================================================== */
+.viyora-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid #123a7a;
+  background-color: #0a2a63;
+  box-shadow: 0 14px 36px rgb(10 42 99 / 0.28);
+}
+.viyora-hero-photos {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.viyora-hero-photos img {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+}
+.viyora-hero-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(6 32 82 / 0.72) 0%, rgb(8 48 120 / 0.55) 45%, rgb(6 32 82 / 0.82) 100%),
+    linear-gradient(90deg, rgb(6 32 82 / 0.55), transparent 60%);
+}
+.viyora-glass {
+  border-radius: 1.25rem;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  background-color: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 16px 40px rgb(4 24 64 / 0.35);
+  padding: 0.75rem;
+}
+@media (min-width: 640px) {
+  .viyora-glass { padding: 1rem; }
+}
+
+/* Viyora opening vision (26 Dec 2026): professional 3D-depth name,
+   full tagline + vision line under the mark, every open/reload. */
+.brand-intro-mark {
+  filter: drop-shadow(0 18px 28px rgb(10 42 99 / 0.30)) drop-shadow(0 4px 8px rgb(195 154 59 / 0.35));
+}
+.brand-intro-name {
+  color: #0a2a63;
+  text-shadow:
+    0 1px 0 #dbe7fb,
+    0 2px 0 #b9cff5,
+    0 3px 0 #93b4ec,
+    0 5px 10px rgb(10 42 99 / 0.35),
+    0 12px 28px rgb(10 42 99 / 0.25);
+}
+@media (prefers-color-scheme: dark) {
+  .brand-intro-name {
+    color: #eaf1fb;
+    text-shadow:
+      0 1px 0 #38506e,
+      0 2px 0 #24344c,
+      0 3px 0 #16283f,
+      0 5px 12px rgb(0 0 0 / 0.55),
+      0 12px 30px rgb(0 0 0 / 0.45);
+  }
+}
+.brand-intro-tag { font-size: 1.0625rem; font-weight: 700; color: var(--text); }
+.brand-intro-vision {
+  margin: 0.55rem auto 0;
+  max-width: 21rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--dim);
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand-intro-vision {
+    opacity: 0;
+    transform: translateY(10px);
+    animation: brand-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) 1.05s forwards;
+  }
+}

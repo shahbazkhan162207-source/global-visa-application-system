@@ -1,8 +1,8 @@
-# Global Visa Application System
+# Viyora — Apply yourself. No agent.
 
 **▶ Live system: https://shahbazkhan162207-source.github.io/global-visa-application-system/**
 
-A global **self-apply guidance system** for **Study, Job, Visit, Business, Family/Spouse, Medical, Transit and Hajj/Umrah** visas.
+**Viyora** is a global **self-apply guidance system** for **Study, Job, Visit, Business, Family/Spouse, Medical, Transit and Hajj/Umrah** visas.
 
 The idea is simple: remove the agent from the middle. The system shows you, step by step, what to do — and you apply and pay **yourself, directly on the official website** of the country, university, employer or authority.
 

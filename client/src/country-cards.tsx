@@ -36,7 +36,29 @@ const VALUE_UR: Record<string, string> = {
   "FROM AUD 250*": "AUD 250 سے*", "JOBS": "نوکریاں",
   "STUDY + JOBS": "اسٹڈی + نوکریاں", "SCHOLARSHIP": "اسکالرشپ",
 };
-const cardValue = (lang: Lang, v: string) => (lang === "ur" ? VALUE_UR[v] ?? v : v);
+/* Same for French/Spanish (26 Dec 2026 verification): card fact values
+   leaked English on those two home screens. Amounts/codes stay. */
+const VALUE_FR: Record<string, string> = {
+  "SCHENGEN": "SCHENGEN", "90 / 180 DAYS": "90 / 180 JOURS", "ONLINE ROUTE": "VOIE EN LIGNE",
+  "3–12 WEEKS": "3–12 SEMAINES", "VISITOR": "VISITEUR", "VISITOR 600": "VISITEUR 600",
+  "E-VISA*": "E-VISA*", "E-VISA": "E-VISA", "1 YEAR / 90 DAYS": "1 AN / 90 JOURS",
+  "VISIT / WORK": "VISITE / TRAVAIL", "CHECK OFFICIAL": "VÉRIFIER OFFICIEL",
+  "FROM AUD 250*": "DÈS 250 AUD*", "JOBS": "EMPLOIS",
+  "STUDY + JOBS": "ÉTUDES + EMPLOIS", "SCHOLARSHIP": "BOURSE",
+};
+const VALUE_ES: Record<string, string> = {
+  "SCHENGEN": "SCHENGEN", "90 / 180 DAYS": "90 / 180 DÍAS", "ONLINE ROUTE": "RUTA EN LÍNEA",
+  "3–12 WEEKS": "3–12 SEMANAS", "VISITOR": "VISITANTE", "VISITOR 600": "VISITANTE 600",
+  "E-VISA*": "E-VISA*", "E-VISA": "E-VISA", "1 YEAR / 90 DAYS": "1 AÑO / 90 DÍAS",
+  "VISIT / WORK": "VISITA / TRABAJO", "CHECK OFFICIAL": "VERIFICAR OFICIAL",
+  "FROM AUD 250*": "DESDE 250 AUD*", "JOBS": "EMPLEOS",
+  "STUDY + JOBS": "ESTUDIOS + EMPLEOS", "SCHOLARSHIP": "BECA",
+};
+const cardValue = (lang: Lang, v: string) =>
+  lang === "ur" ? VALUE_UR[v] ?? v
+  : lang === "fr" ? VALUE_FR[v] ?? v
+  : lang === "es" ? VALUE_ES[v] ?? v
+  : v;
 
 const CHECK: Quad = ["Check official page for fee & time", "Fee aur time official page par check karein", "فیس اور وقت سرکاری صفحے پر چیک کریں", "تحقق من الرسوم والوقت في الصفحة الرسمية"];
 const ELIGIBLE_FIRST: Quad = ["Eligibility first — tap, answer simple questions, only eligible options show", "Pehle eligibility — dabayein, asaan sawal dein, sirf eligible options dikhenge", "پہلے اہلیت — دبائیں، آسان سوال دیں، صرف اہل آپشنز دکھیں گے", "الأهلية أولاً — اضغط، أجب عن أسئلة بسيطة، وتظهر الخيارات المؤهلة فقط"];

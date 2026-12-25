@@ -5,7 +5,7 @@ import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import {
 ArrowLeft, BadgeCheck, CalendarClock, CheckCircle2, ChevronDown, ClipboardCheck, ExternalLink,
 FileCheck2, Globe2, GraduationCap, Landmark, ListChecks, MapPinned, MessageCircleQuestion,
-Briefcase, Building2, HeartPulse, Home, MoonStar, Volume2, Plane, RefreshCw, Route, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, Users, Wallet, Wrench,
+Briefcase, Building2, HeartPulse, Home, MoonStar, Volume2, Plane, RefreshCw, Route, Search, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, Users, Wallet, Wrench,
 } from "lucide-react";
 import { ALL_LANGS, COUNTRY_PROFILES, LANGUAGES, fmtDate, isRtl, localeForLang, makeL, pick, profileFor, speechLangFor, type Lang, type Quad } from "./i18n";
 import type { Actions } from "../../server/src/actions";
@@ -16,7 +16,8 @@ StudyDoor, VisitDoor, WorkDoor,
 } from "./doors";
 import { LocalFileBuilder } from "./file-builder";
 import { EasyResultGuide, EasyStart, HelpExtras, type EasyDoor } from "./easy-start";
-import { loadGlobalContext, regionOf, saveGlobalContext, type GlobalContext } from "./global-flow";
+import { ALL_COUNTRIES_SORTED, loadGlobalContext, regionOf, saveGlobalContext, type GlobalContext } from "./global-flow";
+import { countryPhoto } from "./country-photos";
 import { PopularCountryCards } from "./country-cards";
 import { opportunityCountries } from "./opportunity-countries";
 import { ToolsHub } from "./tools";
@@ -66,6 +67,8 @@ export function App() {
   });
   const [tab, setTab] = useState<Tab>("start");
   const [showMore, setShowMore] = useState(false);
+  const [heroTab, setHeroTab] = useState<Tab>("study");
+  const [heroQuery, setHeroQuery] = useState("");
   const [openPopup, setOpenPopup] = useState<string | null>(null);
   const [history, setHistory] = useState<Tab[]>([]);
   const [scanEntry, setScanEntry] = useState<{ goal: "study" | "work"; nonce: number; ctx: GlobalContext } | null>(null);
@@ -145,10 +148,10 @@ export function App() {
   /* Tapping a country card (home page below, or Updates) opens that
      country's page in the one-question flow: purpose first, then the
      eligibility questions for that country. */
-  const pickCountry = (c: string) => {
+  const pickCountry = (c: string, door?: EasyDoor) => {
     const ctx = { ...globalCtx, destination: c, destinationRegion: regionOf(c)?.id ?? "" };
     saveGlobalContext(ctx); setGlobalCtx(ctx);
-    setEasyResume((prev) => ({ door: null, answers: {}, pickedCountry: c, nonce: prev.nonce + 1 }));
+    setEasyResume((prev) => ({ door: door ?? null, answers: {}, pickedCountry: c, nonce: prev.nonce + 1 }));
     setEasyPhase("countryPurpose"); goTab("start");
   };
   const apps = dashboard.data?.applications ?? [];
@@ -228,7 +231,7 @@ export function App() {
             <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1d4ed8] text-white ring-2 ring-[#c39a3b]/70">
               <Plane size={24} aria-hidden />
             </span>
-            <span className="text-[19px] font-extrabold leading-none tracking-tight">Global Visa
+            <span className="text-[19px] font-extrabold leading-none tracking-tight">Viyora
               <span className="mt-0.5 block text-[11px] font-semibold tracking-normal text-[var(--dim)]">{pick(lang, ["Apply yourself", "Khud apply karein", "خود اپلائی کریں", "قدّم بنفسك"])}</span>
             </span>
           </button>
@@ -253,38 +256,86 @@ export function App() {
             </button>
           ))}
         </nav>
-        <section className="launch-hero mt-3 rounded-[20px] px-5 py-6 sm:px-8 sm:py-9">
-          <div className="flex items-center gap-8">
-            <div className="min-w-0 flex-1">
-              <h1 data-page-heading tabIndex={-1} className="max-w-xl text-[27px] font-extrabold leading-[1.15] tracking-tight outline-none sm:text-[40px]">
-                {pick(lang, ["Apply yourself. No agent in the middle.", "Khud apply karein. Agent beech mein nahi.", "خود اپلائی کریں۔ ایجنٹ بیچ میں نہیں۔", "قدّم بنفسك. لا وكيل في الوسط."])}
-              </h1>
-              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[var(--dim)] sm:text-[17px]">
-                {pick(lang, ["Study, jobs, visit and Hajj/Umrah for every country — check your eligibility first, see only options you can really apply for, then apply and pay yourself on the official website.",
-                             "Har mulk ke liye study, jobs, visit aur Hajj/Umrah — pehle eligibility check karein, sirf wohi options dekhein jin ke liye aap waqai apply kar sakte hain, phir official website par khud apply aur pay karein.",
-                             "ہر ملک کے لیے اسٹڈی، جابز، وزٹ اور حج/عمرہ — پہلے اہلیت چیک کریں، صرف وہی آپشنز دیکھیں جن کے لیے آپ واقعی اپلائی کر سکتے ہیں، پھر سرکاری ویب سائٹ پر خود اپلائی اور ادائیگی کریں۔",
-                             "الدراسة والوظائف والزيارة والحج/العمرة لكل بلد — تحقق من أهليتك أولاً، وشاهد فقط الخيارات التي يمكنك التقديم عليها فعلاً، ثم قدّم وادفع بنفسك في الموقع الرسمي."])}
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {([[BadgeCheck, ["Free guidance", "Free guidance", "مفت رہنمائی", "إرشاد مجاني"]], [Landmark, ["Official links only", "Sirf official links", "صرف سرکاری لنکس", "روابط رسمية فقط"]], [ShieldCheck, ["No login needed", "Login nahi chahiye", "لاگ ان نہیں چاہیے", "لا حاجة لتسجيل الدخول"]], [ListChecks, ["Eligibility first", "Pehle eligibility", "پہلے اہلیت", "الأهلية أولاً"]]] as [typeof BadgeCheck, Quad][]).map(([Icon, label]) => (
-                  <span key={label[0]} className="trust-chip"><Icon size={16} aria-hidden className="text-[#1d4ed8] dark:text-[#93c5fd]" />{pick(lang, label)}</span>
+        {/* Viyora hero (26 Dec 2026, owner reference: GlobalVista-style
+            blue landmark hero + glass search card, adapted to our own
+            brand/vision — not copied). Landmark collage uses our own
+            owned country photos; glass card tabs + country search go
+            straight into the eligibility flow; trust strip below. */}
+        <section className="viyora-hero mt-3">
+          <div className="viyora-hero-photos" aria-hidden="true">
+            {["France", "United States", "India", "Italy", "Egypt", "United Arab Emirates"].map((c) => {
+              const photo = countryPhoto(c);
+              return photo ? <img key={c} src={photo} alt="" loading="lazy" /> : null;
+            })}
+          </div>
+          <div className="viyora-hero-shade" aria-hidden="true" />
+          <div className="relative px-5 py-6 sm:px-8 sm:py-9">
+            <h1 data-page-heading tabIndex={-1} className="max-w-xl text-[28px] font-extrabold leading-[1.15] tracking-tight text-white outline-none sm:text-[42px]">
+              {pick(lang, ["Apply yourself. No agent in the middle.", "Khud apply karein. Agent beech mein nahi.", "خود اپلائی کریں۔ ایجنٹ بیچ میں نہیں۔", "قدّم بنفسك. لا وكيل في الوسط."])}
+            </h1>
+            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/90 sm:text-[17px]">
+              {pick(lang, ["Study, jobs, visit and Hajj/Umrah for every country — check your eligibility first, see only options you can really apply for, then apply and pay yourself on the official website.",
+                           "Har mulk ke liye study, jobs, visit aur Hajj/Umrah — pehle eligibility check karein, sirf wohi options dekhein jin ke liye aap waqai apply kar sakte hain, phir official website par khud apply aur pay karein.",
+                           "ہر ملک کے لیے اسٹڈی، جابز، وزٹ اور حج/عمرہ — پہلے اہلیت چیک کریں، صرف وہی آپشنز دیکھیں جن کے لیے آپ واقعی اپلائی کر سکتے ہیں، پھر سرکاری ویب سائٹ پر خود اپلائی اور ادائیگی کریں۔",
+                           "الدراسة والوظائف والزيارة والحج/العمرة لكل بلد — تحقق من أهليتك أولاً، وشاهد فقط الخيارات التي يمكنك التقديم عليها فعلاً، ثم قدّم وادفع بنفسك في الموقع الرسمي."])}
+            </p>
+            <div className="viyora-glass mt-5">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={pick(lang, ["Your purpose", "Aap ka purpose", "آپ کا مقصد", "هدفك"])}>
+                {([["study", GraduationCap, ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", Briefcase, ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", Plane, ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", MoonStar, ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]]] as [Tab, typeof Plane, Quad][]).map(([id, Icon, label]) => (
+                  <button key={id} type="button" aria-pressed={heroTab === id} onClick={() => setHeroTab(id)}
+                    className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-[14px] font-bold sm:text-[15px] ${heroTab === id ? "bg-[#1d4ed8] text-white shadow-sm" : "bg-white/70 text-[#0f2a5c]"}`}>
+                    <Icon size={17} aria-hidden />{pick(lang, label)}
+                  </button>
                 ))}
               </div>
-              <p className="mt-4 text-[14px] font-semibold leading-relaxed text-[var(--teal)] sm:text-[15px]">
-                {pick(lang, ["No service fee. No agent fee. You pay only the official government fee, yourself, on the official portal.",
-                             "Service fee nahi. Agent fee nahi. Aap sirf official government fee, khud, official portal par pay karte hain.",
-                             "سروس فیس نہیں۔ ایجنٹ فیس نہیں۔ آپ صرف سرکاری فیس، خود، سرکاری پورٹل پر ادا کرتے ہیں۔",
-                             "لا رسوم خدمة. لا رسوم وكيل. تدفع فقط الرسوم الحكومية الرسمية، بنفسك، في البوابة الرسمية."])}
+              <form className="mt-2.5 flex gap-2" onSubmit={(e) => {
+                e.preventDefault();
+                const q = heroQuery.trim().toLowerCase();
+                const hit = q ? ALL_COUNTRIES_SORTED.find((c) => c.toLowerCase() === q) ?? ALL_COUNTRIES_SORTED.find((c) => c.toLowerCase().includes(q)) : undefined;
+                if (hit) { if (heroTab === "hajj") { goTab("hajj"); return; } pickCountry(hit, heroTab as EasyDoor); return; }
+                goTab(heroTab);
+              }}>
+                <label className="flex min-h-12 flex-1 items-center gap-2 rounded-xl border border-[#cbd5e1] bg-white px-3.5">
+                  <Search size={19} aria-hidden className="shrink-0 text-[#475569]" />
+                  <span className="sr-only">{pick(lang, ["Search country", "Mulk search karein", "ملک تلاش کریں", "ابحث عن بلد"])}</span>
+                  <input value={heroQuery} onChange={(e) => setHeroQuery(e.target.value)}
+                    placeholder={pick(lang, ["Country — e.g. Germany", "Mulk — maslan Germany", "ملک — مثلاً Germany", "بلد — مثل Germany"])}
+                    className="country-search-input w-full text-[16px] text-[#0f172a]" autoComplete="off" />
+                </label>
+                <button type="submit" className="min-h-12 shrink-0 rounded-xl bg-[#1d4ed8] px-4 py-2 text-[15px] font-bold text-white shadow-sm sm:px-6">
+                  {pick(lang, ["Search", "Search", "تلاش", "بحث"])}
+                </button>
+              </form>
+              {heroQuery.trim().length >= 2 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {ALL_COUNTRIES_SORTED.filter((c) => c.toLowerCase().includes(heroQuery.trim().toLowerCase())).slice(0, 6).map((c) => (
+                    <button key={c} type="button" onClick={() => { if (heroTab === "hajj") { goTab("hajj"); return; } pickCountry(c, heroTab as EasyDoor); }}
+                      className="min-h-11 rounded-full border border-[#cbd5e1] bg-white px-3.5 py-2 text-[14px] font-semibold text-[#0f2a5c]">
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="mt-2.5 text-[13px] font-medium leading-relaxed text-[#334155]">
+                {pick(lang, ["Choose a purpose, search a country — eligibility questions come first, only eligible options show.",
+                             "Purpose chunein, mulk search karein — pehle eligibility sawal, sirf eligible options dikhenge.",
+                             "مقصد چنیں، ملک تلاش کریں — پہلے اہلیت کے سوال، صرف اہل آپشنز دکھیں گے۔",
+                             "اختر هدفاً وابحث عن بلد — أسئلة الأهلية أولاً، وتظهر الخيارات المؤهلة فقط."])}
               </p>
             </div>
-            <ol className="hidden w-64 shrink-0 space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm md:block" aria-label={pick(lang, ["How it works", "Tareeqa", "طریقہ", "كيف يعمل"])}>
-              {([["Your country", "Aap ka mulk", "آپ کا ملک", "بلدك"], ["Your purpose", "Aap ka purpose", "آپ کا مقصد", "هدفك"], ["Eligibility check", "Eligibility check", "اہلیت چیک", "فحص الأهلية"], ["Official guide", "Official guide", "سرکاری گائیڈ", "الدليل الرسمي"]] as Quad[]).map((label, i) => (
-                <li key={label[0]} className="flex items-center gap-3 rounded-xl px-2 py-2">
-                  <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1d4ed8] text-[13px] font-bold text-white">{i + 1}</span>
-                  <span className="text-[15px] font-semibold">{pick(lang, label)}</span>
-                </li>
+            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+              {([[BadgeCheck, ["Free guidance", "Free guidance", "مفت رہنمائی", "إرشاد مجاني"]], [Landmark, ["Official links only", "Sirf official links", "صرف سرکاری لنکس", "روابط رسمية فقط"]], [ShieldCheck, ["No agent fee", "Agent fee nahi", "ایجنٹ فیس نہیں", "لا رسوم وكيل"]], [ListChecks, ["No login needed", "Login nahi chahiye", "لاگ ان نہیں چاہیے", "لا حاجة لتسجيل الدخول"]]] as [typeof BadgeCheck, Quad][]).map(([Icon, label]) => (
+                <span key={label[0]} className="inline-flex items-center gap-1.5 text-[13.5px] font-bold text-white">
+                  <Icon size={16} aria-hidden className="text-[#f5c95c]" />{pick(lang, label)}
+                </span>
               ))}
-            </ol>
+            </div>
+            <p className="mt-3 text-[14px] font-semibold leading-relaxed text-white sm:text-[15px]">
+              {pick(lang, ["No service fee. No agent fee. You pay only the official government fee, yourself, on the official portal.",
+                           "Service fee nahi. Agent fee nahi. Aap sirf official government fee, khud, official portal par pay karte hain.",
+                           "سروس فیس نہیں۔ ایجنٹ فیس نہیں۔ آپ صرف سرکاری فیس، خود، سرکاری پورٹل پر ادا کرتے ہیں۔",
+                           "لا رسوم خدمة. لا رسوم وكيل. تدفع فقط الرسوم الحكومية الرسمية، بنفسك، في البوابة الرسمية."])}
+            </p>
           </div>
         </section>
         </>) : !isHome ? (
@@ -532,7 +583,7 @@ export function App() {
             <div>
               <p className="flex items-center gap-2 text-[16px] font-extrabold text-[var(--text)]">
                 <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1d4ed8] text-white"><Plane size={16} aria-hidden /></span>
-                Global Visa
+                Viyora
               </p>
               <p className="mt-3 max-w-xs">
                 {pick(lang, ["Guidance only — not a government website and not an agent. Apply and pay yourself on the official website. No visa guarantee.",
@@ -568,7 +619,7 @@ export function App() {
             </div>
           </div>
           <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4 text-[13px]">
-            <p>© {new Date().getFullYear()} Global Visa Application System</p>
+            <p>© {new Date().getFullYear()} Viyora</p>
             <p>{pick(lang, ["Free · Official links only · No login needed", "Free · Sirf official links · Login nahi chahiye", "مفت · صرف سرکاری لنکس · لاگ ان نہیں چاہیے", "مجاني · روابط رسمية فقط · لا حاجة لتسجيل الدخول"])}</p>
           </div>
         </footer>

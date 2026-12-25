@@ -4,7 +4,7 @@ import { pick, type Lang } from "./i18n";
 /* Brand loading intro (25 Dec 2026, owner order: "ek brand ha na, ya
    hamara bhi brand show ho" — like the u.ae opening, our own brand).
    On every open the whole screen shows our mark forming line by
-   line — gold ring, blue tile, plane — then "Global Visa / Apply
+   line — gold ring, blue tile, plane — then "Viyora / Apply
    yourself" rises under it and the overlay fades smoothly into the
    home page after ~2.5s (no tap-skip: it must be seen).
 
@@ -160,10 +160,16 @@ export function BrandIntro({ lang }: { lang: Lang }) {
             />
           </g>
         </svg>
-        <p className="brand-intro-name" dir="ltr">Global Visa</p>
+        <p className="brand-intro-name" dir="ltr">Viyora</p>
         <span className="brand-intro-line" aria-hidden="true" />
         <p className="brand-intro-tag">
-          {pick(lang, ["Apply yourself", "Khud apply karein", "خود اپلائی کریں", "قدّم بنفسك"])}
+          {pick(lang, ["Apply yourself. No agent.", "Khud apply karein. Agent nahi.", "خود اپلائی کریں۔ ایجنٹ نہیں۔", "قدّم بنفسك. لا وكيل."])}
+        </p>
+        <p className="brand-intro-vision">
+          {pick(lang, ["Study, Job, Visit, Hajj/Umrah — one clear path, official links only, no agent in the middle.",
+                       "Study, Job, Visit, Hajj/Umrah — ek saaf rasta, sirf official links, agent beech mein nahi.",
+                       "اسٹڈی، جاب، وزٹ، حج/عمرہ — ایک صاف راستہ، صرف سرکاری لنکس، ایجنٹ بیچ میں نہیں۔",
+                       "الدراسة والعمل والزيارة والحج/العمرة — طريق واحد واضح، روابط رسمية فقط، لا وكيل في الوسط."])}
         </p>
       </div>
     </div>
