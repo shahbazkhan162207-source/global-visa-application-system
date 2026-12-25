@@ -738,6 +738,31 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       saveStore(store);
       return { ok: true };
     }
+    case "subscribeEmailAlerts": {
+      // Static host (no server): keep the subscription on this device
+      // only and say so — it joins the real follow-up group when the
+      // person subscribes again on the live site. Never fake-sent.
+      const email = str(args["email"]).trim().toLowerCase();
+      const purpose = str(args["purpose"]) || "study";
+      const dest = str(args["destination"]).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const groupKey = `${purpose}:${dest || "any-country"}`;
+      const token = randomB64(24);
+      try { localStorage.setItem("visa-alert-local", JSON.stringify({ email, groupKey, at: Date.now() })); } catch { /* private mode */ }
+      const [name = "", domain = ""] = email.split("@");
+      return { ok: true, groupKey, status: "saved_on_device", unsubscribeToken: token, emailMasked: `${name.slice(0, 2)}•••@${domain}` };
+    }
+    case "unsubscribeEmailAlerts": {
+      try { localStorage.removeItem("visa-alert-local"); } catch { /* private mode */ }
+      return { ok: true };
+    }
+    case "getAdminOverview":
+      return { isOwner: false, accounts: 0, applications: 0, savedItems: 0,
+        subscribersActive: 0, subscribersUnsubscribed: 0, subscribersPending: 0,
+        profiles: 0, applicationsByPurpose: [], recentSubscribers: [], recentApplications: [],
+        groups: [], queue: [], updatesTotal: 0, updatesLatestAt: null,
+        launchSetup: { database: false, adminPanel: false, googleLoginLive: false, emailProviderLive: false, customDomainLive: false } };
+    case "queueGroupFollowup":
+      return { ok: false, queued: 0, status: "owner_only" };
     default:
       throw new Error("Yeh feature is version mein available nahi hai. / This feature is not available in this version.");
   }

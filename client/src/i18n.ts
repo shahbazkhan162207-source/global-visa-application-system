@@ -179,6 +179,7 @@ const UR: Record<string, string> = {
   "Yes": "ہاں",
   "No": "نہیں",
   "Verify before any payment: BEOE licence + Permission Number for jobs; official portal for visas/scholarships. Information only — we have no link with any agent or agency, and this system never collects fees, documents, passwords or OTPs.": "کسی ادائیگی سے پہلے تصدیق کریں: جاب کے لیے BEOE لائسنس + اجازت نمبر؛ ویزا/اسکالرشپ کے لیے سرکاری پورٹل۔ صرف معلومات — کسی ایجنٹ یا ایجنسی سے ہمارا کوئی لنک نہیں، اور یہ سسٹم کبھی فیس، دستاویزات، پاس ورڈ یا OTP جمع نہیں کرتا۔",
+  "Mobile-code and email recovery are currently disabled — no code is sent by SMS or email. Your recovery key is the only way to recover access, so keep it safe.": "موبائل کوڈ اور ای میل ریکوری اس وقت بند ہیں — SMS یا ای میل پر کوئی کوڈ نہیں بھیجا جاتا۔ رسائی واپس لینے کا واحد راستہ آپ کی ریکوری کی ہے، اس لیے اسے محفوظ رکھیں۔",
 };
 const AR: Record<string, string> = {
   "Apply yourself. No agent needed.": "قدّم بنفسك. لا تحتاج إلى وكيل.",
@@ -269,6 +270,7 @@ const AR: Record<string, string> = {
   "Yes": "نعم",
   "No": "لا",
   "Verify before any payment: BEOE licence + Permission Number for jobs; official portal for visas/scholarships. Information only — we have no link with any agent or agency, and this system never collects fees, documents, passwords or OTPs.": "تحقق قبل أي دفع: ترخيص BEOE + رقم الإذن للوظائف؛ البوابة الرسمية للتأشيرات/المنح. معلومات فقط — لا علاقة لنا بأي وكيل أو وكالة، وهذا النظام لا يجمع أبداً رسوماً أو مستندات أو كلمات مرور أو OTP.",
+  "Mobile-code and email recovery are currently disabled — no code is sent by SMS or email. Your recovery key is the only way to recover access, so keep it safe.": "استرداد الحساب برمز الجوال والبريد الإلكتروني معطّل حالياً — لا يُرسَل أي رمز عبر الرسائل النصية أو البريد الإلكتروني. مفتاح الاسترداد هو الطريقة الوحيدة لاستعادة الوصول، فاحتفظ به في مكان آمن.",
 };
 
 // Server auth errors are bilingual "Roman Urdu / English". Show only the
@@ -289,7 +291,7 @@ export function makeL(lang: Lang): LFn {
     if (lang === "ur-roman") return roman;
     if (lang === "ur") return UR[en] ?? roman;
     if (lang === "ar") return AR[en] ?? en;
-    return translateExtra(lang, en) ?? translateMain(lang, en) ?? en;
+    return translateExtra(lang, en) ?? translateMain(lang, en) ?? translateCompare(lang, en) ?? en;
   };
 }
 

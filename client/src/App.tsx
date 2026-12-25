@@ -26,10 +26,12 @@ import { HajjDoor } from "./hajj";
 import { CategoryDoorPage, type CategoryDoor } from "./visa-categories";
 import { PersonalReport } from "./personal-report";
 import { PopupForm } from "./popup-form";
+import { BrandIntro } from "./brand-intro";
 import { QualityPanel, trackUsage } from "./quality";
 import { JOB_CHANNELS, STUDY, daysUntil, isExpired } from "./catalogue";
 import { DaysLeftChip, ListingWarning, defaultCompareLabels } from "./compare";
-import { GoogleLoginCard, PrivacySection } from "./privacy";
+import { JourneyTracker } from "./best-of";
+import { AdminPanel, EmailAlertsCard, GoogleLoginCard, PrivacySection, TermsCard } from "./privacy";
 import {
   eligibilityBadge, eligibilityBadgeClass, eligibilityBanner,
   loadEligibilityAnswers, visitEligibility,
@@ -183,7 +185,7 @@ export function App() {
   // 21 Dec 2026). Once the user selects and moves into the process,
   // all chrome disappears until the end — only Back (step by step)
   // and Home remain, like top professional software.
-  const showStartChrome = isHome && easyPhase === "purpose";
+  const showStartChrome = isHome && (easyPhase === "purpose" || easyPhase === "origin");
   const pageTitles: Record<Tab, Quad> = {
     start: ["Start", "Shuruaat", "آغاز", "البداية"],
     result: ["Your Guide", "Aap ka Guide", "آپ کا گائیڈ", "دليلك"],
@@ -212,36 +214,78 @@ export function App() {
 
   return (
     <div dir={isRtl(lang) ? "rtl" : "ltr"} lang={lang === "ur-roman" ? "ur-Latn" : lang} className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <BrandIntro lang={lang} />
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
-      <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-3 sm:px-6 sm:pt-6 lg:px-8">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-3 sm:px-6 sm:pt-5 lg:px-8">
         {showStartChrome ? (<>
-        {/* Thin top bar (24 Dec 2026 simplification spec, competitor
-            best practice adapted our own way): one promise, one trust
-            line, language only. No hero photo, no repeated trust text,
-            no Google button here (optional Google lives in My Data),
-            so the 4 purpose cards fit a 390px phone without scroll. */}
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 shadow-sm sm:px-5 sm:py-3">
-          <div className="flex items-center gap-3">
-            <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1d4ed8] text-white">
-              <Plane size={18} aria-hidden />
+        {/* Launch header + hero (25 Dec 2026, owner: professional like
+            the two reference sites at launch — their design quality,
+            our own brand/copy): clean nav, one promise, honest trust
+            chips, clear steps. Country-first flow starts right below. */}
+        <header className="flex items-center gap-2 sm:gap-3">
+          <button type="button" onClick={goHome} aria-label={pick(lang, ["Home", "Home", "ہوم", "الرئيسية"])}
+            className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-1 py-1 text-left">
+            <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1d4ed8] text-white ring-2 ring-[#c39a3b]/70">
+              <Plane size={24} aria-hidden />
             </span>
-            <h1 data-page-heading tabIndex={-1} className="min-w-0 flex-1 text-[15px] font-bold leading-tight tracking-tight outline-none min-[420px]:text-[19px] sm:text-2xl">
-              {pick(lang, ["Apply yourself. No agent.", "Khud apply karein. Agent nahi.", "خود اپلائی کریں۔ ایجنٹ نہیں۔", "قدّم بنفسك. لا وكيل."])}
-            </h1>
-            <span className="shrink-0 [&_label]:ps-0 [&_select]:w-[7rem] [&_select]:max-w-none min-[420px]:[&_select]:w-[8.25rem] sm:[&_select]:w-auto sm:[&_select]:max-w-[11rem] [&_select]:text-sm [&_svg]:hidden"><LanguageSwitcher lang={lang} L={L} onChange={changeLang} dark /></span>
+            <span className="text-[19px] font-extrabold leading-none tracking-tight">Global Visa
+              <span className="mt-0.5 block text-[11px] font-semibold tracking-normal text-[var(--dim)]">{pick(lang, ["Apply yourself", "Khud apply karein", "خود اپلائی کریں", "قدّم بنفسك"])}</span>
+            </span>
+          </button>
+          <nav className="mx-auto hidden items-center gap-1 lg:flex" aria-label={pick(lang, ["Main", "Main", "اہم", "الرئيسية"])}>
+            {([["study", ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]], ["updates", ["Updates", "Updates", "اپڈیٹس", "التحديثات"]], ["guide", ["Help", "Madad", "مدد", "المساعدة"]]] as [Tab, Quad][]).map(([id, label]) => (
+              <button key={id} type="button" onClick={() => goTab(id)} className="nav-link min-h-11 rounded-lg px-3 py-2 text-[15px] font-semibold text-[var(--text)]">
+                {pick(lang, label)}
+              </button>
+            ))}
+          </nav>
+          <span className="ms-auto shrink-0 lg:ms-0 [&_label]:ps-0 [&_select]:w-[7rem] [&_select]:max-w-none min-[420px]:[&_select]:w-[8.25rem] sm:[&_select]:w-auto sm:[&_select]:max-w-[11rem] [&_select]:text-sm [&_svg]:hidden"><LanguageSwitcher lang={lang} L={L} onChange={changeLang} dark /></span>
+          <button type="button" onClick={() => goTab("privacy")}
+            className="hidden min-h-11 shrink-0 items-center rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-[15px] font-semibold sm:flex">
+            {pick(lang, ["My Data", "Mera Data", "میرا ڈیٹا", "بياناتي"])}
+          </button>
+        </header>
+        <nav className="mt-2 flex flex-wrap gap-1.5 lg:hidden" aria-label={pick(lang, ["Main", "Main", "اہم", "الرئيسية"])}>
+          {([["study", ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]], ["updates", ["Updates", "Updates", "اپڈیٹس", "التحديثات"]], ["privacy", ["My Data", "Mera Data", "میرا ڈیٹا", "بياناتي"]]] as [Tab, Quad][]).map(([id, label]) => (
+            <button key={id} type="button" onClick={() => goTab(id)}
+              className="min-h-11 shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-[14px] font-semibold shadow-sm">
+              {pick(lang, label)}
+            </button>
+          ))}
+        </nav>
+        <section className="launch-hero mt-3 rounded-[20px] px-5 py-6 sm:px-8 sm:py-9">
+          <div className="flex items-center gap-8">
+            <div className="min-w-0 flex-1">
+              <h1 data-page-heading tabIndex={-1} className="max-w-xl text-[27px] font-extrabold leading-[1.15] tracking-tight outline-none sm:text-[40px]">
+                {pick(lang, ["Apply yourself. No agent in the middle.", "Khud apply karein. Agent beech mein nahi.", "خود اپلائی کریں۔ ایجنٹ بیچ میں نہیں۔", "قدّم بنفسك. لا وكيل في الوسط."])}
+              </h1>
+              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[var(--dim)] sm:text-[17px]">
+                {pick(lang, ["Study, jobs, visit and Hajj/Umrah for every country — check your eligibility first, see only options you can really apply for, then apply and pay yourself on the official website.",
+                             "Har mulk ke liye study, jobs, visit aur Hajj/Umrah — pehle eligibility check karein, sirf wohi options dekhein jin ke liye aap waqai apply kar sakte hain, phir official website par khud apply aur pay karein.",
+                             "ہر ملک کے لیے اسٹڈی، جابز، وزٹ اور حج/عمرہ — پہلے اہلیت چیک کریں، صرف وہی آپشنز دیکھیں جن کے لیے آپ واقعی اپلائی کر سکتے ہیں، پھر سرکاری ویب سائٹ پر خود اپلائی اور ادائیگی کریں۔",
+                             "الدراسة والوظائف والزيارة والحج/العمرة لكل بلد — تحقق من أهليتك أولاً، وشاهد فقط الخيارات التي يمكنك التقديم عليها فعلاً، ثم قدّم وادفع بنفسك في الموقع الرسمي."])}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {([[BadgeCheck, ["Free guidance", "Free guidance", "مفت رہنمائی", "إرشاد مجاني"]], [Landmark, ["Official links only", "Sirf official links", "صرف سرکاری لنکس", "روابط رسمية فقط"]], [ShieldCheck, ["No login needed", "Login nahi chahiye", "لاگ ان نہیں چاہیے", "لا حاجة لتسجيل الدخول"]], [ListChecks, ["Eligibility first", "Pehle eligibility", "پہلے اہلیت", "الأهلية أولاً"]]] as [typeof BadgeCheck, Quad][]).map(([Icon, label]) => (
+                  <span key={label[0]} className="trust-chip"><Icon size={16} aria-hidden className="text-[#1d4ed8] dark:text-[#93c5fd]" />{pick(lang, label)}</span>
+                ))}
+              </div>
+              <p className="mt-4 text-[14px] font-semibold leading-relaxed text-[var(--teal)] sm:text-[15px]">
+                {pick(lang, ["No service fee. No agent fee. You pay only the official government fee, yourself, on the official portal.",
+                             "Service fee nahi. Agent fee nahi. Aap sirf official government fee, khud, official portal par pay karte hain.",
+                             "سروس فیس نہیں۔ ایجنٹ فیس نہیں۔ آپ صرف سرکاری فیس، خود، سرکاری پورٹل پر ادا کرتے ہیں۔",
+                             "لا رسوم خدمة. لا رسوم وكيل. تدفع فقط الرسوم الحكومية الرسمية، بنفسك، في البوابة الرسمية."])}
+              </p>
+            </div>
+            <ol className="hidden w-64 shrink-0 space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm md:block" aria-label={pick(lang, ["How it works", "Tareeqa", "طریقہ", "كيف يعمل"])}>
+              {([["Your country", "Aap ka mulk", "آپ کا ملک", "بلدك"], ["Your purpose", "Aap ka purpose", "آپ کا مقصد", "هدفك"], ["Eligibility check", "Eligibility check", "اہلیت چیک", "فحص الأهلية"], ["Official guide", "Official guide", "سرکاری گائیڈ", "الدليل الرسمي"]] as Quad[]).map((label, i) => (
+                <li key={label[0]} className="flex items-center gap-3 rounded-xl px-2 py-2">
+                  <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1d4ed8] text-[13px] font-bold text-white">{i + 1}</span>
+                  <span className="text-[15px] font-semibold">{pick(lang, label)}</span>
+                </li>
+              ))}
+            </ol>
           </div>
-          <p className="mt-1 whitespace-nowrap text-[12.5px] font-medium leading-snug text-[var(--dim)] sm:text-sm">
-            {pick(lang, ["Free · Official links only · No login needed",
-                         "Free · Sirf official links · Login nahi chahiye",
-                         "مفت · صرف سرکاری لنکس · لاگ ان نہیں چاہیے",
-                         "مجاني · روابط رسمية فقط · لا حاجة لتسجيل الدخول"])}
-          </p>
-          <p className="mt-1 text-[12.5px] font-semibold leading-snug text-[var(--teal)] sm:text-sm">
-            {pick(lang, ["No service fee. No agent fee. You pay only the official government fee, yourself, on the official portal.",
-                         "Service fee nahi. Agent fee nahi. Aap sirf official government fee, khud, official portal par pay karte hain.",
-                         "سروس فیس نہیں۔ ایجنٹ فیس نہیں۔ آپ صرف سرکاری فیس، خود، سرکاری پورٹل پر ادا کرتے ہیں۔",
-                         "لا رسوم خدمة. لا رسوم وكيل. تدفع فقط الرسوم الحكومية الرسمية، بنفسك، في البوابة الرسمية."])}
-          </p>
         </section>
         </>) : !isHome ? (
         <section className="app-topbar rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 shadow-sm" aria-label={pick(lang, pageTitle)}>
@@ -288,7 +332,7 @@ export function App() {
         ) : (
           <>
             {tab === "start" && (
-              <div className="mt-3 space-y-4">
+              <div id="start-flow" className="mt-4 scroll-mt-4 space-y-4">
                 <EasyStart key={`easy-${easyResume.nonce}`} lang={lang}
                   updates={dashboard.data?.updates ?? []}
                   initialDoor={easyResume.door}
@@ -428,6 +472,10 @@ export function App() {
             {tab === "privacy" && (
               <div className="mt-5 space-y-5">
                 <GoogleLoginCard L={L} />
+                <ProfileForm data={dashboard.data} L={L} invalidate={invalidate} />
+                <EmailAlertsCard L={L} />
+                <AdminPanel L={L} />
+                <TermsCard L={L} />
                 <PrivacySection data={dashboard.data} L={L} lang={lang} invalidate={invalidate} />
               </div>
             )}
@@ -479,13 +527,50 @@ export function App() {
         )}
 
         {showStartChrome && (
-        <footer className="mt-8 border-t border-[var(--border)] px-1 pt-4 text-sm leading-relaxed text-[var(--dim)]">
-          <p className="font-medium">
-            {pick(lang, ["Guidance only. Apply and pay yourself on the official website. No visa guarantee. Never share passport, bank, password or OTP with anyone.",
-                         "Sirf guidance hai. Apply aur fees khud official website par karein. Visa ki guarantee nahi. Passport, bank, password ya OTP kisi ko kabhi na dein.",
-                         "صرف رہنمائی ہے۔ اپلائی اور فیس خود سرکاری ویب سائٹ پر کریں۔ ویزا کی ضمانت نہیں۔ پاسپورٹ، بینک، پاس ورڈ یا او ٹی پی کسی کو کبھی نہ دیں۔",
-                         "إرشاد فقط. قدّم وادفع بنفسك في الموقع الرسمي. لا ضمان للتأشيرة. لا تشارك الجواز أو البنك أو كلمة المرور أو رمز التحقق مع أحد أبداً."])}
-          </p>
+        <footer className="mt-12 border-t border-[var(--border)] pt-8 text-sm leading-relaxed text-[var(--dim)]">
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <p className="flex items-center gap-2 text-[16px] font-extrabold text-[var(--text)]">
+                <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1d4ed8] text-white"><Plane size={16} aria-hidden /></span>
+                Global Visa
+              </p>
+              <p className="mt-3 max-w-xs">
+                {pick(lang, ["Guidance only — not a government website and not an agent. Apply and pay yourself on the official website. No visa guarantee.",
+                             "Sirf guidance hai — government website nahi, agent bhi nahi. Apply aur fees khud official website par karein. Visa ki guarantee nahi.",
+                             "صرف رہنمائی ہے — سرکاری ویب سائٹ نہیں، ایجنٹ بھی نہیں۔ اپلائی اور فیس خود سرکاری ویب سائٹ پر کریں۔ ویزا کی ضمانت نہیں۔",
+                             "إرشاد فقط — ليس موقعاً حكومياً ولا وكيلاً. قدّم وادفع بنفسك في الموقع الرسمي. لا ضمان للتأشيرة."])}
+              </p>
+            </div>
+            <nav aria-label={pick(lang, ["Explore", "Explore", "دیکھیں", "استكشف"])}>
+              <h2 className="text-[13px] font-bold uppercase tracking-wide text-[var(--text)]">{pick(lang, ["Explore", "Explore", "دیکھیں", "استكشف"])}</h2>
+              <ul className="mt-3 space-y-1">
+                {([["study", ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]], ["universities", ["Universities", "Universities", "یونیورسٹیاں", "الجامعات"]], ["updates", ["Updates", "Updates", "اپڈیٹس", "التحديثات"]]] as [Tab, Quad][]).map(([id, label]) => (
+                  <li key={label[0]}><button type="button" onClick={() => goTab(id)} className="footer-link">{pick(lang, label)}</button></li>
+                ))}
+              </ul>
+            </nav>
+            <nav aria-label={pick(lang, ["Trust & safety", "Trust & safety", "اعتماد و حفاظت", "الثقة والسلامة"])}>
+              <h2 className="text-[13px] font-bold uppercase tracking-wide text-[var(--text)]">{pick(lang, ["Trust & safety", "Trust & safety", "اعتماد و حفاظت", "الثقة والسلامة"])}</h2>
+              <ul className="mt-3 space-y-1">
+                {([["privacy", ["Privacy & your data", "Privacy & aap ka data", "پرائیویسی و آپ کا ڈیٹا", "الخصوصية وبياناتك"]], ["privacy", ["Terms", "Terms / Sharaait", "شرائط", "الشروط"]], ["safety", ["Scam check", "Scam check", "اسکیم چیک", "فحص الاحتيال"]], ["official", ["Official websites", "Official websites", "سرکاری ویب سائٹس", "المواقع الرسمية"]], ["guide", ["Help & contact", "Madad & rabta", "مدد و رابطہ", "المساعدة والتواصل"]]] as [Tab, Quad][]).map(([id, label]) => (
+                  <li key={label[0]}><button type="button" onClick={() => goTab(id)} className="footer-link">{pick(lang, label)}</button></li>
+                ))}
+              </ul>
+            </nav>
+            <div>
+              <h2 className="text-[13px] font-bold uppercase tracking-wide text-[var(--text)]">{pick(lang, ["Stay safe", "Mehfooz rahein", "محفوظ رہیں", "ابقَ آمناً"])}</h2>
+              <p className="mt-3 max-w-xs">
+                {pick(lang, ["Never share passport, bank details, password or OTP with anyone. We never ask for them and never take visa fees.",
+                             "Passport, bank details, password ya OTP kisi ko kabhi na dein. Hum ye kabhi nahi mangte aur visa fees kabhi nahi lete.",
+                             "پاسپورٹ، بینک تفصیلات، پاس ورڈ یا او ٹی پی کسی کو کبھی نہ دیں۔ ہم یہ کبھی نہیں مانگتے اور ویزا فیس کبھی نہیں لیتے۔",
+                             "لا تشارك الجواز أو تفاصيل البنك أو كلمة المرور أو رمز التحقق مع أحد أبداً. لا نطلبها أبداً ولا نأخذ رسوم تأشيرة أبداً."])}
+              </p>
+            </div>
+          </div>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4 text-[13px]">
+            <p>© {new Date().getFullYear()} Global Visa Application System</p>
+            <p>{pick(lang, ["Free · Official links only · No login needed", "Free · Sirf official links · Login nahi chahiye", "مفت · صرف سرکاری لنکس · لاگ ان نہیں چاہیے", "مجاني · روابط رسمية فقط · لا حاجة لتسجيل الدخول"])}</p>
+          </div>
         </footer>
         )}
       </main>
@@ -1036,7 +1121,10 @@ function ApplicationDetail(props: {
       </section>
 
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
-        <h3 className="flex items-center gap-2 text-xl font-bold"><CalendarClock className="text-[var(--gold)]" aria-hidden /> {L("Timeline planner & tracker", "Timeline planner aur tracker")}</h3>
+        <h3 className="flex items-center gap-2 text-xl font-bold"><CalendarClock className="text-[var(--gold)]" aria-hidden /> {L("Application journey & tracker", "Application journey aur tracker")}</h3>
+        <div className="mt-4">
+          <JourneyTracker stage={stage} done={done} total={app.checklist.length} onPick={setStage} L={L} />
+        </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor="stage" className="mb-1.5 block text-sm font-semibold">{L("Current stage", "Mojooda stage")}</label>

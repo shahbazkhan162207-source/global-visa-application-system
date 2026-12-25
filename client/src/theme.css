@@ -704,3 +704,220 @@ main label:has(> input.country-search-input:focus) {
 /* Press feedback without the shrink-jump that read as vibration. */
 main button:not(:disabled):active,
 .door-card:active { transform: none; }
+
+/* =====================================================================
+   Launch polish v6 (25 Dec 2026, owner: professional like the two
+   reference sites at launch — their quality bar, our own identity).
+   Clean header/nav, pale hero panel with one promise + honest trust
+   chips, consistent cards/buttons, professional footer. Colour stays
+   functional; nothing implies government or a guarantee.
+   ===================================================================== */
+.launch-hero {
+  background-color: #eaf1fb;
+  border: 1px solid #d7e3f5;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+}
+@media (prefers-color-scheme: dark) {
+  .launch-hero { background-color: #12233d; border-color: #24344c; }
+}
+.nav-link { transition: background-color 0.15s ease, color 0.15s ease; }
+@media (hover: hover) {
+  .nav-link:hover { background-color: var(--surface2); color: var(--accent); }
+}
+.trust-chip {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  min-height: 2.25rem; padding: 0.35rem 0.8rem;
+  border-radius: 999px; border: 1px solid var(--border);
+  background-color: var(--surface);
+  font-size: 13.5px; font-weight: 600; line-height: 1.35;
+}
+.footer-link {
+  display: inline-flex; align-items: center; min-height: 2.5rem;
+  padding: 0.25rem 0; font-size: 15px; font-weight: 500;
+  color: var(--dim); text-align: start;
+}
+@media (hover: hover) {
+  .footer-link:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+}
+/* One card language everywhere: hairline, soft shadow, calm radius. */
+main article, main section[class*="rounded-3xl"], main section[class*="rounded-2xl"] {
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 16px rgb(15 23 42 / 0.04);
+}
+@media (prefers-color-scheme: dark) {
+  main article, main section[class*="rounded-3xl"], main section[class*="rounded-2xl"] {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  }
+}
+/* Generous, consistent section rhythm on the home page. */
+main h2, main h3 { letter-spacing: -0.015em; }
+
+/* =====================================================================
+   Brand loading intro (25 Dec 2026, owner: "hamara bhi brand show ho"
+   — opening screen like u.ae quality, our own brand). Full-screen pale
+   overlay, mark draws line by line in the centre, name rises, then the
+   whole overlay fades into home. ~2.1s, tap/key skips, shows on every
+   open and on return from background; reduced-motion phones see the
+   same brand still (rule at the end of this section).
+   ===================================================================== */
+.brand-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background-color: var(--bg);
+  opacity: 1;
+  transition: opacity 0.45s ease;
+}
+.brand-intro-leaving { opacity: 0; pointer-events: none; }
+.brand-intro-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.brand-intro-mark {
+  width: min(42vw, 11rem);
+  height: auto;
+  overflow: visible;
+}
+.brand-ring {
+  fill: none;
+  stroke: #c39a3b;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transform: rotate(-90deg);
+  transform-origin: 80px 80px;
+  animation: brand-draw 0.85s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.brand-tile {
+  fill: none;
+  stroke: #1d4ed8;
+  stroke-width: 3;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: brand-draw 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.1s forwards;
+}
+.brand-tile-fill {
+  fill: #1d4ed8;
+  opacity: 0;
+  animation: brand-fill 0.45s ease 0.75s forwards;
+}
+.brand-plane {
+  fill: none;
+  stroke: #1d4ed8;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation:
+    brand-draw 0.75s cubic-bezier(0.4, 0, 0.2, 1) 0.3s forwards,
+    brand-plane-white 0.45s ease 0.75s forwards;
+}
+@keyframes brand-draw { to { stroke-dashoffset: 0; } }
+@keyframes brand-fill { to { opacity: 1; } }
+@keyframes brand-plane-white { to { stroke: #ffffff; } }
+.brand-intro-name {
+  margin: 1.1rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 8vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--text);
+  opacity: 0;
+  transform: translateY(12px);
+  animation: brand-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) 0.55s forwards;
+}
+.brand-intro-line {
+  display: block;
+  width: 3.5rem;
+  height: 3px;
+  margin-top: 0.8rem;
+  border-radius: 999px;
+  background-color: #c39a3b;
+  transform: scaleX(0);
+  animation: brand-line 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) 0.8s forwards;
+}
+@keyframes brand-line { to { transform: scaleX(1); } }
+.brand-intro-tag {
+  margin: 0.7rem 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--dim);
+  opacity: 0;
+  transform: translateY(10px);
+  animation: brand-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) 0.85s forwards;
+}
+@keyframes brand-rise { to { opacity: 1; transform: translateY(0); } }
+@media (prefers-color-scheme: dark) {
+  .brand-ring, .brand-intro-line { stroke: #d9b45c; background-color: #d9b45c; }
+  .brand-tile, .brand-plane { stroke: #93c5fd; }
+  .brand-tile-fill { fill: #1d4ed8; }
+}
+/* Animations off on the phone (owner 25 Dec: "nhi a raha na"):
+   the brand still shows on every open, just still instead of
+   moving — final state immediately, no drawing/rising. */
+@media (prefers-reduced-motion: reduce) {
+  .brand-intro { transition: none; }
+  .brand-intro .brand-ring,
+  .brand-intro .brand-tile,
+  .brand-intro .brand-plane { animation: none; stroke-dashoffset: 0; }
+  .brand-intro .brand-plane { stroke: #ffffff; }
+  .brand-intro .brand-tile-fill { animation: none; opacity: 1; }
+  .brand-intro .brand-intro-name,
+  .brand-intro .brand-intro-tag { animation: none; opacity: 1; transform: none; }
+  .brand-intro .brand-intro-line { animation: none; transform: scaleX(1); }
+}
+
+/* =====================================================================
+   Brand logo impossible to miss (25 Dec 2026, owner: "logo nhi show
+   ho raha to nhi ho raha"). The fully-drawn logo is now the DEFAULT
+   state — visible with animations on, off, or unsupported. The draw
+   animation only plays on top when the phone allows motion. Bigger
+   mark, topmost layer, solid background, ~2.5s on screen (timer in
+   brand-intro.tsx; first paint covered by the static splash in
+   client/index.html).
+   ===================================================================== */
+.brand-intro { z-index: 9999; background-color: var(--bg); opacity: 1; }
+.brand-intro-mark { width: min(58vw, 13rem); }
+.brand-ring, .brand-tile, .brand-plane { stroke-dashoffset: 0; animation: none; }
+.brand-plane { stroke: #ffffff; }
+.brand-tile-fill { opacity: 1; animation: none; }
+.brand-intro-name, .brand-intro-tag { opacity: 1; transform: none; animation: none; }
+.brand-intro-line { transform: scaleX(1); animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .brand-ring {
+    stroke-dasharray: 100; stroke-dashoffset: 100;
+    animation: brand-draw 0.85s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  .brand-tile {
+    stroke-dasharray: 100; stroke-dashoffset: 100;
+    animation: brand-draw 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.1s forwards;
+  }
+  .brand-tile-fill { opacity: 0; animation: brand-fill 0.45s ease 0.75s forwards; }
+  .brand-plane {
+    stroke: #1d4ed8; stroke-dasharray: 100; stroke-dashoffset: 100;
+    animation:
+      brand-draw 0.75s cubic-bezier(0.4, 0, 0.2, 1) 0.3s forwards,
+      brand-plane-white 0.45s ease 0.75s forwards;
+  }
+  .brand-intro-name {
+    opacity: 0; transform: translateY(12px);
+    animation: brand-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) 0.55s forwards;
+  }
+  .brand-intro-line {
+    transform: scaleX(0);
+    animation: brand-line 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) 0.8s forwards;
+  }
+  .brand-intro-tag {
+    opacity: 0; transform: translateY(10px);
+    animation: brand-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) 0.85s forwards;
+  }
+}

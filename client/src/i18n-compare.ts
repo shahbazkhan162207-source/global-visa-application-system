@@ -61,7 +61,40 @@ const ARRAYS: Record<string, string[]> = {
   th: TH, vi: VI, tl: TL,
 };
 
+/* Account recovery honesty line (25 Dec 2026): mobile-code and email
+   recovery are disabled on the server (no SMS/email is ever sent), so
+   the account screen must say so plainly in every ready language and
+   point to the recovery key as the only way back in. English / Roman
+   Urdu / Urdu script / Arabic live at the call site + i18n.ts; the
+   other 21 ready languages are here, keyed by the exact English. */
+export const RECOVERY_DISABLED_EN =
+  "Mobile-code and email recovery are currently disabled — no code is sent by SMS or email. Your recovery key is the only way to recover access, so keep it safe.";
+const RECOVERY_DISABLED: Record<string, string> = {
+  bn: "মোবাইল-কোড ও ইমেল রিকভারি এখন বন্ধ আছে — SMS বা ইমেলে কোনো কোড পাঠানো হয় না। অ্যাক্সেস ফিরে পাওয়ার একমাত্র উপায় আপনার রিকভারি কী, তাই এটি নিরাপদে রাখুন।",
+  id: "Pemulihan lewat kode ponsel dan email saat ini dinonaktifkan — tidak ada kode yang dikirim lewat SMS atau email. Kunci pemulihan Anda adalah satu-satunya cara memulihkan akses, jadi simpan dengan aman.",
+  hi: "मोबाइल-कोड और ईमेल रिकवरी अभी बंद हैं — SMS या ईमेल पर कोई कोड नहीं भेजा जाता। एक्सेस वापस पाने का एकमात्र तरीका आपकी रिकवरी कुंजी है, इसलिए उसे सुरक्षित रखें।",
+  tr: "Mobil kod ve e-posta ile kurtarma şu anda devre dışı — SMS veya e-posta ile kod gönderilmiyor. Erişimi geri almanın tek yolu kurtarma anahtarınızdır, bu yüzden onu güvende tutun.",
+  fr: "La récupération par code mobile et par e-mail est actuellement désactivée — aucun code n'est envoyé par SMS ou par e-mail. Votre clé de récupération est le seul moyen de retrouver l'accès, gardez-la en lieu sûr.",
+  ha: "Farfadowa ta lambar waya da imel a kashe suke yanzu — ba a aika lamba ta SMS ko imel. Makullin farfadowarka shi kaɗai ne hanyar dawo da shiga, don haka ka kiyaye shi.",
+  ps: "د موبایل کوډ او برېښنالیک بیا ترلاسه کول اوس بند دي — په SMS یا برېښنالیک هیڅ کوډ نه لېږل کېږي. ستاسو د بیا ترلاسه کولو کلی یوازینۍ لاره ده چې لاسرسی بېرته ترلاسه کړئ، نو خوندي یې وساتئ.",
+  pa: "ਮੋਬਾਈਲ-ਕੋਡ ਅਤੇ ਈਮੇਲ ਰਿਕਵਰੀ ਇਸ ਵੇਲੇ ਬੰਦ ਹਨ — SMS ਜਾਂ ਈਮੇਲ 'ਤੇ ਕੋਈ ਕੋਡ ਨਹੀਂ ਭੇਜਿਆ ਜਾਂਦਾ। ਪਹੁੰਚ ਵਾਪਸ ਲੈਣ ਦਾ ਇਕੋ ਰਸਤਾ ਤੁਹਾਡੀ ਰਿਕਵਰੀ ਕੁੰਜੀ ਹੈ, ਇਸ ਲਈ ਇਸਨੂੰ ਸੁਰੱਖਿਅਤ ਰੱਖੋ।",
+  sd: "موبائيل ڪوڊ ۽ اي ميل ريڪوري هن وقت بند آهن — SMS يا اي ميل تي ڪو ڪوڊ نٿو موڪليو وڃي. رسائي واپس وٺڻ جو واحد رستو توهان جي ريڪوري ڪي آهي، ان ڪري ان کي محفوظ رکو.",
+  es: "La recuperación por código móvil y por correo electrónico está desactivada actualmente — no se envía ningún código por SMS ni por correo. Tu clave de recuperación es la única forma de recuperar el acceso, así que guárdala en un lugar seguro.",
+  de: "Die Wiederherstellung per Handy-Code und E-Mail ist derzeit deaktiviert — es wird kein Code per SMS oder E-Mail gesendet. Ihr Wiederherstellungsschlüssel ist der einzige Weg, den Zugang zurückzuerhalten, bewahren Sie ihn daher sicher auf.",
+  ja: "携帯コードとメールによる復旧は現在無効です — SMSやメールでコードは送信されません。アクセスを取り戻す唯一の方法はリカバリーキーですので、安全に保管してください。",
+  zh: "手机验证码和电子邮件恢复目前已停用 — 不会通过短信或电子邮件发送任何验证码。您的恢复密钥是找回访问权限的唯一方式，请妥善保管。",
+  ko: "휴대폰 코드 및 이메일 복구는 현재 비활성화되어 있습니다 — SMS나 이메일로 코드가 전송되지 않습니다. 액세스를 복구하는 유일한 방법은 복구 키이므로 안전하게 보관하세요.",
+  it: "Il recupero tramite codice mobile ed e-mail è attualmente disattivato — nessun codice viene inviato via SMS o e-mail. La tua chiave di recupero è l'unico modo per riottenere l'accesso, quindi conservala al sicuro.",
+  pt: "A recuperação por código de celular e e-mail está desativada no momento — nenhum código é enviado por SMS ou e-mail. Sua chave de recuperação é a única forma de recuperar o acesso, portanto guarde-a em segurança.",
+  ru: "Восстановление по мобильному коду и электронной почте сейчас отключено — код не отправляется ни по SMS, ни по электронной почте. Ваш ключ восстановления — единственный способ вернуть доступ, поэтому храните его в безопасности.",
+  fa: "بازیابی با کد موبایل و ایمیل در حال حاضر غیرفعال است — هیچ کدی با پیامک یا ایمیل ارسال نمی‌شود. کلید بازیابی شما تنها راه بازگرداندن دسترسی است، پس آن را در جای امن نگه دارید.",
+  th: "การกู้คืนด้วยรหัสโทรศัพท์มือถือและอีเมลถูกปิดใช้งานอยู่ในขณะนี้ — จะไม่มีการส่งรหัสทาง SMS หรืออีเมล กุญแจกู้คืนของคุณเป็นวิธีเดียวในการกู้การเข้าถึง โปรดเก็บรักษาไว้อย่างปลอดภัย",
+  vi: "Khôi phục bằng mã điện thoại và email hiện đang bị tắt — không có mã nào được gửi qua SMS hoặc email. Khóa khôi phục của bạn là cách duy nhất để lấy lại quyền truy cập, vì vậy hãy giữ nó an toàn.",
+  tl: "Naka-disable ngayon ang recovery gamit ang mobile code at email — walang code na ipinapadala sa SMS o email. Ang recovery key mo ang tanging paraan para mabawi ang access, kaya ingatan mo ito.",
+};
+
 export function translateCompare(lang: string, english: string): string | null {
+  if (english === RECOVERY_DISABLED_EN) return RECOVERY_DISABLED[lang] ?? null;
   const arr = ARRAYS[lang];
   if (!arr) return null;
   const i = COMPARE_KEYS.indexOf(english);

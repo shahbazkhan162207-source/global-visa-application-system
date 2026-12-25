@@ -1,9 +1,13 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-Download, KeyRound, Lock, ShieldCheck, ShieldX, Trash2, TriangleAlert, X,
+Download, KeyRound, Lock, Mail, ShieldCheck, ShieldX, Trash2, TriangleAlert, X,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
+import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
+import type { Actions } from "../../server/src/actions";
+
+const FIELDS = actionFields<typeof Actions>();
 import { downloadBlob, encryptVault, encryptVaultWithKey, makeVaultRecoveryKey, unlockVault } from "./file-tools";
 import { localizeError, type Lang } from "./i18n";
 
@@ -47,6 +51,13 @@ export function GoogleLoginCard(props: { L: LFn }) {
       <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--dim)]">
         {L("Use everything freely without any account. Your saved applications, checklist, profile and file stay on this phone/browser. If you want to log in, Google is the only option — professional and simple, no password to remember here.",
            "Baghair kisi account ke sab kuch free use karein. Aap ki saved applications, checklist, profile aur file isi phone/browser mein rehti hai. Agar login karna chahen to sirf Google option hai — professional aur asaan, yahan koi password yaad nahi rakhna.")}
+      </p>
+      <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[#b45309]/10 p-3.5 text-sm font-semibold leading-relaxed text-[var(--amber)]" role="note">
+        <KeyRound size={18} className="mt-0.5 shrink-0" aria-hidden />
+        <span>
+          {L("Mobile-code and email recovery are currently disabled — no code is sent by SMS or email. Your recovery key is the only way to recover access, so keep it safe.",
+             "Mobile-code aur email recovery abhi disabled hain — SMS ya email par koi code nahi bheja jata. Access wapas lene ka sirf recovery key hi rasta hai, is liye use mehfooz rakhein.")}
+        </span>
       </p>
       <button type="button" onClick={() => setShowNote(true)} aria-label="Continue with Google"
         aria-expanded={showNote}
@@ -285,4 +296,262 @@ export function PrivacySection(props: { data: Dashboard | undefined; L: LFn; lan
 }
 function safeParse(json: string | undefined): unknown {
   try { return JSON.parse(json ?? "{}"); } catch { return {}; }
+}
+
+
+/* ---------- Email deadline alerts + admin (launch backend) ----------
+   Consent-based subscribe -> automatic follow-up group on the server.
+   Honest: emails start only after the owner connects an email
+   provider at public launch; until then follow-ups are queued, not
+   sent, and the UI says exactly that. Admin panel is owner-only on
+   the server (getAdminOverview returns no data to anyone else). */
+const ALERT_TOKEN_KEY = "visa-alert-unsubscribe-token";
+export function EmailAlertsCard(props: { L: LFn }) {
+  const { L } = props;
+  const [email, setEmail] = useState("");
+  const [purpose, setPurpose] = useState<"study" | "work" | "visit" | "hajj" | "business" | "family" | "medical" | "transit">("study");
+  const [destination, setDestination] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  const [hasToken, setHasToken] = useState(() => { try { return !!localStorage.getItem(ALERT_TOKEN_KEY); } catch { return false; } });
+  const subscribe = useMutation({
+    mutationFn: () => api.subscribeEmailAlerts({ email: email.trim(), purpose, destination: destination.trim(), nationality: "", criteriaJson: "{}", consent: true }),
+    onSuccess: (res) => {
+      if (res.unsubscribeToken) {
+        try { localStorage.setItem(ALERT_TOKEN_KEY, res.unsubscribeToken); } catch { /* private mode */ }
+        setHasToken(true);
+      }
+      setError("");
+      setDone(res.status === "saved_on_device"
+        ? L("Saved on this device only. This copy of the site has no server, so you are not in a follow-up group yet — save again on the live website at launch to join your group. Nothing was sent.",
+            "Sirf isi device par save hua. Is copy ke paas server nahi, is liye aap abhi follow-up group mein nahi — launch par live website par dobara save karein taake group join ho. Kuch bheja nahi gaya.")
+        : res.status === "already_saved_verification_needed"
+        ? L("This email is already saved. For your safety, changes need email verification, which starts at public launch — nothing was changed.",
+            "Yeh email pehle se save hai. Aap ki hifazat ke liye tabdeeli email verification se hogi, jo public launch par shuru hogi — kuch tabdeel nahi hua.")
+        : L(`Saved. Your group is ${res.groupKey}. A verification email will confirm this address when the email system goes live at public launch — until then nothing is sent and follow-ups stay safely queued.`,
+            `Save ho gaya. Aap ka group ${res.groupKey} hai. Public launch par email system live hone par verification email se yeh address confirm hoga — tab tak kuch bheja nahi jata aur follow-ups mehfooz queue mein rahenge.`));
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : L("Could not save. Please check the email and try again.", "Save nahi hua. Email check karke dobara koshish karein.")),
+  });
+  const unsubscribe = useMutation({
+    mutationFn: () => api.unsubscribeEmailAlerts({ unsubscribeToken: localStorage.getItem(ALERT_TOKEN_KEY) ?? "" }),
+    onSuccess: () => {
+      try { localStorage.removeItem(ALERT_TOKEN_KEY); } catch { /* private mode */ }
+      setHasToken(false); setDone(L("Unsubscribed. No more follow-up emails will be queued for you.", "Unsubscribe ho gaya. Ab aap ke liye follow-up emails queue nahi hongi."));
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : L("Could not unsubscribe. Please try again.", "Unsubscribe nahi hua. Dobara koshish karein.")),
+  });
+  const submit = () => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(L("Please write a correct email address.", "Baraye meharbani sahi email likhein.")); return; }
+    if (!consent) { setError(L("Please tick the consent box first — we only email people who ask.", "Baraye meharbani pehle consent box tick karein — hum sirf unhi ko email karte hain jo kehte hain.")); return; }
+    setError(""); subscribe.mutate();
+  };
+  return (
+    <section className={card} aria-label={L("Email deadline alerts", "Email deadline alerts")}>
+      <h2 className="flex items-center gap-2 text-xl font-bold"><Mail className="text-[var(--accent)]" aria-hidden />{L("Email deadline alerts", "Email deadline alerts")}</h2>
+      <p className="mt-2 text-[15px] leading-relaxed text-[var(--dim)]">
+        {L("Optional. Tell us your purpose and destination country, and follow-up emails for your group (deadlines, next steps) will be prepared for you. Free, no agent, unsubscribe any time.",
+           "Optional hai. Apna purpose aur destination mulk batayein, aap ke group ke follow-up emails (deadlines, next steps) aap ke liye tayyar honge. Free, agent nahi, kabhi bhi unsubscribe karein.")}
+      </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold">{L("Email", "Email")}</span>
+          <input {...FIELDS.subscribeEmailAlerts.email} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
+            aria-label={L("Email", "Email")} placeholder="you@example.com" className={inputCls} />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold">{L("Purpose", "Purpose")}</span>
+          <select aria-label={L("Purpose", "Purpose")} value={purpose} onChange={(e) => setPurpose(e.target.value as typeof purpose)} className={inputCls}>
+            <option value="study">{L("Study", "Study")}</option>
+            <option value="work">{L("Job", "Job")}</option>
+            <option value="visit">{L("Visit", "Visit")}</option>
+            <option value="hajj">Hajj &amp; Umrah</option>
+            <option value="business">{L("Business", "Business")}</option>
+            <option value="family">{L("Family / Spouse", "Family / Spouse")}</option>
+            <option value="medical">{L("Medical", "Medical")}</option>
+            <option value="transit">{L("Transit", "Transit")}</option>
+          </select>
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold">{L("Destination country (optional)", "Destination mulk (optional)")}</span>
+          <input {...FIELDS.subscribeEmailAlerts.destination} value={destination} onChange={(e) => setDestination(e.target.value)}
+            aria-label={L("Destination country (optional)", "Destination mulk (optional)")} placeholder="Germany" className={inputCls} />
+        </label>
+      </div>
+      <label className="mt-3 flex items-start gap-2.5 text-[15px] leading-relaxed">
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 h-5 w-5 shrink-0" />
+        <span>{L("Yes, email me deadline and next-step follow-ups for my group. I can unsubscribe any time.", "Haan, mere group ki deadline aur next-step follow-up emails bhejein. Mein kabhi bhi unsubscribe kar sakta/sakti hoon.")}</span>
+      </label>
+      {error && <p role="alert" className="mt-3 rounded-xl bg-[#b91c1c]/10 p-3 text-[15px] font-semibold text-[var(--red)]">{error}</p>}
+      {done && <p role="status" className="mt-3 rounded-xl bg-[#15803d]/10 p-3 text-[15px] font-semibold leading-relaxed text-[var(--teal)]">{done}</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={submit} disabled={subscribe.isPending} className={btnGold}>
+          {subscribe.isPending ? L("Saving…", "Save ho raha hai…") : L("Save my email alerts", "Meri email alerts save karein")}
+        </button>
+        {hasToken && (
+          <button type="button" onClick={() => unsubscribe.mutate()} disabled={unsubscribe.isPending} className={btnGhost}>
+            {L("Unsubscribe", "Unsubscribe")}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function AdminPanel(props: { L: LFn }) {
+  const { L } = props;
+  const queryClient = useQueryClient();
+  const overview = useQuery({ queryKey: ["admin-overview"], queryFn: () => api.getAdminOverview({}) });
+  const [refreshMsg, setRefreshMsg] = useState("");
+  const refreshUpdates = useMutation({
+    mutationFn: () => api.refreshVisaUpdates({}),
+    onSuccess: () => { setRefreshMsg(L("Official updates refreshed.", "Official updates refresh ho gaye.")); queryClient.invalidateQueries({ queryKey: ["admin-overview"] }); },
+    onError: (e) => setRefreshMsg(e instanceof Error ? e.message : L("Refresh failed — try again.", "Refresh nahi hua — dobara koshish karein.")),
+  });
+  const queue = useMutation({
+    mutationFn: (groupKey: string) => api.queueGroupFollowup({ groupKey, templateKey: "deadline-reminder" }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+  });
+  const data = overview.data;
+  if (!data?.isOwner) return null;
+  const stats: [string, number][] = [
+    [L("Accounts", "Accounts"), data.accounts],
+    [L("Applications", "Applications"), data.applications],
+    [L("Saved items", "Saved items"), data.savedItems],
+    [L("Profiles saved", "Profiles saved"), data.profiles],
+    [L("Email subscribers (verified)", "Email subscribers (verified)"), data.subscribersActive],
+    [L("Email subscribers (pending verification)", "Email subscribers (verification baqi)"), data.subscribersPending],
+    [L("Unsubscribed", "Unsubscribed"), data.subscribersUnsubscribed],
+    [L("Official updates stored", "Official updates stored"), data.updatesTotal],
+  ];
+  const setup: [string, boolean][] = [
+    [L("Database + server actions", "Database + server actions"), data.launchSetup.database],
+    [L("Admin panel (owner-only)", "Admin panel (sirf owner)"), data.launchSetup.adminPanel],
+    [L("Google login live (owner Google app + domain)", "Google login live (owner Google app + domain)"), data.launchSetup.googleLoginLive],
+    [L("Email provider live (owner setup)", "Email provider live (owner setup)"), data.launchSetup.emailProviderLive],
+    [L("Custom domain live (owner setup)", "Custom domain live (owner setup)"), data.launchSetup.customDomainLive],
+  ];
+  return (
+    <section className={card} aria-label={L("Admin panel", "Admin panel")}>
+      <h2 className="flex items-center gap-2 text-xl font-bold"><ShieldCheck className="text-[var(--accent)]" aria-hidden />{L("Admin panel (owner only)", "Admin panel (sirf owner)")}</h2>
+      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        {stats.map(([label, value]) => (
+          <div key={label} className="rounded-2xl bg-[var(--surface2)] p-3.5">
+            <p className="text-2xl font-extrabold leading-none">{value}</p>
+            <p className="mt-1.5 text-[13px] font-semibold leading-snug text-[var(--dim)]">{label}</p>
+          </div>
+        ))}
+      </div>
+      <h3 className="mt-5 text-base font-bold">{L("Automatic follow-up groups", "Automatic follow-up groups")}</h3>
+      {data.groups.length === 0 ? (
+        <p className="mt-1.5 text-[15px] text-[var(--dim)]">{L("No subscribers yet. Groups appear automatically when people save email alerts.", "Abhi koi subscriber nahi. Jab log email alerts save karenge, groups khud ban jayenge.")}</p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {data.groups.map((g) => (
+            <li key={g.groupKey} className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] p-3">
+              <span className="min-w-0 flex-1 text-[15px] font-bold">{g.groupKey} <span className="font-semibold text-[var(--dim)]">· {g.subscribers}</span></span>
+              <button type="button" disabled={queue.isPending} onClick={() => queue.mutate(g.groupKey)}
+                aria-label={`${L("Queue follow-up for group", "Group ke liye follow-up queue karein")} ${g.groupKey}`}
+                className="min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm font-bold">
+                {L("Queue follow-up", "Follow-up queue karein")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-[14px] leading-relaxed text-[var(--dim)]">
+        {L("Queue:", "Queue:")} {data.queue.length ? data.queue.map((q) => `${q.status} × ${q.count}`).join(" · ") : "0"}
+        {" — "}{L("pending_provider means safely queued; sending starts when the email provider is connected at launch. Nothing is ever shown as sent before it is sent.",
+                  "pending_provider ka matlab hai mehfooz queue mein hai; bhejna launch par email provider connect hone se shuru hoga. Jo bheja nahi gaya, woh kabhi bheja hua nahi dikhaya jata.")}
+      </p>
+      {data.applicationsByPurpose.length > 0 && (
+        <p className="mt-3 text-[14px] leading-relaxed text-[var(--dim)]">
+          {L("Applications by purpose:", "Purpose ke hisaab se applications:")} {data.applicationsByPurpose.map((x) => `${x.purpose} × ${x.count}`).join(" · ")}
+        </p>
+      )}
+      {data.recentSubscribers.length > 0 && (
+        <>
+          <h3 className="mt-5 text-base font-bold">{L("Recent email subscribers (masked)", "Haaliya email subscribers (masked)")}</h3>
+          <ul className="mt-2 space-y-1.5">
+            {data.recentSubscribers.map((x, i) => (
+              <li key={`${x.emailMasked}-${i}`} className="flex flex-wrap gap-x-2 text-[14px] font-medium">
+                <span className="font-bold">{x.emailMasked}</span>
+                <span className="text-[var(--dim)]">{x.groupKey} · {x.status}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {data.recentApplications.length > 0 && (
+        <>
+          <h3 className="mt-5 text-base font-bold">{L("Recent applications (no personal details)", "Haaliya applications (personal details baghair)")}</h3>
+          <ul className="mt-2 space-y-1.5">
+            {data.recentApplications.map((a, i) => (
+              <li key={`${a.destination}-${i}`} className="flex flex-wrap gap-x-2 text-[14px] font-medium">
+                <span className="font-bold">{a.destination}</span>
+                <span className="text-[var(--dim)]">{a.purpose} · {a.stage}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="mt-3 text-[14px] leading-relaxed text-[var(--dim)]">
+        {L("Catalogue editing: scholarship/job catalogue entries are verified in code (GitHub) so nothing unverified goes live; official updates refresh from here and automatically twice daily.",
+           "Catalogue editing: scholarship/job catalogue entries code (GitHub) mein verify hoti hain taake ghair-verified kuch live na ho; official updates yahan se aur roz do dafa khud refresh hote hain.")}
+      </p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button type="button" disabled={refreshUpdates.isPending} onClick={() => refreshUpdates.mutate()}
+          className="min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+          {refreshUpdates.isPending ? L("Refreshing official updates…", "Official updates refresh ho rahay hain…") : L("Refresh official updates now", "Official updates abhi refresh karein")}
+        </button>
+      </div>
+      {refreshMsg && <p role="status" className="mt-2 text-[14px] font-semibold text-[var(--teal)]">{refreshMsg}</p>}
+      <h3 className="mt-5 text-base font-bold">{L("Developer access — how it works", "Developer access — tareeqa")}</h3>
+      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-[var(--dim)]">
+        <li>{L("Code: invite the developer as a collaborator on the GitHub repository (owner sends the invite from GitHub settings). They clone, branch, and open pull requests — no password is ever shared in chat.",
+               "Code: developer ko GitHub repository par collaborator invite karein (owner GitHub settings se invite bhejta hai). Woh clone, branch aur pull request karega — password kabhi chat mein share nahi hota.")}</li>
+        <li>{L("This Space: share edit access from Muse sharing, like the current collaborator. The developer then edits through their own Muse.",
+               "Yeh Space: Muse sharing se edit access dein, maujooda collaborator ki tarah. Developer phir apni Muse se edit karega.")}</li>
+        <li>{L("Admin panel: owner-only. It opens here in My Data only when the owner is signed in — there is no separate admin password to give anyone.",
+               "Admin panel: sirf owner ke liye. Yeh yahan My Data mein sirf tab khulta hai jab owner signed in ho — kisi ko dene ke liye alag admin password hai hi nahi.")}</li>
+        <li>{L("User data: developers work on code and test data, not production user data. One user never sees another user's profile or applications.",
+               "User data: developer code aur test data par kaam karta hai, asal user data par nahi. Ek user doosre user ka profile ya applications kabhi nahi dekhta.")}</li>
+      </ul>
+      <h3 className="mt-5 text-base font-bold">{L("Launch setup — honest status", "Launch setup — sachhi status")}</h3>
+      <ul className="mt-2 space-y-1.5">
+        {setup.map(([label, live]) => (
+          <li key={label} className="flex items-center gap-2.5 text-[15px] font-medium">
+            <span aria-hidden className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white ${live ? "bg-[#15803d]" : "bg-[#b45309]"}`}>{live ? "✓" : "…"}</span>
+            {label} — <strong>{live ? L("live", "live") : L("owner setup at launch", "launch par owner setup")}</strong>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+
+export function TermsCard(props: { L: LFn }) {
+  const { L } = props;
+  const lines: [string, string][] = [
+    ["Guidance only. This website explains routes and links to official websites. It is not a government website, not an agent, and it never submits applications or collects visa fees for you.",
+     "Sirf guidance hai. Yeh website rastay samjhati hai aur official websites ke links deti hai. Yeh government website nahi, agent nahi, aur aap ki taraf se application submit ya visa fees kabhi nahi leti."],
+    ["No guarantee. Eligibility shown here is a first check from your answers. The official authority decides every application, fee and deadline — always verify on the official website before paying anyone.",
+     "Guarantee nahi. Yahan eligibility aap ke jawabon se pehla check hai. Har application, fee aur deadline ka faisla official authority karti hai — kisi ko pay karne se pehle hamesha official website par verify karein."],
+    ["Your responsibility. You apply and pay yourself, with true documents. Never share passport, bank details, password or OTP with anyone — we never ask for them.",
+     "Aap ki zimmedari. Aap khud apply aur pay karte hain, sachay documents ke saath. Passport, bank details, password ya OTP kisi ko kabhi na dein — hum yeh kabhi nahi mangte."],
+    ["Your data. Saved profiles and applications stay partitioned per account/device; one user never sees another user's data. Email alerts exist only with your consent and you can unsubscribe any time.",
+     "Aap ka data. Saved profiles aur applications har account/device ke hisaab se alag rehte hain; ek user doosre ka data kabhi nahi dekhta. Email alerts sirf aap ki razamandi se hain aur aap kabhi bhi unsubscribe kar sakte hain."],
+    ["Changes. Rules, fees and deadlines change. We refresh official updates and mark changed/closed items, but the official website is always the final word.",
+     "Tabdeeliyan. Rules, fees aur deadlines badalte rehte hain. Hum official updates refresh karte hain aur changed/closed mark karte hain, lekin final baat hamesha official website ki hai."],
+  ];
+  return (
+    <section className={card} aria-label={L("Terms", "Terms / Sharaait")}>
+      <h2 className="text-xl font-bold">{L("Terms — simple words", "Terms — asaan alfaaz mein")}</h2>
+      <ul className="mt-3 list-disc space-y-2.5 pl-5 text-[15px] leading-relaxed text-[var(--dim)]">
+        {lines.map(([en, ur]) => <li key={en.slice(0, 24)}>{L(en, ur)}</li>)}
+      </ul>
+    </section>
+  );
 }

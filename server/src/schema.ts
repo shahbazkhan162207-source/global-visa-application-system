@@ -138,3 +138,39 @@ export const visaUpdates = sqliteTable("visa_updates", {
   // decide CHANGED — snippet rotation/dynamic counts never mark CHANGED.
   contentSignature: text("content_signature").notNull().default(""),
 });
+
+// Email deadline alerts (launch backend, 25 Dec 2026). A row exists
+// only after explicit consent in the UI. The plain email is stored
+// because follow-up mail cannot be sent to a hash; hash = dedupe,
+// masked = admin display (admin never sees plain emails in the UI).
+// group_key = purpose:destination slug — automatic follow-up groups.
+// No mail is sent until the owner connects an email provider at
+// launch; queue rows honestly stay "pending_provider" until then.
+export const emailSubscribers = sqliteTable("email_subscribers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  email: text("email").notNull(),
+  emailHash: text("email_hash").notNull(),
+  emailMasked: text("email_masked").notNull(),
+  purpose: text("purpose").notNull().default("study"),
+  destination: text("destination").notNull().default(""),
+  nationality: text("nationality").notNull().default(""),
+  criteriaJson: text("criteria_json").notNull().default("{}"),
+  groupKey: text("group_key").notNull(),
+  status: text("status").notNull().default("active"),
+  consentAt: integer("consent_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  unsubscribeTokenHash: text("unsubscribe_token_hash").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+});
+
+export const followupQueue = sqliteTable("followup_queue", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  subscriberId: integer("subscriber_id").notNull(),
+  groupKey: text("group_key").notNull(),
+  templateKey: text("template_key").notNull(),
+  status: text("status").notNull().default("pending_provider"),
+  scheduledAt: integer("scheduled_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  sentAt: integer("sent_at", { mode: "timestamp_ms" }),
+  error: text("error").notNull().default(""),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+});

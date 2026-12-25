@@ -108,8 +108,8 @@ const QUESTIONS: Record<EasyDoor, Question[]> = {
       ] },
     { id: "field",
       q: ["What do you want to study?", "Aap kya parhna chahte hain?", "آپ کیا پڑھنا چاہتے ہیں؟", "ماذا تريد أن تدرس؟"],
-      help: ["Universities are arranged field by field — Computer/IT separate, Medical separate, and every other field separate. Choose your field; next we ask your exact field and your level (BS, MS, PhD…).",
-             "Universities field ke hisab se arrange hain — Computer/IT alag, Medical alag, aur har doosri field alag. Apni field choose karein; aglay pages par exact field aur level (BS, MS, PhD…) poochha jayega.",
+      help: ["Choose your field. After this, only universities of this field will be shown — no other field. Next we ask your exact field and your level (BS, MS, PhD…).",
+             "Apni field choose karein. Is ke baad sirf isi field ki universities dikhengi — koi doosri field nahi. Aglay pages par exact field aur level (BS, MS, PhD…) poochha jayega.",
              "یونیورسٹیاں فیلڈ کے حساب سے ترتیب ہیں — کمپیوٹر/آئی ٹی الگ، طبی الگ، اور ہر دوسری فیلڈ الگ۔ اپنی فیلڈ منتخب کریں؛ اگلے صفحات پر درست فیلڈ اور لیول (BS، MS، PhD…) پوچھا جائے گا۔",
              "الجامعات مرتبة حسب المجال — الحاسوب منفصل، والطب منفصل، وكل مجال آخر منفصل. اختر مجالك؛ في الصفحات التالية نسأل عن مجالك الدقيق ومستواك (BS وMS وPhD…)."],
       options: [
@@ -294,7 +294,6 @@ const STUDY_SUBFIELDS: Record<string, SubOption[]> = {
     { id: "mechanical", label: "Mechanical Engineering", labelUr: "مکینیکل انجینئرنگ" },
     { id: "chemical", label: "Chemical Engineering", labelUr: "کیمیکل انجینئرنگ" },
     { id: "computer-eng", label: "Computer Engineering", labelUr: "کمپیوٹر انجینئرنگ" },
-    { id: "architecture", label: "Architecture / Urban Planning", labelUr: "فن تعمیر / شہری منصوبہ بندی" },
     { id: "other-engineering", label: "Other engineering field", labelUr: "دوسری انجینئرنگ فیلڈ" },
   ],
   business: [
@@ -307,7 +306,6 @@ const STUDY_SUBFIELDS: Record<string, SubOption[]> = {
   ],
   arts: [
     { id: "education", label: "Education / Teacher Training", labelUr: "تعلیم / اساتذہ کی تربیت" },
-    { id: "law", label: "Law (LLB / LLM)", labelUr: "قانون (LLB / LLM)" },
     { id: "psychology", label: "Psychology", labelUr: "نفسیات" },
     { id: "media", label: "Journalism & Media", labelUr: "صحافت اور میڈیا" },
     { id: "social", label: "Social Sciences / Public Policy", labelUr: "سماجی سائنسز / عوامی پالیسی" },
@@ -1546,7 +1544,9 @@ function DestinationSpotlight(props: {
                     "ہر یونیورسٹی کے نام کے الفاظ سے فیلڈ کے حساب سے ترتیب (Medical، Technology، Business…)؛ عمومی یونیورسٹیاں الگ ہیں۔ ڈائریکٹری فیلڈ یا فنڈنگ نہیں بتاتی — درست پروگرام سرکاری ویب سائٹ پر تصدیق کریں۔",
                     "مرتبة حسب المجال من كلمات في اسم كل جامعة (طبية، تقنية، أعمال…)؛ والجامعات العامة منفصلة. الدليل لا يذكر مجالاً أو تمويلاً — أكّد برنامجك الدقيق في الموقع الرسمي."])}
               </p>
-              {groupDirectoryByField(universities).filter(({ group }) => !fieldSelected || group.id === props.field).map(({ group, items }) => {
+              {(fieldSelected
+                ? [{ group: fieldGroup(props.field!), items: universities }]
+                : groupDirectoryByField(universities)).map(({ group, items }) => {
                 const Icon = group.icon;
                 const colour = FIELD_COLOURS[group.id] ?? "#38505c";
                 return (
@@ -1555,7 +1555,7 @@ function DestinationSpotlight(props: {
                       <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white" style={{ backgroundColor: colour }}>
                         <Icon size={19} />
                       </span>
-                      {t(group.label)} ({items.length})
+                      {fieldLabel ? `${fieldLabel} — ${t(["only your field", "sirf aap ki field", "صرف آپ کی فیلڈ", "مجالك فقط"])}` : t(group.label)} ({items.length})
                     </h5>
                     <ul className="mt-2 space-y-2">
                       {items.map((u) => {
@@ -1597,10 +1597,14 @@ function DestinationSpotlight(props: {
           )}
           {props.onOpenUniversities && (
             <button type="button" onClick={props.onOpenUniversities}
-              aria-label={t([`See all universities in ${dest}`, `${dest} ki saari universities dekhein`, `${dest} کی تمام یونیورسٹیاں دیکھیں`, `شاهد كل جامعات ${dest}`])}
+              aria-label={fieldLabel
+                ? t([`See only ${fieldLabel} universities in ${dest}`, `${dest} mein sirf ${fieldLabel} universities dekhein`, `${dest} میں صرف ${fieldLabel} یونیورسٹیاں دیکھیں`, `شاهد جامعات ${fieldLabel} فقط في ${dest}`])
+                : t([`See all universities in ${dest}`, `${dest} ki saari universities dekhein`, `${dest} کی تمام یونیورسٹیاں دیکھیں`, `شاهد كل جامعات ${dest}`])}
               className="mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-5 py-3 text-base font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               <Building2 size={22} aria-hidden />
-              {t(["See all universities in this country", "Is mulk ki saari universities dekhein", "اس ملک کی تمام یونیورسٹیاں دیکھیں", "شاهد كل جامعات هذا البلد"])}
+              {fieldLabel
+                ? t([`See only ${fieldLabel} universities in this country`, `Is mulk mein sirf ${fieldLabel} universities dekhein`, `اس ملک میں صرف ${fieldLabel} یونیورسٹیاں دیکھیں`, `شاهد جامعات ${fieldLabel} فقط في هذا البلد`])
+                : t(["See all universities in this country", "Is mulk ki saari universities dekhein", "اس ملک کی تمام یونیورسٹیاں دیکھیں", "شاهد كل جامعات هذا البلد"])}
             </button>
           )}
 
@@ -1608,7 +1612,9 @@ function DestinationSpotlight(props: {
             <Sparkles className="shrink-0 text-[var(--gold)]" aria-hidden />
             {fieldLabel ? t([`${fieldLabel} study routes & scholarships in ${dest} — only your field`, `${dest} mein ${fieldLabel} study routes aur scholarships — sirf aap ki field`, `${dest} میں ${fieldLabel} اسٹڈی راستے اور اسکالرشپس — صرف آپ کی فیلڈ`, `مسارات ومنح ${fieldLabel} في ${dest} — مجالك فقط`]) : t([`Study routes & scholarships in ${dest}, arranged by field`, `${dest} mein study routes aur scholarships, field ke hisab se arrange`, `${dest} میں اسٹڈی راستے اور اسکالرشپس، فیلڈ کے حساب سے ترتیب`, `مسارات الدراسة والمنح في ${dest}، مرتبة حسب المجال`])}
           </h4>
-          {studyRoutes.length > 0 ? groupListingsByField(studyRoutes).filter(({ group }) => !fieldSelected || group.id === props.field).map(({ group, items }) => {
+          {studyRoutes.length > 0 ? (fieldSelected
+            ? [{ group: fieldGroup(props.field!), items: studyRoutes }]
+            : groupListingsByField(studyRoutes)).map(({ group, items }) => {
             const Icon = group.icon;
             const colour = FIELD_COLOURS[group.id] ?? "#1d4ed8";
             return (
@@ -1617,7 +1623,7 @@ function DestinationSpotlight(props: {
                   <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white" style={{ backgroundColor: colour }}>
                     <Icon size={19} />
                   </span>
-                  {t(group.label)} ({items.length})
+                  {fieldLabel ? `${fieldLabel} — ${t(["only your field", "sirf aap ki field", "صرف آپ کی فیلڈ", "مجالك فقط"])}` : t(group.label)} ({items.length})
                 </h5>
                 <ul className="mt-2 space-y-2">
                   {items.slice(0, 3).map((s) => (
@@ -2890,11 +2896,35 @@ export function EasyStart(props: {
       </div>
       <div className="mt-2 flex gap-1.5" aria-hidden>
         {Array.from({ length: currentScreen }, (_, i) => (
-          <span key={i} className="h-1 w-8 max-w-[12%] rounded-full" style={{ backgroundColor: "#1d4ed8" }} />
+          <span key={i} className="h-1.5 min-w-6 flex-1 rounded-full" style={{ backgroundColor: "#1d4ed8" }} />
         ))}
-        <span className="h-1 flex-1 rounded-full bg-[var(--surface2)]" />
+        <span className="h-1.5 min-w-10 flex-[2] rounded-full bg-[var(--surface2)]" />
       </div>
 
+
+      {/* Selected-so-far summary (25 Dec 2026): one clear line of what
+          the user has chosen, so nobody gets confused about where
+          they are or which field's universities will show. */}
+      {(() => {
+        const chips: string[] = [];
+        if (gctx.destination !== "any") chips.push(destLabel);
+        if (door) chips.push(t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label));
+        if (door === "study" && answers.funding && answers.funding !== "all") chips.push(fundingAnswerLabel(answers.funding, t));
+        if (door === "study" && answers.field && answers.field !== "all") {
+          const sub = (STUDY_SUBFIELDS[answers.field] ?? []).find((o) => o.id === answers.subfield);
+          chips.push(sub ? (lang === "ur" ? sub.labelUr : sub.label) : t(fieldGroup(answers.field).label));
+        }
+        if (door === "study" && answers.level && answers.level !== "all") chips.push(LEVEL_LABELS[answers.level] ?? answers.level);
+        if (!chips.length) return null;
+        return (
+          <p className="mt-3 flex flex-wrap items-center gap-1.5" aria-label={t(["You selected", "Aap ne select kiya", "آپ نے منتخب کیا", "اخترت"])}>
+            <span className="text-sm font-semibold text-[var(--dim)]">{t(["You selected:", "Aap ne select kiya:", "آپ نے منتخب کیا:", "اخترت:"])}</span>
+            {chips.map((c) => (
+              <span key={c} className="inline-flex min-h-9 items-center rounded-full bg-[#1d4ed8]/10 px-3 py-1 text-sm font-bold text-[var(--accent)]">✓ {c}</span>
+            ))}
+          </p>
+        );
+      })()}
 
       {voiceNote && <p role="status" className="mt-3 rounded-2xl bg-[#a67c1f]/15 p-3.5 text-base font-semibold leading-relaxed">{voiceNote}</p>}
       {helpOpen && (

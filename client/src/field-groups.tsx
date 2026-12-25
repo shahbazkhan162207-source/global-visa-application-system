@@ -39,7 +39,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
     label: ["Computer / IT / AI", "Computer / IT / AI", "کمپیوٹر / آئی ٹی / اے آئی", "الحاسوب / تقنية المعلومات / الذكاء الاصطناعي"],
     hint: ["CS, Software, AI, Data, Cyber Security", "CS, Software, AI, Data, Cyber Security", "سی ایس، سافٹ ویئر، اے آئی، ڈیٹا، سائبر سیکیورٹی", "علوم الحاسوب، البرمجيات، الذكاء الاصطناعي، البيانات، الأمن السيبراني"],
     matches: (s) => has(s, ["computer science", "computing", "software engineering", "artificial intelligence", "data science", "cyber", "information systems", "information security"]),
-    nameWords: /computer|informatics|information technology|software/i,
+    nameWords: /computer|informatics|information technology|software|artificial intelligence|data science|cyber/i,
   },
   {
     id: "medical", icon: Stethoscope,
@@ -96,7 +96,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
     label: ["Arts, Education & Social Sciences", "Arts, Education aur Social Sciences", "آرٹس، تعلیم اور سماجی سائنسز", "الآداب والتعليم والعلوم الاجتماعية"],
     hint: ["Teacher, Arts, Media, Public Policy, Islamic Studies", "Teacher, Arts, Media, Public Policy, Islamic Studies", "ٹیچر، آرٹس، میڈیا، پبلک پالیسی، اسلامیات", "تعليم، آداب، إعلام، سياسة عامة، دراسات إسلامية"],
     matches: (s) => has(s, ["arts", "social sciences", "education", "islamic studies", "public policy", "history", "journalism", "media"]),
-    nameWords: /arts|humanities|education|pedagog|teacher|social/i,
+    nameWords: /arts|humanities|education|pedagog|teacher|social|psychology|journalism|media/i,
   },
   {
     id: "hospitality", icon: Plane,
@@ -120,10 +120,20 @@ export const FIELD_GROUPS: FieldGroup[] = [
 export const fieldGroup = (id: string): FieldGroup =>
   FIELD_GROUPS.find((g) => g.id === id) ?? FIELD_GROUPS[FIELD_GROUPS.length - 1]!;
 
-/** Verified routes arranged into field sections (empty sections dropped). */
+/** Verified routes arranged into field sections (empty sections
+ *  dropped). Strict classification: a route sits in a field section
+ *  only when its own labels classify into that field; "All subjects"
+ *  routes sit only in the All-subjects section, never copied into
+ *  every field. */
 export function groupListingsByField(listings: StudyListing[]): { group: FieldGroup; items: StudyListing[] }[] {
   return FIELD_GROUPS
-    .map((group) => ({ group, items: listings.filter((s) => group.matches(s)) }))
+    .map((group) => ({
+      group,
+      items: listings.filter((s) => group.id === "all"
+        ? s.subjects.some((x) => x.toLowerCase().includes("all subjects"))
+          || ![...s.subjects, ...verifiedFields(s)].some((label) => groupIdForFieldLabel(label))
+        : listingMatchesFieldSelection(s, group.id)),
+    }))
     .filter((x) => x.items.length > 0);
 }
 
@@ -132,7 +142,7 @@ export function groupListingsByField(listings: StudyListing[]): { group: FieldGr
 export function directoryFieldId(name: string): string {
   // Order matters: "University of Science and Technology" is a
   // technology university; "Agricultural University" before science.
-  const order = ["medical", "computer", "agriculture", "business", "law", "design", "engineering", "hospitality", "arts", "science"];
+  const order = ["medical", "hospitality", "law", "design", "computer", "agriculture", "business", "arts", "engineering", "science"];
   for (const id of order) {
     const g = fieldGroup(id);
     if (g.nameWords?.test(name)) return id;
@@ -234,14 +244,58 @@ export function listingMatchesSubfield(s: StudyListing, subfield?: string): bool
   return labels.some((l) => verified.includes(l));
 }
 
-/** Verified route belongs to the selected broad field (and exact
- *  sub-field when one is chosen). "all"/empty = no field filter. */
+/** Plain title for an exact sub-field id (banners / headings). */
+export const SUBFIELD_TITLES: Record<string, string> = {
+  dentist: "Dentist (BDS / DDS)", doctor: "Doctor (MBBS / MD)",
+  nurse: "Nursing & Midwifery", pharmacy: "Pharmacy (PharmD)",
+  physio: "Physiotherapy & Rehabilitation", lab: "Medical Laboratory / Radiology",
+  publichealth: "Public Health & Epidemiology", vet: "Veterinary Medicine (DVM)",
+  cs: "Computer Science (CS)", software: "Software Engineering",
+  ai: "Artificial Intelligence (AI)", data: "Data Science",
+  cyber: "Cyber Security", itnetworks: "IT / Networks / Information Systems",
+  civil: "Civil Engineering", electrical: "Electrical Engineering",
+  mechanical: "Mechanical Engineering", chemical: "Chemical Engineering",
+  "computer-eng": "Computer Engineering", architecture: "Architecture",
+  management: "Management / MBA", accounting: "Accounting",
+  finance: "Finance / Islamic Finance", marketing: "Marketing",
+  economics: "Economics", education: "Education / Teacher Training",
+  law: "Law (LLB / LLM)", psychology: "Psychology",
+  media: "Journalism & Media", social: "Social Sciences / Public Policy",
+  llb: "Law (LLB)", "international-law": "International Law (LLM)",
+  "business-law": "Business / Corporate Law", physics: "Physics",
+  chemistry: "Chemistry", biology: "Biological Sciences",
+  maths: "Mathematics / Statistics", environment: "Environmental Science",
+  "agriculture-general": "Agriculture", crop: "Crop / Plant Science",
+  animal: "Animal Science", food: "Food Science & Technology",
+  urban: "Urban Planning", graphic: "Graphic / Product Design",
+  hotel: "Hotel Management", tourism: "Tourism Management",
+  culinary: "Culinary Arts (Chef)",
+};
+
+/** The one label that names the user's field selection, or "" when
+ *  no specific field is selected ("all" = user asked for everything). */
+export function selectedFieldTitle(field?: string, subfield?: string): string {
+  if (isExactSubfield(subfield)) return SUBFIELD_TITLES[subfield!] ?? subfield!;
+  if (!field || field === "all") return "";
+  return fieldGroup(field).label[0];
+}
+
+/** Verified route belongs to the selected field — STRICT (owner
+ *  25 Dec 2026: "jo field select ho us hisab sa university bataya
+ *  kro, dosri koi na hoya kra"). An exact sub-field matches only
+ *  routes verified for that exact label. A broad field matches only
+ *  routes whose own subjects/verified labels classify into that one
+ *  group — "All subjects", a neighbouring field's name inside a
+ *  label (Software Engineering is Computer, not Engineering;
+ *  Business Law is Law, not Business), or a generic tag never
+ *  counts. "all"/empty = the user explicitly asked for all fields. */
 export function listingMatchesFieldSelection(
   s: StudyListing, field?: string, subfield?: string,
 ): boolean {
-  if (!field || field === "all") return listingMatchesSubfield(s, subfield);
-  if (!fieldGroup(field).matches(s)) return false;
-  return listingMatchesSubfield(s, subfield);
+  if (isExactSubfield(subfield)) return listingMatchesSubfield(s, subfield);
+  if (!field || field === "all") return true;
+  const labels = [...s.subjects, ...verifiedFields(s)];
+  return labels.some((label) => groupIdForFieldLabel(label) === field);
 }
 
 /** Directory-university name words for each exact sub-field. Only a
@@ -316,17 +370,21 @@ export function directoryMatchesFieldSelection(
  *  filter directory universities by the same field the user picked
  *  for verified routes). Null = no name-based group for that label. */
 export function groupIdForFieldLabel(label: string): string | null {
-  const l = label.toLowerCase();
-  if (/medicine|dentistry|nursing|pharmacy|physiotherapy|medical|radiology|anaesthesia|operation theatre|optometry|speech|occupational|respiratory|dialysis|cardiac|public health|biomedical|nutrition|psychology|veterinary|health/.test(l)) return "medical";
-  if (/computer|software|artificial intelligence|data science|cyber|information systems|statistics/.test(l)) return "computer";
-  if (/engineering|mechatronics|robotics|materials science/.test(l)) return "engineering";
-  if (/business|accounting|finance|marketing|management|economics|supply chain|entrepreneurship/.test(l)) return "business";
-  if (/law/.test(l)) return "law";
-  if (/agriculture|crop|animal science|food|forestry/.test(l)) return "agriculture";
-  if (/architecture|urban|design/.test(l)) return "design";
-  if (/tourism|hospitality|culinary/.test(l)) return "hospitality";
-  if (/mathematics|physics|chemistry|biological|environmental|earth science|marine/.test(l)) return "science";
-  if (/arts|history|languages|journalism|media|islamic|social|public policy|international relations|political|sociology|education/.test(l)) return "arts";
+  const l = label.trim().toLowerCase();
+  if (!l || l === "all subjects" || l === "stem") return null;
+  // Order is the strictness: the most specific field wins, so a label
+  // is never counted for a neighbouring field just because its name
+  // contains that field's word.
+  if (/hospitality|hotel management|tourism|culinary/.test(l)) return "hospitality";
+  if (/\blaw\b|legal/.test(l)) return "law"; // Business Law -> Law, never Business
+  if (/architecture|urban planning|\bdesign\b/.test(l)) return "design";
+  if (/software engineering|computer science|computing|artificial intelligence|data science|cyber|information systems|information technology/.test(l)) return "computer";
+  if (/medicine|dentistry|nursing|midwifery|pharmacy|physiotherapy|medical|radiology|anaesthesia|anesthesia|operation theatre|optometry|speech therapy|occupational therapy|respiratory|dialysis|cardiac|public health|biomedical|nutrition|dietetics|veterinary|health/.test(l)) return "medical";
+  if (/agriculture|crop|plant science|animal science|food science|forestry/.test(l)) return "agriculture";
+  if (/business|accounting|finance|marketing|management|economics|supply chain|logistics|entrepreneurship|commerce/.test(l)) return "business";
+  if (/psychology|education|teacher|arts|humanities|history|languages|translation|journalism|media|islamic studies|social|public policy|international relations|political|sociology|governance|development studies/.test(l)) return "arts";
+  if (/engineering|mechatronics|robotics|materials science|aviation|aircraft|maritime|nautical|trades|vocational/.test(l)) return "engineering";
+  if (/mathematics|statistics|physics|chemistry|biological|bioscience|biology|environment|earth science|geology|marine science|physical sciences|natural sciences/.test(l)) return "science";
   return null;
 }
 

@@ -64,6 +64,13 @@
       "when": 1797769071286,
       "tag": "0009_per_user_account_partitioning",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798217783431,
+      "tag": "0010_email_subscribers_and_followup_queue",
+      "breakpoints": true
     }
   ]
 }

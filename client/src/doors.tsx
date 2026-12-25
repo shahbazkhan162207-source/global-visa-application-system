@@ -23,10 +23,12 @@ import { RequiredTestsBlock } from "./easy-start";
 import type { Lang as UiLang } from "./i18n";
 import { CompareButton, CompareTray, DaysLeftChip, ListingWarning, defaultCompareLabels, deadlineChipText, useCompare, type CompareItem } from "./compare";
 import { VoiceSearchButton, domainOf } from "./more-features";
+import { BeforeSubmitWarning, CountryGuideSummary, FreshnessLine, RelocationSignals, intakeText, relocationSignals, tuitionText } from "./best-of";
 import {
   eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, loadEligibilityAnswers,
   studyEligibility, visitEligibility, workEligibility,
 } from "./eligibility";
+import { listingMatchesFieldSelection, selectedFieldTitle } from "./field-groups";
 import type { Quad } from "./i18n";
 const quadT = (L: LFn) => (q: Quad) => L(q[0], q[1]);
 import { designedCvPdf, downloadBlob, pdfPageCount } from "./file-tools";
@@ -39,10 +41,12 @@ type LFn = (en: string, ur: string) => string;
 export interface UserProfile {
   name: string; education: string; subject: string; marks: string; budget: string;
   ielts: string; passport: string; experience: string; trade: string; countries: string; email: string;
+  institution: string; otherTests: string;
 }
 export const EMPTY_USER: UserProfile = {
   name: "", education: "", subject: "", marks: "", budget: "", ielts: "",
   passport: "", experience: "", trade: "", countries: "", email: "",
+  institution: "", otherTests: "",
 };
 export interface CvCustomSection { title: string; body: string }
 export interface CvData {
@@ -110,6 +114,7 @@ export function ProfileForm(props: {
         <Field label={L("Email (optional, for your record)", "Email (optional, aap ke record ke liye)")}>
           <input aria-label="Email for alerts" type="email" className={inputCls} value={profile.email} onChange={(e) => set("email", e.target.value)} placeholder="you@example.com" />
         </Field>
+        <h3 className="text-base font-extrabold sm:col-span-2">{L("Education", "Taleem")}</h3>
         <Field label={L("Education level", "Taleem ki level")}>
           <select aria-label="Education level" className={inputCls} value={profile.education} onChange={(e) => set("education", e.target.value)}>
             <option value="">{L("Select…", "Choose karein…")}</option>
@@ -122,6 +127,10 @@ export function ProfileForm(props: {
         <Field label={L("Marks / CGPA % (approx.)", "Marks / CGPA % (takreeban)")}>
           <input aria-label="Marks percent" inputMode="numeric" className={inputCls} value={profile.marks} onChange={(e) => set("marks", e.target.value)} placeholder="e.g. 78" />
         </Field>
+        <Field label={L("School / college / university (optional)", "School / college / university (optional)")}>
+          <input aria-label="Institution" className={inputCls} value={profile.institution} onChange={(e) => set("institution", e.target.value)} placeholder={L("e.g. University of the Punjab", "masalan University of the Punjab")} />
+        </Field>
+        <h3 className="text-base font-extrabold sm:col-span-2">{L("Test scores", "Test scores")}</h3>
         <Field label={L("Budget (total you can arrange, in your own currency)", "Budget (kul jo arrange kar sakte hain, apni currency mein)")} >
           <select aria-label="Budget" className={inputCls} value={profile.budget} onChange={(e) => set("budget", e.target.value)}>
             <option value="">{L("Select…", "Choose karein…")}</option>
@@ -142,6 +151,10 @@ export function ProfileForm(props: {
             <option value="none">{L("Not done yet", "Abhi nahi kiya")}</option>
           </select>
         </Field>
+        <Field label={L("Other tests (GRE / GMAT / HSK / TOPIK…)", "Doosray tests (GRE / GMAT / HSK / TOPIK…)")}>
+          <input aria-label="Other test scores" className={inputCls} value={profile.otherTests} onChange={(e) => set("otherTests", e.target.value)} placeholder={L("e.g. GRE 310, HSK 4 — or leave empty", "masalan GRE 310, HSK 4 — ya khaali chhor dein")} />
+        </Field>
+        <h3 className="text-base font-extrabold sm:col-span-2">{L("Work & preferences", "Kaam aur pasand")}</h3>
         <Field label={L("Passport", "Passport")}>
           <select aria-label="Passport status" className={inputCls} value={profile.passport} onChange={(e) => set("passport", e.target.value)}>
             <option value="">{L("Select…", "Choose karein…")}</option>
@@ -316,6 +329,14 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
   const compare = useCompare();
   const compareLabels = defaultCompareLabels(L);
   const savedAnswers = useMemo(() => loadEligibilityAnswers("study"), []);
+  /* Selected-field lock (owner 25 Dec 2026): the field chosen in the
+     step-by-step flow follows the user here — only that field's
+     universities/routes show, no others, until "Show all fields". */
+  const [fieldLock, setFieldLock] = useState<{ field: string; subfield: string } | null>(() => {
+    const a = loadEligibilityAnswers("study");
+    return a?.field && a.field !== "all" ? { field: a.field, subfield: a.subfield ?? "" } : null;
+  });
+  const lockTitle = fieldLock ? selectedFieldTitle(fieldLock.field, fieldLock.subfield) : "";
   const verdicts = useMemo(() => new Map(STUDY.map((x) => [x.id,
     studyEligibility(x, savedAnswers ?? {}, quadT(L), { nationality: loadGlobalContext().nationality })])), [savedAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = STUDY.filter((s) => !isExpired(s.deadline));
@@ -329,6 +350,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
          visible (labelled not eligible) so no agent can sell them. */
       !(savedAnswers && verdicts.get(s.id)?.state === "no"
         && !["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))) &&
+      (!fieldLock || listingMatchesFieldSelection(s, fieldLock.field, fieldLock.subfield)) &&
       listingMatchesQuery(s, query) &&
       // Specific fields match ONLY verified field tags — an
       // "All subjects"/broad tag never proves a specific branch exists.
@@ -348,11 +370,16 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
     return [...filtered].sort((a, b) => {
       if (rank(a) !== rank(b)) return rank(a) - rank(b);
       if (sort === "deadline") return deadlineSortKey(a) - deadlineSortKey(b);
-      if (sort === "match") return matchStudy(b, profile, L).gaps.length - matchStudy(a, profile, L).gaps.length;
+      if (sort === "match") {
+        const ma = matchStudy(a, profile, L); const mb = matchStudy(b, profile, L);
+        if (ma.gaps.length !== mb.gaps.length) return ma.gaps.length - mb.gaps.length;
+        if (ma.reasons.length !== mb.reasons.length) return mb.reasons.length - ma.reasons.length;
+        return deadlineSortKey(a) - deadlineSortKey(b);
+      }
       return a.country.localeCompare(b.country);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, subject, region, scholarshipOnly, level, sector, funding, fundingTag, sort, props.data?.profileJson]);
+  }, [fieldLock, query, subject, region, scholarshipOnly, level, sector, funding, fundingTag, sort, props.data?.profileJson]);
   useEffect(() => {
     if (!query.trim() || list.length > 0) return;
     const id = setTimeout(() => trackZeroSearch(query), 1200);
@@ -373,6 +400,20 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
         </p>
       </section>
 
+      {fieldLock ? (
+        <section className="rounded-3xl border-2 border-[#15803d]/50 bg-[#15803d]/5 p-4 sm:p-5" role="status" aria-label={L(`Your selected field: ${lockTitle}`, `Aap ki selected field: ${lockTitle}`)}>
+          <h3 className="text-lg font-extrabold">{L(`Your selected field: ${lockTitle}`, `Aap ki selected field: ${lockTitle}`)}</h3>
+          <p className="mt-1 leading-relaxed text-[var(--dim)]">
+            {L(`Only ${lockTitle} universities and routes are shown below — no other field. To see a different field, go Back in the step-by-step flow and choose it, or show all fields here.`,
+               `Neeche sirf ${lockTitle} universities aur routes dikh rahe hain — koi doosri field nahi. Doosri field dekhni hai to step-by-step flow mein Back ja kar woh choose karein, ya yahan saari fields dikhayein.`)}
+          </p>
+          <button type="button" onClick={() => { setFieldLock(null); setSubject("All subjects"); setQuery(""); }}
+            aria-label={L("Show all fields", "Saari fields dikhayein")}
+            className="mt-3 min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2.5 font-bold">
+            {L("Show all fields", "Saari fields dikhayein")}
+          </button>
+        </section>
+      ) : (<>
       <section className={card} aria-label="Medical and health fields">
         <h3 className="text-xl font-bold">{L("Medical & health fields — all fields", "Medical aur health fields — saari fields")}</h3>
         <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
@@ -453,6 +494,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
           </details>
         ))}
       </section>
+      </>)}
 
       <section className={card}>
         <div className="relative">
@@ -463,7 +505,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
         </div>
         <div className="mt-2"><VoiceSearchButton L={L} onText={setQuery} /></div>
         <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
-          <select aria-label="Filter by subject" className={inputCls} value={subject} onChange={(e) => setSubject(e.target.value)}>
+          <select aria-label="Filter by subject" className={inputCls} value={fieldLock ? "All subjects" : subject} disabled={!!fieldLock} onChange={(e) => setSubject(e.target.value)}>
             <option>All subjects</option>
             {[...new Set(SUBJECT_FIELDS.map((f) => f.group))].map((g) => (
               <optgroup key={g} label={g}>
@@ -488,7 +530,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
           </select>
           <select aria-label="Sort listings" className={inputCls} value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="deadline">{L("Deadline soonest", "Deadline pehle")}</option>
-            <option value="match">{L("Fewest gaps for me", "Mere liye kam kamiyan")}</option>
+            <option value="match">{L("Best match for me (reasons + gaps, no success %)", "Best match mere liye (wajah + kamiyan, success % nahi)")}</option>
             <option value="country">{L("Country A–Z", "Mulk A–Z")}</option>
           </select>
           <select aria-label="Filter by government or private university" className={inputCls} value={sector} onChange={(e) => setSector(e.target.value)}>
@@ -513,7 +555,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
           count={list.length}
           countLabel={L("routes shown · matching explains reasons + gaps, never a success %", "routes dikh rahe hain · matching wajah + kamiyan batati hai, success % kabhi nahi")}
           clearLabel={L("Clear all filters", "Saaray filters clear karein")}
-          onClearAll={() => { setQuery(""); setSubject("All subjects"); setRegion("All"); setLevel("All"); setSector("All"); setFunding("All"); setFundingTag("All"); setScholarshipOnly(false); }}
+          onClearAll={() => { setQuery(""); setSubject("All subjects"); setFieldLock(null); setRegion("All"); setLevel("All"); setSector("All"); setFunding("All"); setFundingTag("All"); setScholarshipOnly(false); }}
           chips={[
             ...(query.trim() ? [{ label: `${L("Search", "Search")}: ${query.trim()}`, onRemove: () => setQuery("") }] : []),
             ...(subject !== "All subjects" ? [{ label: subject, onRemove: () => setSubject("All subjects") }] : []),
@@ -595,7 +637,8 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             </div>
             <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
               <div><dt className="inline">{L("Funding / what is covered:", "Funding / kya cover hai:")} </dt><dd className="inline">{s.funding}</dd></div>
-              {s.tuitionNote && <div><dt className="inline">{L("Tuition / total cost:", "Tuition / kul kharcha:")} </dt><dd className="inline">{s.tuitionNote}</dd></div>}
+              <div><dt className="inline">{L("Tuition / fee:", "Tuition / fee:")} </dt><dd className="inline">{tuitionText(s, L)}</dd></div>
+              <div><dt className="inline">{L("Intake / start:", "Intake / start:")} </dt><dd className="inline">{intakeText(s, L)}</dd></div>
               {s.recognitionNote && <div><dt className="inline">{L("Recognition warning:", "Recognition warning:")} </dt><dd className="inline">{s.recognitionNote}</dd></div>}
             </dl>
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]"><strong className="text-[var(--text)]">{L("Who can apply:", "Kaun apply kar sakta hai:")}</strong> {s.eligibility}</p>
@@ -621,6 +664,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
                 </ul>
               </div>
             </div>
+            <BeforeSubmitWarning gaps={m.gaps.length} L={L} />
             <details className="mt-3 rounded-2xl border-2 border-[#a67c1f]/50 p-3.5">
               <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-extrabold">
                 {L("Documents + required tests — each and every detail", "Documents + required tests — har ek detail")}
@@ -664,7 +708,8 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               <CompareButton active={compare.ids.includes(s.id)} title={s.title} labels={compareLabels}
                 onToggle={() => compare.toggle(s.id, compareLabels.maxThree)} />
             </div>
-            <p className="mt-2 text-xs text-[var(--dim)]">{L("Source", "Source")}: {s.source} · {L("Last checked", "Last check")} {s.lastChecked} · {L("Verify deadline/fee on official site before applying.", "Apply se pehle deadline/fee official site par verify karein.")}</p>
+            <p className="mt-2 text-xs text-[var(--dim)]">{L("Source", "Source")}: {s.source} · {L("Verify deadline/fee on official site before applying.", "Apply se pehle deadline/fee official site par verify karein.")}</p>
+            <FreshnessLine lastChecked={s.lastChecked} L={L} />
           </article>
         );
       })}
@@ -749,20 +794,41 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
   const [region, setRegion] = useState("All");
   const [sector, setSector] = useState("All");
   const [sponsorship, setSponsorship] = useState("All");
+  const [relocation, setRelocation] = useState("All");
+  const [jobSort, setJobSort] = useState("best");
   const compare = useCompare();
   const compareLabels = defaultCompareLabels(L);
   const savedAnswers = useMemo(() => loadEligibilityAnswers("work"), []);
   const verdicts = useMemo(() => new Map(JOB_CHANNELS.map((j) => [j.id,
     workEligibility(j, savedAnswers ?? {}, quadT(L), { nationality: loadGlobalContext().nationality })])), [savedAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
-  const list = JOB_CHANNELS.filter((j) => {
+  const jobReasons = (j: (typeof JOB_CHANNELS)[number]): string[] => {
+    const out: string[] = [];
+    if (profile.trade && j.trades.some((t) => t.toLowerCase().includes(profile.trade.toLowerCase()) || profile.trade.toLowerCase().includes(t.toLowerCase())))
+      out.push(L(`Your trade (${profile.trade}) is listed on this route.`, `Aap ka hunar (${profile.trade}) is route par likha hai.`));
+    if (profile.countries && j.countries.some((c) => profile.countries.toLowerCase().includes(c.toLowerCase().split(" ")[0] ?? "")))
+      out.push(L("A preferred country from your profile is on this route.", "Aap ke profile ka pasandeeda mulk is route par hai."));
+    if (j.sponsorship && !j.sponsorship.toLowerCase().startsWith("not stated"))
+      out.push(L("Visa sponsorship is stated in the verified text.", "Verified text mein visa sponsorship likhi hai."));
+    if (relocationSignals(j).length > 0)
+      out.push(L("Relocation help is mentioned in the verified text (see signals below).", "Verified text mein relocation madad ka zikr hai (neeche signals dekhein)."));
+    if (out.length === 0) out.push(L("Verified official/employer route — check eligibility notes against your profile.", "Verified official/employer route hai — eligibility notes apne profile se match karein."));
+    return out;
+  };
+  const filteredJobs = JOB_CHANNELS.filter((j) => {
     if (savedAnswers && verdicts.get(j.id)?.state === "no") return false;
     const q = query.trim().toLowerCase();
     return (!q || q.split(/\s+/).every((w) => `${j.title} ${j.countries.join(" ")} ${j.trades.join(" ")} ${j.employer ?? ""} ${j.skillLevel ?? ""}`.toLowerCase().includes(w))) &&
       (trade === "All trades" || j.trades.includes(trade) || j.trades.includes("All trades")) &&
       (sector === "All" || jobSector(j) === sector) &&
+      (relocation === "All" || (relocation === "mentioned" ? relocationSignals(j).length > 0 : relocationSignals(j).length === 0)) &&
       (sponsorship === "All" || (sponsorship === "stated" ? !!j.sponsorship && !j.sponsorship.toLowerCase().startsWith("not stated") : !j.sponsorship || j.sponsorship.toLowerCase().includes("not stated") || j.sponsorship.toLowerCase().includes("only where"))) &&
       (region === "All" || j.region === region || j.region === "Global");
   });
+  const list = jobSort === "best"
+    ? [...filteredJobs].sort((a, b) => jobReasons(b).length - jobReasons(a).length || a.title.localeCompare(b.title))
+    : jobSort === "country"
+      ? [...filteredJobs].sort((a, b) => (a.countries[0] ?? "").localeCompare(b.countries[0] ?? ""))
+      : filteredJobs;
   return (
     <div className="mt-5 space-y-4">
       <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
@@ -801,18 +867,29 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
             <option value="stated">{L("Sponsorship clearly stated", "Sponsorship saaf likhi hai")}</option>
             <option value="check">{L("Sponsorship not stated / check posting", "Sponsorship nahi likhi / posting check karein")}</option>
           </select>
+          <select aria-label="Filter by relocation package" className={inputCls} value={relocation} onChange={(e) => setRelocation(e.target.value)}>
+            <option value="All">{L("Relocation package: all", "Relocation package: sab")}</option>
+            <option value="mentioned">{L("Relocation help mentioned", "Relocation madad ka zikr hai")}</option>
+            <option value="not-stated">{L("Relocation not stated", "Relocation nahi likha")}</option>
+          </select>
+          <select aria-label="Sort jobs" className={inputCls} value={jobSort} onChange={(e) => setJobSort(e.target.value)}>
+            <option value="best">{L("Best match for me (reasons, no success %)", "Best match mere liye (wajah, success % nahi)")}</option>
+            <option value="country">{L("Country A–Z", "Mulk A–Z")}</option>
+            <option value="listed">{L("As listed", "Jaisay listed hain")}</option>
+          </select>
         </div>
         <FilterChips
           count={list.length}
           countLabel={L("verified job routes shown", "verified job routes dikh rahe hain")}
           clearLabel={L("Clear all filters", "Saaray filters clear karein")}
-          onClearAll={() => { setQuery(""); setTrade("All trades"); setRegion("All"); setSector("All"); setSponsorship("All"); }}
+          onClearAll={() => { setQuery(""); setTrade("All trades"); setRegion("All"); setSector("All"); setSponsorship("All"); setRelocation("All"); }}
           chips={[
             ...(query.trim() ? [{ label: `${L("Search", "Search")}: ${query.trim()}`, onRemove: () => setQuery("") }] : []),
             ...(trade !== "All trades" ? [{ label: trade, onRemove: () => setTrade("All trades") }] : []),
             ...(region !== "All" ? [{ label: region, onRemove: () => setRegion("All") }] : []),
             ...(sector !== "All" ? [{ label: sector === "private" ? L("Private job", "Private job") : L("Government / official", "Government / official"), onRemove: () => setSector("All") }] : []),
             ...(sponsorship !== "All" ? [{ label: sponsorship === "stated" ? L("Sponsorship stated", "Sponsorship likhi hai") : L("Sponsorship check", "Sponsorship check"), onRemove: () => setSponsorship("All") }] : []),
+            ...(relocation !== "All" ? [{ label: relocation === "mentioned" ? L("Relocation mentioned", "Relocation ka zikr hai") : L("Relocation not stated", "Relocation nahi likha"), onRemove: () => setRelocation("All") }] : []),
           ]}
         />
       </section>
@@ -846,6 +923,13 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
             <div><dt className="inline">{L("Deadline:", "Deadline:")} </dt><dd className="inline"><strong>{j.deadlineNote ?? L("Check official list — live demands change daily.", "Official list check karein — live demands roz badalti hain.")}</strong></dd></div>
             <div><dt className="inline">{L("Next step:", "Agla qadam:")} </dt><dd className="inline">{j.how[0] ?? ""}</dd></div>
           </dl>
+          <div className="mt-3 rounded-2xl bg-[#15803d]/5 p-3.5">
+            <p className="text-sm font-bold text-[var(--teal)]">{L("Why this may fit you", "Yeh aap ke liye kyun theek ho sakta hai")}</p>
+            <ul className="mt-1 space-y-1 text-sm leading-relaxed">
+              {jobReasons(j).map((r) => <li key={r} className="flex gap-1.5"><CheckCircle2 size={15} className="mt-0.5 shrink-0 text-[var(--teal)]" aria-hidden />{r}</li>)}
+            </ul>
+          </div>
+          <RelocationSignals job={j} L={L} />
           <RequiredTestsBlock tests={jobRequiredTests(j, loadGlobalContext().nationality)} t={quadT(L)} />
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
             {j.how.map((h) => <li key={h}>{h}</li>)}
@@ -861,7 +945,7 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
             <CompareButton active={compare.ids.includes(j.id)} title={j.title} labels={compareLabels}
               onToggle={() => compare.toggle(j.id, compareLabels.maxThree)} />
           </div>
-          <p className="mt-2 text-xs text-[var(--dim)]">{L("Last checked", "Last check")} {j.lastChecked} · {L("Live list changes daily — salary/permission on the official listing is final.", "Live list roz badalti hai — official listing ki salary/permission hi final hai.")}</p>
+          <FreshnessLine lastChecked={j.lastChecked} L={L} />
         </article>
       ))}
       {list.length === 0 && (
@@ -871,7 +955,7 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
             {L("This does not mean no jobs exist — live demands change daily on the official lists (Pakistan: BEOE/OEC, Europe: EURES). Clear the filters, or check the closest official channels below. Never pay anyone for a job.", "Is ka matlab yeh nahi ke jobs nahi hain — live demands official lists par roz badalti hain (Pakistan: BEOE/OEC, Europe: EURES). Filters clear karein, ya neeche qareebi official channels check karein. Job ke liye kisi ko kabhi paisa na dein.")}
           </p>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
-            <button type="button" aria-label="Clear job filters" onClick={() => { setQuery(""); setTrade("All trades"); setRegion("All"); setSector("All"); setSponsorship("All"); }}
+            <button type="button" aria-label="Clear job filters" onClick={() => { setQuery(""); setTrade("All trades"); setRegion("All"); setSector("All"); setSponsorship("All"); setRelocation("All"); }}
               className="min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               {L("Show all channels", "Saaray channels dikhayein")}
             </button>
@@ -899,6 +983,7 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
               { label: L("Deadline", "Deadline"), value: j.deadlineNote ?? L("Live official list — demands change daily; the listing's permission/validity dates are final.", "Live official list — demands roz badalti hain; listing ki permission/validity dates hi final hain.") },
               { label: L("Eligibility / visa / sponsorship", "Eligibility / visa / sponsorship"), value: `${j.whoCanApply ?? ""} ${j.visaRoute ?? ""} ${j.sponsorship ?? ""} ${L("Trades", "Trades")}: ${j.trades.join(", ")}.` },
               { label: L("Documents", "Documents"), value: j.documents ?? L("Check the official listing.", "Official listing check karein.") },
+              { label: L("Relocation package", "Relocation package"), value: relocationSignals(j).length ? relocationSignals(j).map((x) => L(x.en, x.ur)).join("; ") : L("Not stated in the verified route text — not promised; confirm in writing with the employer/official posting.", "Verified route text mein nahi likha — promise nahi hai; employer/official posting se likha confirm karein.") },
               { label: L("Language", "Zuban"), value: L("Check the official listing/programme — e.g. EPS Korea needs Korean (EPS-TOPIK), Chancenkarte needs German A1 or English B2.", "Official listing/programme check karein — masalan EPS Korea ke liye Korean (EPS-TOPIK), Chancenkarte ke liye German A1 ya English B2 chahiye.") },
               { label: L("Funding / fees", "Funding / fees"), value: L("Nobody may charge you for a job. Government fees only by official challan/receipt where the official process states them.", "Job ke liye koi aap se paisa nahi le sakta. Government fees sirf official challan/receipt se, jahan official process likhta hai.") },
               { label: L("Scam check", "Scam check"), value: j.scamCheck },
@@ -906,6 +991,8 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
           } satisfies CompareItem;
         })}
       />
+
+      <CountryGuideSummary L={L} />
 
       <section className={card}>
         <h3 className="flex items-center gap-2 text-xl font-bold"><ShieldCheck className="text-[var(--teal)]" aria-hidden /> {L("Protector process — step by step", "Protector process — step by step")}</h3>

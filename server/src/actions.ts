@@ -400,6 +400,33 @@ const WATCHLIST: { title: string; url: string; source: string; category: string;
   { title: "Germany Opportunity Card (Chancenkarte) — official points and funds", url: "https://www.make-it-in-germany.com/en/visa-recognition/opportunity-card", source: "make-it-in-germany.com", category: "job", note: "Official Chancenkarte points, funds and application rules." },
 ];
 
+
+/* ---------- Launch backend: email alerts + admin (25 Dec 2026) ----------
+   Professional backend for public launch: consent-based email
+   subscribers with eligibility criteria, automatic follow-up groups
+   (purpose:destination), a follow-up queue, and an owner-only admin
+   overview. HONEST LIMIT: no email is sent and no Google sign-in
+   happens until the owner connects an email provider and a Google
+   developer app on the site's own domain at launch. Queue rows stay
+   "pending_provider" — never shown as sent. See BACKEND.md. */
+const alertEnc = new TextEncoder();
+async function alertSha256(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", alertEnc.encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function maskAlertEmail(email: string): string {
+  const [name = "", domain = ""] = email.split("@");
+  return `${name.slice(0, 2)}•••@${domain}`;
+}
+function alertGroupKey(purpose: string, destination: string): string {
+  const slug = destination.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `${purpose}:${slug || "any-country"}`;
+}
+function isOwnerViewer(ctx: { viewer?: unknown }): boolean {
+  const v = ctx.viewer as { isOwner?: boolean; onBehalfOf?: { museId?: string } } | undefined;
+  return v?.isOwner === true && !v.onBehalfOf?.museId;
+}
+
 export const Actions = {
   getDashboard: defineAction({
     description:
@@ -1224,6 +1251,192 @@ export const Actions = {
       return { searchedAt: new Date().toISOString(), basedOn, results };
     },
   }),
+
+  subscribeEmailAlerts: defineAction({
+    description:
+      "Subscribes an email (explicit consent required) to deadline/follow-up alerts for a purpose and destination; the subscriber is placed in an automatic follow-up group and a verification follow-up is queued; the subscription activates only after email-ownership verification. Existing subscriptions are never modified by unauthenticated callers. No email is sent until the owner connects an email provider at launch.",
+    request: z.object({
+      email: z.string().trim().toLowerCase().email().max(254),
+      purpose: z.enum(["study", "work", "visit", "hajj", "business", "family", "medical", "transit"]),
+      destination: z.string().trim().max(80).default(""),
+      nationality: z.string().trim().max(80).default(""),
+      criteriaJson: z.string().max(4000).default("{}"),
+      consent: z.literal(true),
+    }),
+    response: z.object({
+      ok: z.boolean(), groupKey: z.string(), status: z.string(),
+      unsubscribeToken: z.string(), emailMasked: z.string(),
+    }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const emailHash = await alertSha256(`alert-email:${args.email}`);
+      const groupKey = alertGroupKey(args.purpose, args.destination);
+      const token = [...crypto.getRandomValues(new Uint8Array(24))]
+        .map((b) => b.toString(16).padStart(2, "0")).join("");
+      const tokenHash = await alertSha256(`alert-unsub:${token}`);
+      const now = new Date();
+      const existing = (await db.select().from(schema.emailSubscribers)
+        .where(eq(schema.emailSubscribers.emailHash, emailHash)))[0];
+      if (existing) {
+        // Security: an unauthenticated caller must never overwrite
+        // another person's subscription or rotate their unsubscribe
+        // token. Changes need email-ownership verification, which
+        // starts when the email provider is connected at launch.
+        return { ok: true, groupKey: existing.groupKey,
+          status: "already_saved_verification_needed",
+          unsubscribeToken: "", emailMasked: existing.emailMasked };
+      }
+      const inserted = await db.insert(schema.emailSubscribers).values({
+        email: args.email, emailHash, emailMasked: maskAlertEmail(args.email),
+        purpose: args.purpose, destination: args.destination,
+        nationality: args.nationality, criteriaJson: args.criteriaJson,
+        groupKey, status: "pending_verification", consentAt: now,
+        unsubscribeTokenHash: tokenHash, createdAt: now, updatedAt: now,
+      }).returning({ id: schema.emailSubscribers.id });
+      const subscriberId = inserted[0]?.id ?? 0;
+      if (subscriberId) {
+        await db.insert(schema.followupQueue).values({
+          subscriberId, groupKey, templateKey: "verify-email",
+          status: "pending_provider", scheduledAt: now, createdAt: now,
+        });
+      }
+      return { ok: true, groupKey, status: "pending_verification",
+        unsubscribeToken: token, emailMasked: maskAlertEmail(args.email) };
+    },
+  }),
+
+  unsubscribeEmailAlerts: defineAction({
+    description:
+      "Unsubscribes an email-alert subscriber using the private unsubscribe token issued at subscribe time, and cancels their queued follow-ups.",
+    request: z.object({ unsubscribeToken: z.string().trim().min(16).max(128) }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const tokenHash = await alertSha256(`alert-unsub:${args.unsubscribeToken}`);
+      const row = (await db.select().from(schema.emailSubscribers)
+        .where(eq(schema.emailSubscribers.unsubscribeTokenHash, tokenHash)))[0];
+      if (!row) return { ok: false };
+      await db.update(schema.emailSubscribers)
+        .set({ status: "unsubscribed", updatedAt: new Date() })
+        .where(eq(schema.emailSubscribers.id, row.id));
+      await db.update(schema.followupQueue)
+        .set({ status: "cancelled" })
+        .where(and(eq(schema.followupQueue.subscriberId, row.id),
+          eq(schema.followupQueue.status, "pending_provider")));
+      return { ok: true };
+    },
+  }),
+
+  getAdminOverview: defineAction({
+    description:
+      "Owner-only admin overview: account/application/subscriber counts, automatic follow-up groups with sizes, follow-up queue status, official-updates freshness, and honest launch-setup status (domain, Google app, email provider). Non-owners get isOwner=false and no data.",
+    request: z.object({}),
+    response: z.object({
+      isOwner: z.boolean(),
+      accounts: z.number(), applications: z.number(), savedItems: z.number(),
+      subscribersActive: z.number(), subscribersUnsubscribed: z.number(),
+      subscribersPending: z.number(), profiles: z.number(),
+      applicationsByPurpose: z.array(z.object({ purpose: z.string(), count: z.number() })),
+      recentSubscribers: z.array(z.object({ emailMasked: z.string(), groupKey: z.string(), status: z.string(), createdAt: z.string() })),
+      recentApplications: z.array(z.object({ destination: z.string(), purpose: z.string(), stage: z.string(), createdAt: z.string() })),
+      groups: z.array(z.object({ groupKey: z.string(), subscribers: z.number() })),
+      queue: z.array(z.object({ status: z.string(), count: z.number() })),
+      updatesTotal: z.number(), updatesLatestAt: z.string().nullable(),
+      launchSetup: z.object({
+        database: z.boolean(), adminPanel: z.boolean(),
+        googleLoginLive: z.boolean(), emailProviderLive: z.boolean(),
+        customDomainLive: z.boolean(),
+      }),
+    }),
+    async handler(ctx) {
+      const launchSetup = { database: true, adminPanel: true,
+        googleLoginLive: false, emailProviderLive: false, customDomainLive: false };
+      const db = ctx.db<typeof schema>();
+      // Official-updates totals are public data — always reported, so
+      // the catalogue never looks empty. Personal counts stay owner-only.
+      const publicUpdates = await db.select().from(schema.visaUpdates)
+        .orderBy(desc(schema.visaUpdates.fetchedAt));
+      const publicTotals = {
+        updatesTotal: publicUpdates.length,
+        updatesLatestAt: publicUpdates[0]?.fetchedAt ? new Date(publicUpdates[0].fetchedAt).toISOString() : null,
+      };
+      if (!isOwnerViewer(ctx)) {
+        return { isOwner: false, accounts: 0, applications: 0, savedItems: 0,
+          subscribersActive: 0, subscribersUnsubscribed: 0, subscribersPending: 0,
+          profiles: 0, applicationsByPurpose: [], recentSubscribers: [], recentApplications: [],
+          groups: [], queue: [], ...publicTotals, launchSetup };
+      }
+      const [accounts, applications, saved, subscribers, queueRows, profiles] = await Promise.all([
+        db.select({ id: schema.userAccount.id }).from(schema.userAccount),
+        db.select().from(schema.applications),
+        db.select({ id: schema.savedItems.id }).from(schema.savedItems),
+        db.select().from(schema.emailSubscribers).orderBy(desc(schema.emailSubscribers.createdAt)),
+        db.select().from(schema.followupQueue),
+        db.select({ id: schema.userProfile.id }).from(schema.userProfile),
+      ]);
+      const purposeMap = new Map<string, number>();
+      for (const a of applications) purposeMap.set(a.purpose, (purposeMap.get(a.purpose) ?? 0) + 1);
+      const groupMap = new Map<string, number>();
+      for (const sub of subscribers) {
+        if (sub.status === "active") groupMap.set(sub.groupKey, (groupMap.get(sub.groupKey) ?? 0) + 1);
+      }
+      const queueMap = new Map<string, number>();
+      for (const q of queueRows) queueMap.set(q.status, (queueMap.get(q.status) ?? 0) + 1);
+      return {
+        isOwner: true,
+        accounts: accounts.length, applications: applications.length,
+        savedItems: saved.length,
+        subscribersActive: subscribers.filter((x) => x.status === "active").length,
+        subscribersUnsubscribed: subscribers.filter((x) => x.status === "unsubscribed").length,
+        subscribersPending: subscribers.filter((x) => x.status === "pending_verification").length,
+        profiles: profiles.length,
+        applicationsByPurpose: [...purposeMap.entries()].map(([purpose, count]) => ({ purpose, count }))
+          .sort((a, b) => b.count - a.count),
+        recentApplications: [...applications]
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+          .slice(0, 20).map((a) => ({
+            destination: a.destination, purpose: a.purpose, stage: a.stage,
+            createdAt: new Date(a.createdAt).toISOString(),
+          })),
+        recentSubscribers: subscribers.slice(0, 20).map((x) => ({
+          emailMasked: x.emailMasked, groupKey: x.groupKey, status: x.status,
+          createdAt: new Date(x.createdAt).toISOString(),
+        })),
+        groups: [...groupMap.entries()].map(([groupKey, subscribers]) => ({ groupKey, subscribers }))
+          .sort((a, b) => b.subscribers - a.subscribers),
+        queue: [...queueMap.entries()].map(([status, count]) => ({ status, count })),
+        ...publicTotals,
+        launchSetup,
+      };
+    },
+  }),
+
+  queueGroupFollowup: defineAction({
+    description:
+      "Owner-only: queues one follow-up email for every active subscriber in an automatic group. Rows stay pending_provider until the owner connects an email provider at launch — nothing is sent by this action.",
+    request: z.object({
+      groupKey: z.string().trim().min(3).max(120),
+      templateKey: z.string().trim().min(2).max(60).default("deadline-reminder"),
+    }),
+    response: z.object({ ok: z.boolean(), queued: z.number(), status: z.string() }),
+    async handler(ctx, args) {
+      if (!isOwnerViewer(ctx)) return { ok: false, queued: 0, status: "owner_only" };
+      const db = ctx.db<typeof schema>();
+      const members = await db.select().from(schema.emailSubscribers)
+        .where(and(eq(schema.emailSubscribers.groupKey, args.groupKey),
+          eq(schema.emailSubscribers.status, "active")));
+      const now = new Date();
+      for (const m of members) {
+        await db.insert(schema.followupQueue).values({
+          subscriberId: m.id, groupKey: args.groupKey,
+          templateKey: args.templateKey, status: "pending_provider",
+          scheduledAt: now, createdAt: now,
+        });
+      }
+      return { ok: true, queued: members.length, status: "pending_provider" };
+    },
+  }),
+
 
   ...AuthActions,
 } satisfies ActionsModule;

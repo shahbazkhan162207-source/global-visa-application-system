@@ -249,10 +249,10 @@ export function HomeSearch(props: {
         <input id="home-plain-search" type="search" value={query} autoComplete="off"
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && suggestions[0]) { e.preventDefault(); pickSuggestion(suggestions[0]); } }}
-          placeholder={t(["Search — Germany scholarship…",
-                          "Search — Germany scholarship…",
-                          "تلاش — جرمنی اسکالرشپ…",
-                          "بحث — منحة ألمانيا…"])}
+          placeholder={t(["Type what you want — Germany scholarship, Dubai visit, transit…",
+                          "Jo chahte hain likhein — Germany scholarship, Dubai visit, transit…",
+                          "جو چاہتے ہیں لکھیں — جرمنی اسکالرشپ، دبئی وزٹ، ٹرانزٹ…",
+                          "اكتب ما تريده — منحة ألمانيا، زيارة دبي، عبور…"])}
           aria-describedby="home-search-hint"
           className="min-h-[52px] w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] ps-11 pe-11 text-base shadow-sm" />
         {query && (
