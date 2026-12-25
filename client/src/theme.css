@@ -1012,3 +1012,105 @@ main h2, main h3 { letter-spacing: -0.015em; }
     animation: brand-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) 1.05s forwards;
   }
 }
+
+/* =====================================================================
+   Rows/columns + fluent transitions v7 (26 Dec 2026, owner: "Text
+   mixing na ho, row and columns lazmi hn, transition animations add
+   kro, sab fluent ho, koi glitch na ho, koi cheez slow na ho, purani
+   cheez khrb na ho").
+   - Every row/column keeps its own space: grid/flex children may
+     shrink and wrap, never push text over a neighbour.
+   - Fact rows become label | value columns on wider screens and stay
+     clean stacked rows on phones.
+   - Motion is transform/opacity/colour only (compositor-cheap), short
+     and eased, so cheap phones stay fluent; reduced-motion rule at
+     the top still turns it all off.
+   ===================================================================== */
+
+/* --- No text mixing, anywhere --- */
+main :where(button, label, summary, dd, dt, figcaption) { overflow-wrap: break-word; }
+main :where(.grid, .flex, .inline-flex) > * { min-width: 0; }
+main :where(ul, ol) > li { min-width: 0; }
+/* Long unbroken strings (URLs, emails, file names, codes) wrap inside
+   their own box instead of crossing into the next column. */
+main :where(a, code, td, th) { overflow-wrap: anywhere; }
+
+/* --- True table rows/columns (was display:block, columns squeezed) --- */
+main table {
+  display: table;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+main th, main td { vertical-align: top; }
+
+/* --- Fact rows: label column | value column on sm+, stacked on phone --- */
+@media (min-width: 640px) {
+  main dl > div:not([class]) {
+    display: grid;
+    grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr);
+    column-gap: 1.25rem;
+    align-items: start;
+  }
+  main dl > div:not([class]) > dt,
+  main dl > div:not([class]) > dd { min-width: 0; }
+}
+
+/* --- Fluent transitions: one easing, short, cheap properties only --- */
+main button, main a, main select, main summary, main [role="button"] {
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease,
+    filter 0.18s ease,
+    transform 0.18s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+main input, main select, main textarea {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+/* Progress bars glide to their new value instead of jumping. */
+main [role="progressbar"] > * {
+  transition: width 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+/* Page entry: gentle fade + rise, redefined smoother than v5. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes screen-enter {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .screen-enter { animation: screen-enter 0.24s cubic-bezier(0.22, 0.61, 0.36, 1) backwards; }
+  /* Hero text and glass card settle in sequence, once per home open. */
+  @keyframes hero-rise {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .viyora-hero h1 { animation: hero-rise 0.45s cubic-bezier(0.22, 0.61, 0.36, 1) backwards; }
+  .viyora-hero .viyora-glass { animation: hero-rise 0.45s cubic-bezier(0.22, 0.61, 0.36, 1) 0.12s backwards; }
+  /* Popups: backdrop fades, panel rises — no pop, no jump. */
+  @keyframes dialog-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes dialog-rise {
+    from { opacity: 0; transform: translateY(14px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  [role="dialog"]:not([hidden]) { animation: dialog-fade 0.2s ease backwards; }
+  [role="dialog"]:not([hidden]) > div {
+    animation: dialog-rise 0.26s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+  }
+}
+/* Cards: calm lift + shadow on hover-capable devices only (touch
+   keeps the press feedback it already had, nothing vibrates). */
+main article {
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  main article:hover { transform: translateY(-2px); }
+  /* Country photo cards: photo eases in, card shadow deepens. */
+  main button.group img.photo-fade { transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1); }
+  main button.group:hover img.photo-fade { transform: scale(1.045); }
+}
+/* Anchors never hide under the sticky bar when gliding to a section. */
+main [id] { scroll-margin-top: 5.5rem; }

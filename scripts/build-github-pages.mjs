@@ -1,6 +1,7 @@
-// Builds the single-file GitHub Pages version: inlines the built client
-// (client/dist) into one self-contained index.html at the repository root,
-// so https://shahbazkhan162207-source.github.io/global-visa-application-system/
+// Builds the GitHub Pages version from the built client (client/dist):
+// index.html at the repository root plus photo/flag chunks in
+// assets/gv-*.js, so
+// https://shahbazkhan162207-source.github.io/global-visa-application-system/
 // opens the full system. Run after building the client:
 //   bun ./client/build.mjs && node scripts/build-github-pages.mjs
 // On GitHub Pages there is no server, so the app runs its action contract
@@ -8,13 +9,16 @@
 // saved data stay only on that device.
 //
 // The country-card photos (JPG) and flag images (SVG) are separate files
-// in client/dist/assets; they are inlined here as data URIs so the one
-// index.html needs no other file and no card can show a broken image.
-// Photos are downscaled for the Pages copy only (card display size) when
-// GraphicsMagick (`gm`) is available; otherwise the original bytes are
-// inlined unchanged. The Muse artifact itself always uses the originals.
+// in client/dist/assets. They become data URIs in assets/gv-*.js chunks
+// (window.__GV[i]) that index.html loads before the app, so no card can
+// show a broken image. Chunked (26 Dec 2026) because one 12 MB
+// index.html exceeds GitHub's upload request limit (HTTP 413); each
+// chunk stays ~1.7 MB. Photos are downscaled for the Pages copy only
+// (card display size) when GraphicsMagick (`gm`) is available;
+// otherwise the original bytes are used unchanged. The Muse artifact
+// itself always uses the originals.
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const dist = join(process.cwd(), "client", "dist");
@@ -37,14 +41,20 @@ function photoDataUri(file) {
     );
     if (smaller.length > 0) return `data:image/jpeg;base64,${smaller.toString("base64")}`;
   } catch {
-    // No GraphicsMagick on this machine — inline the original photo.
+    // No GraphicsMagick on this machine — use the original photo.
   }
   return `data:image/jpeg;base64,${readFileSync(path).toString("base64")}`;
 }
 
-let inlined = 0;
-for (const file of assets) {
-  const ref = `./assets/${file}`;
+const uris = [];
+// Order of first appearance in the bundle: the chunk packing stays
+// stable between builds, so unchanged chunks never need re-uploading
+// and the live Pages copy never mixes old/new images.
+const orderedAssets = [...assets].sort(
+  (a, b) => js.indexOf(`"./assets/${a}"`) - js.indexOf(`"./assets/${b}"`),
+);
+for (const file of orderedAssets) {
+  const ref = `"./assets/${file}"`;
   if (!js.includes(ref)) continue;
   let uri;
   if (file.endsWith(".jpg") || file.endsWith(".jpeg")) {
@@ -57,12 +67,35 @@ for (const file of assets) {
   } else {
     continue;
   }
-  js = js.split(ref).join(uri);
-  inlined += 1;
+  js = js.split(ref).join(`window.__GV[${uris.length}]`);
+  uris.push(uri);
 }
 if (js.includes("./assets/")) {
-  throw new Error("Some ./assets/ references were not inlined — the Pages file would show broken images.");
+  throw new Error("Some ./assets/ references were not replaced — the Pages copy would show broken images.");
 }
+
+// Pack the data URIs into ~1.7 MB chunk files, in order.
+const CHUNK_LIMIT = 1_750_000;
+const chunks = [];
+let chunk = "window.__GV=window.__GV||[];\n";
+let chunkEntries = 0;
+for (let i = 0; i < uris.length; i += 1) {
+  const line = `window.__GV[${i}]=${JSON.stringify(uris[i])};\n`;
+  if (chunk.length + line.length > CHUNK_LIMIT && chunkEntries > 0) {
+    chunks.push(chunk);
+    chunk = "window.__GV=window.__GV||[];\n";
+    chunkEntries = 0;
+  }
+  chunk += line;
+  chunkEntries += 1;
+}
+chunks.push(chunk);
+
+mkdirSync(join(process.cwd(), "assets"), { recursive: true });
+chunks.forEach((content, i) => {
+  writeFileSync(join(process.cwd(), "assets", `gv-${i}.js`), content);
+});
+const chunkTags = chunks.map((_, i) => `    <script src="./assets/gv-${i}.js"></script>`).join("\n");
 
 const html = `<!doctype html>
 <html lang="en">
@@ -78,6 +111,7 @@ const html = `<!doctype html>
   <body>
     <div data-generated-space-root=""></div>
     <noscript><p style="font-family:system-ui;padding:2rem">Viyora needs JavaScript enabled.</p></noscript>
+${chunkTags}
     <script type="module">${js}</script>
   </body>
 </html>
@@ -85,5 +119,5 @@ const html = `<!doctype html>
 writeFileSync(join(process.cwd(), "index.html"), html);
 writeFileSync(join(process.cwd(), ".nojekyll"), "");
 console.log(
-  `index.html written (${(html.length / 1024 / 1024).toFixed(2)} MB, ${inlined} images inlined) + .nojekyll`,
+  `index.html written (${(html.length / 1024 / 1024).toFixed(2)} MB) + ${chunks.length} chunks in assets/gv-*.js (${uris.length} images) + .nojekyll`,
 );

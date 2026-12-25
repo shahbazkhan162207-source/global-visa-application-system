@@ -248,10 +248,10 @@ export function App() {
             {pick(lang, ["My Data", "Mera Data", "میرا ڈیٹا", "بياناتي"])}
           </button>
         </header>
-        <nav className="mt-2 flex flex-wrap gap-1.5 lg:hidden" aria-label={pick(lang, ["Main", "Main", "اہم", "الرئيسية"])}>
+        <nav className="mt-2 grid grid-cols-3 gap-1.5 lg:hidden" aria-label={pick(lang, ["Main", "Main", "اہم", "الرئيسية"])}>
           {([["study", ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]], ["updates", ["Updates", "Updates", "اپڈیٹس", "التحديثات"]], ["privacy", ["My Data", "Mera Data", "میرا ڈیٹا", "بياناتي"]]] as [Tab, Quad][]).map(([id, label]) => (
             <button key={id} type="button" onClick={() => goTab(id)}
-              className="min-h-11 shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-[14px] font-semibold shadow-sm">
+              className="min-h-12 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-center text-[13.5px] font-semibold leading-tight shadow-sm">
               {pick(lang, label)}
             </button>
           ))}
@@ -265,7 +265,7 @@ export function App() {
           <div className="viyora-hero-photos" aria-hidden="true">
             {["France", "United States", "India", "Italy", "Egypt", "United Arab Emirates"].map((c) => {
               const photo = countryPhoto(c);
-              return photo ? <img key={c} src={photo} alt="" loading="lazy" /> : null;
+              return photo ? <img key={c} src={photo} alt="" loading="eager" decoding="async" /> : null;
             })}
           </div>
           <div className="viyora-hero-shade" aria-hidden="true" />
@@ -280,37 +280,37 @@ export function App() {
                            "الدراسة والوظائف والزيارة والحج/العمرة لكل بلد — تحقق من أهليتك أولاً، وشاهد فقط الخيارات التي يمكنك التقديم عليها فعلاً، ثم قدّم وادفع بنفسك في الموقع الرسمي."])}
             </p>
             <div className="viyora-glass mt-5">
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label={pick(lang, ["Your purpose", "Aap ka purpose", "آپ کا مقصد", "هدفك"])}>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label={pick(lang, ["Your purpose", "Aap ka purpose", "آپ کا مقصد", "هدفك"])}>
                 {([["study", GraduationCap, ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", Briefcase, ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", Plane, ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", MoonStar, ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]]] as [Tab, typeof Plane, Quad][]).map(([id, Icon, label]) => (
                   <button key={id} type="button" aria-pressed={heroTab === id} onClick={() => setHeroTab(id)}
-                    className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-[14px] font-bold sm:text-[15px] ${heroTab === id ? "bg-[#1d4ed8] text-white shadow-sm" : "bg-white/70 text-[#0f2a5c]"}`}>
+                    className={`flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-[14px] font-bold leading-tight sm:text-[15px] ${heroTab === id ? "bg-[#1d4ed8] text-white shadow-sm" : "bg-white/70 text-[#0f2a5c]"}`}>
                     <Icon size={17} aria-hidden />{pick(lang, label)}
                   </button>
                 ))}
               </div>
-              <form className="mt-2.5 flex gap-2" onSubmit={(e) => {
+              <form className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] gap-2" onSubmit={(e) => {
                 e.preventDefault();
                 const q = heroQuery.trim().toLowerCase();
                 const hit = q ? ALL_COUNTRIES_SORTED.find((c) => c.toLowerCase() === q) ?? ALL_COUNTRIES_SORTED.find((c) => c.toLowerCase().includes(q)) : undefined;
                 if (hit) { if (heroTab === "hajj") { goTab("hajj"); return; } pickCountry(hit, heroTab as EasyDoor); return; }
                 goTab(heroTab);
               }}>
-                <label className="flex min-h-12 flex-1 items-center gap-2 rounded-xl border border-[#cbd5e1] bg-white px-3.5">
+                <label className="flex min-h-12 min-w-0 items-center gap-2 rounded-xl border border-[#cbd5e1] bg-white px-3.5">
                   <Search size={19} aria-hidden className="shrink-0 text-[#475569]" />
                   <span className="sr-only">{pick(lang, ["Search country", "Mulk search karein", "ملک تلاش کریں", "ابحث عن بلد"])}</span>
                   <input value={heroQuery} onChange={(e) => setHeroQuery(e.target.value)}
-                    placeholder={pick(lang, ["Country — e.g. Germany", "Mulk — maslan Germany", "ملک — مثلاً Germany", "بلد — مثل Germany"])}
-                    className="country-search-input w-full text-[16px] text-[#0f172a]" autoComplete="off" />
+                    placeholder={pick(lang, ["e.g. Germany", "maslan Germany", "مثلاً Germany", "مثل Germany"])}
+                    className="country-search-input w-full min-w-0 text-[16px] text-[#0f172a]" autoComplete="off" />
                 </label>
                 <button type="submit" className="min-h-12 shrink-0 rounded-xl bg-[#1d4ed8] px-4 py-2 text-[15px] font-bold text-white shadow-sm sm:px-6">
                   {pick(lang, ["Search", "Search", "تلاش", "بحث"])}
                 </button>
               </form>
               {heroQuery.trim().length >= 2 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
+                <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                   {ALL_COUNTRIES_SORTED.filter((c) => c.toLowerCase().includes(heroQuery.trim().toLowerCase())).slice(0, 6).map((c) => (
                     <button key={c} type="button" onClick={() => { if (heroTab === "hajj") { goTab("hajj"); return; } pickCountry(c, heroTab as EasyDoor); }}
-                      className="min-h-11 rounded-full border border-[#cbd5e1] bg-white px-3.5 py-2 text-[14px] font-semibold text-[#0f2a5c]">
+                      className="min-h-11 min-w-0 rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-center text-[14px] font-semibold leading-tight text-[#0f2a5c]">
                       {c}
                     </button>
                   ))}
@@ -323,10 +323,10 @@ export function App() {
                              "اختر هدفاً وابحث عن بلد — أسئلة الأهلية أولاً، وتظهر الخيارات المؤهلة فقط."])}
               </p>
             </div>
-            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+            <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 lg:grid-cols-4">
               {([[BadgeCheck, ["Free guidance", "Free guidance", "مفت رہنمائی", "إرشاد مجاني"]], [Landmark, ["Official links only", "Sirf official links", "صرف سرکاری لنکس", "روابط رسمية فقط"]], [ShieldCheck, ["No agent fee", "Agent fee nahi", "ایجنٹ فیس نہیں", "لا رسوم وكيل"]], [ListChecks, ["No login needed", "Login nahi chahiye", "لاگ ان نہیں چاہیے", "لا حاجة لتسجيل الدخول"]]] as [typeof BadgeCheck, Quad][]).map(([Icon, label]) => (
-                <span key={label[0]} className="inline-flex items-center gap-1.5 text-[13.5px] font-bold text-white">
-                  <Icon size={16} aria-hidden className="text-[#f5c95c]" />{pick(lang, label)}
+                <span key={label[0]} className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-bold leading-snug text-white">
+                  <Icon size={16} aria-hidden className="shrink-0 text-[#f5c95c]" /><span className="min-w-0">{pick(lang, label)}</span>
                 </span>
               ))}
             </div>
@@ -377,6 +377,11 @@ export function App() {
           </div>
         )}
 
+        {/* Page transition (26 Dec 2026, owner: transition animations,
+            sab fluent, koi glitch nahi): each page fades/rises in once
+            via .screen-enter (transform+opacity only, so it never
+            slows the phone); inner steps keep their own state. */}
+        <div key={openApp ? `app-${openApp.id}` : tab} className="screen-enter">
         {openApp ? (
           <ApplicationDetail key={openApp.id} app={openApp} lang={lang} L={L}
             onBack={goBack} invalidate={invalidate} />
@@ -403,11 +408,11 @@ export function App() {
                 <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore}
                   className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3 text-base font-semibold shadow-sm">
                   {showMore ? pick(lang, ["Hide more options", "Mazeed options chhupayein", "مزید آپشنز چھپائیں", "إخفاء المزيد من الخيارات"]) : pick(lang, ["Updates · Help · Tools · My Data", "Updates · Madad · Tools · Mera Data", "اپڈیٹس · مدد · ٹولز · میرا ڈیٹا", "التحديثات · مساعدة · أدوات · بياناتي"])}
-                  <ChevronDown size={20} aria-hidden className={showMore ? "rotate-180" : ""} />
+                  <ChevronDown size={20} aria-hidden className={`shrink-0 transition-transform duration-200 ease-out ${showMore ? "rotate-180" : ""}`} />
                 </button>
                 )}
                 {easyPhase === "purpose" && showMore && (<>
-                <nav className="grid grid-cols-2 gap-2" aria-label={L("More sections", "Mazeed sections")}>
+                <nav className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label={L("More sections", "Mazeed sections")}>
                   {moreTabs.map((t) => {
                     const Icon = t.icon;
                     const label = `${L(t.en, t.ur)}${t.id === "my" && apps.length ? ` (${apps.length})` : ""}`;
@@ -576,6 +581,7 @@ export function App() {
             )}
           </>
         )}
+        </div>
 
         {showStartChrome && (
         <footer className="mt-12 border-t border-[var(--border)] pt-8 text-sm leading-relaxed text-[var(--dim)]">
