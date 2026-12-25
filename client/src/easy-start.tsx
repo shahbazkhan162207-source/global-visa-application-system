@@ -460,6 +460,12 @@ function questionsFor(door: EasyDoor, answers: Record<string, string>, nationali
     if (q.id === "marks") return qual === "matric" || qual === "fsc";
     if (q.id === "gpa") return qual === "bs" || qual === "ms" || qual === "phd";
     if (q.id === "ieltsBand") return answers.ieltsDone === "yes";
+    /* UI/UX check 25 Dec 2026: only ask what applies. Someone who
+       already has IELTS is not asked IELTS-or-not again; GRE is a
+       Master/PhD test; GMAT/SAT only for Business or Bachelor. */
+    if (q.id === "ieltsPref") return answers.ieltsDone !== "yes";
+    if (q.id === "greTest") return answers.level === "master" || answers.level === "phd" || answers.level === "all";
+    if (q.id === "gmatSat") return answers.field === "business" || answers.field === "all" || answers.level === "bachelor" || answers.level === "all";
     if (q.id === "hatUsat") return nationality === "Pakistan";
     if (q.id === "hatUsatScore") return nationality === "Pakistan" && (answers.hatUsat === "hat" || answers.hatUsat === "usat");
     if (q.id === "nationalTest") return nationality !== "Pakistan";
@@ -685,13 +691,16 @@ const ELIGIBILITY_QUESTIONS: Question[] = [
       { id: "m40", icon: BookOpen, label: ["Below 50%", "50% se kam", "50٪ سے کم", "أقل من 50٪"] },
     ] },
   { id: "gpa",
-    q: ["Your GPA / CGPA (out of 4.0)?", "Aap ka GPA / CGPA (4.0 mein se)?", "آپ کا GPA / CGPA (4.0 میں سے)؟", "معدلك GPA (من 4.0)؟"],
-    help: ["Choose your band. Universities asking a higher GPA will NOT be shown.", "Apna band choose karein. Zyada GPA mangne wali universities NAHI dikhayenge.", "اپنا بینڈ منتخب کریں۔ زیادہ GPA مانگنے والی یونیورسٹیاں نہیں دکھائیں گے۔", "اختر نطاقك. لن نعرض جامعات تطلب معدلاً أعلى."],
+    q: ["Your GPA / CGPA — or your percentage?", "Aap ka GPA / CGPA — ya aap ki percentage?", "آپ کا GPA / CGPA — یا آپ کی فیصد؟", "معدلك GPA — أو نسبتك المئوية؟"],
+    help: ["Choose the closest band. Many countries use percentage or a 10-point scale instead of 4.0 — the percentage in each option is the closest match. Universities asking a higher GPA will NOT be shown.",
+           "Sab se qareeb wala band choose karein. Bohat se mulkon mein 4.0 ki jagah percentage ya 10-point scale hota hai — har option mein percentage sab se qareeb match hai. Zyada GPA mangne wali universities NAHI dikhayenge.",
+           "قریب ترین بینڈ منتخب کریں۔ بہت سے ممالک میں 4.0 کی جگہ فیصد یا 10 پوائنٹ اسکیل ہوتا ہے۔ زیادہ GPA مانگنے والی یونیورسٹیاں نہیں دکھائیں گے۔",
+           "اختر النطاق الأقرب. بلدان كثيرة تستخدم النسبة المئوية أو مقياس 10 بدلاً من 4.0. لن نعرض جامعات تطلب معدلاً أعلى."],
     options: [
-      { id: "g35", icon: Crown, label: ["3.5 – 4.0", "3.5 – 4.0", "3.5 – 4.0", "3.5 – 4.0"] },
-      { id: "g30", icon: Sparkles, label: ["3.0 – 3.49", "3.0 – 3.49", "3.0 – 3.49", "3.0 – 3.49"] },
-      { id: "g25", icon: CheckCircle2, label: ["2.5 – 2.99", "2.5 – 2.99", "2.5 – 2.99", "2.5 – 2.99"] },
-      { id: "g20", icon: BookOpen, label: ["Below 2.5", "2.5 se kam", "2.5 سے کم", "أقل من 2.5"] },
+      { id: "g35", icon: Crown, label: ["3.5 – 4.0 (about 85% or above)", "3.5 – 4.0 (lagbhag 85% ya zyada)", "3.5 – 4.0 (تقریباً 85٪ یا زیادہ)", "3.5 – 4.0 (حوالي 85٪ أو أكثر)"] },
+      { id: "g30", icon: Sparkles, label: ["3.0 – 3.49 (about 75–84%)", "3.0 – 3.49 (lagbhag 75–84%)", "3.0 – 3.49 (تقریباً 75–84٪)", "3.0 – 3.49 (حوالي 75–84٪)"] },
+      { id: "g25", icon: CheckCircle2, label: ["2.5 – 2.99 (about 65–74%)", "2.5 – 2.99 (lagbhag 65–74%)", "2.5 – 2.99 (تقریباً 65–74٪)", "2.5 – 2.99 (حوالي 65–74٪)"] },
+      { id: "g20", icon: BookOpen, label: ["Below 2.5 (below about 65%)", "2.5 se kam (lagbhag 65% se kam)", "2.5 سے کم (تقریباً 65٪ سے کم)", "أقل من 2.5 (أقل من حوالي 65٪)"] },
     ] },
   { id: "ieltsDone",
     q: ["Have you done IELTS?", "Kya aap ne IELTS kiya hai?", "کیا آپ نے IELTS کیا ہے؟", "هل أجريت IELTS؟"],
@@ -2271,7 +2280,7 @@ export function EasyResultGuide(props: {
 
           {/* Chosen option: requirements + add documents + missing
               items, shown only after choosing (owner order 22 Dec 2026). */}
-          <section id="chosen-option-panel" className="rounded-3xl border-2 border-[#15803d]/60 bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["Your chosen option — requirements and file", "Aap ka chosen option — requirements aur file", "آپ کا منتخب آپشن — تقاضے اور فائل", "خيارك المختار — المتطلبات والملف"])}>
+          <section id="chosen-option-panel" className="screen-enter scroll-mt-24 rounded-3xl border-2 border-[#15803d]/60 bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["Your chosen option — requirements and file", "Aap ka chosen option — requirements aur file", "آپ کا منتخب آپشن — تقاضے اور فائل", "خيارك المختار — المتطلبات والملف"])}>
             {(() => {
               const chosen = results.find((r) => r.key === chosenKey) ?? null;
               if (!chosen) return (<>
@@ -2762,14 +2771,17 @@ export function EasyStart(props: {
      questions depends on earlier answers (eligibility questions are
      added per category/answers), so any fixed total shown on screen 1
      would be wrong later. No total is shown, visible or in aria. */
+  /* Continuous step numbers (UI/UX check 25 Dec 2026): country is
+     always Step 1–2, so purpose is Step 3 — the counter never
+     jumps back to 1 mid-journey, which confused users. */
   const currentScreen =
     phase === "origin" ? (editHome === "passport" || (gctx.residence && !gctx.nationality) ? 2 : 1)
-    : phase === "purpose" ? 1
-    : phase === "countryPurpose" ? 2
-    : phase === "region" ? 2
-    : phase === "country" ? 3
-    : phase === "home" ? (door === "hajj" ? 2 : 4)
-    : (door === "hajj" ? 3 : 5) + qIndex;
+    : phase === "purpose" ? 3
+    : phase === "countryPurpose" ? 4
+    : phase === "region" ? 4
+    : phase === "country" ? 5
+    : phase === "home" ? (door === "hajj" ? 4 : 6)
+    : (door === "hajj" ? 5 : 7) + qIndex;
     const bigOption = "door-card flex min-h-[72px] w-full items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left shadow-sm after:ms-auto after:shrink-0 after:text-xl after:font-semibold after:text-[var(--dim)] after:content-['→'] hover:border-[var(--border-strong)] active:border-[var(--accent)] active:bg-[var(--surface2)] sm:p-5";
 
   useEffect(() => { props.onPhaseChange?.(phase); }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2777,21 +2789,52 @@ export function EasyStart(props: {
   const firstScreen = useRef(true);
   useEffect(() => {
     if (firstScreen.current) { firstScreen.current = false; return; }
-    sectionRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
+    /* Every new screen starts at its top, moving SMOOTHLY (owner
+       25 Dec 2026: selecting any option/university made the page
+       vibrate/jerk). The old code force-scrolled instantly three
+       times (0/60/180ms) on every selection — that triple jump was
+       the vibration. Now: one gentle smooth scroll (skipped when
+       already at the top) plus a soft fade/rise of the new screen.
+       Reduced-motion users get an instant, still change. */
+    const el = sectionRef.current;
+    if (!el) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const raf = window.requestAnimationFrame(() => {
+      const y = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 8);
+      if (Math.abs(window.scrollY - y) > 24) {
+        window.scrollTo({ top: y, behavior: reduced ? "auto" : "smooth" });
+      }
+      if (!reduced && typeof el.animate === "function") {
+        el.animate(
+          [{ opacity: 0.35, transform: "translateY(10px)" },
+           { opacity: 1, transform: "translateY(0)" }],
+          { duration: 280, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" },
+        );
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [phase, qIndex, homeStep]);
 
   const headerPanel = (theme: { primary: string; accent: string }, eyebrow: string, title: string, _sub?: string, flagCountry?: string, photo?: string | null) => (
     <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
       {photo && (
         <div className="relative h-40 bg-[#1e293b] sm:h-52">
-          <img src={photo} alt={`${title} — famous place`} decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-          <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/75 to-transparent" />
+          <img src={photo} alt={`${title} — famous place`} decoding="async" className="photo-fade absolute inset-0 h-full w-full object-cover" />
+          <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
           <span className="absolute bottom-3 left-4 flex items-center gap-2 text-white">
             {flagCountry && <FlagCircle iso={countryIso(flagCountry)} fallback={flagEmoji(flagCountry)} size={40} className="shadow ring-2 ring-white/70" />}
             <span className="text-2xl font-bold uppercase tracking-wide [text-shadow:0_1px_8px_rgb(0_0_0/0.65)]">{title}</span>
           </span>
         </div>
       )}
+      {photo ? (
+        /* Photo already shows flag + country name — repeating them
+           below wasted a whole block (UI/UX check 25 Dec 2026).
+           Only the eyebrow line stays, compact. */
+        <div className="px-4 py-2.5 sm:px-5">
+          <span className="block text-xs font-bold uppercase tracking-wider" style={{ color: theme.primary }}>{eyebrow}</span>
+        </div>
+      ) : (
       <div className="flex items-center gap-3.5 px-4 py-4 sm:px-5">
         {flagCountry && (
           <FlagCircle iso={countryIso(flagCountry)} fallback={flagEmoji(flagCountry)} size={48} className="ring-2 ring-[var(--border)]" />
@@ -2801,6 +2844,7 @@ export function EasyStart(props: {
           <span className="mt-0.5 block text-2xl font-bold leading-tight">{title}</span>
         </span>
       </div>
+      )}
     </div>
   );
 
@@ -2910,14 +2954,14 @@ export function EasyStart(props: {
       {phase === "purpose" && (
         <div className="mt-3">
           {(gctx.residence || gctx.nationality) && (
-            <p className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-extrabold">
-              {gctx.nationality && <FlagCircle iso={countryIso(gctx.nationality)} fallback={flagEmoji(gctx.nationality)} size={24} className="ring-1 ring-[var(--border)]" />}
-              {globalSummary(gctx, t)}
+            <div className="mb-3 flex items-center gap-2.5 rounded-2xl bg-[var(--surface2)] p-3.5">
+              {gctx.nationality && <FlagCircle iso={countryIso(gctx.nationality)} fallback={flagEmoji(gctx.nationality)} size={28} className="shrink-0 ring-1 ring-[var(--border)]" />}
+              <span className="min-w-0 flex-1 text-[15px] font-bold leading-snug">{globalSummary(gctx, t)}</span>
               <button type="button" onClick={() => { setEditHome("residence"); go("origin"); }}
-                className="ms-auto min-h-[44px] rounded-xl border-2 border-[var(--accent)] bg-[var(--surface)] px-3 py-1.5 text-sm font-extrabold text-[var(--accent)]">
+                className="min-h-[44px] shrink-0 rounded-xl border border-[var(--accent)] bg-[var(--surface)] px-3 py-1.5 text-sm font-bold text-[var(--accent)]">
                 {t(["Change country", "Mulk badlein", "ملک بدلیں", "غيّر البلد"])}
               </button>
-            </p>
+            </div>
           )}
           <h2 className="text-[24px] font-bold leading-tight tracking-tight sm:text-[32px]">{t(["What do you want?", "Aap kya chahte hain?", "آپ کیا چاہتے ہیں؟", "ماذا تريد؟"])}</h2>
           <HomeSearch lang={lang} onRoute={chooseSearch}
@@ -3202,13 +3246,14 @@ export function EasyStart(props: {
 
           {homeStep === "options" && (
             <div className="mt-5">
-              <p className="flex flex-wrap items-center gap-2 rounded-2xl p-3.5 text-base font-extrabold" style={{ backgroundColor: cTheme.soft }}>
-                <FlagCircle iso={countryIso(gctx.nationality)} fallback={flagEmoji(gctx.nationality)} size={24} className="ring-1 ring-[var(--border)]" /> {globalSummary(gctx, t)}
+              <div className="flex items-center gap-2.5 rounded-2xl bg-[var(--surface2)] p-3.5">
+                <FlagCircle iso={countryIso(gctx.nationality)} fallback={flagEmoji(gctx.nationality)} size={28} className="shrink-0 ring-1 ring-[var(--border)]" />
+                <span className="min-w-0 flex-1 text-[15px] font-bold leading-snug">{globalSummary(gctx, t)}</span>
                 <button type="button" onClick={() => setEditHome("residence")}
-                  className="ms-auto min-h-[44px] rounded-xl border-2 bg-[var(--surface)] px-3 py-1.5 text-sm font-extrabold" style={{ borderColor: cTheme.primary, color: cTheme.primary }}>
+                  className="min-h-[44px] shrink-0 rounded-xl border border-[var(--accent)] bg-[var(--surface)] px-3 py-1.5 text-sm font-bold text-[var(--accent)]">
                   {t(["Change", "Badlein", "بدلیں", "غيّر"])}
                 </button>
-              </p>
+              </div>
 
               {(door === "study" || door === "work") && (
                 <>

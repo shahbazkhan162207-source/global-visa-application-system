@@ -113,9 +113,13 @@ export function CountryPhotoCard(props: {
               const fallback = REGION_PHOTOS[regionOf(props.country)?.id ?? ""];
               if (fallback && img.src !== new URL(fallback, window.location.href).href) img.src = fallback;
             }}
-            className="absolute inset-0 h-full w-full object-cover" />
+            className="photo-fade absolute inset-0 h-full w-full object-cover" />
         )}
-        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[74%] bg-gradient-to-t from-black/90 via-black/55 to-transparent" />
+        {/* Light gradient, bottom half only (25 Dec 2026): the old 74%
+            black overlay hid the country picture almost completely —
+            cards looked like plain dark boxes. The photo now shows;
+            only the name/facts strip at the bottom is shaded. */}
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[54%] bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
         <span className="absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-1.5">
           {opp && (
             <span className="rounded-full px-2.5 py-1 text-[11px] font-extrabold uppercase leading-tight tracking-wide text-white shadow"

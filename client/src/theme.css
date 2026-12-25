@@ -643,3 +643,64 @@ main [aria-current="step"] { box-shadow: inset 0 0 0 2px var(--accent); }
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
   }
 }
+
+/* =====================================================================
+   European govt-standard polish v5 (25 Dec 2026, owner: "layout
+   waghera bhi sab best ho, professional software, bari companies ki
+   tarah, govt ke European standard"). GOV.UK / Make it in Germany /
+   France-Visas ease + big-company cards: solid sticky bars (text
+   never shows through), one clear focus style, readable
+   placeholders, anchors never hide under the sticky bar.
+   ===================================================================== */
+.app-topbar {
+  background-color: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.action-bar {
+  background-color: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html { scroll-padding-top: 5.5rem; }
+::placeholder { color: var(--dim); opacity: 1; }
+/* Country search: the bordered label IS the box — no second inner
+   box around the input (double-border look on the first screen). */
+main input.country-search-input {
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  min-height: 2.75rem;
+  padding: 0;
+}
+main input.country-search-input:focus { outline: none; }
+main label:has(> input.country-search-input:focus) {
+  border-color: var(--accent);
+  outline: 3px solid rgb(147 197 253 / 0.55);
+  outline-offset: 0;
+}
+
+/* =====================================================================
+   Smooth movement + visible country pictures (25 Dec 2026, owner:
+   "countries ke pictures kidr han" + "select karte hain to vibrate
+   ho ke kyun move kar raha hai — saara smooth move karna chahiye").
+   Every scroll in the app glides; new screens fade/rise gently;
+   photos fade in instead of popping; buttons no longer shrink-jump
+   on press. Reduced-motion users get still, instant changes.
+   ===================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  @keyframes screen-enter {
+    from { opacity: 0.35; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .screen-enter { animation: screen-enter 0.28s cubic-bezier(0.22, 0.61, 0.36, 1); }
+  @keyframes photo-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .photo-fade { animation: photo-fade 0.45s ease-out; }
+}
+/* Press feedback without the shrink-jump that read as vibration. */
+main button:not(:disabled):active,
+.door-card:active { transform: none; }

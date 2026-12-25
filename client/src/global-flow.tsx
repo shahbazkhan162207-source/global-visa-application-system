@@ -295,9 +295,16 @@ export function CountryPicker(props: {
      alphabetical, with search. The selected country is pinned
      first. Pinned names only appear when in this list. */
   const { pinned, rest } = useMemo(() => {
-    const COMMON = ["Australia", "Canada", "China", "France", "Germany", "Italy", "Japan",
-      "Malaysia", "Netherlands", "Pakistan", "Qatar", "Saudi Arabia", "South Korea",
-      "Spain", "Turkey (Türkiye)", "United Arab Emirates", "United Kingdom", "United States"];
+    /* Alphabetical mix of common destination AND origin countries
+       (UI/UX check 25 Dec 2026): this list is shown when the user
+       tells us THEIR country, so big origin countries (India,
+       Bangladesh, Philippines…) belong here too — not only
+       destinations, and no one country is favoured. */
+    const COMMON = ["Australia", "Bangladesh", "Canada", "China", "France", "Germany",
+      "India", "Indonesia", "Italy", "Japan", "Malaysia", "Nepal", "Netherlands",
+      "Nigeria", "Pakistan", "Philippines", "Qatar", "Saudi Arabia", "South Korea",
+      "Spain", "Sri Lanka", "Turkey (Türkiye)", "United Arab Emirates",
+      "United Kingdom", "United States", "Vietnam"];
     const q = query.trim().toLowerCase();
     const match = (c: string) => !q || c.toLowerCase().includes(q);
     const pinnedList = COMMON.filter((c) => props.countries.includes(c) && match(c));
@@ -319,7 +326,7 @@ export function CountryPicker(props: {
         <span className="sr-only">{t(props.searchLabel)}</span>
         <input value={query} onChange={(e) => setQuery(e.target.value)}
           placeholder={t(props.searchLabel)} aria-label={t(props.searchLabel)}
-          className="w-full bg-transparent text-lg font-bold outline-none" />
+          className="country-search-input w-full bg-transparent text-lg font-semibold outline-none" />
       </label>
       <div className="mt-3 max-h-[52vh] overflow-y-auto pe-1" role="listbox" aria-label={t(props.searchLabel)}>
         {pinned.length > 0 && !query.trim() && (
