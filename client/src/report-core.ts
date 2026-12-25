@@ -6,6 +6,12 @@ STUDY, JOB_CHANNELS, effectiveStatus, fundingKind, verifiedFields, daysUntil, is
 type StudyListing, type JobChannel,
 } from "./catalogue";
 import { requirementFor, requirementLines } from "./requirements";
+import {
+  studyEligibility, workEligibility, type EligibilityState,
+} from "./eligibility";
+import { listingMatchesLevel } from "./field-groups";
+import type { Quad } from "./i18n";
+const reportT = (q: Quad) => q[0];
 
 export interface ReportInput {
   name: string;
@@ -73,8 +79,40 @@ export function workRuleFor(country: string): WorkRule | null {
   return STUDENT_WORK_RULES.find((r) => c.includes(r.country.toLowerCase()) || r.country.toLowerCase().includes(c)) ?? null;
 }
 
-export interface RankedStudy { listing: StudyListing; score: number; fit: string; reasons: string[]; gaps: string[] }
-export interface RankedJob { channel: JobChannel; score: number; fit: string; reasons: string[] }
+export interface RankedStudy { listing: StudyListing; score: number; fit: string; eligibility: EligibilityState; reasons: string[]; gaps: string[] }
+export interface RankedJob { channel: JobChannel; score: number; fit: string; eligibility: EligibilityState; reasons: string[]; gaps: string[] }
+
+const cleanAnswers = (a: Record<string, string>) =>
+  Object.fromEntries(Object.entries(a).filter(([, v]) => v));
+function qualFromEducation(education: string): string {
+  const e = education.toLowerCase();
+  if (/phd|doctorate|dphil/.test(e)) return "phd";
+  if (/master|mphil|mba|msc|\bms\b|\bma\b|m\.phil/.test(e)) return "ms";
+  if (/bachelor|\bbs\b|\bba\b|bsc|beng|mbbs|bds|pharmd|llb/.test(e)) return "bs";
+  if (/diploma|\bdae\b/.test(e)) return "diploma";
+  if (/fsc|intermediate|a-level|a level/.test(e)) return "fsc";
+  if (/matric|o-level|o level|secondary/.test(e)) return "matric";
+  return "";
+}
+function marksAndGpaBands(marks: string): { marks: string; gpa: string } {
+  const nums = [...marks.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+  const pct = nums.find((n) => n > 4 && n <= 100);
+  const cgpa = nums.find((n) => n > 0 && n <= 4);
+  return {
+    marks: pct === undefined ? "" : pct >= 90 ? "m90" : pct >= 80 ? "m80" : pct >= 70 ? "m70" : pct >= 60 ? "m60" : pct >= 50 ? "m50" : "m40",
+    gpa: cgpa === undefined ? "" : cgpa >= 3.5 ? "g35" : cgpa >= 3 ? "g30" : cgpa >= 2.5 ? "g25" : "g20",
+  };
+}
+function ieltsAnswers(ielts: string): { ieltsDone: string; ieltsBand: string } {
+  const n = Number(ielts.match(/\d+(?:\.\d+)?/)?.[0] ?? "");
+  if (/not taken|no ielts|none/i.test(ielts)) return { ieltsDone: "no", ieltsBand: "" };
+  if (/moi/i.test(ielts)) return { ieltsDone: "planned", ieltsBand: "" };
+  if (n > 0 && n <= 9) return { ieltsDone: "yes", ieltsBand: n >= 7.5 ? "b75" : n >= 7 ? "b70" : n >= 6.5 ? "b65" : n >= 6 ? "b60" : n >= 5.5 ? "b55" : "b50" };
+  return { ieltsDone: "", ieltsBand: "" };
+}
+const eligibilityFit = (state: EligibilityState) => state === "yes"
+  ? "Eligible match — stated criteria met"
+  : "Check official page — eligibility not confirmed yet";
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ");
 function fieldMatch(field: string, hay: string[]): boolean {
@@ -87,8 +125,19 @@ function fieldMatch(field: string, hay: string[]): boolean {
 export function rankStudy(input: ReportInput, limit = 8): RankedStudy[] {
   const prefCountries = norm(input.countries).split(/\s+/).filter((w) => w.length > 3);
   const hasIelts = /\d/.test(input.ielts);
+  const bands = marksAndGpaBands(input.marks);
+  const answers = cleanAnswers({
+    qual: qualFromEducation(input.education),
+    level: input.level === "Any" ? "" : input.level.toLowerCase(),
+    marks: bands.marks, gpa: bands.gpa,
+    funding: input.fundingPref === "fully-funded" ? "fully-funded" : "",
+    ...ieltsAnswers(input.ielts),
+  });
   return STUDY
     .filter((s) => s.status !== "not-open-pakistan" && s.status !== "discontinued" && !isExpired(s.deadline))
+    .filter((s) => effectiveStatus(s) !== "closed")
+    .filter((s) => input.level === "Any" || listingMatchesLevel(s, input.level.toLowerCase()) || /\ball\b/i.test(s.level))
+    .filter((s) => !input.field || fieldMatch(input.field, [...verifiedFields(s), ...s.subjects]) || s.subjects.includes("All subjects"))
     .map((s) => {
       let score = 0; const reasons: string[] = []; const gaps: string[] = [];
       const kind = fundingKind(s);
@@ -109,27 +158,69 @@ export function rankStudy(input: ReportInput, limit = 8): RankedStudy[] {
       const req = requirementFor(s);
       if (/^YES/.test(req.ieltsAnswer) && !hasIelts) gaps.push(`IELTS required (${req.ieltsOverall}) — you have not confirmed a score yet`);
       else if (hasIelts) { score += 5; reasons.push("You have an IELTS score to submit"); }
-      if (effectiveStatus(s) === "closed") gaps.push("Cycle currently closed — prepare for the next cycle");
       if (effectiveStatus(s) === "upcoming") gaps.push("Upcoming only — exact dates not officially announced yet, not open to apply today");
       if (effectiveStatus(s) === "unconfirmed") gaps.push("Deadline not confirmed — check the official page before planning or paying anything");
-      const fit = score >= 70 ? "Strong fit" : score >= 45 ? "Medium fit" : "Check carefully";
-      return { listing: s, score, fit, reasons, gaps };
+      let verdict = studyEligibility(s, answers, reportT, { preferences: true });
+      const capCheck = (note: string) => {
+        verdict = { state: verdict.state === "yes" ? "check" : verdict.state,
+          notes: [...new Set([...verdict.notes, note])] };
+      };
+      if (input.field && !fieldMatch(input.field, verifiedFields(s))) {
+        capCheck(`Your exact field (${input.field}) is not verified on this route — confirm your programme on the official page.`);
+      }
+      if (input.level === "Bachelor" && (answers.qual === "fsc" || answers.qual === "diploma")) {
+        capCheck("Your FSc subjects are not in this report — medical/engineering/computer programmes check subjects, so confirm yours on the official programme page.");
+      }
+      if (verdict.state === "yes") reasons.push(...verdict.notes);
+      if (verdict.state === "check") gaps.push(...verdict.notes);
+      return { listing: s, score, fit: eligibilityFit(verdict.state),
+        eligibility: verdict.state,
+        reasons: [...new Set(reasons)], gaps: [...new Set(gaps)] };
     })
+    .filter((r) => r.eligibility !== "no")
     .filter((r) => input.fundingPref !== "fully-funded" || fundingKind(r.listing) === "fully-funded")
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => a.eligibility === b.eligibility
+      ? b.score - a.score : a.eligibility === "yes" ? -1 : 1)
     .slice(0, limit);
 }
 
 export function rankJobs(input: ReportInput, limit = 5): RankedJob[] {
   const prefCountries = norm(input.countries).split(/\s+/).filter((w) => w.length > 3);
-  return JOB_CHANNELS.map((j) => {
-    let score = 0; const reasons: string[] = [];
+  const qual = qualFromEducation(input.education);
+  const expYears = Number(input.experience.match(/\d+(?:\.\d+)?/)?.[0] ?? "");
+  const answers = cleanAnswers({
+    jobQual: qual === "bs" || qual === "ms" || qual === "phd" ? "degree" : qual,
+    experience: /no experience|none|fresher/i.test(input.experience) ? "none"
+      : expYears >= 3 ? "much" : expYears > 0 ? "some" : "",
+    trade: input.trade,
+    jobLanguage: /\d/.test(input.ielts) ? "good" : "",
+  });
+  return JOB_CHANNELS
+    .filter((j) => !(input.trade || input.field)
+      || fieldMatch(input.trade || input.field, j.trades) || j.trades.includes("All trades"))
+    .map((j) => {
+    let score = 0; const reasons: string[] = []; const gaps: string[] = [];
     if (fieldMatch(input.trade || input.field, j.trades)) { score += 40; reasons.push(`Trade/field match: ${input.trade || input.field}`); }
     if (prefCountries.length && j.countries.some((c) => prefCountries.some((p) => norm(c).includes(p)))) { score += 15; reasons.push("Preferred country covered"); }
     if (j.sector !== "private") { score += 10; reasons.push("Government/official route"); }
-    const fit = score >= 50 ? "Strong fit" : score >= 25 ? "Medium fit" : "Check carefully";
-    return { channel: j, score, fit, reasons };
-  }).sort((a, b) => b.score - a.score).slice(0, limit);
+    const exactTrade = j.trades.find((tr) => tr.toLowerCase() === input.trade.trim().toLowerCase());
+    let verdict = workEligibility(j, answers, reportT,
+      exactTrade ? { wantedTrades: [exactTrade] } : undefined);
+    if ((input.trade || input.field) && j.trades.includes("All trades")
+        && !fieldMatch(input.trade || input.field, j.trades.filter((tr) => tr !== "All trades"))) {
+      verdict = { state: verdict.state === "yes" ? "check" : verdict.state,
+        notes: [...verdict.notes, "General channel — the exact job advert must match your trade and qualification. Check it before applying."] };
+    }
+    if (verdict.state === "yes") reasons.push(...verdict.notes);
+    if (verdict.state === "check") gaps.push(...verdict.notes);
+    return { channel: j, score, fit: eligibilityFit(verdict.state),
+      eligibility: verdict.state,
+      reasons: [...new Set(reasons)], gaps: [...new Set(gaps)] };
+  })
+    .filter((r) => r.eligibility !== "no")
+    .sort((a, b) => a.eligibility === b.eligibility
+      ? b.score - a.score : a.eligibility === "yes" ? -1 : 1)
+    .slice(0, limit);
 }
 
 /** Which CV style suits this destination/purpose (professional convention,
@@ -175,17 +266,24 @@ export function buildReportText(input: ReportInput, generatedOn: string, testMar
   if (input.trade) L.push(`- Trade/profession: ${input.trade}${input.experience ? `, experience ${input.experience}` : ""}`);
   L.push(`- Documents ready: ${DOC_KEYS.filter((d) => ready.has(d.key)).map((d) => d.label).join("; ") || "none confirmed yet"}`);
   L.push("");
+  if (input.goal !== "Job" && study.length === 0) {
+    L.push("## 2. Study choices checked against your eligibility");
+    L.push("No eligible study choice to show for these answers yet. Options you are not eligible for are hidden, never shown as if you could apply. Change one answer (level, field, funding or country) or improve the missing piece first (previous qualification, marks/GPA, IELTS), then make the report again. Selection is never guaranteed.");
+    L.push("");
+  }
   if (study.length) {
-    L.push("## 2. Best study choices for you (ranked)");
-    L.push("Ranking uses your field, level, funding preference, preferred countries, deadline and application cost. Fit is a guide, not an admission chance.");
+    L.push("## 2. Study choices checked against your eligibility (eligible first)");
+    L.push("Only options you are eligible for, plus clearly labelled check-official-page options, are shown. Ineligible options are hidden. Ranking inside each group uses your field, level, funding preference, preferred countries, deadline and application cost. This is not an admission chance.");
     study.forEach((r, i) => {
       const s = r.listing;
       L.push("");
       L.push(`### ${i + 1}. ${s.title} — ${s.country} (${r.fit})`);
+      L.push(`- Your eligibility: ${r.fit}.`);
       L.push(`- Institution/route: ${s.institution}; level ${s.level}; subjects ${s.subjects.join(", ")}`);
       L.push(`- Funding [Official]: ${s.funding}`);
       L.push(`- Application cost [Official]: ${s.budget}${s.tuitionNote ? `; tuition: ${s.tuitionNote}` : ""}`);
       L.push(`- Deadline: ${s.deadline ? `${s.deadline} (${daysUntil(s.deadline)} day(s) left)` : "no single verified date"} — ${s.deadlineNote}`);
+      if (s.warning) L.push(`- ${s.warning}`);
       L.push(`- Eligibility: ${s.eligibility}`);
       L.push(`- Documents + IELTS each and every detail:`);
       for (const line of requirementLines(s)) L.push(`  - ${line}`);
@@ -213,17 +311,24 @@ export function buildReportText(input: ReportInput, generatedOn: string, testMar
       }
     }
   }
+  if (input.goal !== "Study" && jobs.length === 0) {
+    L.push("");
+    L.push("## 4. Job channels checked against your eligibility");
+    L.push("No eligible job channel to show for these answers yet. Channels that do not match your trade or qualification are hidden. Change your trade/country or improve the missing piece first (skill/diploma certificate, experience letters, English, real employer offer), then make the report again. Never pay anyone for a job.");
+  }
   if (jobs.length) {
     L.push("");
-    L.push("## 4. Best job channels for you (ranked)");
+    L.push("## 4. Job channels checked against your eligibility (eligible first)");
     jobs.forEach((r, i) => {
       const j = r.channel;
       L.push("");
       L.push(`### ${i + 1}. ${j.title} (${r.fit})`);
+      L.push(`- Your eligibility: ${r.fit}.`);
       L.push(`- Countries: ${j.countries.join(", ")}; trades: ${j.trades.join(", ")}`);
       L.push(`- Salary note: ${j.salaryNote}`);
       if (j.costNote) L.push(`- Cost note: ${j.costNote}`);
       if (r.reasons.length) L.push(`- Why it fits you: ${r.reasons.join("; ")}`);
+      if (r.gaps.length) L.push(`- Check / fix first: ${r.gaps.join("; ")}`);
       L.push(`- CV that suits this: ${cvSuitability(j.countries[0] ?? "", "")}`);
       L.push(`- How: ${j.how.join(" -> ")}`);
       L.push(`- Scam check: ${j.scamCheck}`);
@@ -258,7 +363,7 @@ export function buildReportText(input: ReportInput, generatedOn: string, testMar
   L.push("");
   L.push("## 9. Scam warnings");
   L.push("- No agent can guarantee admission, scholarship or visa. Anyone promising a success percentage is lying.");
-  L.push("- Pay only on official government/university portals. Never pay a personal account, never share passport/CNIC numbers, passwords or OTP codes.");
+  L.push("- Pay only on official government/university portals. Never pay a personal account, never share passport/ID numbers, passwords or OTP codes.");
   L.push("- Check the domain letter by letter before paying. Free official routes never need a middleman fee.");
   L.push("");
   L.push("Report generated on your device from your confirmed profile and the verified catalogue. Official pages are final — re-check fees, deadlines and work rules on the official site on the day you apply.");

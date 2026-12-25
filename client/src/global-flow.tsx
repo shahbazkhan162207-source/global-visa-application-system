@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { ExternalLink, Globe2, Search, TriangleAlert } from "lucide-react";
 import { pick, type Lang, type Quad } from "./i18n";
 import { COUNTRIES } from "./visa-data";
+import { countryPhoto, REGION_PHOTOS } from "./country-photos";
+import { FlagCircle } from "./flag-circle";
 
 // Global-first foundation (owner order, 18 Dec 2026): before Study/Work we
 // ask region -> country you live in -> your nationality/passport -> where
@@ -55,7 +57,7 @@ export const REGIONS: Region[] = [
     countries: ["Brunei", "Cambodia", "Indonesia", "Laos", "Malaysia", "Myanmar", "Philippines", "Singapore", "Thailand", "Timor-Leste", "Vietnam"] },
   { id: "east-asia", label: ["East Asia", "East Asia", "مشرقی ایشیا", "شرق آسيا"],
     examples: "China, Japan, South Korea…",
-    countries: ["China", "Japan", "Mongolia", "North Korea", "South Korea", "Taiwan"] },
+    countries: ["China", "Hong Kong", "Japan", "Mongolia", "North Korea", "South Korea", "Taiwan"] },
   { id: "central-asia-caucasus", label: ["Central Asia & Caucasus", "Central Asia aur Caucasus", "وسط ایشیا و قفقاز", "آسيا الوسطى والقوقاز"],
     examples: "Kazakhstan, Uzbekistan, Azerbaijan…",
     countries: ["Armenia", "Azerbaijan", "Georgia", "Kazakhstan", "Kyrgyzstan", "Tajikistan", "Turkmenistan", "Uzbekistan"] },
@@ -67,7 +69,7 @@ export const REGIONS: Region[] = [
     countries: ["Albania", "Andorra", "Austria", "Belarus", "Belgium", "Bosnia and Herzegovina", "Bulgaria", "Croatia", "Czechia", "Denmark", "Estonia", "Finland", "France", "Germany", "Greece", "Hungary", "Iceland", "Ireland", "Italy", "Kosovo", "Latvia", "Liechtenstein", "Lithuania", "Luxembourg", "Malta", "Moldova", "Monaco", "Montenegro", "Netherlands", "North Macedonia", "Norway", "Poland", "Portugal", "Romania", "Russia", "San Marino", "Serbia", "Slovakia", "Slovenia", "Spain", "Sweden", "Switzerland", "Ukraine", "United Kingdom", "Vatican City"] },
   { id: "africa", label: ["Africa", "Africa", "افریقہ", "أفريقيا"],
     examples: "Nigeria, Egypt, Morocco, Kenya…",
-    countries: ["Algeria", "Angola", "Benin", "Botswana", "Burkina Faso", "Burundi", "Cabo Verde", "Cameroon", "Central African Republic", "Chad", "Comoros", "Congo", "Djibouti", "Egypt", "Equatorial Guinea", "Eritrea", "Eswatini", "Ethiopia", "Gabon", "Gambia", "Ghana", "Guinea", "Guinea-Bissau", "Kenya", "Lesotho", "Liberia", "Libya", "Madagascar", "Malawi", "Mali", "Mauritania", "Mauritius", "Morocco", "Mozambique", "Namibia", "Niger", "Nigeria", "Rwanda", "Sao Tome and Principe", "Senegal", "Seychelles", "Sierra Leone", "Somalia", "South Africa", "South Sudan", "Sudan", "Tanzania", "Togo", "Tunisia", "Uganda", "Zambia", "Zimbabwe"] },
+    countries: ["Algeria", "Angola", "Benin", "Botswana", "Burkina Faso", "Burundi", "Cabo Verde", "Cameroon", "Central African Republic", "Chad", "Comoros", "Congo", "Côte d'Ivoire", "Djibouti", "Egypt", "Equatorial Guinea", "Eritrea", "Eswatini", "Ethiopia", "Gabon", "Gambia", "Ghana", "Guinea", "Guinea-Bissau", "Kenya", "Lesotho", "Liberia", "Libya", "Madagascar", "Malawi", "Mali", "Mauritania", "Mauritius", "Morocco", "Mozambique", "Namibia", "Niger", "Nigeria", "Rwanda", "Sao Tome and Principe", "Senegal", "Seychelles", "Sierra Leone", "Somalia", "South Africa", "South Sudan", "Sudan", "Tanzania", "Togo", "Tunisia", "Uganda", "Zambia", "Zimbabwe"] },
   { id: "north-america", label: ["North America", "North America", "شمالی امریکا", "أمريكا الشمالية"],
     examples: "United States, Canada, Mexico…",
     countries: ["Canada", "Mexico", "United States"] },
@@ -82,7 +84,7 @@ export const REGIONS: Region[] = [
 export function regionOf(country: string): Region | null {
   return REGIONS.find((r) => r.countries.includes(country)) ?? null;
 }
-export const ALL_COUNTRIES_SORTED = [...new Set([...COUNTRIES, "Kosovo", "Mexico", "Jamaica", "Kenya", "Ghana", "Morocco", "Tunisia", "Kuwait", "Oman", "Bahrain", "Jordan", "Lebanon", "Mongolia", "New Zealand", "Mexico"])].sort((a, b) => a.localeCompare(b));
+export const ALL_COUNTRIES_SORTED = [...new Set([...COUNTRIES, "Kosovo", "Mexico", "Jamaica", "Kenya", "Ghana", "Morocco", "Tunisia", "Kuwait", "Oman", "Bahrain", "Jordan", "Lebanon", "Mongolia", "New Zealand", "Mexico", "Côte d'Ivoire", "Hong Kong", ...REGIONS.flatMap((r) => r.countries)])].sort((a, b) => a.localeCompare(b));
 
 export const SCHENGEN = new Set([
   "Austria", "Belgium", "Bulgaria", "Croatia", "Czechia", "Denmark", "Estonia", "Finland",
@@ -253,7 +255,7 @@ export function VisaRatioCard(props: { lang: Lang; ctx: GlobalContext; door: str
   const t = (q: Quad) => pick(props.lang, q);
   const ratio = visaRatioFor(props.ctx, props.door, t);
   return (
-    <section className="rounded-3xl border-2 border-[#0c3d4f]/30 bg-[var(--surface)] p-4 shadow-sm sm:p-5"
+    <section className="rounded-3xl border-2 border-[#1d4ed8]/30 bg-[var(--surface)] p-4 shadow-sm sm:p-5"
       aria-label={t(["Official visa ratio", "Official visa ratio", "سرکاری ویزا تناسب", "نسبة التأشيرة الرسمية"])}>
       <h3 className="flex items-center gap-2 text-lg font-extrabold">
         <Globe2 className="text-[var(--gold)]" aria-hidden />
@@ -266,7 +268,7 @@ export function VisaRatioCard(props: { lang: Lang; ctx: GlobalContext; door: str
       </p>
       <a href={ratio.url} target="_blank" rel="noreferrer"
         aria-label={`${t(["Open official statistics source", "Official statistics source kholein", "سرکاری شماریات ماخذ کھولیں", "افتح مصدر الإحصاءات الرسمي"])}: ${ratio.url.replace(/^https?:\/\//, "")}`}
-        className="mt-3 flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border-2 border-[#0c3d4f] px-4 py-3 font-extrabold dark:border-[#a67c1f]">
+        className="mt-3 flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border-2 border-[#1d4ed8] px-4 py-3 font-extrabold dark:border-[#a67c1f]">
         <span>
           {t(["Check the official statistics yourself", "Official statistics khud check karein", "سرکاری شماریات خود چیک کریں", "تحقق من الإحصاءات الرسمية بنفسك"])}
           <span className="block text-sm font-bold text-[var(--dim)]" dir="ltr">{ratio.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}</span>
@@ -288,11 +290,28 @@ export function CountryPicker(props: {
 }) {
   const t = (q: Quad) => pick(props.lang, q);
   const [query, setQuery] = useState("");
-  const list = useMemo(() => {
+  /* Common destination/origin countries first (alphabetical — no
+     country is the assumed default, 25 Dec 2026), then the rest
+     alphabetical, with search. The selected country is pinned
+     first. Pinned names only appear when in this list. */
+  const { pinned, rest } = useMemo(() => {
+    const COMMON = ["Australia", "Canada", "China", "France", "Germany", "Italy", "Japan",
+      "Malaysia", "Netherlands", "Pakistan", "Qatar", "Saudi Arabia", "South Korea",
+      "Spain", "Turkey (Türkiye)", "United Arab Emirates", "United Kingdom", "United States"];
     const q = query.trim().toLowerCase();
-    const base = [...props.countries].sort((a, b) => a.localeCompare(b));
-    return q ? base.filter((c) => c.toLowerCase().includes(q)) : base;
-  }, [props.countries, query]);
+    const match = (c: string) => !q || c.toLowerCase().includes(q);
+    const pinnedList = COMMON.filter((c) => props.countries.includes(c) && match(c));
+    if (props.value && props.countries.includes(props.value) && match(props.value)) {
+      const i = pinnedList.indexOf(props.value);
+      if (i > 0) pinnedList.splice(i, 1);
+      if (i !== 0) pinnedList.unshift(props.value);
+    }
+    const restList = [...props.countries]
+      .filter((c) => !pinnedList.includes(c) && match(c))
+      .sort((a, b) => a.localeCompare(b));
+    return { pinned: pinnedList, rest: restList };
+  }, [props.countries, props.value, query]);
+  const list = [...pinned, ...rest];
   return (
     <div>
       <label className="flex min-h-[60px] items-center gap-3 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3">
@@ -302,16 +321,33 @@ export function CountryPicker(props: {
           placeholder={t(props.searchLabel)} aria-label={t(props.searchLabel)}
           className="w-full bg-transparent text-lg font-bold outline-none" />
       </label>
-      <div className="mt-3 grid max-h-[52vh] gap-2 overflow-y-auto pe-1 sm:grid-cols-2" role="listbox" aria-label={t(props.searchLabel)}>
+      <div className="mt-3 max-h-[52vh] overflow-y-auto pe-1" role="listbox" aria-label={t(props.searchLabel)}>
+        {pinned.length > 0 && !query.trim() && (
+          <p className="pb-1.5 pt-1 text-sm font-bold text-[var(--dim)]">
+            {t(["Common countries", "Aam mulk", "عام ملک", "دول شائعة"])}
+          </p>
+        )}
+        <div className="grid gap-2 sm:grid-cols-2">
         {list.map((c) => (
           <button key={c} type="button" role="option" aria-selected={props.value === c}
             onClick={() => props.onPick(c)} aria-label={c}
             className={`flex min-h-[60px] items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-lg font-extrabold ${props.value === c ? "border-[#a67c1f] bg-[#a67c1f]/12" : "border-[var(--border)] bg-[var(--surface)]"}`}>
-            <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-2xl" style={{ backgroundColor: countryTheme(c).soft }}>{flagEmoji(c)}</span>
+            {/* Every country shows its famous-place photo (region photo
+                only as a never-blank fallback for an unknown name). */}
+            <img src={countryPhoto(c) ?? REGION_PHOTOS[regionOf(c)?.id ?? ""] ?? ""} alt="" aria-hidden loading="lazy" decoding="async"
+              onError={(e) => {
+                const img = e.currentTarget;
+                const fallback = REGION_PHOTOS[regionOf(c)?.id ?? ""];
+                if (fallback && img.src !== new URL(fallback, window.location.href).href) img.src = fallback;
+                else img.style.visibility = "hidden";
+              }}
+              className="h-12 w-12 shrink-0 rounded-xl bg-[var(--surface2)] object-cover" />
+            <FlagCircle iso={countryIso(c)} fallback={flagEmoji(c)} size={32} className="ring-1 ring-[var(--border)]" />
             <span className="min-w-0 flex-1">{c}</span>
             <span aria-hidden className="shrink-0 text-xl font-extrabold text-[var(--teal)]">→</span>
           </button>
         ))}
+        </div>
         {list.length === 0 && (
           <p className="p-3 text-base font-semibold text-[var(--dim)]">
             {t(["No country with that name. Check the spelling, or clear the search.", "Is naam ka koi mulk nahi. Spelling check karein, ya search saaf karein.", "اس نام کا کوئی ملک نہیں۔ املا چیک کریں، یا سرچ صاف کریں۔", "لا بلد بهذا الاسم. تحقق من الإملاء، أو امسح البحث."])}
@@ -414,11 +450,11 @@ export const REGION_THEMES: Record<string, PlaceTheme> = {
   "oceania-pacific": { primary: "#0d4d6b", accent: "#2aa7a0", soft: "#e2eff4" },
 };
 export const regionTheme = (regionId: string): PlaceTheme =>
-  REGION_THEMES[regionId] ?? { primary: "#0c3d4f", accent: "#d9b45c", soft: "#e4eef0" };
+  REGION_THEMES[regionId] ?? { primary: "#1d4ed8", accent: "#d9b45c", soft: "#e4eef0" };
 
 /* ISO 3166-1 alpha-2 codes for flag emoji (regional indicator pairs). */
 const COUNTRY_ISO: Record<string, string> = Object.fromEntries(
-  ("Afghanistan:AF|Albania:AL|Algeria:DZ|Andorra:AD|Angola:AO|Antigua and Barbuda:AG|Argentina:AR|Armenia:AM|Australia:AU|Austria:AT|Azerbaijan:AZ|Bahamas:BS|Bahrain:BH|Bangladesh:BD|Barbados:BB|Belarus:BY|Belgium:BE|Belize:BZ|Benin:BJ|Bhutan:BT|Bolivia:BO|Bosnia and Herzegovina:BA|Botswana:BW|Brazil:BR|Brunei:BN|Bulgaria:BG|Burkina Faso:BF|Burundi:BI|Cabo Verde:CV|Cambodia:KH|Cameroon:CM|Canada:CA|Central African Republic:CF|Chad:TD|Chile:CL|China:CN|Colombia:CO|Comoros:KM|Congo:CG|Costa Rica:CR|Croatia:HR|Cuba:CU|Cyprus:CY|Czechia:CZ|Denmark:DK|Djibouti:DJ|Dominica:DM|Dominican Republic:DO|Ecuador:EC|Egypt:EG|El Salvador:SV|Equatorial Guinea:GQ|Eritrea:ER|Estonia:EE|Eswatini:SZ|Ethiopia:ET|Fiji:FJ|Finland:FI|France:FR|Gabon:GA|Gambia:GM|Georgia:GE|Germany:DE|Ghana:GH|Greece:GR|Grenada:GD|Guatemala:GT|Guinea:GN|Guinea-Bissau:GW|Guyana:GY|Haiti:HT|Honduras:HN|Hungary:HU|Iceland:IS|India:IN|Indonesia:ID|Iran:IR|Iraq:IQ|Ireland:IE|Israel:IL|Italy:IT|Jamaica:JM|Japan:JP|Jordan:JO|Kazakhstan:KZ|Kenya:KE|Kiribati:KI|Kosovo:XK|Kuwait:KW|Kyrgyzstan:KG|Laos:LA|Latvia:LV|Lebanon:LB|Lesotho:LS|Liberia:LR|Libya:LY|Liechtenstein:LI|Lithuania:LT|Luxembourg:LU|Madagascar:MG|Malawi:MW|Malaysia:MY|Maldives:MV|Mali:ML|Malta:MT|Marshall Islands:MH|Mauritania:MR|Mauritius:MU|Mexico:MX|Micronesia:FM|Moldova:MD|Monaco:MC|Mongolia:MN|Montenegro:ME|Morocco:MA|Mozambique:MZ|Myanmar:MM|Namibia:NA|Nauru:NR|Nepal:NP|Netherlands:NL|New Zealand:NZ|Nicaragua:NI|Niger:NE|Nigeria:NG|North Korea:KP|North Macedonia:MK|Norway:NO|Oman:OM|Pakistan:PK|Palau:PW|Palestine:PS|Panama:PA|Papua New Guinea:PG|Paraguay:PY|Peru:PE|Philippines:PH|Poland:PL|Portugal:PT|Qatar:QA|Romania:RO|Russia:RU|Rwanda:RW|Saint Kitts and Nevis:KN|Saint Lucia:LC|Saint Vincent and the Grenadines:VC|Samoa:WS|San Marino:SM|Sao Tome and Principe:ST|Saudi Arabia:SA|Senegal:SN|Serbia:RS|Seychelles:SC|Sierra Leone:SL|Singapore:SG|Slovakia:SK|Slovenia:SI|Solomon Islands:SB|Somalia:SO|South Africa:ZA|South Korea:KR|South Sudan:SS|Spain:ES|Sri Lanka:LK|Sudan:SD|Suriname:SR|Sweden:SE|Switzerland:CH|Syria:SY|Taiwan:TW|Tajikistan:TJ|Tanzania:TZ|Thailand:TH|Timor-Leste:TL|Togo:TG|Tonga:TO|Trinidad and Tobago:TT|Tunisia:TN|Turkey (Türkiye):TR|Turkmenistan:TM|Tuvalu:TV|Uganda:UG|Ukraine:UA|United Arab Emirates:AE|United Kingdom:GB|United States:US|Uruguay:UY|Uzbekistan:UZ|Vanuatu:VU|Vatican City:VA|Venezuela:VE|Vietnam:VN|Yemen:YE|Zambia:ZM|Zimbabwe:ZW")
+  ("Afghanistan:AF|Albania:AL|Algeria:DZ|Andorra:AD|Angola:AO|Antigua and Barbuda:AG|Argentina:AR|Armenia:AM|Australia:AU|Austria:AT|Azerbaijan:AZ|Bahamas:BS|Bahrain:BH|Bangladesh:BD|Barbados:BB|Belarus:BY|Belgium:BE|Belize:BZ|Benin:BJ|Bhutan:BT|Bolivia:BO|Bosnia and Herzegovina:BA|Botswana:BW|Brazil:BR|Brunei:BN|Bulgaria:BG|Burkina Faso:BF|Burundi:BI|Cabo Verde:CV|Cambodia:KH|Cameroon:CM|Canada:CA|Central African Republic:CF|Chad:TD|Chile:CL|China:CN|Colombia:CO|Comoros:KM|Congo:CG|Côte d'Ivoire:CI|Costa Rica:CR|Croatia:HR|Cuba:CU|Cyprus:CY|Czechia:CZ|Denmark:DK|Djibouti:DJ|Dominica:DM|Dominican Republic:DO|Ecuador:EC|Egypt:EG|El Salvador:SV|Equatorial Guinea:GQ|Eritrea:ER|Estonia:EE|Eswatini:SZ|Ethiopia:ET|Fiji:FJ|Finland:FI|France:FR|Gabon:GA|Gambia:GM|Georgia:GE|Germany:DE|Ghana:GH|Greece:GR|Grenada:GD|Guatemala:GT|Guinea:GN|Guinea-Bissau:GW|Guyana:GY|Haiti:HT|Honduras:HN|Hong Kong:HK|Hungary:HU|Iceland:IS|India:IN|Indonesia:ID|Iran:IR|Iraq:IQ|Ireland:IE|Israel:IL|Italy:IT|Jamaica:JM|Japan:JP|Jordan:JO|Kazakhstan:KZ|Kenya:KE|Kiribati:KI|Kosovo:XK|Kuwait:KW|Kyrgyzstan:KG|Laos:LA|Latvia:LV|Lebanon:LB|Lesotho:LS|Liberia:LR|Libya:LY|Liechtenstein:LI|Lithuania:LT|Luxembourg:LU|Madagascar:MG|Malawi:MW|Malaysia:MY|Maldives:MV|Mali:ML|Malta:MT|Marshall Islands:MH|Mauritania:MR|Mauritius:MU|Mexico:MX|Micronesia:FM|Moldova:MD|Monaco:MC|Mongolia:MN|Montenegro:ME|Morocco:MA|Mozambique:MZ|Myanmar:MM|Namibia:NA|Nauru:NR|Nepal:NP|Netherlands:NL|New Zealand:NZ|Nicaragua:NI|Niger:NE|Nigeria:NG|North Korea:KP|North Macedonia:MK|Norway:NO|Oman:OM|Pakistan:PK|Palau:PW|Palestine:PS|Panama:PA|Papua New Guinea:PG|Paraguay:PY|Peru:PE|Philippines:PH|Poland:PL|Portugal:PT|Qatar:QA|Romania:RO|Russia:RU|Rwanda:RW|Saint Kitts and Nevis:KN|Saint Lucia:LC|Saint Vincent and the Grenadines:VC|Samoa:WS|San Marino:SM|Sao Tome and Principe:ST|Saudi Arabia:SA|Senegal:SN|Serbia:RS|Seychelles:SC|Sierra Leone:SL|Singapore:SG|Slovakia:SK|Slovenia:SI|Solomon Islands:SB|Somalia:SO|South Africa:ZA|South Korea:KR|South Sudan:SS|Spain:ES|Sri Lanka:LK|Sudan:SD|Suriname:SR|Sweden:SE|Switzerland:CH|Syria:SY|Taiwan:TW|Tajikistan:TJ|Tanzania:TZ|Thailand:TH|Timor-Leste:TL|Togo:TG|Tonga:TO|Trinidad and Tobago:TT|Tunisia:TN|Turkey (Türkiye):TR|Turkmenistan:TM|Tuvalu:TV|Uganda:UG|Ukraine:UA|United Arab Emirates:AE|United Kingdom:GB|United States:US|Uruguay:UY|Uzbekistan:UZ|Vanuatu:VU|Vatican City:VA|Venezuela:VE|Vietnam:VN|Yemen:YE|Zambia:ZM|Zimbabwe:ZW")
     .split("|").map((pair) => { const i = pair.lastIndexOf(":"); return [pair.slice(0, i), pair.slice(i + 1)]; }),
 );
 
@@ -426,6 +462,12 @@ export function flagEmoji(country: string): string {
   const iso = COUNTRY_ISO[country];
   if (!iso || iso.length !== 2) return "🌍";
   return String.fromCodePoint(...[...iso].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+}
+
+/** ISO 3166-1 alpha-2 code for a country in our list ("" if unknown).
+ *  Used to load the real flag image on country cards. */
+export function countryIso(country: string): string {
+  return COUNTRY_ISO[country] ?? "";
 }
 
 /* Flag-colour themes for the most-chosen destinations; every other

@@ -10,13 +10,18 @@ import { pick, type LFn, type Lang, type Quad } from "./i18n";
 import { downloadBlob, textDocumentPdf } from "./file-tools";
 import { GUIDES } from "./visa-data";
 import { directoryCountryFor } from "./global-flow";
+import { ListingWarning } from "./compare";
 import { SUBFIELD_LABELS, directoryMatchesFieldSelection, groupDirectoryByField, groupIdForFieldLabel, groupListingsByField, listingMatchesLevel } from "./field-groups";
+import {
+  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, hajjEligibility,
+  loadEligibilityAnswers, studyEligibility, visitEligibility, workEligibility,
+} from "./eligibility";
 const FIELDS = actionFields<typeof Actions>();
 
 const card = "rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm";
 const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-base outline-none";
 const chip = "inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold";
-const primaryBtn = "flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#0c3d4f] px-5 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]";
+const primaryBtn = "flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-5 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]";
 const WHED_URL = "https://whed.net/home.php";
 
 export interface SavedRef { kind: string; refId: string }
@@ -70,7 +75,12 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
   }, [props.initialCountry, uni.data]);
 
   const fields = useMemo(() => [...new Set(STUDY.flatMap((s) => [...s.subjects, ...(s.fieldTags ?? []), ...(s.medicalFields ?? [])]))].filter((f) => f !== "All subjects").sort(), []);
+  const savedAnswers = useMemo(() => loadEligibilityAnswers("study"), []);
+  const verdicts = useMemo(() => new Map(STUDY.map((x) => [x.id,
+    studyEligibility(x, savedAnswers ?? {}, P)])), [savedAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
   const verified = STUDY.filter((s) =>
+    !(savedAnswers && verdicts.get(s.id)?.state === "no"
+      && !["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))) &&
     (sector === "All" || studySector(s) === sector) &&
     (level === "All" || listingMatchesLevel(s, level)) &&
     // Owner order 22 Dec 2026: a selected field shows ONLY that field —
@@ -92,7 +102,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
 
   return (
     <div className="mt-5 space-y-5">
-      <section className="rounded-3xl bg-[#0c3d4f] p-5 text-white shadow-lg sm:p-6">
+      <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold">
           <Building2 className="shrink-0 text-[#d9b45c]" aria-hidden />
           {P(["Universities of the whole world", "Poori duniya ki universities", "دنیا بھر کی یونیورسٹیاں", "جامعات العالم كله"])}
@@ -110,7 +120,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
         <div className="mt-3 flex flex-wrap gap-1.5">
           <span className="inline-flex min-h-11 items-center rounded-full bg-white/15 px-3 py-2 text-xs font-extrabold">{L("Complete: name · country · domain · official website", "Mukammal: naam · mulk · domain · official website")}</span>
           <span className="inline-flex min-h-11 items-center rounded-full bg-white/15 px-3 py-2 text-xs font-extrabold">{L("Partial: city/state sometimes", "Adhoora: sheher/state kabhi kabhi")}</span>
-          <span className="inline-flex min-h-11 items-center rounded-full bg-[#d9b45c] px-3 py-2 text-xs font-extrabold text-[#0c3d4f]">{L("Check official site: government/private · fields · tuition · deadline · recognition", "Official site par check karein: government/private · fields · tuition · deadline · recognition")}</span>
+          <span className="inline-flex min-h-11 items-center rounded-full bg-[#d9b45c] px-3 py-2 text-xs font-extrabold text-[#1d4ed8]">{L("Check official site: government/private · fields · tuition · deadline · recognition", "Official site par check karein: government/private · fields · tuition · deadline · recognition")}</span>
         </div>
       </section>
 
@@ -149,7 +159,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
           <div role="alert" className="mt-4 rounded-2xl bg-[#a51f18]/10 p-4">
             <p className="font-bold text-[var(--red)]">{L("University directory could not load right now.", "University directory abhi load nahi hui.")}</p>
             <p className="mt-1 text-sm leading-relaxed">{L("Check your internet and try again. The verified routes below still work.", "Internet check karke dobara koshish karein. Neeche wale verified routes phir bhi chaltay hain.")}</p>
-            <button type="button" onClick={() => uni.refetch()} className="mt-3 min-h-11 rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+            <button type="button" onClick={() => uni.refetch()} className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               {L("Try again", "Dobara koshish karein")}
             </button>
           </div>
@@ -178,7 +188,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                      "Chota naam, sirf mulk, ya country filter clear karke dekhein. Phir bhi na mile to WHED par recognition check karein aur university ka asal official naam search karein — admission guarantee dene wale agent ko paisay kabhi na dein.")}
                 </p>
                 <button type="button" aria-label="Clear university search" onClick={() => { setQuery(""); setSubmitted(""); setCountry(""); setField("All"); setOffset(0); }}
-                  className="mt-3 min-h-11 rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+                  className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                   {L("Show all universities", "Saari universities dikhayein")}
                 </button>
               </div>
@@ -211,11 +221,13 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                           refId={`${u.name}|${u.country}`.slice(0, 80)} title={u.name} deadline={null} />
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
-                        <span className={`${chip} bg-[#0c3d4f] text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]`}>{u.country}</span>
+                        <span className={eligibilityBadgeClass("check")}>{eligibilityBadge("check", P)}</span>
+                        <span className={`${chip} bg-[#1d4ed8] text-white dark:bg-[#a67c1f] dark:text-[#0b1220]`}>{u.country}</span>
                         {u.stateProvince && <span className={chip}>{u.stateProvince}</span>}
                         {u.domains.map((d) => <span key={d} className={chip}><bdi dir="ltr">{d}</bdi></span>)}
                         <span className={chip}>{L("Government/private: check official site", "Government/private: official site par check karein")}</span>
                         <span className={chip}>{L("Fields/tuition/deadline: check official site", "Fields/tuition/deadline: official site par check karein")}</span>
+                        <span className={chip}>{L("Eligibility (marks/GPA, IELTS, subjects): not stated — check official programme page", "Eligibility (marks/GPA, IELTS, subjects): likhi nahi — official programme page check karein")}</span>
                       </div>
                       <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
                         <div><dt className="inline">{L("Recognition:", "Recognition:")} </dt><dd className="inline">{L("Not stated in directory source — check WHED and HEC/PM&DC equivalence before paying any deposit.", "Directory source mein likha nahi — deposit dene se pehle WHED aur HEC/PM&DC equivalence check karein.")}</dd></div>
@@ -223,7 +235,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                       </dl>
                       {url ? (
                         <a href={url} target="_blank" rel="noreferrer"
-                          className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#0c3d4f] px-4 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+                          className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#1d4ed8] px-4 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                           <span>{L("Official university website — find Admissions / Apply there", "Official university website — wahan Admissions / Apply dhoondhein")} · <bdi dir="ltr">{domainOf(url)}</bdi></span>
                           <ExternalLink size={16} className="shrink-0" aria-hidden />
                         </a>
@@ -309,13 +321,14 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
             {L("Tuition stated officially", "Tuition officially likhi ho")}
           </label>
         </div>
+        <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed" role="status">{eligibilityBanner(!!savedAnswers, P)}</p>
         <p role="status" className="mt-3 font-bold"><strong>{verified.length}</strong> {L("verified routes shown for the selected field and level only, arranged by field — Computer/IT separate, Medical separate, and every other field separate.", "verified routes sirf selected field aur level ke dikh rahe hain, field ke hisab se arrange — Computer/IT alag, Medical alag, aur har doosri field alag.")}</p>
         {verified.length === 0 ? (
           <div className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 text-center">
             <p className="font-bold">{L("No verified route matches those filters.", "Un filters par koi verified route nahi mila.")}</p>
             <button type="button" aria-label="Clear verified route filters"
               onClick={() => { setSector("All"); setLevel("All"); setField("All"); setFunding("All"); setEnglish("All"); setTuitionKnown(false); }}
-              className="mt-3 min-h-11 rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+              className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               {L("Clear filters — show all", "Filters clear karein — sab dikhayein")}
             </button>
           </div>
@@ -338,7 +351,8 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                   <SaveButton L={L} saved={props.saved} invalidate={props.invalidate} kind="study" refId={s.id} title={s.title} deadline={s.deadline} />
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  <span className={`${chip} bg-[#0c3d4f] text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]`}>{studySector(s) === "private" ? L("Private university", "Private university") : L("Government / public", "Government / public")}</span>
+                  <span className={eligibilityBadgeClass(savedAnswers ? (verdicts.get(s.id)?.state ?? "check") : "check")}>{eligibilityBadge(savedAnswers ? (verdicts.get(s.id)?.state ?? "check") : "check", P)}</span>
+                  <span className={`${chip} bg-[#1d4ed8] text-white dark:bg-[#a67c1f] dark:text-[#0b1220]`}>{studySector(s) === "private" ? L("Private university", "Private university") : L("Government / public", "Government / public")}</span>
                   <span className={chip}>{s.country}</span><span className={chip}>{s.level}</span>
                   <span className={`${chip} bg-[#a67c1f]/20 text-[var(--amber)]`}>{FUNDING_LABELS[fundingKind(s)]}</span>
                   {fundingTags(s).map((t) => <span key={t} className={chip}>{t}</span>)}
@@ -349,6 +363,12 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                   {s.tuitionNote && <div><dt className="inline">{L("Tuition:", "Tuition:")} </dt><dd className="inline"><strong>{s.tuitionNote}</strong></dd></div>}
                   {s.recognitionNote && <div><dt className="inline">{L("Recognition:", "Recognition:")} </dt><dd className="inline">{s.recognitionNote}</dd></div>}
                 </dl>
+                {savedAnswers && (verdicts.get(s.id)?.notes.length ?? 0) > 0 && (
+                  <ul className="mt-2 list-disc space-y-1 rounded-2xl bg-[var(--surface2)] p-3.5 pl-8 text-sm leading-relaxed">
+                    {verdicts.get(s.id)!.notes.slice(0, 4).map((n) => <li key={n}>{n}</li>)}
+                  </ul>
+                )}
+                <ListingWarning warning={s.warning} className="mt-3 text-base" />
                 {effectiveStatus(s) === "closed" || effectiveStatus(s) === "discontinued" || effectiveStatus(s) === "upcoming" || effectiveStatus(s) === "not-open-pakistan" ? (
                   <p role="alert" className="mt-3 rounded-xl bg-[#a51f18]/10 p-3 font-extrabold text-[var(--red)]">
                     {effectiveStatus(s) === "discontinued"
@@ -361,7 +381,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                   </p>
                 ) : (
                   <a href={s.url} target="_blank" rel="noreferrer"
-                    className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#0c3d4f] px-4 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+                    className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#1d4ed8] px-4 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                     <span>{effectiveStatus(s) === "unconfirmed" ? L("Official site — check deadline, then apply there", "Official site — deadline check karein, phir wahan apply karein") : L("Apply yourself on official site", "Official site par khud apply karein")} · <bdi dir="ltr">{domainOf(s.url)}</bdi></span>
                     <ExternalLink size={16} className="shrink-0" aria-hidden />
                   </a>
@@ -384,7 +404,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
 function ExampleLink({ L, url, label }: { L: LFn; url: string; label?: string }) {
   return (
     <a href={url} target="_blank" rel="noreferrer"
-      className="mt-2 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#0c3d4f] px-4 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+      className="mt-2 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#1d4ed8] px-4 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
       <span>{label ?? L("Apply yourself on official site", "Official site par khud apply karein")} · <bdi dir="ltr">{domainOf(url)}</bdi></span>
       <ExternalLink size={16} className="shrink-0" aria-hidden />
     </a>
@@ -398,18 +418,30 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
     count: STUDY.filter((s) => fundingKind(s) === k).length,
   }));
   const tagCounts = FUNDING_TAGS.map((t) => ({ label: t, count: STUDY.filter((s) => fundingTags(s).includes(t)).length }));
+  const savedStudy = loadEligibilityAnswers("study");
+  const savedWork = loadEligibilityAnswers("work");
+  const savedVisit = loadEligibilityAnswers("visit");
+  const savedHajj = loadEligibilityAnswers("hajj");
+  const studyVerdict = (s: (typeof STUDY)[number]) => studyEligibility(s, savedStudy ?? {}, P);
+  const workVerdict = (j: (typeof JOB_CHANNELS)[number]) => workEligibility(j, savedWork ?? {}, P);
+  const visitVerdict = visitEligibility(savedVisit ?? {}, P);
+  const hajjVerdict = hajjEligibility(savedHajj ?? {}, P);
   const studyExamples = ["stipendium-hungaricum", "kaust", "aus-sharjah-private", "aub-beirut-private"]
-    .map((id) => STUDY.find((s) => s.id === id)).filter(Boolean);
+    .map((id) => STUDY.find((s) => s.id === id)).filter(Boolean)
+    .filter((s) => !(savedStudy && studyVerdict(s!).state === "no"
+      && !["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s!))));
   const jobExamples = ["beoe-foreign-jobs", "uk-health-care-worker", "private-microsoft"]
-    .map((id) => JOB_CHANNELS.find((j) => j.id === id)).filter(Boolean);
-  const visitExamples = GUIDES.filter((g) => ["Thailand", "United Kingdom", "Germany"].includes(g.destination));
+    .map((id) => JOB_CHANNELS.find((j) => j.id === id)).filter(Boolean)
+    .filter((j) => !(savedWork && workVerdict(j!).state === "no"));
+  const visitExamples = savedVisit && visitVerdict.state === "no" ? []
+    : GUIDES.filter((g) => ["Thailand", "United Kingdom", "Germany"].includes(g.destination));
   
   return (
     <section className={card} aria-label="Opportunities summary">
       <h3 className="text-xl font-extrabold">{P(["Opportunities summary", "Opportunities ki summary", "مواقع کا خلاصہ", "ملخص الفرص"])}</h3>
       <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        {L("Every example below has its official apply link with the full domain. Apply and pay only on the official site — never through an agent.",
-           "Neeche har example ke saath official apply link full domain ke saath hai. Apply aur payment sirf official site par karein — agent ke zariye kabhi nahi.")}
+        {L("Every example below is eligibility-checked against your saved answers: ineligible examples are hidden, and “Check official page” is not confirmed eligible. Apply and pay only on the official site — never through an agent.",
+           "Neeche har example aap ke saved jawabon se eligibility-check hai: ineligible examples chhupaye gaye hain, aur “Official page check karein” confirmed eligible nahi hai. Apply aur payment sirf official site par karein — agent ke zariye kabhi nahi.")}
       </p>
 
       <h4 className="mt-5 text-lg font-extrabold">Study — <strong>{STUDY.length}</strong> {L("verified routes", "verified routes")}</h4>
@@ -431,6 +463,7 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
           <article key={s.id} className="rounded-2xl border border-[var(--border)] p-4">
             <h5 className="font-extrabold">{displayTitle(s)}</h5>
             <div className="mt-2 flex flex-wrap gap-1.5">
+              <span className={eligibilityBadgeClass(savedStudy ? studyVerdict(s).state : "check")}>{eligibilityBadge(savedStudy ? studyVerdict(s).state : "check", P)}</span>
               <span className={chip}>{studySector(s) === "private" ? "Private" : "Government/public"}</span>
               <span className={chip}>{s.country}</span><span className={chip}>{s.level}</span>
               <span className={`${chip} bg-[#a67c1f]/20 text-[var(--amber)]`}>{FUNDING_LABELS[fundingKind(s)]}</span>
@@ -440,6 +473,7 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
               <div><dt className="inline">{L("Funding:", "Funding:")} </dt><dd className="inline">{s.funding}</dd></div>
               <div><dt className="inline">{L("Last checked:", "Aakhri check:")} </dt><dd className="inline"><strong>{s.lastChecked}</strong></dd></div>
             </dl>
+            <ListingWarning warning={s.warning} className="mt-3 text-base" />
             {effectiveStatus(s) === "closed" || effectiveStatus(s) === "discontinued" || effectiveStatus(s) === "upcoming" || effectiveStatus(s) === "not-open-pakistan"
               ? <p role="alert" className="mt-2 rounded-xl bg-[#a51f18]/10 p-3 font-extrabold text-[var(--red)]">{effectiveStatus(s) === "discontinued" ? L("DISCONTINUED — no applications accepted; do not apply or pay.", "DISCONTINUED — applications nahi li ja rahi; apply ya payment na karein.") : effectiveStatus(s) === "upcoming" ? L("UPCOMING — exact dates not announced yet; not open today.", "UPCOMING — exact dates abhi announce nahi huin; aaj open nahi.") : effectiveStatus(s) === "not-open-pakistan" ? L("NOT OPEN TO PAKISTAN — do not apply or pay.", "PAKISTAN KE LIYE OPEN NAHI — apply ya payment na karein.") : <>CLOSED — {isExpired(s.deadline) ? L("deadline passed; apply link removed, prepare for next cycle.", "deadline guzar gayi; apply link hata diya, agli dafa ki tayari karein.") : L("currently closed; prepare for next cycle.", "abhi band hai; agli dafa ki tayari karein.")}</>}</p>
               : <ExampleLink L={L} url={s.url} label={effectiveStatus(s) === "unconfirmed" ? L("Official site — check deadline, then apply there", "Official site — deadline check karein, phir wahan apply karein") : undefined} />}
@@ -457,6 +491,7 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
           <article key={j.id} className="rounded-2xl border border-[var(--border)] p-4">
             <h5 className="font-extrabold">{j.title}</h5>
             <div className="mt-2 flex flex-wrap gap-1.5">
+              <span className={eligibilityBadgeClass(savedWork ? workVerdict(j).state : "check")}>{eligibilityBadge(savedWork ? workVerdict(j).state : "check", P)}</span>
               <span className={chip}>{jobSector(j) === "private" ? L("Private job", "Private job") : L("Government/official route", "Government/official route")}</span>
               {j.countries.slice(0, 4).map((c) => <span key={c} className={chip}>{c}</span>)}
             </div>
@@ -481,6 +516,7 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
           <article key={g.destination} className="rounded-2xl border border-[var(--border)] p-4">
             <h5 className="font-extrabold">{g.destination} — {L("Visit visa", "Visit visa")}</h5>
             <div className="mt-2 flex flex-wrap gap-1.5">
+              <span className={eligibilityBadgeClass(savedVisit ? visitVerdict.state : "check")}>{eligibilityBadge(savedVisit ? visitVerdict.state : "check", P)}</span>
               <span className={chip}>{g.destination}</span>
               <span className={chip}>{g.schengen ? "Schengen short-stay" : L("Visit visa", "Visit visa")}</span>
               <span className={chip}>{L("No work allowed", "Kaam allowed nahi")}</span>
@@ -508,7 +544,7 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
         ].map((x) => (
           <article key={x.title} className="rounded-2xl border border-[var(--border)] p-4">
             <h5 className="font-extrabold">{x.title}</h5>
-            <div className="mt-2 flex flex-wrap gap-1.5"><span className={chip}>Hajj & Umrah</span><span className={chip}>{L("Official route", "Official route")}</span><span className={chip}>{L("No guaranteed seat/permit", "Seat/permit guarantee nahi")}</span></div>
+            <div className="mt-2 flex flex-wrap gap-1.5"><span className={eligibilityBadgeClass(savedHajj ? hajjVerdict.state : "check")}>{eligibilityBadge(savedHajj ? hajjVerdict.state : "check", P)}</span><span className={chip}>Hajj & Umrah</span><span className={chip}>{L("Official route", "Official route")}</span><span className={chip}>{L("No guaranteed seat/permit", "Seat/permit guarantee nahi")}</span></div>
             <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
               <div><dt className="inline">{L("Cost:", "Cost:")} </dt><dd className="inline"><strong>{x.cost}</strong></dd></div>
               <div><dt className="inline">{L("Deadline / status:", "Deadline / status:")} </dt><dd className="inline"><strong>{x.deadline}</strong></dd></div>
@@ -537,8 +573,8 @@ const GUIDE_SECTIONS: { title: Quad; body: Quad[] }[] = [
   {
     title: ["2. Scan documents and check auto-filled details", "2. Documents scan karein aur auto-filled details check karein", "2. دستاویزات اسکین کریں اور خودکار تفصیلات چیک کریں", "2. امسح المستندات وراجع التفاصيل المعبأة تلقائياً"],
     body: [
-      ["Scanning happens only inside your phone/browser, with your permission. Documents and passport/CNIC numbers never go to our server. Always check every filled detail — name spelling, dates, expiry — and edit, add, or delete anything wrong before you continue.",
-       "Scan sirf aap ke phone/browser ke andar hota hai, aap ki permission se. Documents aur passport/CNIC numbers hamaray server par kabhi nahi jatay. Har bhari detail hamesha check karein — naam ki spelling, dates, expiry — aur galat cheez edit, add ya delete karke aagay barhein.",
+      ["Scanning happens only inside your phone/browser, with your permission. Documents and passport/ID numbers never go to our server. Always check every filled detail — name spelling, dates, expiry — and edit, add, or delete anything wrong before you continue.",
+       "Scan sirf aap ke phone/browser ke andar hota hai, aap ki permission se. Documents aur passport/ID numbers hamaray server par kabhi nahi jatay. Har bhari detail hamesha check karein — naam ki spelling, dates, expiry — aur galat cheez edit, add ya delete karke aagay barhein.",
        "اسکین صرف آپ کے فون/براؤزر کے اندر، آپ کی اجازت سے ہوتا ہے۔ دستاویزات اور پاسپورٹ/شناختی نمبر ہمارے سرور پر کبھی نہیں جاتے۔ ہر تفصیل چیک کریں اور غلط چیز درست کریں۔",
        "يتم المسح داخل هاتفك/متصفحك فقط وبإذنك. المستندات وأرقام الجواز/الهوية لا تصل إلى خادمنا أبداً. راجع كل تفصيلة وصحح أي خطأ."],
     ],
@@ -582,8 +618,8 @@ const GUIDE_SECTIONS: { title: Quad; body: Quad[] }[] = [
   {
     title: ["7. Scam warnings — read before paying anyone", "7. Scam warnings — kisi ko paisay dene se pehle parhein", "7. اسکیم انتباہ — کسی کو ادائیگی سے پہلے پڑھیں", "7. تحذيرات الاحتيال — اقرأ قبل الدفع لأي شخص"],
     body: [
-      ["Never pay for a guaranteed visa, admission, job, scholarship, or supervisor. Verify BEOE licence and Permission Number for foreign jobs. Never share passport/CNIC copies, bank details, passwords, or OTP codes with an agent. If a deal sounds too easy, check it in the Scam Checker first.",
-       "Guaranteed visa, admission, job, scholarship ya supervisor ke paisay kabhi na dein. Foreign jobs ke liye BEOE licence aur Permission Number verify karein. Passport/CNIC copies, bank details, passwords ya OTP codes agent ko kabhi na dein. Deal zyada asaan lage to pehle Scam Checker mein check karein.",
+      ["Never pay for a guaranteed visa, admission, job, scholarship, or supervisor. For Pakistan foreign jobs verify the BEOE licence and Permission Number; for other countries verify your own official labour/emigration authority. Never share passport/ID copies, bank details, passwords, or OTP codes with an agent. If a deal sounds too easy, check it in the Scam Checker first.",
+       "Guaranteed visa, admission, job, scholarship ya supervisor ke paisay kabhi na dein. Pakistan foreign jobs ke liye BEOE licence aur Permission Number verify karein; doosray mulkon ke liye apni official labour/emigration authority verify karein. Passport/ID copies, bank details, passwords ya OTP codes agent ko kabhi na dein. Deal zyada asaan lage to pehle Scam Checker mein check karein.",
        "گارنٹی شدہ ویزا، داخلے، نوکری یا اسکالرشپ کے پیسے کبھی نہ دیں۔ پاسپورٹ/شناختی کاپیاں، بینک تفصیلات، پاس ورڈ یا او ٹی پی کبھی نہ دیں۔",
        "لا تدفع أبداً مقابل تأشيرة أو قبول أو وظيفة أو منحة مضمونة. لا تشارك نسخ الجواز/الهوية أو بيانات البنك أو كلمات المرور أو رموز التحقق."],
     ],
@@ -637,7 +673,7 @@ export function UserGuide({ L, lang }: { L: LFn; lang: Lang }) {
   };
   return (
     <div className="mt-5 space-y-5">
-      <section className="rounded-3xl bg-[#0c3d4f] p-5 text-white shadow-lg sm:p-6">
+      <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold">
           <BookOpen className="shrink-0 text-[#d9b45c]" aria-hidden />
           {P(["Easy Guide", "Easy Guide", "آسان گائیڈ", "الدليل السهل"])}
@@ -651,7 +687,7 @@ export function UserGuide({ L, lang }: { L: LFn; lang: Lang }) {
           ])}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={downloadTxt} className="flex min-h-11 items-center gap-2 rounded-2xl bg-[#d9b45c] px-5 py-3 font-extrabold text-[#0c3d4f]">
+          <button type="button" onClick={downloadTxt} className="flex min-h-11 items-center gap-2 rounded-2xl bg-[#d9b45c] px-5 py-3 font-extrabold text-[#1d4ed8]">
             <Download size={17} aria-hidden /> {L("Download guide (.txt)", "Guide download karein (.txt)")}
           </button>
           <button type="button" onClick={downloadPdf} className="flex min-h-11 items-center gap-2 rounded-2xl border border-white/40 px-5 py-3 font-extrabold text-white">

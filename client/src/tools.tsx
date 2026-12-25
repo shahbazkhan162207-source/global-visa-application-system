@@ -10,6 +10,12 @@ FamilyPlanTool, FinalCheckTool, First30DaysTool, OfficialWebsites, PracticeFormT
 DocumentTranslationTool, ProposalBuilderTool, SavingsPlanTool, SupervisorFinder, VoiceSearchButton,
 } from "./more-features";
 import { PopupForm } from "./popup-form";
+import { ListingWarning } from "./compare";
+import {
+  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner,
+  loadEligibilityAnswers, studyEligibility,
+} from "./eligibility";
+import type { Quad } from "./i18n";
 
 type LFn = (en: string, ur: string) => string;
 
@@ -17,17 +23,18 @@ const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surf
 const labelCls = "mb-1.5 block text-sm font-semibold";
 const cardCls = "rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6";
 const resultCls = "mt-4 rounded-2xl bg-[var(--surface2)] p-4";
-const btnCls = "rounded-xl bg-[#0c3d4f] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]";
+const btnCls = "rounded-xl bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]";
 
 function num(v: string): number { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; }
 function fmt(n: number, digits = 0): string {
   return n.toLocaleString("en-PK", { maximumFractionDigits: digits, minimumFractionDigits: digits });
 }
-function downloadIcs(filename: string, events: { date: string; title: string }[]) {
+function downloadIcs(filename: string, events: { date: string; title: string; description?: string }[]) {
   const stamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
   const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//KhudApply Tools//EN",
     ...events.flatMap((e, i) => ["BEGIN:VEVENT", `UID:tool-${i}-${e.date}@khudapply`, `DTSTAMP:${stamp}`,
-      `DTSTART;VALUE=DATE:${e.date.replace(/-/g, "")}`, `SUMMARY:${e.title.replace(/[,;]/g, " ")}`, "END:VEVENT"]),
+      `DTSTART;VALUE=DATE:${e.date.replace(/-/g, "")}`, `SUMMARY:${e.title.replace(/[,;]/g, " ")}`,
+      ...(e.description ? [`DESCRIPTION:${e.description.replace(/[,;\n]/g, " ")}`] : []), "END:VEVENT"]),
     "END:VCALENDAR"].join("\r\n");
   const url = URL.createObjectURL(new Blob([body], { type: "text/calendar;charset=utf-8" }));
   const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
@@ -312,7 +319,7 @@ function FundsTool({ L }: { L: LFn }) {
       {target > 0 && (
         <div className={resultCls} role="status">
           <div className="h-3 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-valuenow={Math.min(100, (num(have) / target) * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Funds progress">
-            <div className="h-full bg-[#177245]" style={{ width: `${Math.min(100, (num(have) / target) * 100)}%` }} />
+            <div className="h-full bg-[#15803d]" style={{ width: `${Math.min(100, (num(have) / target) * 100)}%` }} />
           </div>
           <p className="mt-2 text-lg font-extrabold">
             {shortfall <= 0
@@ -348,7 +355,7 @@ function ChancenkarteTool({ L }: { L: LFn }) {
           <button key={o.label} type="button" aria-pressed={value === o.points && (o.points !== 0 || true)}
             aria-label={`${label}: ${o.label}`}
             onClick={() => set(o.points)}
-            className={`rounded-full border px-3 py-2 text-sm font-semibold ${value === o.points ? "border-[#0c3d4f] bg-[#0c3d4f] text-white dark:border-[#a67c1f] dark:bg-[#a67c1f] dark:text-[#0c3d4f]" : "border-[var(--border)]"}`}>
+            className={`rounded-full border px-3 py-2 text-sm font-semibold ${value === o.points ? "border-[#1d4ed8] bg-[#1d4ed8] text-white dark:border-[#a67c1f] dark:bg-[#a67c1f] dark:text-[#0b1220]" : "border-[var(--border)]"}`}>
             {o.label} · {o.points}
           </button>
         ))}
@@ -364,13 +371,13 @@ function ChancenkarteTool({ L }: { L: LFn }) {
       <div className="mt-3 space-y-2">
         <label className="flex items-start gap-3 rounded-2xl border border-[var(--border)] p-3.5">
           <input type="checkbox" checked={basic.qual} aria-label="Recognised qualification in home country"
-            onChange={(e) => setBasic({ ...basic, qual: e.target.checked })} className="mt-1 h-5 w-5 accent-[#177245]" />
+            onChange={(e) => setBasic({ ...basic, qual: e.target.checked })} className="mt-1 h-5 w-5 accent-[#15803d]" />
           <span className="text-sm font-semibold">{L("Basic requirement 1: degree, or vocational training of at least 2 years, recognised in the country where I earned it",
             "Basic requirement 1: degree, ya kam az kam 2 saal ki vocational training, jo us mulk mein recognised ho jahan hasil ki")}</span>
         </label>
         <label className="flex items-start gap-3 rounded-2xl border border-[var(--border)] p-3.5">
           <input type="checkbox" checked={basic.lang} aria-label="German A1 or English B2"
-            onChange={(e) => setBasic({ ...basic, lang: e.target.checked })} className="mt-1 h-5 w-5 accent-[#177245]" />
+            onChange={(e) => setBasic({ ...basic, lang: e.target.checked })} className="mt-1 h-5 w-5 accent-[#15803d]" />
           <span className="text-sm font-semibold">{L("Basic requirement 2: German A1 or English B2", "Basic requirement 2: German A1 ya English B2")}</span>
         </label>
       </div>
@@ -413,27 +420,42 @@ function ChancenkarteTool({ L }: { L: LFn }) {
 /* ---------- 7. Deadline calendar ---------- */
 function DeadlinesTool({ L }: { L: LFn }) {
   const [query, setQuery] = useState("");
+  const savedAnswers = useMemo(() => loadEligibilityAnswers("study"), []);
+  const quadT = (q: Quad) => L(q[0], q[1]);
   const rows = useMemo(() => STUDY
-    .filter((s) => !query || `${s.title} ${s.country}`.toLowerCase().includes(query.toLowerCase()))
-    .map((s) => ({ s, days: daysUntil(s.deadline) }))
+    .map((s) => ({ s, days: daysUntil(s.deadline),
+      verdict: studyEligibility(s, savedAnswers ?? {}, quadT) }))
+    /* Eligibility gate: with saved answers, open routes this person
+       is not eligible for are hidden here too. Closed/not-open
+       warnings stay, labelled not eligible, so no agent can sell
+       them. Without answers everything is "check official page". */
+    .filter(({ s, verdict }) => !(savedAnswers && verdict.state === "no"
+      && !["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))))
+    .filter(({ s }) => !query || `${s.title} ${s.country}`.toLowerCase().includes(query.toLowerCase()))
     // Near-deadline first; no-confirmed-deadline next; passed deadlines last.
-    .sort((a, b) => deadlineSortKey(a.s) - deadlineSortKey(b.s)), [query]);
+    .sort((a, b) => deadlineSortKey(a.s) - deadlineSortKey(b.s)),
+  [query, savedAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div>
       <label htmlFor="dl-search" className={labelCls}>{L("Search deadlines", "Deadlines search karein")}</label>
       <input id="dl-search" aria-label="Search deadlines" value={query} onChange={(e) => setQuery(e.target.value)}
         placeholder={L("e.g. Hungary, Erasmus, KAUST…", "masalan Hungary, Erasmus, KAUST…")} className={inputCls} />
+      <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed" role="status">
+        {eligibilityBanner(!!savedAnswers, quadT)}
+      </p>
       <ul className="mt-4 space-y-2">
-        {rows.map(({ s, days }) => (
+        {rows.map(({ s, days, verdict }) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] p-3.5">
             <div className="min-w-0">
               <p className="font-bold">{displayTitle(s)}</p>
+              <span className={`mt-1.5 inline-block ${eligibilityBadgeClass(savedAnswers ? verdict.state : "check")}`}>{eligibilityBadge(savedAnswers ? verdict.state : "check", quadT)}</span>
               <p className="text-sm text-[var(--dim)]">{s.country} · {s.deadline ? `${effectiveStatus(s) === "not-open-pakistan" ? L("Eligible-country closing date", "Eligible mulkon ki closing date") : L("Deadline", "Deadline")} ${s.deadline}${isExpired(s.deadline) ? ` — ${L("passed (CLOSED)", "guzar gayi (BAND)")}` : ""}` : `${effectiveStatus(s) === "discontinued" ? L("Discontinued — no deadline.", "Discontinued — koi deadline nahi.") : L("Deadline not confirmed — check official page.", "Deadline confirm nahi — official page check karein.")} ${s.deadlineNote}`}</p>
+              <ListingWarning warning={s.warning} className="mt-2 text-sm" />
               <a href={s.url} target="_blank" rel="noreferrer" className="text-sm font-bold text-[var(--teal)] underline">
                 {L("Official page", "Official page")} · {L("last checked", "last checked")} {s.lastChecked}
               </a>
             </div>
-            <span className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-extrabold ${days === null ? "bg-[var(--surface2)]" : days < 0 ? "bg-[#b3261e]/10 text-[var(--red)]" : days <= 30 ? "bg-[#a67c1f]/20 text-[var(--amber)]" : "bg-[#177245]/15 text-[var(--teal)]"}`}>
+            <span className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-extrabold ${days === null ? "bg-[var(--surface2)]" : days < 0 ? "bg-[#b3261e]/10 text-[var(--red)]" : days <= 30 ? "bg-[#a67c1f]/20 text-[var(--amber)]" : "bg-[#15803d]/15 text-[var(--teal)]"}`}>
               {effectiveStatus(s) === "discontinued" ? L("DISCONTINUED — do not apply", "DISCONTINUED — apply na karein")
                 : effectiveStatus(s) === "not-open-pakistan" ? L("UPCOMING for eligible countries — not open to Pakistan", "Eligible mulkon ke liye UPCOMING — Pakistan ke liye open nahi")
                 : days !== null && days < 0 ? L("CLOSED — deadline passed", "BAND — deadline guzar gayi")
@@ -445,10 +467,10 @@ function DeadlinesTool({ L }: { L: LFn }) {
             </span>
           </li>
         ))}
-        {rows.length === 0 && <li className="py-6 text-center text-[var(--dim)]">{L("No deadline matches your search.", "Aap ki search se koi deadline match nahi hui.")}</li>}
+        {rows.length === 0 && <li className="py-6 text-center font-semibold text-[var(--dim)]">{L("No eligible deadline to show for your answers/search. Ineligible open routes are hidden — change your search, or improve the missing piece (IELTS, marks/GPA, qualification) and check again.", "Aap ke jawabon/search ke liye dikhane ko koi eligible deadline nahi. Ineligible open routes chhupaye gaye hain — search badlein, ya kami puri karke (IELTS, marks/GPA, qualification) dobara check karein.")}</li>}
       </ul>
       <button type="button" className={`${btnCls} mt-4`}
-        onClick={() => downloadIcs("scholarship-deadlines.ics", rows.filter((r) => r.s.deadline && !isExpired(r.s.deadline) && effectiveStatus(r.s) === "open").map((r) => ({ date: r.s.deadline!, title: `Deadline: ${r.s.title}` })))}>
+        onClick={() => downloadIcs("scholarship-deadlines.ics", rows.filter((r) => r.s.deadline && !isExpired(r.s.deadline) && effectiveStatus(r.s) === "open").map((r) => ({ date: r.s.deadline!, title: `Deadline: ${r.s.title}`, description: r.s.warning })))}>
         {L("Add deadlines to my phone calendar (.ics)", "Deadlines phone calendar mein jorein (.ics)")}
       </button>
       <SourceNote L={L}>{L("Only verified deadlines from our catalogue are counted down. 'TBA' items show the official pattern — never trust an agent's invented closing date.",
@@ -460,7 +482,7 @@ function DeadlinesTool({ L }: { L: LFn }) {
 /* ---------- 8. Country compare ---------- */
 const COMPARE: Record<string, { cost: string; language: string; study: string; work: string; note: string }> = {
   Germany: { cost: "Medium — blocked account €11,904/yr proof", language: "German helps hugely; English programmes exist", study: "Many public universities low/no tuition — verify per programme", work: "Chancenkarte + Ausbildung routes; recognition matters", note: "Best value if you learn German." },
-  Hungary: { cost: "Low–Medium", language: "English programmes common", study: "Stipendium Hungaricum: tuition-free + stipend (deadline 15 Jan 2027)", work: "Smaller job market than Germany", note: "Strongest scholarship door right now." },
+  Hungary: { cost: "Low–Medium", language: "English programmes common", study: "Stipendium Hungaricum: tuition-free + stipend (deadline extended to 1 Feb 2027; Pakistan also via HEC, HEC date not yet confirmed)", work: "Smaller job market than Germany", note: "Strongest scholarship door right now." },
   "Turkey (Türkiye)": { cost: "Low–Medium", language: "Turkish for most jobs; English programmes exist", study: "Türkiye Scholarships free to apply (usually Jan–Feb; exact 2027 dates not announced yet — check official site)", work: "Work permit via employer", note: "Culturally familiar, affordable." },
   Italy: { cost: "Medium — funds proof about €10,180/yr (re-verify)", language: "Italian needed for most work", study: "DSU regional scholarships; MAECI not open to Pakistan 2026/27", work: "Seasonal/work routes are quota-based — verify officially", note: "Do not buy MAECI dreams from agents." },
   "United Kingdom": { cost: "High — fees + health surcharge in GOV.UK flow", language: "English", study: "World-class but expensive; scholarships competitive", work: "Sponsored work visas; salary thresholds apply", note: "Visitor visa £135/6 months — apply on GOV.UK only." },
@@ -789,12 +811,12 @@ function InterviewTool({ L }: { L: LFn }) {
         {([["study", "Study"], ["work", "Work"], ["visit", "Visit"], ["business", "Business"], ["family", "Family"], ["medical", "Medical"], ["transit", "Transit"], ["hajj", "Hajj & Umrah"]] as const).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={door === id} aria-label={`${label} interview`}
             onClick={() => { setDoor(id); setIdx(0); setShowTip(false); }}
-            className={`rounded-full border px-4 py-2.5 font-bold ${door === id ? "border-[#0c3d4f] bg-[#0c3d4f] text-white dark:border-[#a67c1f] dark:bg-[#a67c1f] dark:text-[#0c3d4f]" : "border-[var(--border)]"}`}>
+            className={`rounded-full border px-4 py-2.5 font-bold ${door === id ? "border-[#1d4ed8] bg-[#1d4ed8] text-white dark:border-[#a67c1f] dark:bg-[#a67c1f] dark:text-[#0b1220]" : "border-[var(--border)]"}`}>
             {label}
           </button>
         ))}
       </div>
-      <div className="mt-4 rounded-2xl bg-[#0c3d4f] p-5 text-white">
+      <div className="mt-4 rounded-2xl bg-[#1d4ed8] p-5 text-white">
         <p className="text-xs font-bold text-[#d9b45c]">{L("Question", "Sawal")} {idx + 1} / {list.length}</p>
         <p className="mt-1 text-xl font-extrabold leading-snug">{current.q}</p>
         <p className="mt-2 text-sm text-white/75">{L("Say your answer out loud, in your own true words, before opening the guidance.", "Guidance kholne se pehle apna jawab buland awaz mein, apne sachay alfaaz mein bolein.")}</p>
@@ -880,16 +902,16 @@ function AppointmentTool({ L }: { L: LFn }) {
   return (
     <div>
       <div className="h-3 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={items.length} aria-label="Appointment readiness">
-        <div className="h-full bg-[#177245]" style={{ width: `${(done / items.length) * 100}%` }} />
+        <div className="h-full bg-[#15803d]" style={{ width: `${(done / items.length) * 100}%` }} />
       </div>
       <p className="mt-2 font-extrabold" role="status">{done}/{items.length} — {done === items.length ? L("Ready. Reach 30 minutes early, phone silent, truth ready.", "Tayyar. 30 minute pehle pohnchein, phone silent, sach tayyar.") : L("Fix the unticked items before your appointment day.", "Appointment walay din se pehle baaki items theek karein.")}</p>
       <ul className="mt-3 space-y-2">
         {items.map((item, i) => (
           <li key={item}>
-            <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 ${checked[i] ? "border-[#177245]/40 bg-[#177245]/5" : "border-[var(--border)]"}`}>
+            <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 ${checked[i] ? "border-[#15803d]/40 bg-[#15803d]/5" : "border-[var(--border)]"}`}>
               <input type="checkbox" checked={!!checked[i]} aria-label={item}
                 onChange={(e) => setChecked(checked.map((c, j) => j === i ? e.target.checked : c))}
-                className="mt-1 h-5 w-5 shrink-0 accent-[#177245]" />
+                className="mt-1 h-5 w-5 shrink-0 accent-[#15803d]" />
               <span className="font-semibold">{item}</span>
             </label>
           </li>
@@ -1032,7 +1054,7 @@ export function ToolsHub({ L, lang, saved = [], invalidate }: { L: LFn; lang?: s
   const current = tools.find((t) => t.id === active) ?? tools[0]!;
   return (
     <div className="mt-5 space-y-5">
-      <section className="rounded-3xl bg-[#0c3d4f] p-5 text-white shadow-lg sm:p-6">
+      <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold">
           <Wrench className="text-[#d9b45c]" aria-hidden /> {L("Tools Hub — free, no login", "Tools Hub — free, login ke baghair")}
         </h2>

@@ -71,7 +71,7 @@ GitHub Pages has no server, so on that link the system runs its action contract 
 - Official updates shows the fixed official watchlist as direct links to the official pages (browsers cannot read most government pages directly), so fees/dates/rules are confirmed on the official page itself — no unverified NEW/CHANGED/CLOSED marks.
 - Related research matches this system's own verified catalogue (official links only) and says so.
 
-The same source also runs as a Muse web artifact, where the typed server actions (`server/src/actions.ts`), database and twice-daily official-updates engine run on the Muse space runtime. To rebuild the GitHub Pages file after changing the client: build the client, then run `node scripts/build-github-pages.mjs`.
+The same source also runs as a Muse web artifact, where the typed server actions (`server/src/actions.ts`), database and twice-daily official-updates engine run on the Muse space runtime. To rebuild the GitHub Pages file after changing the client: build the client, then run `node scripts/build-github-pages.mjs` (it inlines the country-card photos and flag images into the single `index.html`; the source photo files under `client/src/assets/` are binary and are not stored in this repository, so a fresh clone needs them restored before rebuilding the client).
 
 No user data is in this repository: no database, no accounts, no uploaded documents and no secrets. Visa, scholarship and job information is taken from official sources and each listing carries its source link and last-checked date; rules change, so always verify on the official website.
 

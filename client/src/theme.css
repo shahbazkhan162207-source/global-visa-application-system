@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&family=Noto+Sans+JP:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Sans+Thai:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&family=Noto+Sans+JP:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Sans+Thai:wght@400;600;700&display=swap');
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -19,19 +19,19 @@
   --text-3xl--line-height: 36px;
   --text-4xl: 36px;
   --text-4xl--line-height: 40px;
-  --font-display: "Sora", system-ui, sans-serif;
+  --font-display: "Public Sans", system-ui, sans-serif;
 }
 
 :root {
   color-scheme: light dark;
-  --bg: #f3f7f7;
+  --bg: #f5f6f8;
   --surface: #ffffff;
-  --surface2: #e4eef0;
-  --text: #14252e;
-  --dim: #38505c;
-  --border: #a8c0c7;
-  --border-strong: #7fa3ad;
-  --accent: #0c3d4f;
+  --surface2: #eef1f4;
+  --text: #101828;
+  --dim: #475467;
+  --border: #e2e6ea;
+  --border-strong: #c3ccd4;
+  --accent: #0a4a63;
   --on-accent: #ffffff;
   --gold: #8a6414;
   --teal: #14663d;
@@ -57,15 +57,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #08181f;
-    --surface: #0f2733;
-    --surface2: #1a3a49;
-    --text: #eef6f7;
-    --dim: #c2d6dc;
-    --border: #3d6474;
-    --border-strong: #5b8698;
-    --accent: #d9b45c;
-    --on-accent: #10222b;
+    --bg: #0b1116;
+    --surface: #121c24;
+    --surface2: #1b2833;
+    --text: #edf2f5;
+    --dim: #a9bac4;
+    --border: #263642;
+    --border-strong: #3a4f5e;
+    --accent: #7cc4de;
+    --on-accent: #0b1116;
     --gold: #d9b45c;
     --teal: #5fd3a5;
     --amber: #f0bd72;
@@ -412,3 +412,234 @@ main label > input, main label > select, main label > textarea {
 [lang="th"] { font-family: "Noto Sans Thai", system-ui, sans-serif; line-height: 1.8; }
 [lang="fa"] { font-family: "Noto Naskh Arabic", system-ui, sans-serif; line-height: 1.95; }
 [lang="fa"] * { letter-spacing: normal !important; }
+
+/* =====================================================================
+   Professional design system v2 (24 Dec 2026, owner order: top-level
+   simple + professional UI, developer-grade). Patterns follow top
+   public-service software (GOV.UK-style): functional colour only,
+   one primary action, hairline borders, flat surfaces, one question
+   per page, calm type hierarchy. No gradients, no heavy shadows,
+   no chunky borders — colour means something, never decoration.
+   ===================================================================== */
+@layer base {
+  body {
+    font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg);
+    background-image: none;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.018em; }
+  strong, b, dt, th { font-weight: 700; }
+  ::selection { background: #0a4a63; color: #ffffff; }
+}
+/* Flat, hairline surfaces everywhere — one consistent card language. */
+main article,
+main section[class*="rounded-3xl"],
+main section[class*="rounded-2xl"] {
+  border-color: var(--border);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+}
+@media (hover: hover) {
+  main article:hover { border-color: var(--border-strong); box-shadow: 0 2px 8px rgb(16 24 40 / 0.06); }
+}
+/* Consistent corner radius scale (16 / 12), whatever utility was used. */
+main .rounded-3xl { border-radius: 1rem; }
+main .rounded-2xl { border-radius: 0.75rem; }
+main .rounded-xl { border-radius: 0.625rem; }
+/* Hairline borders: chunky 2px outlines read as amateur; 1px is pro. */
+main .border-2 { border-width: 1px; }
+/* Quiet elevation only. */
+main .shadow-md, main .shadow-lg { box-shadow: 0 1px 3px rgb(16 24 40 / 0.06), 0 1px 2px rgb(16 24 40 / 0.04); }
+main .shadow-sm { box-shadow: 0 1px 2px rgb(16 24 40 / 0.04); }
+/* Type weight discipline: extrabold everywhere = shouting. */
+main .font-extrabold { font-weight: 700; }
+/* Buttons: sentence-case calm, clear press, obvious focus. */
+main button, main a[class*="rounded"] { font-weight: 600; }
+:focus-visible { outline: 3px solid rgb(10 74 99 / 0.45); outline-offset: 2px; }
+/* Selected state: accent ring, not gold. */
+main [aria-pressed="true"] { font-weight: 700; box-shadow: inset 0 0 0 2px var(--accent); }
+main [aria-current="step"] { box-shadow: inset 0 0 0 2px var(--accent); }
+/* Form fields: one clear box, hairline, soft focus ring. */
+main input:not([type="checkbox"], [type="radio"]), main select, main textarea {
+  border-width: 1px; border-color: var(--border-strong); border-radius: 0.625rem;
+  box-shadow: none; background-color: var(--surface); color: var(--text);
+}
+main input:focus, main select:focus, main textarea:focus {
+  border-color: var(--accent); outline: 3px solid rgb(10 74 99 / 0.18); outline-offset: 0;
+}
+@media (prefers-color-scheme: dark) {
+  main article, main section[class*="rounded-3xl"], main section[class*="rounded-2xl"] {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  }
+  :focus-visible { outline-color: rgb(124 196 222 / 0.55); }
+  main input:focus, main select:focus, main textarea:focus { outline-color: rgb(124 196 222 / 0.25); }
+}
+
+/* =====================================================================
+   Professional polish v3 (24 Dec 2026, owner: "or be behtar kro")
+   Sticky app bar, tappable-card feedback, calm page entry. Colour
+   stays functional; motion respects reduced-motion (rule above).
+   ===================================================================== */
+.app-topbar {
+  position: sticky;
+  top: 0.625rem;
+  z-index: 40;
+  background-color: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 18px rgb(16 24 40 / 0.08), 0 1px 3px rgb(16 24 40 / 0.06);
+}
+@media (prefers-color-scheme: dark) {
+  .app-topbar { box-shadow: 0 4px 18px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.4); }
+}
+/* Big choice cards: clear hover/press feedback, arrow nudges forward. */
+.door-card { transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease; }
+.door-card .door-arrow { transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease; }
+@media (hover: hover) {
+  .door-card:hover { border-color: var(--accent); box-shadow: 0 6px 20px rgb(16 24 40 / 0.10); transform: translateY(-1px); }
+  .door-card:hover .door-arrow { transform: translateX(2px); background-color: var(--accent); color: var(--on-accent); }
+  [dir="rtl"] .door-card:hover .door-arrow { transform: translateX(-2px) rotate(180deg); }
+}
+.door-card:active { transform: scale(0.99); border-color: var(--accent); }
+[dir="rtl"] .door-arrow { transform: rotate(180deg); }
+/* Keyboard focus is unmistakable on every interactive element. */
+main button:focus-visible, main a:focus-visible, main select:focus-visible,
+main input:focus-visible, main summary:focus-visible {
+  outline: 3px solid rgb(10 74 99 / 0.5);
+  outline-offset: 2px;
+}
+@media (prefers-color-scheme: dark) {
+  main button:focus-visible, main a:focus-visible, main select:focus-visible,
+  main input:focus-visible, main summary:focus-visible { outline-color: rgb(124 196 222 / 0.65); }
+}
+
+/* =====================================================================
+   Best-fit UI/UX v4 (24 Dec 2026, owner order: "sb sy best ui/ux mari
+   website py implement kro" + "jo mari website ky sth match krti ho").
+   Researched stack adapted to THIS product (purpose -> continent ->
+   country -> eligibility -> only eligible -> Guide -> login at result):
+   GOV.UK flow (one question per page, Back, check answers), Untitled UI
+   FREE / shadcn visual system (neutral slate, one blue primary, hairline
+   cards), Atlys entry (deep-navy hero, one promise, trust strip, white
+   selector cards), ApplyBoard results (eligible-only cards, fee/time
+   rhythm, login only at save), Lucide icons, Inter + Noto scripts.
+   Colour is functional only; never implies government or a guarantee.
+   ===================================================================== */
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface2: #f1f5f9;
+  --text: #0f172a;
+  --dim: #475569;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent: #1d4ed8;
+  --on-accent: #ffffff;
+  --primary: #1d4ed8;
+  --on-primary: #ffffff;
+  --teal: #15803d;
+  --amber: #b45309;
+  --red: #b91c1c;
+  --gold: #b45309;
+  --info-bg: #eff6ff;
+  --hero-navy: #0b1220;
+  --radius: 16px;
+  --font-display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1220;
+    --surface: #111c2e;
+    --surface2: #1a2940;
+    --text: #f1f5f9;
+    --dim: #a8b8c8;
+    --border: #24344c;
+    --border-strong: #38506e;
+    --accent: #93c5fd;
+    --on-accent: #0b1220;
+    --teal: #4ade80;
+    --amber: #fbbf24;
+    --red: #fca5a5;
+    --gold: #fbbf24;
+    --info-bg: #16283f;
+  }
+}
+@layer base {
+  body {
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg);
+    background-image: none;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.018em; }
+  ::selection { background: #1d4ed8; color: #ffffff; }
+}
+/* Untitled/shadcn card language: 16px radius, hairline, one soft shadow. */
+main article,
+main section[class*="rounded-3xl"],
+main section[class*="rounded-2xl"] {
+  border-color: var(--border);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+}
+main .rounded-3xl { border-radius: 1rem; }
+main .rounded-2xl { border-radius: 1rem; }
+main .rounded-xl { border-radius: 0.75rem; }
+main .border-2 { border-width: 1px; }
+/* Buttons/inputs: 12px radius, 48px touch floor, semibold sentence case. */
+main button, main a[class*="rounded"] {
+  min-height: 3rem;
+  border-radius: 0.75rem;
+  font-weight: 600;
+}
+button, [role="button"], select, summary { min-height: 3rem; }
+main input:not([type="checkbox"], [type="radio"]), main select, main textarea {
+  border-width: 1px; border-color: var(--border-strong); border-radius: 0.75rem;
+  box-shadow: none; background-color: var(--surface); color: var(--text);
+}
+main input:focus, main select:focus, main textarea:focus {
+  border-color: var(--accent); outline: 3px solid rgb(147 197 253 / 0.55); outline-offset: 0;
+}
+:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+main button:focus-visible, main a:focus-visible, main select:focus-visible,
+main input:focus-visible, main summary:focus-visible {
+  outline: 3px solid #93c5fd; outline-offset: 2px;
+}
+/* Selected = 2px primary ring + bold (colour never alone: check badge
+   is rendered in markup next to the label). */
+main [aria-pressed="true"] { font-weight: 700; box-shadow: inset 0 0 0 2px var(--accent); }
+main [aria-current="step"] { box-shadow: inset 0 0 0 2px var(--accent); }
+@media (hover: hover) {
+  .door-card:hover { border-color: var(--accent); box-shadow: 0 6px 20px rgb(15 23 42 / 0.10); transform: translateY(-1px); }
+  .door-card:hover .door-arrow { transform: translateX(2px); background-color: var(--accent); color: var(--on-accent); }
+  [dir="rtl"] .door-card:hover .door-arrow { transform: translateX(-2px) rotate(180deg); }
+}
+/* Atlys-style entry hero: deep navy, one promise, white selector below. */
+.hero-navy {
+  background-color: var(--hero-navy);
+  color: #ffffff;
+  border: 1px solid #1e293b;
+  border-radius: 1.25rem;
+  box-shadow: 0 10px 30px rgb(11 18 32 / 0.22);
+}
+.hero-navy h1 { color: #ffffff; }
+.hero-navy select { background-color: #ffffff; color: #0f172a; border-color: transparent; }
+/* GOV.UK sticky action bar: Back/Home always in thumb reach on phones. */
+.action-bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 40;
+  background-color: color-mix(in srgb, var(--surface) 96%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -6px 20px rgb(15 23 42 / 0.08);
+}
+@media (prefers-color-scheme: dark) {
+  .action-bar { box-shadow: 0 -6px 20px rgb(0 0 0 / 0.45); }
+  main article, main section[class*="rounded-3xl"], main section[class*="rounded-2xl"] {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  }
+}

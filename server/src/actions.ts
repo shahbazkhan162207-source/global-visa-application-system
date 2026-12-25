@@ -145,17 +145,66 @@ const OFFICIAL_SUFFIXES = [
   "nhs.uk", "govt.nz", "ssw.go.jp", "mohre.gov.ae", "hukoomi.gov.qa",
   "enterprise.gov.ie", "thaievisa.go.th", "ica.gov.sg",
   "aus.edu", "aub.edu.lb", "whed.net", "iau.global", "pmdc.pk",
-  "universitaly.it", "tpf.hu", "hec.gov.pk", "github.com",
+  "universitaly.it", "tpf.hu", "hec.gov.pk",
   "home-affairs.ec.europa.eu", "travel.state.gov", "campusfrance.org",
-  "a-star.edu.sg", "emb-japan.go.jp",
+  "a-star.edu.sg", "emb-japan.go.jp", "adb.org", "apu.ac.jp",
 ];
 function isOfficialUrl(url: string): boolean {
   try {
-    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    const u = new URL(url);
+    /* HTTPS only, and no blanket github.com: the single allowed GitHub
+       URL is the exact university-directory repo this system itself
+       uses. Anything else on a code host is not an official source. */
+    if (u.protocol !== "https:") return false;
+    if (u.hostname.toLowerCase() === "github.com") {
+      return url.replace(/\/$/, "") === UNIVERSITY_REPO_URL;
+    }
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
     if (OFFICIAL_SUFFIXES.some((d) => host === d || host.endsWith(`.${d}`))) return true;
     // Government domains worldwide: .gov.xx / .gob.xx / .gouv.xx / .go.xx
     return /\.(gov|gob|gouv|go)\.[a-z]{2}$/.test(host) || host.endsWith(".gov");
   } catch { return false; }
+}
+
+/* Per-viewer burst limits for the two actions that fan out to web
+   search / page fetches, so a collaborator (or anyone) cannot burn
+   the owner's search quota by calling them in a loop. In-memory:
+   resets when the worker restarts, which is fine for burst control.
+   Scheduled/agent runs have no peer viewer and are not throttled
+   here — refreshData already dedupes those. */
+const searchCalls = new Map<string, number[]>();
+function viewerKey(ctx: { viewer?: unknown }): string {
+  const v = ctx.viewer as {
+    source?: string; museId?: string; isOwner?: boolean;
+    delegate?: string; shareId?: string;
+    onBehalfOf?: { museId?: string };
+  } | undefined;
+  if (!v) return "system"; // task callbacks / internal runs; refreshData dedupes
+  // A collaborator counts the same however they arrive: directly as a
+  // peer, or via the owner's Muse acting on their behalf (local
+  // delegate with onBehalfOf). Checked first, before any owner or
+  // schedule exemption, so that path can never fall through unthrottled.
+  if (v.onBehalfOf?.museId) return `peer:${v.onBehalfOf.museId}`;
+  if (v.source === "peer" && v.museId) return `peer:${v.museId}`;
+  if (v.delegate === "schedule" && v.isOwner) return "system";
+  if (v.isOwner) return "owner";
+  if (v.source === "cloudflare" && v.shareId) return `share:${v.shareId}`;
+  return "group"; // group-chat runs with no named member share one bucket
+}
+function assertSearchBudget(ctx: { viewer?: unknown }, kind: string, peerMax: number, windowMs: number) {
+  const key = `${kind}:${viewerKey(ctx)}`;
+  if (key.endsWith(":system")) return;
+  const max = key.endsWith(":owner") ? peerMax * 4 : peerMax;
+  const now = Date.now();
+  const recent = (searchCalls.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (recent.length >= max) {
+    throw new Error("Bohat zyada searches ho gayi hain — kuch minute ruk kar dobara koshish karein. / Too many searches — please wait a few minutes and try again.");
+  }
+  recent.push(now);
+  searchCalls.set(key, recent);
+  if (searchCalls.size > 500) {
+    for (const [k, ts] of searchCalls) if (ts.every((t) => now - t >= windowMs)) searchCalls.delete(k);
+  }
 }
 
 /* ---- Honest feed status helpers (20 Dec 2026 fix) ----
@@ -323,19 +372,25 @@ function stripHtml(html: string): string {
 }
 interface FeedRow {
   title: string; snippet: string; url: string; source: string; category: string;
-  publishedAt: Date | null; signature: string; closureText: string; watchlist: boolean;
+  publishedAt: Date | null; signature: string; closureText: string; watchlist: boolean; openUntil?: string; verifiedAt?: string; fetchFailed?: boolean;
 }
 /* Fixed official URL watchlist — checked directly every run, so the
    feed never depends only on ranked search results and caps. Every
    URL below was verified on its official site (see DATA-PLAN.md). */
-const WATCHLIST: { title: string; url: string; source: string; category: string; note: string }[] = [
+const WATCHLIST: { title: string; url: string; source: string; category: string; note: string; openUntil?: string; verifiedAt?: string }[] = [
   { title: "Pakistan Hajj scheme announcements — Ministry of Religious Affairs", url: "https://www.mora.gov.pk/LatestNews", source: "mora.gov.pk", category: "hajj-umrah", note: "Official Hajj announcements for Pakistan. Open for the latest registration, instalment and policy notice — that page is final before you pay anyone." },
   { title: "Umrah visa and permits — Nusuk (official Saudi platform)", url: "https://www.nusuk.sa/en/umrah-visa/", source: "nusuk.sa", category: "hajj-umrah", note: "Official Umrah visa route and free permits. Never pay anyone for a permit." },
   { title: "Umrah visa fees and rules — KSA Visa (official)", url: "https://ksavisa.sa/visa/umrah/details", source: "ksavisa.sa", category: "hajj-umrah", note: "Official Umrah visa fee and validity rules." },
   { title: "Hajj/Umrah services and permits — Saudi Ministry of Hajj and Umrah", url: "https://haj.gov.sa/en/E-Services/Umrah-Permit-Application?sc_lang=en", source: "haj.gov.sa", category: "hajj-umrah", note: "Official Umrah permit service (free)." },
-  { title: "KAUST admission timelines — Fall 2027 deadline (Saudi Arabia)", url: "https://admissions.kaust.edu.sa/how-to-apply/admission-timelines", source: "admissions.kaust.edu.sa", category: "scholarship", note: "Official KAUST MS/MS-PhD/PhD admission timeline. KAUST says dates are tentative." },
-  { title: "Stipendium Hungaricum 2027/28 — application deadline (Hungary)", url: "https://stipendiumhungaricum.hu/news/apply-for-the-2027-2028-stipendium-hungaricum-scholarship-programme/", source: "stipendiumhungaricum.hu", category: "scholarship", note: "Official Stipendium Hungaricum call and deadline." },
-  { title: "Chinese Government Scholarship 2027-28 via HEC — Pakistan", url: "https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx", source: "hec.gov.pk", category: "scholarship", note: "Official HEC announcement: seats, eligibility and HEC portal deadline for Pakistan." },
+  { title: "KAUST Fall 2027 admission — application deadline 3 January 2027 (Saudi Arabia)", url: "https://admissions.kaust.edu.sa/how-to-apply/admission-timelines", source: "admissions.kaust.edu.sa", category: "scholarship", note: "OPEN (checked 25 Dec 2026): Fall 2027 Round 2 application deadline 3 January 2027; decisions by 17 March 2027. KAUST says dates are tentative and may change — re-check the official timeline. References expected within 7 calendar days after the deadline — warn your 3 referees now.", openUntil: "2027-01-03", verifiedAt: "2026-12-25" },
+  { title: "Stipendium Hungaricum 2027/28 — deadline extended to 1 February 2027 (Hungary)", url: "https://stipendiumhungaricum.hu/news/application-deadline-extended-to-1-february-2027-important-updates-for-applicants/", source: "stipendiumhungaricum.hu", category: "scholarship", note: "CHANGED (official news 22 Dec 2026, checked 24 Dec 2026): application deadline extended to 1 February 2027; no closing time stated. Main website stipendiumhungaricum.hu temporarily unavailable 23 Dec 2026 to 4 Jan 2027, but https://apply.stipendiumhungaricum.hu/ stays accessible. Pakistan nominations go through HEC and both portals are mandatory — HEC 2027/2028 deadline not yet confirmed on scholarship.hec.gov.pk; do not assume it moved to 1 February." },
+  { title: "Chinese Government Scholarship (CSC) 2027-28 via HEC — 61 seats for Pakistan, HEC portal deadline 5 January 2027, 4:00 PM Pakistan time (China)", url: "https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx", source: "hec.gov.pk", category: "scholarship", note: "OPEN (checked 25 Dec 2026): 61 seats for Pakistan (25 Bachelors, 21 Masters, 15 PhD). Apply on BOTH portals: HEC scholarship portal (scholarship.hec.gov.pk) AND campuschina.org (Type A) — one portal alone is not complete. Only applications marked SUBMITTED on the HEC portal are considered; SAVED ones are not. HEC deadline 5 January 2027, 4:00 PM Pakistan time.", openUntil: "2027-01-05", verifiedAt: "2026-12-25" },
+  { title: "France Excellence Eiffel Scholarship 2027 — institution submits by 6 January 2027 (France)", url: "https://www.campusfrance.org/en/france-excellence-eiffel-scholarship-program", source: "campusfrance.org", category: "scholarship", note: "OPEN (checked 24 Dec 2026): Campus France must receive applications by 6 January 2027 included; only French higher education institutions can submit, students cannot apply directly. WARNING: a Campus France news line says 8 January but its body and the programme timeline say 6 January — treat 6 January as the safe deadline and confirm with your institution." },
+  { title: "ADB-Japan Scholarship (ADB-JSP) — designated institutions; APU deadline 8 January 2027 (Japan)", url: "https://www.adb.org/work-with-us/careers/japan-scholarship-program/institutions", source: "adb.org", category: "scholarship", note: "OPEN via designated institutions (checked 24 Dec 2026): no single ADB deadline — apply to the institution, not ADB. This ADB list gives only January for Ritsumeikan APU; the official APU 2027 Graduate Application Handbook confirms 8 January 2027, assessment and credit-card fee by 23:59 Japan time, no extension." },
+  { title: "Brunei BDGS Scholarship — CLOSED 15 February 2026, next cycle not announced (Brunei)", url: "https://www.mfa.gov.bn/pages/ONLINE-BDGS.aspx", source: "mfa.gov.bn", category: "scholarship", note: "CLOSED (checked 24 Dec 2026): official MFA Brunei page still shows the 2026/2027 session with closing date 15 February 2026; no 2027/2028 announcement found on the official page. Do not apply and do not pay anyone who says BDGS is open now — wait for a new announcement on this official page." },
+  { title: "Joint Japan/World Bank Graduate Scholarship (JJ/WBGSP) 2027 — admission first (World Bank)", url: "https://www.worldbank.org/en/programs/scholarships/jj-wbgsp", source: "worldbank.org", category: "scholarship", note: "UPCOMING (checked 24 Dec 2026): Window #1 18 January–26 February 2027, Window #2 29 March–21 May 2027; only for 44 Participating Master's Programs in 24 universities. Pakistan is on the official 2027 eligible-countries list. ADMISSION FIRST: the application-form link is sent only to candidates admitted unconditionally (except finance) to a participating programme AND shortlisted by that university — you cannot apply to the World Bank directly; never pay an agent for a form/link." },
+  { title: "Global Korea Scholarship (GKS) Graduate 2027 — UPCOMING, not yet open (South Korea)", url: "https://www.studyinkorea.go.kr/ko/plan/scholarship.do", source: "studyinkorea.go.kr", category: "scholarship", note: "UPCOMING / not yet open as of 24 Dec 2026 (official Study in Korea schedule table): announcement expected February, application submission February–March (Embassy Track via Korean Embassy / University Track direct), screening April–June, final results June. Exact 2027 dates/deadline per embassy/university to be confirmed when announced — no exact deadline or Pakistan quota published yet. Apply only via the official embassy/university route, no agent fee." },
+  { title: "MEXT Teacher Training Scholarship 2027 — Pakistan deadline 22 January 2027 (Japan)", url: "https://www.pk.emb-japan.go.jp/itpr_en/MEXT_Teachers_Training.html", source: "pk.emb-japan.go.jp", category: "scholarship", note: "OPEN (checked 25 Dec 2026): last date to submit application 22 January 2027 (no closing hour published — post early). Graduate teachers with 5+ years primary/secondary teaching experience (excluding universities), born on or after 2 April 1992. Send the application by post to the Embassy of Japan, Islamabad, or Consulate General of Japan, Karachi for Karachi test/interview. Do not send directly to MEXT Japan.", openUntil: "2027-01-22", verifiedAt: "2026-12-25" },
   { title: "DAAD scholarship database — Germany (check Pakistan eligibility)", url: "https://www2.daad.de/deutschland/stipendium/datenbank/en/21148-scholarship-database?detail=50076777", source: "daad.de", category: "scholarship", note: "Official DAAD programme page. Set country of origin to Pakistan in the DAAD database before planning." },
   { title: "UK Health and Care Worker visa — official rules", url: "https://www.gov.uk/health-care-worker-visa/print", source: "gov.uk", category: "job", note: "Official UK Health and Care Worker visa rules, salary and sponsorship." },
   { title: "UK Standard Visitor visa — official rules and fee", url: "https://www.gov.uk/standard-visitor", source: "gov.uk", category: "visa", note: "Official UK Standard Visitor visa rules and fee." },
@@ -625,6 +680,7 @@ export const Actions = {
     request: z.object({}),
     response: z.object({ status: refreshStatusSchema }),
     async handler(ctx) {
+      assertSearchBudget(ctx, "refresh", 1, 10 * 60 * 1000);
       const db = ctx.db<typeof schema>();
       const failedCategories = new Set<string>();
       const failedWatchlistUrls = new Set<string>();
@@ -649,7 +705,11 @@ export const Actions = {
                 const text = stripHtml(html).slice(0, 120_000);
                 const meta = html.match(/<meta[^>]+(?:name|property)=["'](?:description|og:description)["'][^>]+content=["']([^"']+)["']/i)?.[1]
                   ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:description|og:description)["']/i)?.[1];
-                const snippet = (meta ? stripHtml(meta) : w.note).slice(0, 420);
+                // A verified status note (OPEN/CHANGED/CLOSED/UPCOMING, checked
+                // on the official page) is shown as-is; a generic meta
+                // description must never hide its deadline/warning.
+                const snippet = (/^(OPEN|CHANGED|CLOSED|UPCOMING)\b/.test(w.note)
+                  ? w.note : meta ? stripHtml(meta) : w.note).slice(0, 420);
                 // Signature from keyword sentences only, so page chrome,
                 // counters and rotating banners never mark CHANGED.
                 const keywordText = text.split(/(?<=[.!?])\s+/)
@@ -660,10 +720,30 @@ export const Actions = {
                   publishedAt: extractPublishedDate(`${w.title} ${snippet}`, w.url),
                   signature: meaningfulSignature(`${w.title} ${keywordText}`),
                   closureText: closurePhrase(keywordText) ?? "",
-                  watchlist: true,
+                  watchlist: true, openUntil: w.openUntil,
                 });
               } catch {
-                failedWatchlistUrls.add(canonicalUrl(w.url));
+                // Some official sites block/reset automated fetches
+                // (hec.gov.pk resets, pk.emb-japan.go.jp returns 403).
+                // A research-verified entry must not vanish from the
+                // feed because of that: show it with its verified note
+                // and checked date until its deadline passes. Entries
+                // without a verified date keep the old behaviour
+                // (previous row is kept, never marked closed).
+                const todayIso = new Date().toISOString().slice(0, 10);
+                if (w.verifiedAt && /^(OPEN|CHANGED|CLOSED|UPCOMING)\b/.test(w.note) &&
+                    (!w.openUntil || w.openUntil >= todayIso)) {
+                  found.push({
+                    title: w.title, snippet: w.note.slice(0, 420), url: w.url,
+                    source: w.source, category: w.category,
+                    publishedAt: extractPublishedDate(`${w.title} ${w.note}`, w.url),
+                    signature: meaningfulSignature(`${w.title} ${w.note}`),
+                    closureText: "", watchlist: true, openUntil: w.openUntil,
+                    verifiedAt: w.verifiedAt, fetchFailed: true,
+                  });
+                } else {
+                  failedWatchlistUrls.add(canonicalUrl(w.url));
+                }
               }
             }));
           }
@@ -775,12 +855,18 @@ export const Actions = {
           const marked = rows.map((r) => {
             const prev = prevByUrl.get(canonicalUrl(r.url)) ?? prevByTopic.get(topicKey(r.title, r.url));
             const publishedAt = r.publishedAt ?? prev?.publishedAt ?? null;
-            const firstSeenAt = prev?.firstSeenAt ?? prev?.fetchedAt ?? now;
+            // Fetch-failed verified rows were last actually checked on
+            // their verified date — never claim they were checked now.
+            const rowFetchedAt = r.fetchFailed && r.verifiedAt
+              ? new Date(`${r.verifiedAt}T00:00:00Z`) : now;
+            const firstSeenAt = prev?.firstSeenAt ?? prev?.fetchedAt ?? rowFetchedAt;
             let status = "current";
             let changedAt: Date | null = prev?.changedAt ?? null;
             let changeNote = prev?.changeNote ?? "";
             const reference = neverNewOrChanged(r.title, r.url, publishedAt);
-            if (r.closureText && !isReferencePage(r.title, r.url)) {
+            const verifiedOpen = !!r.openUntil &&
+              r.openUntil >= now.toISOString().slice(0, 10);
+            if (r.closureText && !verifiedOpen && !isReferencePage(r.title, r.url)) {
               // CLOSED only on the official page's own closure wording.
               status = "closed";
               if (prev?.status !== "closed") {
@@ -833,7 +919,7 @@ export const Actions = {
             }
             return {
               title: r.title, snippet: r.snippet, url: r.url, source: r.source,
-              category: r.category, status, fetchedAt: now,
+              category: r.category, status, fetchedAt: rowFetchedAt,
               firstSeenAt, changedAt, publishedAt, changeNote,
               contentSignature: r.signature,
             };
@@ -1054,6 +1140,7 @@ export const Actions = {
       })),
     }),
     async handler(ctx, args) {
+      assertSearchBudget(ctx, "research", 6, 10 * 60 * 1000);
       const clean = (v: string) => v.replace(/[^a-zA-Z0-9 /&()'.,-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
       const field = clean(args.field);
       const trade = clean(args.trade);

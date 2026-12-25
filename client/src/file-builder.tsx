@@ -45,7 +45,7 @@ const SCAN_WARNING_TEXT: Record<ScanWarningCode, Quad> = {
 };
 const card = "rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6";
 const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-base outline-none focus:border-[#a67c1f]";
-const btnGold = "rounded-2xl bg-[#0c3d4f] px-5 py-3.5 font-bold text-white disabled:opacity-50 dark:bg-[#a67c1f] dark:text-[#0c3d4f]";
+const btnGold = "rounded-2xl bg-[#1d4ed8] px-5 py-3.5 font-bold text-white disabled:opacity-50 dark:bg-[#a67c1f] dark:text-[#0b1220]";
 const btnGhost = "rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 font-bold disabled:opacity-50";
 let seq = 0;
 
@@ -284,10 +284,10 @@ export function LocalFileBuilder(props: {
     setFiles((prev) => [...prev].sort((a, b) =>
       (order.get(a.checklistId) ?? 999) - (order.get(b.checklistId) ?? 999)));
     setDoneMsg(t([
-      "Documents are now in the correct checklist order, and names are made automatically (01_Passport.pdf, 02_CNIC.pdf…).",
-      "Documents ab sahi checklist tartib mein hain, aur naam khud ban gaye hain (01_Passport.pdf, 02_CNIC.pdf…).",
-      "دستاویزات اب درست چیک لسٹ ترتیب میں ہیں، اور نام خود بن گئے ہیں (01_Passport.pdf، 02_CNIC.pdf…)۔",
-      "المستندات الآن بترتيب القائمة الصحيح، والأسماء تُنشأ تلقائياً (01_Passport.pdf، 02_CNIC.pdf…).",
+      "Documents are now in the correct checklist order, and names are made automatically (01_Passport.pdf, 02_National-ID.pdf…).",
+      "Documents ab sahi checklist tartib mein hain, aur naam khud ban gaye hain (01_Passport.pdf, 02_National-ID.pdf…).",
+      "دستاویزات اب درست چیک لسٹ ترتیب میں ہیں، اور نام خود بن گئے ہیں (01_Passport.pdf، 02_National-ID.pdf…)۔",
+      "المستندات الآن بترتيب القائمة الصحيح، والأسماء تُنشأ تلقائياً (01_Passport.pdf، 02_National-ID.pdf…).",
     ]));
   }
 
@@ -533,10 +533,10 @@ export function LocalFileBuilder(props: {
   return (
     <div ref={rootRef} className="scroll-mt-3 space-y-5">
       {!guideView && (<>
-      <section className="overflow-hidden rounded-3xl bg-[#0c3d4f] text-white shadow-lg">
+      <section className="overflow-hidden rounded-3xl bg-[#1d4ed8] text-white shadow-lg">
         <div className="p-5 sm:p-7">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#177245] px-3 py-1.5 text-xs font-extrabold">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#15803d] px-3 py-1.5 text-xs font-extrabold">
               <Lock size={14} aria-hidden /> {L("100% PRIVATE — YOUR DOCUMENTS NEVER LEAVE YOUR PHONE", "100% PRIVATE — DOCUMENTS PHONE SE BAHAR NAHI JATAY")}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold">
@@ -565,7 +565,7 @@ export function LocalFileBuilder(props: {
       <section className={card} aria-label={t(["Your 6 simple steps", "Aap ke 6 asaan steps", "آپ کے 6 آسان قدم", "خطواتك الست البسيطة"])}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-extrabold">{t(["Your 6 simple steps", "Aap ke 6 asaan steps", "آپ کے 6 آسان قدم", "خطواتك الست البسيطة"])}</h2>
-          <span className="rounded-full bg-[#0c3d4f] px-3 py-1.5 text-sm font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]" aria-live="polite">
+          <span className="rounded-full bg-[#1d4ed8] px-3 py-1.5 text-sm font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]" aria-live="polite">
             {t([`Step ${journeyStep} of 6`, `Step ${journeyStep} of 6`, `قدم ${journeyStep} از 6`, `الخطوة ${journeyStep} من 6`])}
           </span>
         </div>
@@ -575,8 +575,8 @@ export function LocalFileBuilder(props: {
             const state = n < journeyStep ? "done" : n === journeyStep ? "now" : "later";
             return (
               <li key={n} aria-current={state === "now" ? "step" : undefined}
-                className={`rounded-2xl border-2 p-2.5 sm:p-3 ${state === "now" ? "border-[#a67c1f] bg-[#a67c1f]/12" : state === "done" ? "border-[#177245]/50 bg-[#177245]/8" : "border-[var(--border)] bg-[var(--surface2)]"}`}>
-                <span className={`flex h-9 w-9 items-center justify-center rounded-full text-base font-extrabold ${state === "done" ? "bg-[#177245] text-white" : state === "now" ? "bg-[#0c3d4f] text-white dark:bg-[#d9b45c] dark:text-[#10222b]" : "bg-[var(--surface)] text-[var(--dim)]"}`}>
+                className={`rounded-2xl border-2 p-2.5 sm:p-3 ${state === "now" ? "border-[#a67c1f] bg-[#a67c1f]/12" : state === "done" ? "border-[#15803d]/50 bg-[#15803d]/8" : "border-[var(--border)] bg-[var(--surface2)]"}`}>
+                <span className={`flex h-9 w-9 items-center justify-center rounded-full text-base font-extrabold ${state === "done" ? "bg-[#15803d] text-white" : state === "now" ? "bg-[#1d4ed8] text-white dark:bg-[#d9b45c] dark:text-[#10222b]" : "bg-[var(--surface)] text-[var(--dim)]"}`}>
                   {state === "done" ? "✓" : n}
                 </span>
                 <span className="mt-1.5 block text-xs font-bold leading-snug sm:text-sm">{t(j.label)}</span>
@@ -592,7 +592,7 @@ export function LocalFileBuilder(props: {
             <ArrowLeft size={21} aria-hidden /> {t(["Back", "Wapas", "واپس", "رجوع"])}
           </button>
           <button type="button" onClick={() => speak(`${t(journey.now)} ${t(journey.next)}`)}
-            className="flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#0c3d4f] px-4 py-3 text-base font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
+            className="flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-4 py-3 text-base font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
             <Volume2 size={21} aria-hidden /> {t(["Listen", "Sunein", "سنیں", "استمع"])}
           </button>
           <button type="button" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}
@@ -615,7 +615,7 @@ export function LocalFileBuilder(props: {
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--surface2)] p-3.5" role="status">
             <p className="font-semibold">{t(["Removed. Changed your mind?", "Hata diya. Irada badal gaya?", "ہٹا دیا۔ ارادہ بدل گیا؟", "أُزيل. غيّرت رأيك؟"])}</p>
             <button type="button" onClick={undoLast}
-              className="flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#0c3d4f] px-4 py-2.5 font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
+              className="flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
               <Undo2 size={18} aria-hidden /> {t(["Undo", "Wapas layein", "واپس لائیں", "تراجع"])}
             </button>
           </div>
@@ -665,7 +665,7 @@ export function LocalFileBuilder(props: {
           <span className="text-2xl font-extrabold">{pct}%</span>
         </div>
         <div className="mt-2 h-3 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Checklist progress">
-          <div className={`h-full rounded-full transition-all ${pct === 100 ? "bg-[#177245]" : "bg-[#a67c1f]"}`} style={{ width: `${pct}%` }} />
+          <div className={`h-full rounded-full transition-all ${pct === 100 ? "bg-[#15803d]" : "bg-[#a67c1f]"}`} style={{ width: `${pct}%` }} />
         </div>
         {missing.length > 0 && files.length > 0 && (
           <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[#9a6206]/10 p-3 text-sm font-semibold text-[var(--amber)]">
@@ -685,7 +685,7 @@ export function LocalFileBuilder(props: {
           {visibleItems.map((i) => {
             const done = assigned.has(i.id);
             return (
-              <li key={i.id} className={`flex items-start gap-2.5 rounded-2xl border p-3 ${done ? "border-[#177245]/40 bg-[#177245]/5" : "border-[var(--border)]"}`}>
+              <li key={i.id} className={`flex items-start gap-2.5 rounded-2xl border p-3 ${done ? "border-[#15803d]/40 bg-[#15803d]/5" : "border-[var(--border)]"}`}>
                 {done
                   ? <CheckCircle2 size={19} className="mt-0.5 shrink-0 text-[var(--teal)]" aria-hidden />
                   : <span className="mt-0.5 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border-2 border-[var(--border)]" aria-hidden />}
@@ -709,14 +709,14 @@ export function LocalFileBuilder(props: {
           <button type="button" disabled={!!busy}
             onClick={() => { setScanMode("cv"); inputRef.current?.click(); }}
             aria-label={t(["Scan my CV", "Meri CV scan karein", "میری CV اسکین کریں", "امسح سيرتي الذاتية"])}
-            className="flex min-h-[88px] flex-col items-center justify-center gap-1 rounded-3xl border-2 border-[#177245] bg-[#177245] px-5 py-4 text-white shadow-sm disabled:opacity-50">
+            className="flex min-h-[88px] flex-col items-center justify-center gap-1 rounded-3xl border-2 border-[#15803d] bg-[#15803d] px-5 py-4 text-white shadow-sm disabled:opacity-50">
             <span className="flex items-center gap-2 text-xl font-extrabold"><ScanSearch size={26} aria-hidden /> {t(["Scan my CV", "Meri CV scan karein", "میری CV اسکین کریں", "امسح سيرتي الذاتية"])}</span>
             <span className="text-sm font-semibold text-white/85">{t(["One CV file — PDF or photo", "Ek CV file — PDF ya photo", "ایک CV فائل — PDF یا تصویر", "ملف سيرة ذاتية واحد — PDF أو صورة"])}</span>
           </button>
           <button type="button" disabled={!!busy}
             onClick={() => { setScanMode("documents"); inputRef.current?.click(); }}
             aria-label={t(["Scan my documents", "Mere documents scan karein", "میری دستاویزات اسکین کریں", "امسح مستنداتي"])}
-            className="flex min-h-[88px] flex-col items-center justify-center gap-1 rounded-3xl border-2 border-[#177245] bg-[#177245]/8 px-5 py-4 shadow-sm disabled:opacity-50">
+            className="flex min-h-[88px] flex-col items-center justify-center gap-1 rounded-3xl border-2 border-[#15803d] bg-[#15803d]/8 px-5 py-4 shadow-sm disabled:opacity-50">
             <span className="flex items-center gap-2 text-xl font-extrabold"><FolderOpen size={26} aria-hidden /> {t(["Scan my documents", "Mere documents scan karein", "میری دستاویزات اسکین کریں", "امسح مستنداتي"])}</span>
             <span className="text-sm font-semibold text-[var(--dim)]">{t(["Degree, transcript, passport, IELTS…", "Degree, transcript, passport, IELTS…", "ڈگری، مارکس شیٹ، پاسپورٹ، IELTS…", "شهادة، كشف درجات، جواز، IELTS…"])}</span>
           </button>
@@ -749,15 +749,15 @@ export function LocalFileBuilder(props: {
             </ul>
             <p className="mt-3 text-sm leading-relaxed">
               {t([
-                "If you allow, your phone browser will read these documents here on your device to detect the type, fill your name and details, and warn about mistakes. Your documents are not sent to our server, stored with us, or shown to anyone else. After scanning, research starts automatically on official websites using only your field, education, trade and country words — never your name, document or any number. Passport, CNIC and bank numbers are only shown masked and are never saved. You will check and confirm every detail. You can also add the documents without scanning.",
-                "Agar aap permission dein, to aap ke phone ka browser yeh documents yahin aap ke device par parhega — type pehchanne, naam aur details bharne, aur ghaltiyon ki warning dene ke liye. Aap ke documents hamaray server par nahi jayenge, hamaray paas store nahi honge, aur kisi aur ko nahi dikhenge. Scan ke baad research khud start hogi official websites par, sirf aap ki field, taleem, hunar aur mulk ke alfaz se — naam, document ya koi number kabhi nahi. Passport, CNIC aur bank numbers sirf masked dikhenge aur kabhi save nahi honge. Har detail aap check karke confirm karein ge. Aap baghair scan ke bhi documents add kar sakte hain.",
+                "If you allow, your phone browser will read these documents here on your device to detect the type, fill your name and details, and warn about mistakes. Your documents are not sent to our server, stored with us, or shown to anyone else. After scanning, research starts automatically on official websites using only your field, education, trade and country words — never your name, document or any number. Passport, national ID (CNIC in Pakistan) and bank numbers are only shown masked and are never saved. You will check and confirm every detail. You can also add the documents without scanning.",
+                "Agar aap permission dein, to aap ke phone ka browser yeh documents yahin aap ke device par parhega — type pehchanne, naam aur details bharne, aur ghaltiyon ki warning dene ke liye. Aap ke documents hamaray server par nahi jayenge, hamaray paas store nahi honge, aur kisi aur ko nahi dikhenge. Scan ke baad research khud start hogi official websites par, sirf aap ki field, taleem, hunar aur mulk ke alfaz se — naam, document ya koi number kabhi nahi. Passport, national ID (Pakistan mein CNIC) aur bank numbers sirf masked dikhenge aur kabhi save nahi honge. Har detail aap check karke confirm karein ge. Aap baghair scan ke bhi documents add kar sakte hain.",
                 "اگر آپ اجازت دیں، تو آپ کے فون کا براؤزر یہ دستاویزات یہیں آپ کے ڈیوائس پر پڑھے گا — قسم پہچاننے، نام اور تفصیلات بھرنے، اور غلطیوں کی وارننگ دینے کے لیے۔ آپ کی دستاویزات ہمارے سرور پر نہیں جائیں گی، ہمارے پاس محفوظ نہیں ہوں گی، اور کسی اور کو نہیں دکھیں گی۔ اسکین کے بعد سرکاری ویب سائٹس پر تحقیق خود شروع ہوگی، صرف آپ کی فیلڈ، تعلیم، ہنر اور ملک کے الفاظ سے — نام، دستاویز یا کوئی نمبر کبھی نہیں۔ پاسپورٹ، شناختی کارڈ اور بینک نمبر صرف چھپے ہوئے دکھیں گے اور کبھی محفوظ نہیں ہوں گے۔ ہر تفصیل آپ چیک کرکے تصدیق کریں گے۔ آپ بغیر اسکین کے بھی دستاویزات شامل کر سکتے ہیں۔",
                 "إذا سمحت، سيقرأ متصفح هاتفك هذه المستندات هنا على جهازك للتعرّف على النوع وملء اسمك وبياناتك والتحذير من الأخطاء. لا تُرسل مستنداتك إلى خادمنا، ولا تُحفظ لدينا، ولا تُعرض لأي شخص آخر. بعد المسح يبدأ البحث تلقائياً في المواقع الرسمية بكلمات مجالك وتعليمك ومهنتك وبلدك فقط — أبداً اسمك أو مستندك أو أي رقم. أرقام الجواز والهوية والبنك تُعرض مخفية فقط ولا تُحفظ أبداً. ستتحقق من كل تفصيل وتؤكده. يمكنك أيضاً إضافة المستندات دون مسح.",
               ])}
             </p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               <button type="button" disabled={!!busy} onClick={() => void addPending(true)}
-                className="flex min-h-[60px] items-center justify-center gap-2 rounded-2xl bg-[#177245] px-5 py-3.5 text-lg font-extrabold text-white disabled:opacity-50">
+                className="flex min-h-[60px] items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-5 py-3.5 text-lg font-extrabold text-white disabled:opacity-50">
                 <ScanSearch size={21} aria-hidden />
                 {t(["Yes, scan on my phone", "Haan, mere phone par scan karein", "ہاں، میرے فون پر اسکین کریں", "نعم، امسح على هاتفي"])}
               </button>
@@ -781,7 +781,7 @@ export function LocalFileBuilder(props: {
             <p className="font-bold">{busy}</p>
             {progress > 0 && (
               <div className="mt-2 h-3 overflow-hidden rounded-full bg-[var(--border)]">
-                <div className="h-full bg-[#177245] transition-all" style={{ width: `${progress}%` }} />
+                <div className="h-full bg-[#15803d] transition-all" style={{ width: `${progress}%` }} />
               </div>
             )}
             <button type="button" className={`${btnGhost} mt-3`} onClick={() => { cancelRef.current = true; }}>
@@ -790,7 +790,7 @@ export function LocalFileBuilder(props: {
           </div>
         )}
         {doneMsg && (
-          <p role="status" className="mt-4 flex items-start gap-2 rounded-2xl bg-[#177245]/10 p-4 font-semibold text-[var(--teal)]">
+          <p role="status" className="mt-4 flex items-start gap-2 rounded-2xl bg-[#15803d]/10 p-4 font-semibold text-[var(--teal)]">
             <CheckCircle2 size={20} className="mt-0.5 shrink-0" aria-hidden /><span>{doneMsg}</span>
           </p>
         )}
@@ -868,7 +868,7 @@ export function LocalFileBuilder(props: {
             <input ref={replaceRef} type="file" accept="application/pdf,image/*" className="sr-only" aria-label="Replace document"
               onChange={(e) => void replaceFile(e.target.files)} />
             <button type="button" onClick={sortCorrectOrder} disabled={!!busy}
-              className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#177245] bg-[#177245]/10 px-4 py-3 font-extrabold text-[var(--teal)] disabled:opacity-50">
+              className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#15803d] bg-[#15803d]/10 px-4 py-3 font-extrabold text-[var(--teal)] disabled:opacity-50">
               <ListOrdered size={19} aria-hidden />
               {t(["Put in correct order + auto-rename", "Sahi tartib mein lagayein + naam khud banayein", "درست ترتیب میں لگائیں + نام خود بنائیں", "رتّب بالترتيب الصحيح + سمِّ تلقائياً"])}
             </button>
@@ -905,7 +905,7 @@ export function LocalFileBuilder(props: {
                       </div>
                     </div>
                     {f.scan ? (
-                      <div className={`mt-3 rounded-2xl border p-3.5 ${f.scanConfirmed ? "border-[#177245]/50 bg-[#177245]/5" : "border-[#a67c1f]/60 bg-[#a67c1f]/10"}`}>
+                      <div className={`mt-3 rounded-2xl border p-3.5 ${f.scanConfirmed ? "border-[#15803d]/50 bg-[#15803d]/5" : "border-[#a67c1f]/60 bg-[#a67c1f]/10"}`}>
                         <p className="flex flex-wrap items-center gap-2 font-extrabold">
                           <ScanSearch size={18} className="text-[var(--gold)]" aria-hidden />
                           {t(["Scan result: ", "Scan result: ", "اسکین نتیجہ: ", "نتيجة المسح: "])}{t(DOC_TYPE_LABELS[f.scan.type])}
@@ -916,7 +916,7 @@ export function LocalFileBuilder(props: {
                                 ? t(["Probably — please check", "Shayad — check kar lein", "شاید — چیک کر لیں", "ربما — تحقق"])
                                 : t(["Not sure — please choose", "Pakka nahi — aap choose karein", "یقین نہیں — آپ منتخب کریں", "غير متأكد — اختر بنفسك"])}
                           </span>
-                          {f.scanConfirmed && <span className="rounded-full bg-[#177245] px-2.5 py-1 text-xs font-extrabold text-white">{t(["Confirmed by you ✓", "Aap ne confirm kiya ✓", "آپ نے تصدیق کی ✓", "أكّدته أنت ✓"])}</span>}
+                          {f.scanConfirmed && <span className="rounded-full bg-[#15803d] px-2.5 py-1 text-xs font-extrabold text-white">{t(["Confirmed by you ✓", "Aap ne confirm kiya ✓", "آپ نے تصدیق کی ✓", "أكّدته أنت ✓"])}</span>}
                         </p>
                         {(f.scan.fields.name || f.scan.fields.expiryDate || f.scan.fields.maskedId || f.scan.fields.marksPercent || f.scan.fields.cgpa || f.scan.fields.languageScore) && (
                           <p className="mt-1.5 text-sm leading-relaxed">
@@ -966,7 +966,7 @@ export function LocalFileBuilder(props: {
                         </p>
                         <button type="button" disabled={!!busy} onClick={() => void scanOne(f)}
                           aria-label={`${t(["Scan this document on my phone", "Yeh document mere phone par scan karein", "یہ دستاویز میرے فون پر اسکین کریں", "امسح هذا المستند على هاتفي"])}: ${f.originalName}`}
-                          className="mt-2 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#177245] px-4 py-3 font-extrabold text-white disabled:opacity-50 sm:w-auto">
+                          className="mt-2 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-4 py-3 font-extrabold text-white disabled:opacity-50 sm:w-auto">
                           <ScanSearch size={19} aria-hidden />
                           {t(["Scan this document on my phone", "Yeh document mere phone par scan karein", "یہ دستاویز میرے فون پر اسکین کریں", "امسح هذا المستند على هاتفي"])}
                         </button>
@@ -1037,7 +1037,7 @@ export function LocalFileBuilder(props: {
       <section className={card}>
         <h3 className="text-lg font-bold">{t(["Step 5 of 6 — Build your file. Step 6 — Apply yourself on the official website", "Step 5 of 6 — File banayein. Step 6 — Official website par khud apply karein", "قدم 5 از 6 — فائل بنائیں۔ قدم 6 — سرکاری ویب سائٹ پر خود اپلائی کریں", "الخطوة 5 من 6 — ابنِ ملفك. الخطوة 6 — قدّم بنفسك في الموقع الرسمي"])}</h3>
         <label className="mt-3 flex cursor-pointer items-center gap-3 rounded-2xl border border-[var(--border)] p-3.5">
-          <input type="checkbox" checked={cover} onChange={(e) => setCover(e.target.checked)} className="h-5 w-5 accent-[#177245]" aria-label="Add cover page" />
+          <input type="checkbox" checked={cover} onChange={(e) => setCover(e.target.checked)} className="h-5 w-5 accent-[#15803d]" aria-label="Add cover page" />
           <span className="font-semibold">{L("Add a professional cover page and contents list", "Professional cover page + contents list shamil karein")}</span>
         </label>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -1052,7 +1052,7 @@ export function LocalFileBuilder(props: {
           </button>
         </div>
         {built && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#177245]/10 p-3.5" role="status">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#15803d]/10 p-3.5" role="status">
             <p className="font-semibold text-[var(--teal)]">{t(["Your file is built. Wrong file? Build again — nothing was submitted.", "File ban gayi hai. Ghalat file hai? Dobara banayein — kuch submit nahi hua.", "فائل بن گئی ہے۔ غلط فائل ہے؟ دوبارہ بنائیں — کچھ جمع نہیں ہوا۔", "تم بناء ملفك. ملف خاطئ؟ ابنِ مجدداً — لم يُقدَّم شيء."])}</p>
             <button type="button" className={`${btnGhost} min-h-[48px]`} onClick={() => { setBuilt(false); setDoneMsg(""); }}>
               <span className="flex items-center gap-1.5"><Pencil size={16} aria-hidden /> {t(["Edit and build again", "Edit karke dobara banayein", "ترمیم کرکے دوبارہ بنائیں", "عدّل وابنِ مجدداً"])}</span>
@@ -1060,7 +1060,7 @@ export function LocalFileBuilder(props: {
           </div>
         )}
         {!files.length && <p className="mt-2 text-sm text-[var(--dim)]">{L("Please add your documents above first. Then the download buttons will open.", "Pehle oopar documents add karein, phir download buttons khulenge.")}</p>}
-        <div className="mt-4 rounded-2xl bg-[#0c3d4f] p-4 text-white">
+        <div className="mt-4 rounded-2xl bg-[#1d4ed8] p-4 text-white">
           <p className="font-extrabold">{L("Last step — always remember", "Aakhri step — hamesha yaad rakhein")}</p>
           <p className="mt-1 text-sm leading-relaxed text-white/85">
             {L("Upload the downloaded file yourself, only on the official government or university portal. Pay the fees there yourself too. We submit nothing for you. We have no link with any embassy, university, employer or agent. Your documents never came to us.", "Download ki hui file sirf official government/university portal par khud upload karein, aur fees bhi wahin khud dein. Hum aap ki taraf se kuch submit nahi karte, kisi embassy/university/employer/agent se hamara koi link nahi hai, aur aap ke documents kabhi hamaray paas aye hi nahi.")}
@@ -1149,7 +1149,7 @@ function PhotoTool(props: { file: LocalFile; L: LFn; onClose: () => void }) {
         <p className="mt-3 text-sm text-[var(--dim)]">
           {L("Keep your face in the middle of the frame, with a white background. Please confirm the exact size on the official portal.", "Chehra frame ke darmiyan rakhein, white background ho. Asli size requirement official portal par confirm karein.")}
         </p>
-        {msg && <p role="status" className="mt-3 rounded-2xl bg-[#177245]/10 p-3 font-semibold text-[var(--teal)]">{msg}</p>}
+        {msg && <p role="status" className="mt-3 rounded-2xl bg-[#15803d]/10 p-3 font-semibold text-[var(--teal)]">{msg}</p>}
         <button type="button" className={`${btnGold} mt-4 w-full`} onClick={() => void download()}>
           <span className="flex items-center justify-center gap-2"><Plus size={17} aria-hidden /> {L("Download photo", "Photo download karein")}</span>
         </button>

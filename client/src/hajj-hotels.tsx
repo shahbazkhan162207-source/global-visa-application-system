@@ -288,7 +288,7 @@ export function MyHajjPlan({ lang }: { lang: Lang }) {
            ["https://www.nusuk.sa/en/umrah-visa/", ["Nusuk — Umrah visa & permits (free)", "Nusuk — Umrah visa aur permits (free)", "نسک — عمرہ ویزا اور پرمٹ (مفت)", "نسك — تأشيرة العمرة والتصاريح (مجاني)"]]] as [string, Quad][]).map(([href, label]) => (
           <a key={href} href={href} target="_blank" rel="noreferrer"
             aria-label={`${t(label)}: ${domainOf(href)}`}
-            className="flex min-h-[56px] items-center justify-between gap-3 rounded-2xl bg-[#0c3d4f] px-4 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+            className="flex min-h-[56px] items-center justify-between gap-3 rounded-2xl bg-[#1d4ed8] px-4 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
             <span>{t(label)}<span className="block text-sm font-bold opacity-80" dir="ltr">{domainOf(href)}</span></span>
             <ExternalLink size={20} className="shrink-0" aria-hidden />
           </a>
@@ -366,17 +366,17 @@ export function OperatorPayCheck({ lang }: { lang: Lang }) {
       <ul className="mt-3 space-y-2">
         {items.map((x, i) => (
           <li key={x[0]}>
-            <label className={`flex min-h-[56px] cursor-pointer items-start gap-3 rounded-2xl border-2 p-3.5 ${done[i] ? "border-[#177245] bg-[#177245]/10" : "border-[var(--border)]"}`}>
+            <label className={`flex min-h-[56px] cursor-pointer items-start gap-3 rounded-2xl border-2 p-3.5 ${done[i] ? "border-[#15803d] bg-[#15803d]/10" : "border-[var(--border)]"}`}>
               <input type="checkbox" checked={!!done[i]} aria-label={t(x)}
                 onChange={(e) => setDone({ ...done, [i]: e.target.checked })}
-                className="mt-1 h-6 w-6 shrink-0 accent-[#177245]" />
+                className="mt-1 h-6 w-6 shrink-0 accent-[#15803d]" />
               <span className="font-semibold leading-relaxed">{t(x)}</span>
             </label>
           </li>
         ))}
       </ul>
       <p role="status" aria-live="polite"
-        className={`mt-3 flex items-start gap-2.5 rounded-2xl p-4 text-base font-extrabold leading-relaxed ${count === items.length ? "bg-[#177245]/10 text-[var(--teal)]" : "bg-[#b3261e]/8 text-[var(--red)]"}`}>
+        className={`mt-3 flex items-start gap-2.5 rounded-2xl p-4 text-base font-extrabold leading-relaxed ${count === items.length ? "bg-[#15803d]/10 text-[var(--teal)]" : "bg-[#b3261e]/8 text-[var(--red)]"}`}>
         {count === items.length ? <CheckCircle2 className="mt-0.5 shrink-0" size={22} aria-hidden /> : <ShieldAlert className="mt-0.5 shrink-0" size={22} aria-hidden />}
         {verdict}
       </p>

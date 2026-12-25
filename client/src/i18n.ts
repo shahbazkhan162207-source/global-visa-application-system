@@ -3,6 +3,7 @@
 // is translated here, so a new language = one more dictionary, no rebuild of data.
 import { translateExtra } from "./i18n-extra";
 import { translateMain } from "./i18n-main";
+import { translateCompare } from "./i18n-compare";
 
 export type Lang = "ur-roman" | "en" | "ur" | "ar"
   | "bn" | "id" | "hi" | "tr" | "fr" | "ha" | "ps" | "pa" | "sd" | "es"
@@ -50,7 +51,7 @@ export const pick = (lang: Lang, q: Quad): string => {
   if (lang === "ar") return q[3];
   // Added languages: dictionary keyed by the English string; long
   // catalogue text falls back to verified English under the banner.
-  return translateExtra(lang, q[0]) ?? translateMain(lang, q[0]) ?? q[0];
+  return translateCompare(lang, q[0]) ?? translateExtra(lang, q[0]) ?? translateMain(lang, q[0]) ?? q[0];
 };
 
 // Core-UI dictionary keyed by the English string used in L(en, roman) calls.
@@ -58,6 +59,38 @@ export const pick = (lang: Lang, q: Quad): string => {
 // listings keep their verified English/Roman text until professionally translated,
 // rather than shipping machine-guessed translations of official requirements.
 const UR: Record<string, string> = {
+  // Updates + card main labels (25 Dec 2026 Urdu leakage fix)
+  "First seen here": "پہلی دفعہ یہاں دیکھا",
+  "first seen here": "پہلی دفعہ یہاں دیکھا",
+  "Officially CLOSED — do not apply/pay": "سرکاری طور پر بند — اپلائی/ادائیگی نہ کریں",
+  "officially CLOSED": "سرکاری طور پر بند",
+  "Not in latest check — not necessarily closed": "تازہ جانچ میں نہیں — لازمی بند نہیں",
+  "not in latest check": "تازہ جانچ میں نہیں",
+  "Current": "موجودہ",
+  "current": "موجودہ",
+  "What changed:": "کیا بدلا:",
+  "Status note:": "حیثیت نوٹ:",
+  "Official source": "سرکاری ماخذ",
+  "Source:": "ماخذ:",
+  "Last checked:": "آخری جانچ:",
+  "Last seen in this feed:": "اس فیڈ میں آخری دفعہ دیکھا:",
+  "Date stated in official text:": "سرکاری متن میں دی گئی تاریخ:",
+  "First seen here:": "پہلی دفعہ یہاں دیکھا:",
+  "Change noticed:": "تبدیلی دیکھی:",
+  "Official closure noticed:": "سرکاری بند ہونا دیکھا:",
+  "Official Updates — exact, with date & time": "سرکاری اپڈیٹس — درست، تاریخ اور وقت کے ساتھ",
+  "Update log — latest run": "اپڈیٹ لاگ — تازہ رن",
+  "Expired routes archived:": "میعاد ختم راستے محفوظ:",
+  "By category:": "قسم کے حساب سے:",
+  "Official domains in this feed:": "اس فیڈ کے سرکاری ڈومینز:",
+  "Automatic runs:": "خودکار رن:",
+  "Alerts for your saved opportunities": "آپ کے محفوظ مواقع کے الرٹس",
+  "Fees Calculator": "فیس کیلکولیٹر",
+  "Route Check": "راستہ چیک",
+  "My Country": "میرا ملک",
+  "My Details": "میری تفصیلات",
+  "More sections": "مزید حصے",
+
   "Apply yourself. No agent needed.": "خود اپلائی کریں۔ ایجنٹ کی ضرورت نہیں۔",
   "Study, Work, Visit, Hajj & Umrah — step by step, without an agent.": "اسٹڈی، ورک، وزٹ اور حج و عمرہ — قدم بہ قدم، ایجنٹ کے بغیر۔",
   "Home + Profile": "ہوم + پروفائل",
@@ -278,8 +311,11 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
   { code: "SA", name: "Saudi Arabia", currency: "SAR", locale: "ar-SA", hajj: "nusuk-direct-check" },
   { code: "OTHER", name: "Other country", currency: "USD", locale: "en", hajj: "nusuk-direct-check" },
 ];
+/* Unknown/other code never falls back to a specific country
+   (25 Dec 2026 global audit): neutral OTHER profile instead. */
 export const profileFor = (code: string): CountryProfile =>
-  COUNTRY_PROFILES.find((c) => c.code === code) ?? COUNTRY_PROFILES[0]!;
+  COUNTRY_PROFILES.find((c) => c.code === code)
+  ?? COUNTRY_PROFILES.find((c) => c.code === "OTHER")!;
 
 // Date language follows the chosen UI language, not the passport country:
 // English/Roman Urdu readers get English month names, Urdu script gets

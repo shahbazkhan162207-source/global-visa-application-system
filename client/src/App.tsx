@@ -15,8 +15,10 @@ AlertsAndAdmin, FeesCalculator, FileBuilder, ProfileForm, ScamChecker,
 StudyDoor, VisitDoor, WorkDoor,
 } from "./doors";
 import { LocalFileBuilder } from "./file-builder";
-import { EasyResultGuide, EasyStart, type EasyDoor } from "./easy-start";
-import { loadGlobalContext, type GlobalContext } from "./global-flow";
+import { EasyResultGuide, EasyStart, HelpExtras, type EasyDoor } from "./easy-start";
+import { loadGlobalContext, regionOf, saveGlobalContext, type GlobalContext } from "./global-flow";
+import { PopularCountryCards } from "./country-cards";
+import { opportunityCountries } from "./opportunity-countries";
 import { ToolsHub } from "./tools";
 import { OfficialWebsites, domainOf } from "./more-features";
 import { GlobalUniversities, UserGuide } from "./universities-guide";
@@ -26,7 +28,12 @@ import { PersonalReport } from "./personal-report";
 import { PopupForm } from "./popup-form";
 import { QualityPanel, trackUsage } from "./quality";
 import { JOB_CHANNELS, STUDY, daysUntil, isExpired } from "./catalogue";
-import { AccountPanel, PrivacySection, getToken } from "./privacy";
+import { DaysLeftChip, ListingWarning, defaultCompareLabels } from "./compare";
+import { GoogleLoginCard, PrivacySection } from "./privacy";
+import {
+  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner,
+  loadEligibilityAnswers, visitEligibility,
+} from "./eligibility";
 import {
 COUNTRIES, GUIDES, PROFILE_QUESTIONS, PURPOSES, STAGES,
 buildChecklist, guideFor, interviewQuestions, readiness, roadmap,
@@ -63,31 +70,27 @@ export function App() {
   // Separate Guide page (owner order 21 Dec 2026): after all fields are
   // filled, the response/guide opens as its own page, not inline.
   const [guideEntry, setGuideEntry] = useState<{ door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext } | null>(null);
-  const [easyResume, setEasyResume] = useState<{ door: EasyDoor | null; answers: Record<string, string>; gStep?: number; qIndex?: number; nonce: number }>({ door: null, answers: {}, nonce: 0 });
+  const [easyResume, setEasyResume] = useState<{ door: EasyDoor | null; answers: Record<string, string>; gStep?: number; qIndex?: number; pickedCountry?: string; nonce: number }>({ door: null, answers: {}, nonce: 0 });
   const [easyPhase, setEasyPhase] = useState("purpose");
   const [globalCtx, setGlobalCtx] = useState<GlobalContext>(() => loadGlobalContext());
   const [openId, setOpenId] = useState<number | null>(null);
   const presetDestination = "Portugal";
-  const [nationalityCode, setNationalityCode] = useState(() => localStorage.getItem("nationality") ?? "PK");
-  const [residenceCode, setResidenceCode] = useState(() => localStorage.getItem("residence") ?? "PK");
-  const [currency, setCurrency] = useState(() => localStorage.getItem("currency") ?? "PKR");
+  const [nationalityCode, setNationalityCode] = useState(() => localStorage.getItem("nationality") ?? "OTHER");
+  const [residenceCode, setResidenceCode] = useState(() => localStorage.getItem("residence") ?? "OTHER");
+  const [currency, setCurrency] = useState(() => localStorage.getItem("currency") ?? "USD");
   const L = makeL(lang);
   const changeLang = (v: Lang) => { setLang(v); localStorage.setItem("lang", v); trackUsage(`lang:${v}`); };
   useEffect(() => { trackUsage(`tab:${tab}`); }, [tab]);
 
-  const [gateTick, setGateTick] = useState(0);
-  // Personal data is per-account: the dashboard is fetched with the
-  // session token, so a guest only ever receives the public updates
-  // feed and empty personal sections.
+  // Open system (owner order 24 Dec 2026): no login required or
+  // prompted anywhere. Personal saved data lives on this device; the
+  // dashboard merges it with the public official updates feed (and any
+  // rows saved on the server earlier under a session token, so old
+  // data still shows). Optional Google login lives in My Data only.
   const dashboard = useQuery({
-    queryKey: ["dashboard", getSessionToken(), gateTick],
+    queryKey: ["dashboard"],
     queryFn: () => api.getDashboard({ token: getSessionToken() || undefined }),
   });
-  const accountStatus = useQuery({
-    queryKey: ["account-status", getToken(), gateTick],
-    queryFn: () => api.getAccountStatus({ token: getToken() || undefined }),
-  });
-  const locked = !!accountStatus.data && !accountStatus.data.authenticated;
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   const refresh = useMutation({
     mutationFn: () => api.refreshVisaUpdates({}),
@@ -129,11 +132,22 @@ export function App() {
     setTab(prev);
     focusPageHeading();
   };
+  /* Nonce must always increase (never Date.now()): the EasyStart remount
+     key depends on it, and equal timestamps would leave Home doing nothing. */
   const goHome = () => {
-    setHistory([]); setTab("start"); setOpenId(null);
-    setEasyResume({ door: null, answers: {}, nonce: Date.now() });
+    setHistory([]); setTab("start"); setOpenId(null); setShowMore(false); setOpenPopup(null);
+    setEasyResume((prev) => ({ door: null, answers: {}, nonce: prev.nonce + 1 }));
     setEasyPhase("purpose");
     focusPageHeading();
+  };
+  /* Tapping a country card (home page below, or Updates) opens that
+     country's page in the one-question flow: purpose first, then the
+     eligibility questions for that country. */
+  const pickCountry = (c: string) => {
+    const ctx = { ...globalCtx, destination: c, destinationRegion: regionOf(c)?.id ?? "" };
+    saveGlobalContext(ctx); setGlobalCtx(ctx);
+    setEasyResume((prev) => ({ door: null, answers: {}, pickedCountry: c, nonce: prev.nonce + 1 }));
+    setEasyPhase("countryPurpose"); goTab("start");
   };
   const apps = dashboard.data?.applications ?? [];
   const openApp = apps.find((a) => a.id === openId) ?? null;
@@ -159,7 +173,7 @@ export function App() {
     { id: "tools", en: "Tools", ur: "Tools", icon: Wrench },
     { id: "my", en: "My Applications", ur: "Meri Applications", icon: ClipboardCheck },
     { id: "safety", en: "Scam Check", ur: "Scam Check", icon: ShieldAlert },
-    { id: "privacy", en: "Account", ur: "Account", icon: ShieldCheck },
+    { id: "privacy", en: "My Data & Privacy", ur: "Mera Data & Privacy", icon: ShieldCheck },
     { id: "report", en: "My Report", ur: "Meri Report", icon: FileCheck2 },
     { id: "updates", en: "Updates", ur: "Updates", icon: RefreshCw },
   ];
@@ -188,7 +202,7 @@ export function App() {
     tools: ["Tools", "Tools", "ٹولز", "الأدوات"],
     my: ["My Applications", "Meri Applications", "میری درخواستیں", "طلباتي"],
     safety: ["Scam Check", "Scam Check", "اسکیم چیک", "فحص الاحتيال"],
-    privacy: ["Account", "Account", "اکاؤنٹ", "الحساب"],
+    privacy: ["My Data", "Mera Data", "میرا ڈیٹا", "بياناتي"],
     report: ["My Report", "Meri Report", "میری رپورٹ", "تقريري"],
     updates: ["Updates", "Updates", "اپڈیٹس", "التحديثات"],
   };
@@ -199,58 +213,70 @@ export function App() {
   return (
     <div dir={isRtl(lang) ? "rtl" : "ltr"} lang={lang === "ur-roman" ? "ur-Latn" : lang} className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
-      <main className="mx-auto w-full max-w-6xl px-3.5 pb-16 pt-2 sm:px-6 sm:pt-6 lg:px-8">
+      <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-3 sm:px-6 sm:pt-6 lg:px-8">
         {showStartChrome ? (<>
-        {/* Hero — start page only. Other pages get their own heading
-            below, so selecting an option visibly opens a new page. */}
-        <section className="rounded-2xl bg-[#0c3d4f] px-4 py-3 text-white shadow-md">
-          <div className="flex items-center justify-between gap-3">
-            <h1 data-page-heading tabIndex={-1} className="flex min-w-0 items-center gap-2 text-base font-extrabold leading-tight outline-none sm:text-lg">
-              <Plane size={20} aria-hidden className="shrink-0 text-[#d9b45c]" />
-              <span>{pick(lang, ["Apply yourself. No agent.", "Khud apply karein. Agent nahi.", "خود اپلائی کریں۔ ایجنٹ نہیں۔", "قدّم بنفسك. لا وكيل."])}</span>
+        {/* Thin top bar (24 Dec 2026 simplification spec, competitor
+            best practice adapted our own way): one promise, one trust
+            line, language only. No hero photo, no repeated trust text,
+            no Google button here (optional Google lives in My Data),
+            so the 4 purpose cards fit a 390px phone without scroll. */}
+        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 shadow-sm sm:px-5 sm:py-3">
+          <div className="flex items-center gap-3">
+            <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1d4ed8] text-white">
+              <Plane size={18} aria-hidden />
+            </span>
+            <h1 data-page-heading tabIndex={-1} className="min-w-0 flex-1 text-[15px] font-bold leading-tight tracking-tight outline-none min-[420px]:text-[19px] sm:text-2xl">
+              {pick(lang, ["Apply yourself. No agent.", "Khud apply karein. Agent nahi.", "خود اپلائی کریں۔ ایجنٹ نہیں۔", "قدّم بنفسك. لا وكيل."])}
             </h1>
-            <LanguageSwitcher lang={lang} L={L} onChange={changeLang} dark />
+            <span className="shrink-0 [&_label]:ps-0 [&_select]:w-[7rem] [&_select]:max-w-none min-[420px]:[&_select]:w-[8.25rem] sm:[&_select]:w-auto sm:[&_select]:max-w-[11rem] [&_select]:text-sm [&_svg]:hidden"><LanguageSwitcher lang={lang} L={L} onChange={changeLang} dark /></span>
           </div>
+          <p className="mt-1 whitespace-nowrap text-[12.5px] font-medium leading-snug text-[var(--dim)] sm:text-sm">
+            {pick(lang, ["Free · Official links only · No login needed",
+                         "Free · Sirf official links · Login nahi chahiye",
+                         "مفت · صرف سرکاری لنکس · لاگ ان نہیں چاہیے",
+                         "مجاني · روابط رسمية فقط · لا حاجة لتسجيل الدخول"])}
+          </p>
+          <p className="mt-1 text-[12.5px] font-semibold leading-snug text-[var(--teal)] sm:text-sm">
+            {pick(lang, ["No service fee. No agent fee. You pay only the official government fee, yourself, on the official portal.",
+                         "Service fee nahi. Agent fee nahi. Aap sirf official government fee, khud, official portal par pay karte hain.",
+                         "سروس فیس نہیں۔ ایجنٹ فیس نہیں۔ آپ صرف سرکاری فیس، خود، سرکاری پورٹل پر ادا کرتے ہیں۔",
+                         "لا رسوم خدمة. لا رسوم وكيل. تدفع فقط الرسوم الحكومية الرسمية، بنفسك، في البوابة الرسمية."])}
+          </p>
         </section>
         </>) : !isHome ? (
-        <section className="rounded-2xl px-3.5 py-3 text-white shadow-md" aria-label={pick(lang, pageTitle)}
-          style={{ backgroundColor: openApp ? "#0c3d4f" : ({ study: "#3d5a99", universities: "#3d5a99", work: "#0f5f54", visit: "#1d6488", hajj: "#0b3d2e", business: "#5b3a8a", family: "#8a2d4d", medical: "#0e6b7a", transit: "#7a4a0e", safety: "#7a1f1a", report: "#5b4a8a", result: "#14663d", tools: "#6b5410", guide: "#14663d", privacy: "#243b53", updates: "#0f5f54" } as Partial<Record<Tab, string>>)[tab] ?? "#0c3d4f" }}>
+        <section className="app-topbar rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 shadow-sm" aria-label={pick(lang, pageTitle)}>
           <div className="flex items-center gap-2">
             <button type="button" onClick={goBack}
               aria-label={pick(lang, ["Back", "Wapas", "واپس", "رجوع"])}
-              className="flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-white/40 bg-white/10 px-3.5 py-2 font-extrabold text-white">
+              className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-semibold text-[var(--text)]">
               <ArrowLeft size={19} aria-hidden className={isRtl(lang) ? "rotate-180" : ""} />
-              <span className="hidden sm:inline">{pick(lang, ["Back", "Wapas", "واپس", "رجوع"])}</span>
+              <span>{pick(lang, ["Back", "Wapas", "واپس", "رجوع"])}</span>
             </button>
             <button type="button" onClick={goHome}
               aria-label={pick(lang, ["Back to Home", "Home par wapas", "ہوم پر واپس", "العودة إلى الرئيسية"])}
-              className="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/40 bg-white/10 text-white">
+              className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-semibold text-[var(--text)]">
               <Home size={19} aria-hidden />
+              <span>{pick(lang, ["Home", "Home", "ہوم", "الرئيسية"])}</span>
             </button>
-            <h1 data-page-heading tabIndex={-1} className="min-w-0 flex-1 truncate text-xl font-extrabold leading-tight outline-none sm:text-2xl">
+            <span aria-hidden className="hidden h-6 w-1 shrink-0 rounded-full sm:block" style={{ backgroundColor: openApp ? "#1d4ed8" : ({ study: "#33518f", universities: "#33518f", work: "#0f766e", visit: "#1d6f9f", hajj: "#166534", business: "#5b4a8a", family: "#9d3555", medical: "#0e7490", transit: "#92580a", safety: "#b3261e", report: "#5b4a8a", result: "#15803d", tools: "#92580a", guide: "#15803d", privacy: "#334155", updates: "#0f766e" } as Partial<Record<Tab, string>>)[tab] ?? "#1d4ed8" }} />
+            <h1 data-page-heading tabIndex={-1} className="sr-only text-lg font-bold leading-tight outline-none sm:not-sr-only sm:min-w-0 sm:flex-1 sm:truncate sm:text-xl">
               {pick(lang, pageTitle)}
             </h1>
-            <span className="shrink-0 [&_label]:ps-2 [&_select]:max-w-[8.25rem] [&_select]:text-sm [&_svg]:hidden"><LanguageSwitcher lang={lang} L={L} onChange={changeLang} dark /></span>
+            <span className="shrink-0 [&_label]:ps-2 [&_select]:w-[7rem] [&_select]:max-w-none sm:[&_select]:w-auto sm:[&_select]:max-w-[11rem] [&_select]:text-sm [&_svg]:hidden"><LanguageSwitcher lang={lang} L={L} onChange={changeLang} dark /></span>
           </div>
         </section>
         ) : null}
 
-        {locked && (tab === "my" || tab === "privacy") && (
-          <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-[#a67c1f]/60 bg-[#a67c1f]/10 px-3.5 py-2.5">
-            <p className="min-w-0 flex-1 text-sm font-semibold leading-snug">
-              {L("You are a guest — no login needed to start. Log in only to save your data.",
-                 "Aap guest hain — shuru karne ke liye login ki zaroorat nahi. Data save karne ke liye hi login karein.")}
-            </p>
-            <button type="button" onClick={() => goTab("privacy")} className="rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
-              {L("Log in", "Login karein")}
-            </button>
+        {dashboard.isPending && (
+          <div role="status" aria-live="polite" aria-label={L("Loading… please wait.", "Load ho raha hai… baraye meharbani intezar karein.")} className="mt-6 space-y-3">
+            <div aria-hidden className="h-24 animate-pulse rounded-2xl bg-[var(--surface2)]" />
+            <div aria-hidden className="grid gap-3 sm:grid-cols-2"><div className="h-[88px] animate-pulse rounded-2xl bg-[var(--surface2)]" /><div className="h-[88px] animate-pulse rounded-2xl bg-[var(--surface2)]" /></div>
           </div>
         )}
-        {dashboard.isPending && <p role="status" aria-live="polite" className="py-10 text-center font-semibold text-[var(--dim)]">{L("Loading your saved applications… please wait.", "Aap ki saved applications load ho rahi hain… baraye meharbani intezar karein.")}</p>}
         {dashboard.error && (
           <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
             <p className="font-semibold">{L("Could not load saved data.", "Saved data load nahi hua.")}</p>
-            <button type="button" onClick={() => dashboard.refetch()} className="mt-2 rounded-xl bg-[#0c3d4f] px-4 py-2 font-semibold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+            <button type="button" onClick={() => dashboard.refetch()} className="mt-2 rounded-xl bg-[#1d4ed8] px-4 py-2 font-semibold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               {L("Try again", "Dobara koshish karein")}
             </button>
           </div>
@@ -262,24 +288,26 @@ export function App() {
         ) : (
           <>
             {tab === "start" && (
-              <div className="mt-4 space-y-4">
+              <div className="mt-3 space-y-4">
                 <EasyStart key={`easy-${easyResume.nonce}`} lang={lang}
+                  updates={dashboard.data?.updates ?? []}
                   initialDoor={easyResume.door}
+                  initialPickedCountry={easyResume.pickedCountry}
                   initialAnswers={easyResume.answers}
                   initialGStep={easyResume.gStep}
                   initialQIndex={easyResume.qIndex}
-                  onSeeMore={(door: EasyDoor) => goTab(door)}
+                  onSeeMore={(door: EasyDoor, answers?: Record<string, string>) => { setEasyResume((prev) => ({ door, answers: answers ?? {}, gStep: 4, nonce: prev.nonce + 1 })); goTab(door); }}
                   onOpenFileBuilder={() => goTab("file")}
                   onOpenUniversities={() => goTab("universities")}
                   onContextChange={setGlobalCtx}
                   onPhaseChange={setEasyPhase}
-                  onHome={() => { setEasyResume({ door: null, answers: {}, nonce: Date.now() }); setEasyPhase("purpose"); window.scrollTo({ top: 0, behavior: "auto" }); }}
-                  onComplete={(door, answers, ctx) => { setGlobalCtx(ctx); setGuideEntry({ door, answers, ctx }); setEasyResume({ door, answers, qIndex: 99, nonce: Date.now() }); goTab("result"); }}
-                  onScanFirst={(goal, ctx) => { setGlobalCtx(ctx); setScanEntry({ goal, nonce: Date.now(), ctx }); goTab("file"); }} />
+                  onHome={() => { setEasyResume((prev) => ({ door: null, answers: {}, nonce: prev.nonce + 1 })); setEasyPhase("purpose"); setShowMore(false); window.scrollTo({ top: 0, behavior: "auto" }); }}
+                  onComplete={(door, answers, ctx) => { setGlobalCtx(ctx); setGuideEntry({ door, answers, ctx }); setEasyResume((prev) => ({  door, answers, qIndex: 99, nonce: prev.nonce + 1 })); goTab("result"); }}
+                  onScanFirst={(goal, ctx) => { setGlobalCtx(ctx); setScanEntry((prev) => ({ goal, nonce: (prev?.nonce ?? 0) + 1, ctx })); goTab("file"); }} />
                 {easyPhase === "purpose" && (
                 <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore}
-                  className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-5 py-3 text-base font-extrabold shadow-sm">
-                  {showMore ? L("Hide", "Chhupayein") : L("More", "Mazeed")}
+                  className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3 text-base font-semibold shadow-sm">
+                  {showMore ? pick(lang, ["Hide more options", "Mazeed options chhupayein", "مزید آپشنز چھپائیں", "إخفاء المزيد من الخيارات"]) : pick(lang, ["Updates · Help · Tools · My Data", "Updates · Madad · Tools · Mera Data", "اپڈیٹس · مدد · ٹولز · میرا ڈیٹا", "التحديثات · مساعدة · أدوات · بياناتي"])}
                   <ChevronDown size={20} aria-hidden className={showMore ? "rotate-180" : ""} />
                 </button>
                 )}
@@ -290,8 +318,8 @@ export function App() {
                     const label = `${L(t.en, t.ur)}${t.id === "my" && apps.length ? ` (${apps.length})` : ""}`;
                     return (
                       <button key={t.id} type="button" onClick={() => goTab(t.id)} aria-label={label}
-                        className="flex min-h-[52px] items-center gap-2.5 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-left text-[15px] font-extrabold shadow-sm">
-                        <Icon size={20} aria-hidden className="shrink-0 text-[var(--gold)]" />
+                        className="flex min-h-[52px] items-center gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-left text-[15px] font-semibold shadow-sm">
+                        <Icon size={19} aria-hidden className="shrink-0 text-[var(--accent)]" />
                         <span className="min-w-0 flex-1">{label}</span>
                       </button>
                     );
@@ -305,7 +333,7 @@ export function App() {
                     ["route", L("Route Check", "Route Check")],
                   ] as [string, string][]).map(([id, label]) => (
                     <button key={id} type="button" onClick={() => setOpenPopup(id)} aria-haspopup="dialog"
-                      className="flex min-h-[52px] items-center justify-center rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[15px] font-extrabold shadow-sm">
+                      className="flex min-h-[52px] items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[15px] font-semibold shadow-sm">
                       {label}
                     </button>
                   ))}
@@ -332,11 +360,23 @@ export function App() {
                 <PopupForm hideSummary open={openPopup === "route"} onOpenChange={(v) => setOpenPopup(v ? "route" : null)}
                   title={L("Route Check", "Route Check")} summary=""
                   openLabel={L("Open", "Kholein")} closeLabel={L("Close", "Band karein")}>
-                <StartFlow key={`${presetDestination}-${nationalityCode}-${residenceCode}-${globalCtx.nationality}-${globalCtx.residence}-${globalCtx.destination}`} lang={lang} L={L} invalidate={invalidate} initialNationality={globalCtx.nationality || profileFor(nationalityCode).name} initialResidence={globalCtx.residence || profileFor(residenceCode).name}
+                <StartFlow key={`${presetDestination}-${nationalityCode}-${residenceCode}-${globalCtx.nationality}-${globalCtx.residence}-${globalCtx.destination}`} lang={lang} L={L} invalidate={invalidate} initialNationality={globalCtx.nationality || (nationalityCode === "OTHER" ? "" : profileFor(nationalityCode).name)} initialResidence={globalCtx.residence || (residenceCode === "OTHER" ? "" : profileFor(residenceCode).name)}
                   initialDestination={globalCtx.destination !== "any" ? globalCtx.destination : presetDestination}
                   onCreated={(id) => { setOpenPopup(null); setOpenId(id); }} />
                 </PopupForm>
                 </>)}
+                {/* Countries back on the home page, below the purpose
+                    cards (owner 24 Dec 2026: "Nicha sa countries kidr
+                    gai home page sa?"). The 24 Dec simplification had
+                    moved them to Updates only; the owner wants them
+                    here again. Purpose cards stay first — countries
+                    are one scroll below, and tapping one opens its
+                    eligibility flow. */}
+                {easyPhase === "purpose" && (
+                <PopularCountryCards lang={lang} selected={globalCtx.destination}
+                  opportunities={opportunityCountries(dashboard.data?.updates ?? [], globalCtx.nationality || globalCtx.residence)}
+                  onPick={pickCountry} />
+                )}
               </div>
             )}
             {tab === "result" && (guideEntry ? (
@@ -344,9 +384,9 @@ export function App() {
                 onSeeMore={(door: EasyDoor) => goTab(door)}
                 onOpenFileBuilder={() => goTab("file")}
                 onOpenUniversities={() => goTab("universities")}
-                onChangeAnswers={() => { setEasyResume({ door: guideEntry.door, answers: guideEntry.answers, gStep: -1, qIndex: 99, nonce: Date.now() }); goTab("start"); }}
-                onChangeDestination={() => { setEasyResume({ door: guideEntry.door, answers: guideEntry.answers, gStep: 3, nonce: Date.now() }); goTab("start"); }}
-                onRestart={() => { setEasyResume({ door: null, answers: {}, gStep: 0, nonce: Date.now() }); goTab("start"); }} />
+                onChangeAnswers={() => { setEasyResume((prev) => ({  door: guideEntry.door, answers: guideEntry.answers, gStep: -1, qIndex: 99, nonce: prev.nonce + 1 })); goTab("start"); }}
+                onChangeDestination={() => { setEasyResume((prev) => ({  door: guideEntry.door, answers: guideEntry.answers, gStep: 3, nonce: prev.nonce + 1 })); goTab("start"); }}
+                onRestart={() => { setEasyResume((prev) => ({ door: null, answers: {}, gStep: 0, nonce: prev.nonce + 1 })); goTab("start"); }} />
             ) : (
               <div className="mt-5 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
                 <p className="text-base font-semibold leading-relaxed">
@@ -356,7 +396,7 @@ export function App() {
                                "تُفتح صفحة دليلك بعد إجابتك عن الأسئلة البسيطة. ابدأ من البداية السهلة."])}
                 </p>
                 <button type="button" onClick={() => goTab("start")}
-                  className="mt-3 flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-[#177245] px-5 py-3 text-lg font-extrabold text-white">
+                  className="mt-3 flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-[#15803d] px-5 py-3 text-lg font-extrabold text-white">
                   {pick(lang, ["Start here", "Yahan se shuru karein", "یہاں سے شروع کریں", "ابدأ هنا"])}
                 </button>
               </div>
@@ -364,14 +404,18 @@ export function App() {
             {tab === "study" && <StudyDoor data={dashboard.data} L={L} invalidate={invalidate} />}
             {tab === "work" && <WorkDoor data={dashboard.data} L={L} invalidate={invalidate} />}
             {tab === "visit" && <VisitDoor data={dashboard.data} L={L} invalidate={invalidate} />}
-            {tab === "hajj" && <div className="mt-5"><HajjDoor lang={lang} nationality={globalCtx.nationality || profileFor(nationalityCode).name} residence={globalCtx.residence || profileFor(residenceCode).name} currency={currency} /></div>}
+            {tab === "hajj" && <div className="mt-5"><HajjDoor lang={lang} nationality={globalCtx.nationality || (nationalityCode === "OTHER" ? "" : profileFor(nationalityCode).name)} residence={globalCtx.residence || (residenceCode === "OTHER" ? "" : profileFor(residenceCode).name)} currency={currency} /></div>}
             {(tab === "business" || tab === "family" || tab === "medical" || tab === "transit") && (
-              <CategoryDoorPage lang={lang} door={tab} onStart={(door) => { setEasyResume({ door, answers: {}, gStep: 3, nonce: Date.now() }); setEasyPhase("region"); goTab("start"); }} />
+              <CategoryDoorPage lang={lang} door={tab} onStart={(door) => { setEasyResume((prev) => ({ door, answers: {}, gStep: 3, nonce: prev.nonce + 1 })); setEasyPhase("region"); goTab("start"); }} />
             )}
             {tab === "universities" && <GlobalUniversities key={`uni-${globalCtx.destination}`} L={L} lang={lang} saved={dashboard.data?.saved ?? []} invalidate={invalidate}
               initialCountry={globalCtx.destination !== "any" ? globalCtx.destination : ""} />}
             {tab === "official" && <OfficialWebsites L={L} lang={lang} />}
-            {tab === "guide" && (<div><UserGuide L={L} lang={lang} /><Guides L={L} /></div>)}
+            {tab === "guide" && (<div><HelpExtras lang={lang} onPickDoor={(door) => {
+                    if (door === "hajj") { goTab("hajj"); return; }
+                    setEasyResume((prev) => ({ door, answers: {}, gStep: 3, nonce: prev.nonce + 1 }));
+                    setEasyPhase("region"); goTab("start");
+                  }} /><UserGuide L={L} lang={lang} /><Guides L={L} /></div>)}
             {tab === "tools" && (<div><ToolsHub L={L} lang={lang} saved={dashboard.data?.saved ?? []} invalidate={invalidate} /><FaqSection L={L} lang={lang} /></div>)}
             {tab === "file" && (
               <div className="mt-5 space-y-5">
@@ -383,18 +427,11 @@ export function App() {
             )}
             {tab === "privacy" && (
               <div className="mt-5 space-y-5">
-                <PopupForm title={L("Log in", "Login karein")}
-                  summary={L("Only to save your data.", "Sirf data save karne ke liye.")}
-                  openLabel={L("Open login form", "Login form kholein")} closeLabel={L("Close", "Band karein")}>
-                  <AccountPanel L={L} lang={lang} invalidate={invalidate} onAuthed={() => setGateTick((t) => t + 1)} />
-                </PopupForm>
-                {!locked && <PrivacySection data={dashboard.data} L={L} lang={lang} invalidate={invalidate} />}
+                <GoogleLoginCard L={L} />
+                <PrivacySection data={dashboard.data} L={L} lang={lang} invalidate={invalidate} />
               </div>
             )}
-            {tab === "my" && locked && (
-              <div className="mt-5"><AccountPanel L={L} lang={lang} gate invalidate={invalidate} onAuthed={() => setGateTick((t) => t + 1)} /></div>
-            )}
-            {tab === "my" && !locked && (
+            {tab === "my" && (
               <div className="space-y-5">
                 <MyApplications apps={apps} L={L} onOpen={setOpenId} invalidate={invalidate}
                   onStart={() => goTab("start")} />
@@ -425,6 +462,12 @@ export function App() {
             )}
             {tab === "updates" && (
               <div className="space-y-5">
+                {/* Same country cards as the home page below the
+                    purpose cards (restored there 24 Dec 2026 at the
+                    owner's ask), kept here with the updates feed. */}
+                <PopularCountryCards lang={lang} selected={globalCtx.destination}
+                  opportunities={opportunityCountries(dashboard.data?.updates ?? [], globalCtx.nationality || globalCtx.residence)}
+                  onPick={pickCountry} />
                 <Updates data={dashboard.data} L={L} refresh={refresh} />
                 <QualityPanel L={L} lang={lang} updates={dashboard.data?.updates ?? []}
                   lastRefreshLabel={L("Official refresh runs twice daily + on open when stale", "Official refresh din mein do dafa + page khulne par purana ho to khud")}
@@ -436,8 +479,8 @@ export function App() {
         )}
 
         {showStartChrome && (
-        <footer className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm leading-relaxed text-[var(--dim)]">
-          <p className="font-semibold">
+        <footer className="mt-8 border-t border-[var(--border)] px-1 pt-4 text-sm leading-relaxed text-[var(--dim)]">
+          <p className="font-medium">
             {pick(lang, ["Guidance only. Apply and pay yourself on the official website. No visa guarantee. Never share passport, bank, password or OTP with anyone.",
                          "Sirf guidance hai. Apply aur fees khud official website par karein. Visa ki guarantee nahi. Passport, bank, password ya OTP kisi ko kabhi na dein.",
                          "صرف رہنمائی ہے۔ اپلائی اور فیس خود سرکاری ویب سائٹ پر کریں۔ ویزا کی ضمانت نہیں۔ پاسپورٹ، بینک، پاس ورڈ یا او ٹی پی کسی کو کبھی نہ دیں۔",
@@ -466,12 +509,12 @@ function LanguageSwitcher(props: {
   // big tap button in its own script.
   if (dark) {
     return (
-      <label className="flex min-h-12 items-center gap-2 py-1 text-sm font-bold text-white">
-        <Globe2 size={18} aria-hidden className="shrink-0 text-[#d9b45c]" />
+      <label className="flex min-h-12 items-center gap-2 py-1 text-sm font-semibold text-[var(--text)]">
+        <Globe2 size={18} aria-hidden className="shrink-0 text-[var(--accent)]" />
         <span className="hidden min-[420px]:inline">{L("Language", "Zaban")}:</span>
         <select aria-label={L("Language", "Zaban")} value={lang}
           onChange={(e) => props.onChange(e.target.value as Lang)}
-          className="min-h-11 w-[9.75rem] cursor-pointer rounded-full border border-white/40 bg-white/10 px-3 py-2 text-[15px] font-extrabold text-white outline-none sm:w-auto sm:max-w-[11rem] sm:text-base [&>option]:text-[#14252e]">
+          className="min-h-11 w-[7rem] cursor-pointer rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] py-2 pl-3 pr-7 text-[15px] font-semibold text-[var(--text)] sm:w-auto sm:max-w-[11rem]">
           {ready.map((l) => (
             <option key={l.id} value={l.id} lang={l.id === "ur-roman" ? "ur-Latn" : l.id}>
               {l.native}{l.native !== l.label ? ` · ${l.label}` : ""}
@@ -495,7 +538,7 @@ function LanguageSwitcher(props: {
               onClick={() => props.onChange(l.id as Lang)}
               className={`min-h-11 whitespace-nowrap rounded-full px-2.5 py-2 text-[13px] font-bold sm:px-4 sm:py-2.5 sm:text-sm ${
                 active
-                  ? "bg-[#a67c1f] text-[#0c3d4f]"
+                  ? "bg-[#a67c1f] text-[#0b1220]"
                   : dark
                     ? "border border-white/40 bg-white/10 text-white"
                     : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
@@ -595,7 +638,7 @@ function CountryPicker(props: {
                 onMouseDown={(e) => { e.preventDefault(); props.onChange(c); setFocused(false); setQuery(""); }}
                 className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-base hover:bg-[var(--surface2)]">
                 <span>{c}</span>
-                {guideFor(c) && <span className="rounded-full bg-[#177245]/15 px-2 py-0.5 text-xs font-bold text-[var(--teal)]">Detailed guide</span>}
+                {guideFor(c) && <span className="rounded-full bg-[#15803d]/15 px-2 py-0.5 text-xs font-bold text-[var(--teal)]">Detailed guide</span>}
               </button>
             </li>
           ))}
@@ -613,8 +656,8 @@ function StartFlow(props: {
   initialDestination?: string; initialNationality?: string; initialResidence?: string;
 }) {
   const { L } = props;
-  const [nationality, setNationality] = useState(props.initialNationality ?? "Pakistan");
-  const [residence, setResidence] = useState(props.initialResidence ?? "Pakistan");
+  const [nationality, setNationality] = useState(props.initialNationality ?? "");
+  const [residence, setResidence] = useState(props.initialResidence ?? "");
   const [destination, setDestination] = useState(props.initialDestination ?? "Portugal");
   const [purpose, setPurpose] = useState<Purpose>("study");
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
@@ -650,11 +693,6 @@ function StartFlow(props: {
     }
     if (!answered) {
       setError(L("Please answer all profile questions so your readiness result is honest.", "Baraye meharbani tamam sawalon ke jawab dein taake readiness result sachha ho."));
-      return;
-    }
-    if (!getSessionToken()) {
-      setError(L("To save this plan in your own account, please log in first (Account + Privacy section below). Guest plans are never stored on the server, so nobody else can see your data. Your answers stay on this screen — log in, come back, and tap Save again.",
-                 "Yeh plan apnay account mein save karne ke liye pehle login karein (neeche Account + Privacy section). Guest ka plan server par save nahi hota, taake aap ka data koi aur na dekh sakay. Aap ke jawab is screen par rahenge — login karke wapas aayein aur dobara Save dabayein."));
       return;
     }
     setError("");
@@ -712,7 +750,7 @@ function StartFlow(props: {
                   <button key={o.value} type="button" aria-pressed={profile[q.key] === o.value}
                     aria-label={`${L(q.en, q.ur)} — ${L(o.en, o.ur)}`}
                     onClick={() => setProfile((prev) => ({ ...prev, [q.key]: o.value }))}
-                    className={`rounded-full border px-3.5 py-2.5 text-sm font-semibold ${profile[q.key] === o.value ? "border-[#0c3d4f] bg-[#0c3d4f] text-white dark:border-[#a67c1f] dark:bg-[#a67c1f] dark:text-[#0c3d4f]" : "border-[var(--border)] bg-[var(--surface)]"}`}>
+                    className={`rounded-full border px-3.5 py-2.5 text-sm font-semibold ${profile[q.key] === o.value ? "border-[#1d4ed8] bg-[#1d4ed8] text-white dark:border-[#a67c1f] dark:bg-[#a67c1f] dark:text-[#0b1220]" : "border-[var(--border)] bg-[var(--surface)]"}`}>
                     {L(o.en, o.ur)}
                   </button>
                 ))}
@@ -728,7 +766,7 @@ function StartFlow(props: {
               <span className="text-2xl font-extrabold">{preview.score}/100</span>
             </div>
             <div className="mt-2 h-3 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-valuenow={preview.score} aria-valuemin={0} aria-valuemax={100} aria-label="Readiness score">
-              <div className={`h-full rounded-full ${preview.score >= 75 ? "bg-[#177245]" : preview.score >= 55 ? "bg-[#a67c1f]" : "bg-[#b3261e]"}`} style={{ width: `${preview.score}%` }} />
+              <div className={`h-full rounded-full ${preview.score >= 75 ? "bg-[#15803d]" : preview.score >= 55 ? "bg-[#a67c1f]" : "bg-[#b3261e]"}`} style={{ width: `${preview.score}%` }} />
             </div>
             <p className="mt-2 text-sm font-semibold">{readinessLabel(preview.score, L)}</p>
             <p className="mt-1 text-sm text-[var(--dim)]">
@@ -740,7 +778,7 @@ function StartFlow(props: {
 
         {error && <p role="alert" className="mt-4 rounded-xl bg-[#b3261e]/10 p-3 text-sm font-semibold text-[var(--red)]">{error}</p>}
         <button type="button" onClick={submit} disabled={create.isPending}
-          className="mt-5 w-full rounded-2xl bg-[#0c3d4f] px-5 py-4 text-base font-bold text-white shadow disabled:opacity-60 dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+          className="mt-5 w-full rounded-2xl bg-[#1d4ed8] px-5 py-4 text-base font-bold text-white shadow disabled:opacity-60 dark:bg-[#a67c1f] dark:text-[#0b1220]">
           {create.isPending
             ? L("Saving your plan…", "Aap ka plan save ho raha hai…")
             : L("Save my plan & see full roadmap →", "Mera plan save karein aur poora roadmap dekhein →")}
@@ -776,7 +814,7 @@ function MyApplications(props: {
           {L("Start your first route check and it will be saved here with its checklist and tracker, so you can continue anytime.",
              "Apna pehla route check shuru karein — woh checklist aur tracker ke saath yahan save ho jayega taake aap kabhi bhi continue kar saken.")}
         </p>
-        <button type="button" onClick={props.onStart} className="mt-4 rounded-2xl bg-[#0c3d4f] px-5 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+        <button type="button" onClick={props.onStart} className="mt-4 rounded-2xl bg-[#1d4ed8] px-5 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
           {L("Start my application", "Meri application shuru karein")}
         </button>
       </section>
@@ -797,12 +835,12 @@ function MyApplications(props: {
                   {stage && <> · {L(stage.en, stage.ur)}</>}
                 </p>
               </div>
-              <span className={`rounded-full px-3 py-1 text-sm font-extrabold ${a.readinessScore >= 65 ? "bg-[#177245]/15 text-[var(--teal)]" : a.readinessScore >= 45 ? "bg-[#a67c1f]/20 text-[var(--amber)]" : "bg-[#b3261e]/10 text-[var(--red)]"}`}>
+              <span className={`rounded-full px-3 py-1 text-sm font-extrabold ${a.readinessScore >= 65 ? "bg-[#15803d]/15 text-[var(--teal)]" : a.readinessScore >= 45 ? "bg-[#a67c1f]/20 text-[var(--amber)]" : "bg-[#b3261e]/10 text-[var(--red)]"}`}>
                 {a.readinessScore}/100
               </span>
             </div>
             <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--border)]" aria-label={`Documents ready ${done} of ${a.checklist.length}`}>
-              <div className="h-full bg-[#177245]" style={{ width: `${a.checklist.length ? (done / a.checklist.length) * 100 : 0}%` }} />
+              <div className="h-full bg-[#15803d]" style={{ width: `${a.checklist.length ? (done / a.checklist.length) * 100 : 0}%` }} />
             </div>
             <p className="mt-1.5 text-sm text-[var(--dim)]">
               {done}/{a.checklist.length} {L("documents ready", "documents tayyar")}
@@ -811,7 +849,7 @@ function MyApplications(props: {
             </p>
             <div className="mt-3 flex gap-2">
               <button type="button" onClick={() => props.onOpen(a.id)} aria-label={`Open ${a.destination} application`}
-                className="flex-1 rounded-xl bg-[#0c3d4f] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+                className="flex-1 rounded-xl bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                 {L("Continue →", "Continue karein →")}
               </button>
               <button type="button" onClick={() => del.mutate(a.id)} disabled={del.isPending}
@@ -888,7 +926,7 @@ function ApplicationDetail(props: {
         ← {L("Back", "Wapas")}
       </button>
 
-      <section className="rounded-3xl bg-[#0c3d4f] p-5 text-white shadow-lg sm:p-6">
+      <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="text-2xl font-extrabold">{app.nationality} → {app.destination}</h2>
         <p className="mt-1 text-white/80">
           {purposeLabel(purpose, L)} · {L("Applying from", "Apply kar rahe hain")} {app.residence}
@@ -946,15 +984,15 @@ function ApplicationDetail(props: {
         </h3>
         <p className="mt-1 text-sm text-[var(--dim)]">{L("Tick only when the real document is ready. This list saves automatically.", "Sirf tab tick karein jab asli document tayyar ho. Yeh list khud save hoti hai.")}</p>
         <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--border)]">
-          <div className="h-full bg-[#177245]" style={{ width: `${app.checklist.length ? (done / app.checklist.length) * 100 : 0}%` }} />
+          <div className="h-full bg-[#15803d]" style={{ width: `${app.checklist.length ? (done / app.checklist.length) * 100 : 0}%` }} />
         </div>
         <ul className="mt-4 space-y-2">
           {app.checklist.map((c) => (
             <li key={c.id}>
-              <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 ${c.done ? "border-[#177245]/40 bg-[#177245]/5" : "border-[var(--border)]"}`}>
+              <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 ${c.done ? "border-[#15803d]/40 bg-[#15803d]/5" : "border-[var(--border)]"}`}>
                 <input type="checkbox" checked={c.done} aria-label={`Document ready: ${c.label}`}
                   onChange={(e) => toggle.mutate({ itemId: c.id, done: e.target.checked })}
-                  className="mt-1 h-5 w-5 shrink-0 accent-[#177245]" />
+                  className="mt-1 h-5 w-5 shrink-0 accent-[#15803d]" />
                 <span>
                   <span className={`block font-semibold ${c.done ? "line-through opacity-70" : ""}`}>{c.label}</span>
                   <span className="block text-sm leading-relaxed text-[var(--dim)]">{c.detail}</span>
@@ -978,7 +1016,7 @@ function ApplicationDetail(props: {
             <div className="mt-4 space-y-2">
               {guide.links.map((link) => (
                 <a key={link.url} href={link.url} target="_blank" rel="noreferrer"
-                  className="flex items-center justify-between gap-3 rounded-2xl bg-[#0c3d4f] px-4 py-3.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-[#1d4ed8] px-4 py-3.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                   <span>{link.label}</span><ExternalLink size={18} className="shrink-0" aria-hidden />
                 </a>
               ))}
@@ -1038,7 +1076,7 @@ function ApplicationDetail(props: {
           className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3" />
         {savedMsg && <p role="status" className="mt-2 text-sm font-semibold">{savedMsg}</p>}
         <button type="button" onClick={() => saveTracker.mutate()} disabled={saveTracker.isPending}
-          className="mt-3 w-full rounded-2xl bg-[#0c3d4f] px-5 py-3.5 font-bold text-white disabled:opacity-60 dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+          className="mt-3 w-full rounded-2xl bg-[#1d4ed8] px-5 py-3.5 font-bold text-white disabled:opacity-60 dark:bg-[#a67c1f] dark:text-[#0b1220]">
           {saveTracker.isPending ? L("Saving…", "Save ho raha hai…") : L("Save tracker", "Tracker save karein")}
         </button>
       </section>
@@ -1072,7 +1110,11 @@ function ApplicationDetail(props: {
 function Guides(props: { L: (en: string, ur: string) => string }) {
   const { L } = props;
   const [query, setQuery] = useState("");
-  const list = GUIDES.filter((g) => g.destination.toLowerCase().includes(query.trim().toLowerCase()));
+  const savedAnswers = useMemo(() => loadEligibilityAnswers("visit"), []);
+  const quadT = (q: Quad) => L(q[0], q[1]);
+  const verdict = visitEligibility(savedAnswers ?? {}, quadT);
+  const list = savedAnswers && verdict.state === "no" ? []
+    : GUIDES.filter((g) => g.destination.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="mt-5 space-y-3">
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
@@ -1085,11 +1127,18 @@ function Guides(props: { L: (en: string, ur: string) => string }) {
         <input id="guide-search" aria-label="Search guides" value={query} onChange={(e) => setQuery(e.target.value)}
           placeholder={L("Search country… e.g. Portugal", "Mulk search karein… masalan Portugal")}
           className="mt-3 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3" />
+        <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed" role="status">
+          {eligibilityBanner(!!savedAnswers, quadT)}
+          {savedAnswers && verdict.notes.length > 0 && <span className="mt-1 block font-semibold">{verdict.notes.join(" ")}</span>}
+        </p>
       </section>
       {list.map((g) => (
         <details key={g.destination} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
           <summary className="flex cursor-pointer items-center justify-between gap-3">
-            <span className="text-lg font-bold">{g.destination}{g.schengen ? " · Schengen" : ""}</span>
+            <span className="min-w-0">
+              <span className="block text-lg font-bold">{g.destination}{g.schengen ? " · Schengen" : ""}</span>
+              <span className={`mt-1.5 inline-block ${eligibilityBadgeClass(savedAnswers ? verdict.state : "check")}`}>{eligibilityBadge(savedAnswers ? verdict.state : "check", quadT)}</span>
+            </span>
             <ChevronDown size={19} className="shrink-0 text-[var(--dim)]" aria-hidden />
           </summary>
           <div className="mt-3 space-y-2 text-sm leading-relaxed">
@@ -1104,7 +1153,7 @@ function Guides(props: { L: (en: string, ur: string) => string }) {
             <div className="space-y-2 pt-1">
               {g.links.map((link) => (
                 <a key={link.url} href={link.url} target="_blank" rel="noreferrer"
-                  className="flex items-center justify-between gap-3 rounded-xl bg-[#0c3d4f] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+                  className="flex items-center justify-between gap-3 rounded-xl bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                   <span>{link.label}</span><ExternalLink size={17} className="shrink-0" aria-hidden />
                 </a>
               ))}
@@ -1112,7 +1161,9 @@ function Guides(props: { L: (en: string, ur: string) => string }) {
           </div>
         </details>
       ))}
-      {list.length === 0 && <p className="rounded-2xl bg-[var(--surface)] p-4 text-sm text-[var(--dim)]">{L("No detailed guide matches — use the route builder for a general safe roadmap for any country.", "Koi detailed guide match nahi hui — kisi bhi mulk ke general safe roadmap ke liye route builder use karein.")}</p>}
+      {list.length === 0 && <p className="rounded-2xl bg-[var(--surface)] p-4 font-semibold text-[var(--dim)]" role="status">{savedAnswers && verdict.state === "no"
+        ? L("No eligible visit guide to show yet — first build real funds and home-tie proof, then check again. Ineligible options are hidden, never shown as apply-able.", "Abhi dikhane ko koi eligible visit guide nahi — pehle asli funds aur home-tie saboot banayein, phir dobara check karein. Ineligible options chhupaye gaye hain.")
+        : L("No detailed guide matches — use the route builder for a general safe roadmap for any country.", "Koi detailed guide match nahi hui — kisi bhi mulk ke general safe roadmap ke liye route builder use karein.")}</p>}
     </div>
   );
 }
@@ -1140,7 +1191,7 @@ function Safety(props: { L: (en: string, ur: string) => string }) {
   ];
   return (
     <div className="mt-5 space-y-3">
-      <section className="rounded-3xl bg-[#0c3d4f] p-5 text-white shadow-lg sm:p-6">
+      <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="flex items-center gap-2 text-xl font-extrabold"><ShieldCheck className="text-[#2dd4bf]" aria-hidden /> {L("Scam & agent-fraud shield", "Scam aur agent-fraud se hifazat")}</h2>
         <p className="mt-2 leading-relaxed text-white/85">
           {L("You do not need an agent to apply. If anyone asks for money outside the official portal, promises approval, or offers fake documents — walk away and apply yourself with this system.",
@@ -1166,7 +1217,7 @@ function FaqSection({ L, lang }: { L: (en: string, ur: string) => string; lang: 
     [L("Will this website apply for me?", "Kya ye website meray liye apply karegi?"),
      L("No. We show the path and help at every step. You apply and pay yourself on the official website. No agent in the middle.", "Nahi. Hum rasta dikhatay hain aur har qadam par help karte hain. Apply aur payment aap khud official website par karte hain. Agent beech mein nahi.")],
     [L("Are my documents safe?", "Kya meray documents mehfooz hain?"),
-     L("Yes. Scanning and file building happen only inside your phone. Documents and passport/CNIC numbers are never sent to us or saved with us.", "Ji. Scanning aur file banana sirf aap ke phone ke andar hota hai. Documents aur passport/CNIC numbers kabhi hamaray paas nahi jatay aur save nahi hotay.")],
+     L("Yes. Scanning and file building happen only inside your phone. Documents and passport/ID numbers are never sent to us or saved with us.", "Ji. Scanning aur file banana sirf aap ke phone ke andar hota hai. Documents aur passport/ID numbers kabhi hamaray paas nahi jatay aur save nahi hotay.")],
     [L("Can you guarantee my visa or admission?", "Kya aap visa ya admission ki guarantee de saktay hain?"),
      L("No one can. The final decision is always the embassy, university or government. Anyone promising a guarantee is a scam warning.", "Koi nahi de sakta. Final faisla hamesha embassy, university ya government ka hota hai. Guarantee ka wada scam ki nishani hai.")],
     [L("What if the scan reads something wrong?", "Agar scan kuch ghalat parh le to?"),
@@ -1294,6 +1345,8 @@ function Updates(props: {
     const out: string[] = [];
     if (d !== null && d < 0) out.push(`${s.title} — ${L("deadline passed (CLOSED). Apply button removed; prepare for the next cycle.", "deadline guzar gayi (CLOSED). Apply button hata diya; agli dafa ki tayari karein.")}`);
     else if (d !== null && d <= 30) out.push(`${s.title} — ${L(`deadline in ${d} day(s).`, `deadline ${d} din mein hai.`)}`);
+    const savedWarning = s.kind === "study" ? STUDY.find((x) => x.id === s.refId)?.warning : undefined;
+    if (savedWarning) out.push(`${s.title} — ${savedWarning}`);
     for (const m of matched.slice(0, 2)) out.push(`${s.title} — ${effective(m).toUpperCase()}: ${m.title}`);
     return out;
   });
@@ -1316,21 +1369,30 @@ function Updates(props: {
   const catLabel = (c: string) => cats.find((x) => x[0] === c)?.[1] ?? c;
   const renderUpdate = (u: Dashboard["updates"][number]) => {
     const eff = effective(u);
+    // Same honest days-left chip as the Study cards, from the matched
+    // catalogue listing's verified deadline/status (official URL match).
+    const matchedStudy = STUDY.find((x) => x.url === u.url && x.deadline);
     return (
           <article key={u.id} className={`rounded-2xl border border-[var(--border)] p-4 ${eff === "archived" || eff === "closed" ? "opacity-80" : ""}`}>
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{catLabel(u.category)}</span>
-              {eff === "new" && <span className="inline-flex min-h-11 items-center rounded-full bg-[#177245]/15 px-3 py-2 text-xs font-extrabold text-[var(--teal)]">{L("NEW", "NAYA")}</span>}
-              {eff === "first-seen" && <span className="inline-flex min-h-11 items-center rounded-full bg-[#177245]/10 px-3 py-2 text-xs font-extrabold text-[var(--teal)]">{L("First seen here", "Pehli dafa yahan dekha")}</span>}
+              {eff === "new" && <span className="inline-flex min-h-11 items-center rounded-full bg-[#15803d]/15 px-3 py-2 text-xs font-extrabold text-[var(--teal)]">{L("NEW", "NAYA")}</span>}
+              {eff === "first-seen" && <span className="inline-flex min-h-11 items-center rounded-full bg-[#15803d]/10 px-3 py-2 text-xs font-extrabold text-[var(--teal)]">{L("First seen here", "Pehli dafa yahan dekha")}</span>}
               {eff === "changed" && <span className="inline-flex min-h-11 items-center rounded-full bg-[#a67c1f]/20 px-3 py-2 text-xs font-extrabold text-[var(--amber)]">{L("CHANGED", "TABDEEL SHUDA")}</span>}
               {eff === "closed" && <span className="inline-flex min-h-11 items-center rounded-full bg-[#a51f18]/10 px-3 py-2 text-xs font-extrabold text-[var(--red)]">{L("Officially CLOSED — do not apply/pay", "Officially CLOSED — apply/pay na karein")}</span>}
               {eff === "archived" && <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{L("Not in latest check — not necessarily closed", "Aakhri check mein nahi — lazmi band nahi")}</span>}
               {eff === "current" && <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{L("Current", "Current")}</span>}
+              {matchedStudy && (
+                <span className="inline-flex min-h-11 items-center">
+                  <DaysLeftChip deadline={matchedStudy.deadline} status={matchedStudy.status} labels={defaultCompareLabels(L)} />
+                </span>
+              )}
             </div>
             <a href={u.url} target="_blank" rel="noreferrer" className="mt-2 block font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
               {displayTitle(u)}
             </a>
             {u.snippet && <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{u.snippet}</p>}
+            <ListingWarning warning={STUDY.find((x) => x.warning && (x.url === u.url || (domainOf(u.url) === "hec.gov.pk" && /chinese government scholarship|cgs/i.test(`${u.title} ${u.url}`))))?.warning} className="mt-2 text-sm" />
             {u.changeNote && (eff === "changed" || eff === "closed" || eff === "archived" || eff === "first-seen") && (
               <p className="mt-2 rounded-xl bg-[var(--surface2)] p-3 text-sm leading-relaxed">
                 <strong>{eff === "changed" ? L("What changed:", "Kya badla:") : L("Status note:", "Status note:")}</strong> {u.changeNote}
@@ -1357,7 +1419,7 @@ function Updates(props: {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-xl font-bold"><RefreshCw className="text-[var(--gold)]" aria-hidden /> {L("Official Updates — exact, with date & time", "Official Updates — exact, date & time ke saath")}</h2>
         <button type="button" onClick={() => props.refresh.mutate()} disabled={props.refresh.isPending}
-          className="rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-bold text-white disabled:opacity-60 dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+          className="rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white disabled:opacity-60 dark:bg-[#a67c1f] dark:text-[#0b1220]">
           {props.refresh.isPending ? L("Checking…", "Check ho raha hai…") : L("Refresh now", "Abhi refresh karein")}
         </button>
       </div>
@@ -1396,7 +1458,7 @@ function Updates(props: {
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Update categories">
         {cats.map(([id, en, ur]) => (
           <button key={id} type="button" aria-pressed={cat === id} onClick={() => setCat(id)}
-            className={`rounded-full px-3.5 py-2.5 text-sm font-bold ${cat === id ? "bg-[#0c3d4f] text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]" : "border border-[var(--border)]"}`}>
+            className={`rounded-full px-3.5 py-2.5 text-sm font-bold ${cat === id ? "bg-[#1d4ed8] text-white dark:bg-[#a67c1f] dark:text-[#0b1220]" : "border border-[var(--border)]"}`}>
             {L(en, ur)} ({id === "all" ? all.length : all.filter((u) => u.category === id).length})
           </button>
         ))}
@@ -1404,7 +1466,7 @@ function Updates(props: {
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Update status marks">
         {statuses.map(([id, en, ur]) => (
           <button key={id} type="button" aria-pressed={statusFilter === id} onClick={() => setStatusFilter(id)}
-            className={`min-h-11 rounded-full px-3.5 py-2.5 text-sm font-extrabold ${statusFilter === id ? "bg-[#0c3d4f] text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]" : "border border-[var(--border)]"}`}>
+            className={`min-h-11 rounded-full px-3.5 py-2.5 text-sm font-extrabold ${statusFilter === id ? "bg-[#1d4ed8] text-white dark:bg-[#a67c1f] dark:text-[#0b1220]" : "border border-[var(--border)]"}`}>
             {L(en, ur)} ({id === "all" ? all.length : id === "new" ? countStatus("new") + countStatus("first-seen") : countStatus(id)})
           </button>
         ))}

@@ -43,7 +43,7 @@ function OfficialLink({ href, children }: { href: string; children: React.ReactN
   const domain = href.replace(/^https?:\/\//, "").replace(/\/$/, "");
   return (
     <a href={href} target="_blank" rel="noreferrer"
-      className="flex items-center justify-between gap-3 rounded-2xl bg-[#0c3d4f] px-4 py-3.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+      className="flex items-center justify-between gap-3 rounded-2xl bg-[#1d4ed8] px-4 py-3.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
       <span>{children}<span className="block text-xs font-semibold opacity-80" dir="ltr">{domain}</span></span>
       <ExternalLink size={17} className="shrink-0" aria-hidden />
     </a>
@@ -75,7 +75,7 @@ function HajjReopenCountdown({ lang }: { lang: Lang }) {
       ? `${days} ${t(["day(s)", "din", "دن", "يوم"])}, ${hours} ${t(["hour(s)", "ghantay", "گھنٹے", "ساعة"])}, ${minutes} ${t(["minute(s)", "minute", "منٹ", "دقيقة"])}`
       : `${hours} ${t(["hour(s)", "ghantay", "گھنٹے", "ساعة"])}, ${minutes} ${t(["minute(s)", "minute", "منٹ", "دقيقة"])}`;
     return (
-      <p className="mt-3 rounded-2xl bg-[#0c3d4f] p-4 text-center text-white" role="status">
+      <p className="mt-3 rounded-2xl bg-[#1d4ed8] p-4 text-center text-white" role="status">
         <span className="flex items-center justify-center gap-2 text-sm font-extrabold uppercase tracking-wide text-[#d9b45c]">
           <CalendarClock size={18} aria-hidden />
           {t(["Registration reopens in", "Registration dobara khulne mein baaki", "رجسٹریشن دوبارہ کھلنے میں باقی", "يُعاد فتح التسجيل خلال"])}
@@ -131,7 +131,7 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
 
   return (
     <div className="mt-5 space-y-5">
-      <section className="rounded-3xl bg-[#0c3d4f] p-5 text-white shadow-lg sm:p-6">
+      <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold">
           <MoonStar className="text-[#d9b45c]" aria-hidden />
           {t(["Hajj & Umrah — guidance only, step by step", "Hajj & Umrah — sirf guidance, step by step", "حج و عمرہ — صرف رہنمائی، قدم بہ قدم", "الحج والعمرة — إرشاد فقط، خطوة بخطوة"])}
@@ -156,7 +156,7 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
           the official Pak Hajj app / hajj.mora.gov.pk. */}
       <section className="rounded-3xl border-2 border-[#a67c1f] bg-[#a67c1f]/10 p-5 shadow-sm sm:p-6" aria-label="Hajj 2027 status changed">
         <p className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex min-h-11 items-center rounded-full bg-[#a67c1f] px-3.5 py-2 text-xs font-extrabold text-[#0c3d4f]">{t(["CHANGED", "TABDEEL SHUDA", "تبدیل شدہ", "تغيّر"])}</span>
+          <span className="inline-flex min-h-11 items-center rounded-full bg-[#a67c1f] px-3.5 py-2 text-xs font-extrabold text-[#0b1220]">{t(["CHANGED", "TABDEEL SHUDA", "تبدیل شدہ", "تغيّر"])}</span>
           <span className="text-sm font-bold text-[var(--dim)]">
             {t(["Last checked 21 Dec 2026 · Source: mora.gov.pk (official MoRA notice, 17/18 Dec 2026)",
                 "Aakhri check 21 Dec 2026 · Source: mora.gov.pk (MoRA ka official notice, 17/18 Dec 2026)",
@@ -577,7 +577,7 @@ function HotelAreas({ lang }: { lang: Lang }) {
       <div className="mt-3 flex gap-2" role="group" aria-label="Hotel city">
         {(["makkah", "madinah"] as const).map((c) => (
           <button key={c} type="button" aria-pressed={city === c} onClick={() => setCity(c)}
-            className={`rounded-xl px-4 py-2.5 font-bold ${city === c ? "bg-[#0c3d4f] text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]" : "border border-[var(--border)]"}`}>
+            className={`rounded-xl px-4 py-2.5 font-bold ${city === c ? "bg-[#1d4ed8] text-white dark:bg-[#a67c1f] dark:text-[#0b1220]" : "border border-[var(--border)]"}`}>
             {c === "makkah" ? t(["Makkah", "Makkah", "مکہ", "مكة"]) : t(["Madinah", "Madinah", "مدینہ", "المدينة"])}
           </button>
         ))}
@@ -617,9 +617,9 @@ function Badge({ kind, lang }: { kind: "official" | "estimate" | "quote"; lang: 
       ? t(["YOUR QUOTE", "AAP KA QUOTE", "آپ کا کوٹ", "عرضك"])
       : t(["ESTIMATE", "ESTIMATE", "تخمینہ", "تقدير"]);
   const cls = kind === "official"
-    ? "bg-[#177245]/15 text-[var(--teal)]"
+    ? "bg-[#15803d]/15 text-[var(--teal)]"
     : kind === "quote"
-      ? "bg-[#0c3d4f]/10 text-[var(--text)]"
+      ? "bg-[#1d4ed8]/10 text-[var(--text)]"
       : "bg-[#a67c1f]/20 text-[var(--amber)]";
   return <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold tracking-wide ${cls}`}>{label}</span>;
 }
@@ -1129,10 +1129,10 @@ function PrepChecklist({ lang }: { lang: Lang }) {
       <ul className="mt-3 space-y-2">
         {items.map((x, i) => (
           <li key={x[0]}>
-            <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 ${done[i] ? "border-[#177245]/40 bg-[#177245]/5" : "border-[var(--border)]"}`}>
+            <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 ${done[i] ? "border-[#15803d]/40 bg-[#15803d]/5" : "border-[var(--border)]"}`}>
               <input type="checkbox" checked={!!done[i]} aria-label={t(x)}
                 onChange={(e) => setDone({ ...done, [i]: e.target.checked })}
-                className="mt-1 h-5 w-5 shrink-0 accent-[#177245]" />
+                className="mt-1 h-5 w-5 shrink-0 accent-[#15803d]" />
               <span className={`font-semibold ${done[i] ? "line-through opacity-70" : ""}`}>{t(x)}</span>
             </label>
           </li>
@@ -1189,7 +1189,7 @@ function HajjScamChecker({ lang }: { lang: Lang }) {
           </li>
         ))}
       </ul>
-      <div role="status" className={`mt-4 rounded-2xl p-4 ${n >= 2 ? "bg-[#b3261e]/10" : n === 1 ? "bg-[#9a6206]/10" : "bg-[#177245]/10"}`}>
+      <div role="status" className={`mt-4 rounded-2xl p-4 ${n >= 2 ? "bg-[#b3261e]/10" : n === 1 ? "bg-[#9a6206]/10" : "bg-[#15803d]/10"}`}>
         <p className="flex items-center gap-2 text-lg font-extrabold">
           <ShieldCheck aria-hidden />
           {n >= 2

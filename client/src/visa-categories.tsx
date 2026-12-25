@@ -6,6 +6,10 @@ import {
 import { pick, type Lang, type Quad } from "./i18n";
 import { GUIDES } from "./visa-data";
 import { ProcessSteps } from "./process-steps";
+import {
+  categoryEligibility, eligibilityBadge, eligibilityBadgeClass, eligibilityBanner,
+  loadEligibilityAnswers, type EligibilityState,
+} from "./eligibility";
 import type { GlobalContext } from "./global-flow";
 
 /* New visa categories (owner order 22 Dec 2026): Business, Family/Spouse,
@@ -232,7 +236,7 @@ export const CATEGORY_CHECKLISTS: Record<CategoryDoor, Quad[]> = {
     ["Invitation + host address / accommodation", "Invitation + host address / rehaish", "دعوت + میزبان پتہ / رہائش", "دعوة + عنوان المضيف / السكن"],
     ["Income / funds proof (sponsor and/or you)", "Income / funds saboot (sponsor aur/ya aap)", "آمدنی / فنڈز ثبوت (اسپانسر اور/یا آپ)", "إثبات الدخل / الأموال (الكفيل و/أو أنت)"],
     ["Language test, if the route asks", "Language test, agar route mangay", "زبان ٹیسٹ، اگر راستہ مانگے", "اختبار لغة إن طلب المسار"],
-    ["CNIC copy + photos", "CNIC copy + photos", "شناختی کارڈ نقل + تصاویر", "نسخة هوية + صور"],
+    ["National ID card copy (CNIC in Pakistan) + photos", "National ID card copy (Pakistan mein CNIC) + photos", "شناختی کارڈ نقل + تصاویر", "نسخة هوية + صور"],
   ],
   medical: [
     ["Passport (valid 6+ months)", "Passport (6+ mahinay valid)", "پاسپورٹ (6+ مہینے کارآمد)", "جواز سفر (صالح 6+ أشهر)"],
@@ -241,7 +245,7 @@ export const CATEGORY_CHECKLISTS: Record<CategoryDoor, Quad[]> = {
     ["Funds proof for treatment + stay + return", "Ilaaj + stay + wapsi ke funds saboot", "علاج + قیام + واپسی کے فنڈز ثبوت", "إثبات أموال العلاج + الإقامة + العودة"],
     ["Companion documents, if travelling together", "Saath walay ke documents, agar saath ja rahe hain", "ساتھ والے کی دستاویزات، اگر ساتھ جا رہے ہیں", "مستندات المرافق إن سافر معك"],
     ["Insurance / sponsor letter, if paying that way", "Insurance / sponsor letter, agar us tareeqay se payment hai", "انشورنس / اسپانسر خط، اگر اس طریقے سے ادائیگی ہے", "خطاب التأمين / الكفيل إن كان الدفع هكذا"],
-    ["CNIC copy + photos", "CNIC copy + photos", "شناختی کارڈ نقل + تصاویر", "نسخة هوية + صور"],
+    ["National ID card copy (CNIC in Pakistan) + photos", "National ID card copy (Pakistan mein CNIC) + photos", "شناختی کارڈ نقل + تصاویر", "نسخة هوية + صور"],
   ],
   transit: [
     ["Passport (valid for the whole journey)", "Passport (pooray safar ke liye valid)", "پاسپورٹ (پورے سفر کے لیے کارآمد)", "جواز سفر (صالح طوال الرحلة)"],
@@ -257,6 +261,10 @@ export interface CatResult {
   key: string; title: string; canApply: string; cost: string; lastDate: string;
   documents: string; nextStep: string; process: string[]; why: string[];
   missing: string[]; url: string; source: string; checked: string;
+  /* Compare facts where known; absent = "Check official page". */
+  country?: string; fundingType?: string; fee?: string; english?: string;
+  levelField?: string; deadline?: string | null; deadlineStatus?: string;
+  eligibility?: EligibilityState;
 }
 
 const CHECKED = "22 Dec 2026";
@@ -268,13 +276,18 @@ const SCHENGEN = new Set(["Portugal", "Germany", "Italy", "Spain", "France", "Ne
    Pakistan in every Schengen state (Estonian MFA, checked 22 Dec 2026). */
 const domainOf = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
-function processSteps(t: (q: Quad) => string, first?: string): string[] {
+function processSteps(t: (q: Quad) => string, first?: string, hasUrl = true): string[] {
   return [
     ...(first ? [first] : []),
-    t(["Open the official website below and create your own account there. Never use an agent's account or email.",
+    hasUrl
+      ? t(["Open the official website below and create your own account there. Never use an agent's account or email.",
        "Neeche official website kholein aur wahan apna account khud banayein. Agent ka account ya email kabhi use na karein.",
        "نیچے سرکاری ویب سائٹ کھولیں اور وہاں اپنا اکاؤنٹ خود بنائیں۔ ایجنٹ کا اکاؤنٹ یا ای میل کبھی استعمال نہ کریں۔",
-       "افتح الموقع الرسمي أدناه وأنشئ حسابك بنفسك هناك. لا تستخدم حساب وكيل أو بريده أبداً."]),
+       "افتح الموقع الرسمي أدناه وأنشئ حسابك بنفسك هناك. لا تستخدم حساب وكيل أو بريده أبداً."])
+      : t(["No official link is loaded for this exact option yet, so type the official government / embassy address yourself — never use a link an agent sends you. Create your own account there; never use an agent's account or email.",
+       "Is exact option ke liye abhi official link load nahi hai, is liye official government / embassy ka address khud type karein — agent ka bheja link kabhi use na karein. Wahan apna account khud banayein; agent ka account ya email kabhi use na karein.",
+       "اس درست آپشن کے لیے ابھی سرکاری لنک لوڈ نہیں ہے، اس لیے سرکاری حکومت / سفارت خانے کا پتہ خود لکھیں — ایجنٹ کا بھیجا لنک کبھی استعمال نہ کریں۔ وہاں اپنا اکاؤنٹ خود بنائیں۔",
+       "لا رابط رسمي محمّل لهذا الخيار الدقيق بعد، فاكتب عنوان الحكومة/السفارة الرسمي بنفسك — لا تستخدم رابطاً يرسله وكيل. أنشئ حسابك بنفسك هناك."]),
     t(["On the official page, confirm eligibility, fees and the exact document list for your nationality before paying anything.",
        "Official page par kuch pay karne se pehle apni nationality ke liye eligibility, fees aur exact document list confirm karein.",
        "سرکاری صفحے پر کچھ ادا کرنے سے پہلے اپنی قومیت کے لیے اہلیت، فیس اور درست دستاویز فہرست تصدیق کریں۔",
@@ -320,7 +333,7 @@ function answerNotes(door: CategoryDoor, answers: Record<string, string>, t: (q:
   return { why, missing };
 }
 
-interface VerifiedCard { dest: string; title: string; canApply: string; cost: string; lastDate: string; url: string; source: string }
+interface VerifiedCard { dest: string; title: string; canApply: string; cost: string; lastDate: string; url: string; source: string; checked?: string }
 
 function verifiedCard(door: CategoryDoor, dest: string, answers: Record<string, string>): VerifiedCard | null {
   const guide = GUIDES.find((g) => g.destination === dest);
@@ -330,7 +343,7 @@ function verifiedCard(door: CategoryDoor, dest: string, answers: Record<string, 
       canApply: "For living with a family member in the UK for more than 6 months. Partner route generally needs a qualifying sponsor (British/Irish/settled etc.), a recognised relationship, English knowledge and the financial requirement (partner minimum income usually £29,000/year combined, exceptions apply). If your family member is temporarily in the UK on a work/student visa, a dependant route may apply instead.",
       cost: "Outside the UK: £2,064 for partner/parent/child and £2,064 per dependant, plus healthcare surcharge where it applies (GOV.UK stated £2,587.50 per adult for 2 years 6 months). Verify on GOV.UK before paying.",
       lastDate: "Apply online before travel; visitor/short-visa holders usually must leave the UK to apply for a family visa. Decision times are on GOV.UK — check before booking travel.",
-      url: "https://www.gov.uk/uk-family-visa", source: "GOV.UK — UK family visa (official)" };
+      url: "https://www.gov.uk/uk-family-visa", source: "GOV.UK — UK family visa (official)", checked: "23 Dec 2026" };
     if (door === "transit") return { dest, title: "United Kingdom — Transit visa",
       canApply: "Direct Airside Transit visa: changing flights without going through UK border control. Visitor in Transit visa: going through border control and leaving within 48 hours. Longer or frequent transit may need a Standard Visitor visa instead. Whether you need one depends on your nationality — check GOV.UK.",
       cost: "Visitor in Transit visa: £74.50. Verify the Direct Airside Transit fee and your nationality rule on GOV.UK before paying.",
@@ -369,13 +382,35 @@ function verifiedCard(door: CategoryDoor, dest: string, answers: Record<string, 
       canApply: "Family class covers spouse/common-law/conjugal partner, dependent child, parent, grandparent and specified other relatives. Sponsor is generally a Canadian citizen/permanent resident/registered Indian aged 18+ who signs a support undertaking. Parents/grandparents may use the Super Visa (multiple-entry up to 10 years, stays up to 5 years per entry; host income/support declaration, private medical insurance and medical exam required). Parents/Grandparents permanent-residence intake is limited/periodic — never assume it is open.",
       cost: "Sponsorship, processing, biometrics and insurance costs are on canada.ca — verify before paying. Visitor visa alone is CAD 100 + biometrics CAD 85 where they apply.",
       lastDate: "Check intake status and processing times on canada.ca before making plans.",
-      url: "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/permanent-residence/non-economic-classes/family-class-persons.html", source: "IRCC / canada.ca — Family class (official)" };
+      url: "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/permanent-residence/non-economic-classes/family-class-persons.html", source: "IRCC / canada.ca — Family class (official)", checked: "23 Dec 2026" };
     return { dest, title: `Canada — Visitor visa (${door === "business" ? "business visit" : door === "medical" ? "medical visit" : "family visit"})`,
       canApply: "Visitor visa does not allow work in Canada. Business meetings, family visits and medical visits use the visitor route with purpose proof (invitation, hospital letter, funds, return plan). Study/work need their own routes.",
       cost: "Visitor visa processing CAD 100 per person (family maximum CAD 500 where eligible); biometrics CAD 85 per person (family maximum CAD 170 where eligible). Verify on canada.ca.",
       lastDate: "Apply through the IRCC portal; processing times are on canada.ca. Apply early.",
       url: guide?.links[0]?.url ?? "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides.html",
       source: "IRCC / canada.ca (official)" };
+  }
+  /* Family long-term (live together / parents' long stay) is a residence
+     route — never the short-stay visitor/Type C card below. Checked on
+     official pages 23 Dec 2026 (see DATA-PLAN.md). */
+  if (door === "family" && (answers.goal === "live" || answers.goal === "parents-long")) {
+    if (dest === "Germany") return { dest, title: "Germany — Family reunification (long-term residence route)",
+      canApply: "Living together long-term in Germany is family reunification, not a short-stay Schengen (Type C) visit. A spouse/registered partner or minor child joins a person who holds a German residence permit, settlement permit or EU Blue Card; the joining spouse must be at least 18, with adequate health insurance and resources to care for the family (language rules depend on the sponsor's status — confirm officially). Apply for the family-reunification entry visa online via the Federal Foreign Office Consular Services Portal or at the German embassy for your residence, then register your address in Germany and apply for the residence permit at the local foreigners authority before the entry visa expires. Parents/parents-in-law may join only in limited cases (for example a sponsor whose work residence permit was first issued after 1 March 2024) — confirm with the German embassy/foreigners authority. If your family member is only on a student/short work visa, a dependant route may apply instead.",
+      cost: "Family-reunification visa fee €75 (official Make it in Germany overview, Jan 2026); residence permit fees in Germany may add up to €100. Verify the exact fee with your German embassy before paying — pay only through the official channel.",
+      lastDate: "Processing may take some time and appointment waiting times vary by German mission — apply well in advance and check the current time with your German embassy. No fixed decision time is promised.",
+      url: "https://www.make-it-in-germany.com/en/visa-recognition/family-reunification/spouses-joining-non-eu-citizens/print",
+      source: "Make it in Germany (official German government portal) — Spouses joining non-EU citizens / family reunification", checked: "23 Dec 2026" };
+    if (schengen) return { dest, title: `${dest} — Family reunification (long-term residence route)`,
+      canApply: `Living together long-term in ${dest} is family reunification / a family residence permit — NOT a short-stay Schengen (Type C) visitor visa, which only covers visits up to 90 days. Under EU family-reunification rules (25 of 27 EU countries; Denmark and Ireland excluded from that EU guidance), a sponsor who is legally resident with a residence permit of at least one year and reasonable prospects of staying permanently may be joined by their spouse and minor children; dependent parents or an unmarried/registered partner may join only where that country's rules allow. Conditions may include adequate accommodation, health insurance, sufficient regular stable income, and integration/language measures. ${dest === "Denmark" ? "Denmark is excluded from the EU guidance page, so confirm the exact Danish family-reunification rules with the Danish authorities. " : ""}Family members granted reunification get residence permits (at least one year, renewable) and may need an entry visa first, depending on nationality. If your family member is only on a student/short work visa, a dependant route may apply instead.`,
+      cost: `Fee and processing time depend on ${dest}'s national rules — check them on the official ${dest} immigration/embassy page linked from the EU Immigration Portal before paying. Never pay an agent for a guaranteed family visa.`,
+      lastDate: `Apply through the official ${dest} channel well in advance; decision times are set nationally — check the official ${dest} page. No fixed decision time is promised here.`,
+      url: "https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/already-eu_en",
+      source: "European Commission — EU Immigration Portal, family reunification (official)", checked: "23 Dec 2026" };
+    return { dest, title: `${dest} — Family / spouse long-term residence route`,
+      canApply: `Living together long-term in ${dest} needs that country's family/spouse residence or sponsorship route — it is NOT a short visitor visa. It usually depends on your family member's status there (citizen/permanent resident sponsors use family routes; a work/student visa usually means a dependant route instead), relationship proof, sponsor income/support, and sometimes language/health rules. Parents' long stay has its own route only in some countries. Confirm the exact route for your nationality on the official ${dest} government/embassy website before paying anything.`,
+      cost: `Check the fee on the official ${dest} government/embassy page before paying — we do not invent fees. Pay only inside the official portal, never to a personal account or agent.`,
+      lastDate: `Processing times are set by ${dest} and vary by route — check the official page and apply early. No decision time or approval is guaranteed.`,
+      url: guide?.links[0]?.url ?? "", source: guide?.authority ?? `Official ${dest} government/embassy channel only`, checked: "23 Dec 2026" };
   }
   if (schengen) {
     const docs = door === "business" ? "Official invitation from the inviting company on company paper, signed/stamped, with purpose, dates and host details."
@@ -413,6 +448,23 @@ function verifiedCard(door: CategoryDoor, dest: string, answers: Record<string, 
 
 export function categoryResults(door: CategoryDoor, answers: Record<string, string>, t: (q: Quad) => string, ctx: GlobalContext): CatResult[] {
   const dest = ctx.destination !== "any" ? ctx.destination : "";
+  const verdict = categoryEligibility(door, answers, t);
+  if (verdict.state === "no") {
+    return [{
+      key: `${door}-eligibility-none`, eligibility: "no" as const,
+      title: t(["Not ready / not eligible yet — fix this first", "Abhi tayyar / eligible nahi — pehle yeh theek karein", "ابھی تیار / اہل نہیں — پہلے یہ ٹھیک کریں", "غير جاهز / غير مؤهل بعد — أصلح هذا أولاً"]),
+      canApply: verdict.notes.join(" "),
+      cost: t(["Do not pay any agent or buy fake papers — that causes refusal and bans.", "Kisi agent ko paisay na dein aur jaali papers na lein — is se refusal aur ban hota hai.", "کسی ایجنٹ کو پیسے نہ دیں اور جعلی کاغذات نہ لیں۔", "لا تدفع لوكيل ولا تشترِ أوراقاً مزورة."]),
+      lastDate: t(["Apply only when the missing piece is real and ready.", "Sirf tab apply karein jab kami asli aur tayyar ho.", "صرف تب اپلائی کریں جب کمی اصل اور تیار ہو۔", "قدّم فقط عندما يكون النقص حقيقياً وجاهزاً."]),
+      documents: t(["Build the missing proof first (funds, passport validity, invitation, hospital letter or onward ticket).", "Pehle missing saboot banayein (funds, passport validity, invitation, hospital letter ya onward ticket).", "پہلے گمشدہ ثبوت بنائیں۔", "ابنِ الإثبات الناقص أولاً."]),
+      nextStep: t(["Fix the missing piece, then come back and check again — your eligible options will show here.", "Kami puri karein, phir wapas aa kar dobara check karein — eligible options yahan dikhenge.", "کمی پوری کریں، پھر واپس آ کر دوبارہ چیک کریں۔", "أكمل النقص، ثم ارجع وتحقق مجدداً."]),
+      process: processSteps(t, undefined, false),
+      why: [t(["Only eligible options are shown — not-ready applications are stopped here, before money is wasted.", "Sirf eligible options dikhaye jatay hain — na-tayyar application yahin roki jati hai, paisa zaya honay se pehle.", "صرف اہل آپشنز دکھائے جاتے ہیں۔", "تُعرض الخيارات المؤهلة فقط."])],
+      missing: [], url: "", country: dest || undefined, deadline: null,
+      source: t(["Official embassy/government channel only", "Sirf official embassy/government channel", "صرف سرکاری سفارت خانہ/حکومتی چینل", "القناة الرسمية للسفارة/الحكومة فقط"]),
+      checked: CHECKED,
+    }];
+  }
   const notes = answerNotes(door, answers, t, ctx.nationality || "");
   const docsText = CATEGORY_CHECKLISTS[door].slice(0, 4).map((d) => t(d)).join("; ") + ". " +
     t(["Full checklist below — after you choose an option, add your documents there and we tell you what is missing.",
@@ -426,8 +478,10 @@ export function categoryResults(door: CategoryDoor, answers: Record<string, stri
       "Neeche official website kholein, apni nationality ke liye eligibility aur fees confirm karein, phir khud apply aur payment wahin karein.",
       "نیچے سرکاری ویب سائٹ کھولیں، اپنی قومیت کے لیے اہلیت اور فیس تصدیق کریں، پھر خود اپلائی اور ادائیگی وہیں کریں۔",
       "افتح الموقع الرسمي أدناه، وأكّد الأهلية والرسوم لجنسيتك، ثم قدّم وادفع بنفسك هناك."]),
-    process: processSteps(t), why: notes.why, missing: notes.missing,
-    url: c.url, source: c.source, checked: CHECKED,
+    process: processSteps(t, undefined, !!c.url), why: [...verdict.notes, ...notes.why], missing: notes.missing,
+    eligibility: verdict.state,
+    url: c.url, source: c.source, checked: c.checked ?? CHECKED,
+    country: c.dest, fee: c.cost, deadline: null,
   });
   if (dest) {
     const card = verifiedCard(door, dest, answers);
@@ -453,9 +507,10 @@ export function categoryResults(door: CategoryDoor, answers: Record<string, stri
         `${ctx.residence || "Apne rehne walay mulk"} ke liye official ${dest} embassy/consulate ${dest} foreign-ministry website se dhoondhein, phir sirf usi channel ko follow karein.`,
         `${ctx.residence || "اپنے رہائشی ملک"} کے لیے سرکاری ${dest} سفارت خانہ/قونصل خانہ ${dest} وزارت خارجہ ویب سائٹ سے تلاش کریں، پھر صرف اسی چینل کی پیروی کریں۔`,
         `ابحث عن سفارة/قنصلية ${dest} الرسمية لـ${ctx.residence || "بلد إقامتك"} عبر موقع وزارة خارجية ${dest}، ثم اتبع تلك القناة فقط.`]),
-      process: processSteps(t),
-      why: [t(["Honest global roadmap — no invented fee, link or percentage.", "Sachha global roadmap — koi invented fees, link ya percentage nahi.", "سچا عالمی روڈ میپ — کوئی ایجاد شدہ فیس، لنک یا فیصد نہیں۔", "خارطة عالمية صادقة — لا رسوم أو روابط أو نسب مخترعة."]), ...notes.why],
-      missing: notes.missing, url: "",
+      process: processSteps(t, undefined, false),
+      eligibility: "check" as const,
+      why: [...verdict.notes, t(["Honest global roadmap — no invented fee, link or percentage. Eligibility for this exact country is not confirmed — check the official page.", "Sachha global roadmap — koi invented fees, link ya percentage nahi. Is exact mulk ke liye eligibility confirm nahi — official page check karein.", "سچا عالمی روڈ میپ — کوئی ایجاد شدہ فیس، لنک یا فیصد نہیں۔", "خارطة عالمية صادقة — لا رسوم أو روابط أو نسب مخترعة."]), ...notes.why],
+      missing: notes.missing, url: "", country: dest, deadline: null,
       source: t(["Official embassy/government channel only", "Sirf official embassy/government channel", "صرف سرکاری سفارت خانہ/حکومتی چینل", "القناة الرسمية للسفارة/الحكومة فقط"]),
       checked: CHECKED,
     }];
@@ -477,34 +532,44 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
   const meta = CATEGORY_META[door];
   const Icon = meta.icon;
   const [query, setQuery] = useState("");
+  const savedAnswers = useMemo(() => loadEligibilityAnswers(door), [door]);
+  const verdict = categoryEligibility(door, savedAnswers ?? {}, t);
   const cards = useMemo(() => {
     const dests = ["United Kingdom", "United States", "Canada", "Germany", "France", "Spain", "Italy", "Netherlands", "Portugal",
       ...(door === "medical" ? ["India"] : []), ...(door === "business" ? ["United Arab Emirates"] : []),
       "Australia", "Thailand", "Singapore", "Turkey (Türkiye)"];
-    const answers: Record<string, string> = door === "family" ? { goal: "live" } : {};
+    const answers: Record<string, string> = savedAnswers ?? (door === "family" ? { goal: "live" } : {});
     return dests.map((d) => verifiedCard(door, d, answers)).filter((c): c is VerifiedCard => !!c)
       .filter((c) => !query.trim() || `${c.dest} ${c.title}`.toLowerCase().includes(query.trim().toLowerCase()));
-  }, [door, query]);
+  }, [door, query, savedAnswers]);
   return (
     <div className="mt-5 space-y-4">
-      <div className="overflow-hidden rounded-3xl text-white shadow-lg" style={{ background: `linear-gradient(120deg, ${meta.theme.primary} 55%, ${meta.theme.accent} 170%)` }}>
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
         <div className="flex items-center gap-4 p-5 sm:p-6">
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/15"><Icon size={34} aria-hidden /></span>
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: meta.theme.soft, color: meta.theme.primary }}><Icon size={28} aria-hidden /></span>
           <span className="min-w-0">
-            <span className="block text-3xl font-extrabold leading-tight">{t(meta.label)}</span>
-            <span className="mt-1 block text-base font-semibold text-white/90">{t(meta.hint)}</span>
+            <span className="block text-[26px] font-bold leading-tight tracking-tight sm:text-3xl">{t(meta.label)}</span>
+            <span className="mt-1 block text-base leading-relaxed text-[var(--dim)]">{t(meta.hint)}</span>
           </span>
         </div>
-        <div aria-hidden className="h-1.5" style={{ background: meta.theme.accent }} />
       </div>
       <p className="flex items-start gap-2.5 rounded-2xl border-2 border-[#b3261e]/50 bg-[#b3261e]/5 p-4 text-base font-bold leading-relaxed">
         <ShieldAlert className="mt-0.5 shrink-0 text-[var(--red)]" size={24} aria-hidden />{t(meta.warning)}
       </p>
       <button type="button" onClick={() => props.onStart(door)}
-        className="flex min-h-[64px] w-full items-center justify-center gap-2 rounded-2xl bg-[#177245] px-5 py-4 text-lg font-extrabold text-white">
+        className="flex min-h-[64px] w-full items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-5 py-4 text-lg font-extrabold text-white">
         {t([`Start ${t(meta.label)} — simple questions`, `${t(meta.label)} shuru karein — asaan sawal`, `${t(meta.label)} شروع کریں — آسان سوال`, `ابدأ ${t(meta.label)} — أسئلة بسيطة`])}
         <ArrowRight size={22} aria-hidden />
       </button>
+      <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-bold leading-relaxed" role="status">
+        {eligibilityBanner(!!savedAnswers, t)}
+        {savedAnswers && verdict.notes.length > 0 && <span className="mt-1 block font-semibold">{verdict.notes.join(" ")}</span>}
+      </p>
+      {savedAnswers && verdict.state === "no" ? (
+        <p className="rounded-2xl border-2 border-[#b3261e]/50 bg-[#b3261e]/5 p-4 text-base font-bold leading-relaxed" role="alert">
+          {t(["No eligible option to show yet — fix the missing piece above, then start the questions again. Ineligible options are hidden, not shown as if you could apply.", "Abhi dikhane ke liye koi eligible option nahi — oopar wali kami puri karein, phir sawal dobara shuru karein. Ineligible options chhupaye jatay hain.", "ابھی دکھانے کے لیے کوئی اہل آپشن نہیں — کمی پوری کریں۔", "لا خيار مؤهل لعرضه بعد — أكمل النقص أعلاه."])}
+        </p>
+      ) : (<>
       <label className="block">
         <span className="mb-1.5 flex items-center gap-2 text-base font-extrabold"><Search size={20} aria-hidden />
           {t(["Search country", "Mulk search karein", "ملک تلاش کریں", "ابحث عن بلد"])}</span>
@@ -524,24 +589,26 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
       {cards.map((c) => (
         <article key={`${door}-${c.dest}`} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
           <h3 className="text-xl font-extrabold leading-tight">{c.title}</h3>
+          <span className={`mt-2 inline-block ${eligibilityBadgeClass(savedAnswers ? verdict.state : "check")}`}>{eligibilityBadge(savedAnswers ? verdict.state : "check", t)}</span>
           <p className="mt-2 text-base leading-relaxed">{c.canApply}</p>
           <p className="mt-2 text-base leading-relaxed"><strong>{t(["Cost", "Kharcha", "خرچہ", "التكلفة"])}:</strong> {c.cost}</p>
           <p className="mt-1 text-base leading-relaxed"><strong>{t(["Timing", "Waqt", "وقت", "التوقيت"])}:</strong> {c.lastDate}</p>
           {c.url && (
             <a href={c.url} target="_blank" rel="noreferrer"
               aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(c.url)}`}
-              className="mt-3 flex min-h-[56px] items-center justify-between gap-3 rounded-2xl bg-[#0c3d4f] px-5 py-3.5 text-base font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+              className="mt-3 flex min-h-[56px] items-center justify-between gap-3 rounded-2xl bg-[#1d4ed8] px-5 py-3.5 text-base font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               <span>{t(["Open official website — apply yourself", "Official website kholein — khud apply karein", "سرکاری ویب سائٹ کھولیں — خود اپلائی کریں", "افتح الموقع الرسمي — قدّم بنفسك"])}
                 <span className="block text-sm font-bold opacity-80" dir="ltr">{domainOf(c.url)}</span></span>
               <ExternalLink size={22} className="shrink-0" aria-hidden />
             </a>
           )}
           <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
-            {t(["Source", "Source", "ماخذ", "المصدر"])}: {c.source} · {t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])} {CHECKED}.{" "}
+            {t(["Source", "Source", "ماخذ", "المصدر"])}: {c.source} · {t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])} {c.checked ?? CHECKED}.{" "}
             {t(["Verify on the official site before paying.", "Pay karne se pehle official site par verify karein.", "ادائیگی سے پہلے سرکاری سائٹ پر تصدیق کریں۔", "تحقق في الموقع الرسمي قبل الدفع."])}
           </p>
         </article>
       ))}
+      </>)}
       <section className="rounded-3xl border-2 border-[#a67c1f]/60 bg-[#a67c1f]/8 p-4 sm:p-5">
         <h3 className="flex items-center gap-2 text-xl font-extrabold"><ListChecks className="text-[var(--gold)]" aria-hidden />
           {t(["Full process — step by step, with official links", "Poora process — step by step, official links ke saath", "مکمل عمل — قدم بہ قدم، سرکاری لنکس کے ساتھ", "العملية الكاملة — خطوة بخطوة، مع روابط رسمية"])}</h3>

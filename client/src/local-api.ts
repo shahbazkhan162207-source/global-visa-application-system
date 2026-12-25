@@ -1,3 +1,19 @@
+// Open mode + static-host mode (owner order 24 Dec 2026: "login wegara
+// na ho... open ho" + optional "Login with Google" only).
+//
+// The whole system is OPEN: no login is required or prompted anywhere,
+// and every feature works without an account. Personal saved data
+// (applications, checklists, profile/CV, saved items, file checklist,
+// scam checks, encrypted vault) is kept locally in this browser/device
+// under an open device-local profile — never behind a login gate.
+// Existing local rows from an earlier account on this device are kept
+// and shown (nothing is deleted); in the Muse space, personal rows
+// previously saved on the server under a session token are merged into
+// the dashboard read-only alongside local rows, so old data still shows.
+// New saves always go to this device. Optional Google login is shown in
+// the UI only as an honest placeholder until owner domain setup at
+// public launch — no fake sign-in.
+//
 // Static-host mode (GitHub Pages, 22 Dec 2026).
 //
 // On GitHub Pages there is no server: the page is plain static files, so
@@ -22,8 +38,10 @@
 //   - Related research: matched from this system's own verified catalogue
 //     (official links only), labelled as catalogue matches.
 //
-// In the Muse space the real server answers first and this code never
-// runs; it only takes over when ./actions is unreachable (static host).
+// In the Muse space the server still answers public actions (official
+// updates, universities, research) and getDashboard is merged with the
+// local personal data; personal saves run locally as described above.
+// On a static host every action runs locally.
 
 import { JOB_CHANNELS, STUDY } from "./catalogue";
 
@@ -177,12 +195,15 @@ async function resolveAccountId(store: LocalStore, token: string | undefined): P
   if (!row || row.expiresAt <= Date.now()) return null;
   return row.accountId;
 }
-async function requireAccount(store: LocalStore, token: string | undefined): Promise<LocalAccount> {
+/* Open device-local profile (24 Dec 2026): no login gate. New personal
+   rows are stored under accountId 0 on this device. Rows saved earlier
+   under a local account on this same device stay visible and editable —
+   opening the system must never hide or delete a person's saved data. */
+const OPEN_ACCOUNT_ID = 0;
+async function requireRealAccount(store: LocalStore, token: string | undefined): Promise<LocalAccount> {
   const accountId = await resolveAccountId(store, token);
   const account = accountId === null ? undefined : store.accounts.find((a) => a.id === accountId);
-  if (!account) {
-    throw new Error("Saved data ke liye pehle login karein — guest ka data save nahi hota. / Please log in first to save or see your saved data — guest data is never stored.");
-  }
+  if (!account) throw new Error("Yeh account action login ke baghair nahi ho sakta. / This account action needs a signed-in account.");
   return account;
 }
 
@@ -192,9 +213,15 @@ const WATCHLIST: { title: string; url: string; source: string; category: string;
   { title: "Umrah visa and permits — Nusuk (official Saudi platform)", url: "https://www.nusuk.sa/en/umrah-visa/", source: "nusuk.sa", category: "hajj-umrah", note: "Official Umrah visa route and free permits. Never pay anyone for a permit." },
   { title: "Umrah visa fees and rules — KSA Visa (official)", url: "https://ksavisa.sa/visa/umrah/details", source: "ksavisa.sa", category: "hajj-umrah", note: "Official Umrah visa fee and validity rules." },
   { title: "Hajj/Umrah services and permits — Saudi Ministry of Hajj and Umrah", url: "https://haj.gov.sa/en/E-Services/Umrah-Permit-Application?sc_lang=en", source: "haj.gov.sa", category: "hajj-umrah", note: "Official Umrah permit service (free)." },
-  { title: "KAUST admission timelines — Fall 2027 deadline (Saudi Arabia)", url: "https://admissions.kaust.edu.sa/how-to-apply/admission-timelines", source: "admissions.kaust.edu.sa", category: "scholarship", note: "Official KAUST MS/MS-PhD/PhD admission timeline. KAUST says dates are tentative." },
-  { title: "Stipendium Hungaricum 2027/28 — application deadline (Hungary)", url: "https://stipendiumhungaricum.hu/news/apply-for-the-2027-2028-stipendium-hungaricum-scholarship-programme/", source: "stipendiumhungaricum.hu", category: "scholarship", note: "Official Stipendium Hungaricum call and deadline." },
-  { title: "Chinese Government Scholarship 2027-28 via HEC — Pakistan", url: "https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx", source: "hec.gov.pk", category: "scholarship", note: "Official HEC announcement: seats, eligibility and HEC portal deadline for Pakistan." },
+  { title: "KAUST Fall 2027 admission — application deadline 3 January 2027 (Saudi Arabia)", url: "https://admissions.kaust.edu.sa/how-to-apply/admission-timelines", source: "admissions.kaust.edu.sa", category: "scholarship", note: "OPEN (checked 25 Dec 2026): Fall 2027 Round 2 application deadline 3 January 2027; decisions by 17 March 2027. KAUST says dates are tentative and may change — re-check the official timeline. References expected within 7 calendar days after the deadline — warn your 3 referees now." },
+  { title: "Stipendium Hungaricum 2027/28 — deadline extended to 1 February 2027 (Hungary)", url: "https://stipendiumhungaricum.hu/news/application-deadline-extended-to-1-february-2027-important-updates-for-applicants/", source: "stipendiumhungaricum.hu", category: "scholarship", note: "CHANGED (official news 22 Dec 2026, checked 24 Dec 2026): application deadline extended to 1 February 2027; no closing time stated. Main website stipendiumhungaricum.hu temporarily unavailable 23 Dec 2026 to 4 Jan 2027, but https://apply.stipendiumhungaricum.hu/ stays accessible. Pakistan nominations go through HEC and both portals are mandatory — HEC 2027/2028 deadline not yet confirmed on scholarship.hec.gov.pk; do not assume it moved to 1 February." },
+  { title: "Chinese Government Scholarship (CSC) 2027-28 via HEC — 61 seats for Pakistan, HEC portal deadline 5 January 2027, 4:00 PM Pakistan time (China)", url: "https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx", source: "hec.gov.pk", category: "scholarship", note: "OPEN (checked 25 Dec 2026): 61 seats for Pakistan (25 Bachelors, 21 Masters, 15 PhD). Apply on BOTH portals: HEC scholarship portal (scholarship.hec.gov.pk) AND campuschina.org (Type A) — one portal alone is not complete. Only applications marked SUBMITTED on the HEC portal are considered; SAVED ones are not. HEC deadline 5 January 2027, 4:00 PM Pakistan time." },
+  { title: "France Excellence Eiffel Scholarship 2027 — institution submits by 6 January 2027 (France)", url: "https://www.campusfrance.org/en/france-excellence-eiffel-scholarship-program", source: "campusfrance.org", category: "scholarship", note: "OPEN (checked 24 Dec 2026): Campus France must receive applications by 6 January 2027 included; only French higher education institutions can submit, students cannot apply directly. WARNING: a Campus France news line says 8 January but its body and the programme timeline say 6 January — treat 6 January as the safe deadline and confirm with your institution." },
+  { title: "ADB-Japan Scholarship (ADB-JSP) — designated institutions; APU deadline 8 January 2027 (Japan)", url: "https://www.adb.org/work-with-us/careers/japan-scholarship-program/institutions", source: "adb.org", category: "scholarship", note: "OPEN via designated institutions (checked 24 Dec 2026): no single ADB deadline — apply to the institution, not ADB. This ADB list gives only January for Ritsumeikan APU; the official APU 2027 Graduate Application Handbook confirms 8 January 2027, assessment and credit-card fee by 23:59 Japan time, no extension." },
+  { title: "Brunei BDGS Scholarship — CLOSED 15 February 2026, next cycle not announced (Brunei)", url: "https://www.mfa.gov.bn/pages/ONLINE-BDGS.aspx", source: "mfa.gov.bn", category: "scholarship", note: "CLOSED (checked 24 Dec 2026): official MFA Brunei page still shows the 2026/2027 session with closing date 15 February 2026; no 2027/2028 announcement found on the official page. Do not apply and do not pay anyone who says BDGS is open now — wait for a new announcement on this official page." },
+  { title: "Joint Japan/World Bank Graduate Scholarship (JJ/WBGSP) 2027 — admission first (World Bank)", url: "https://www.worldbank.org/en/programs/scholarships/jj-wbgsp", source: "worldbank.org", category: "scholarship", note: "UPCOMING (checked 24 Dec 2026): Window #1 18 January–26 February 2027, Window #2 29 March–21 May 2027; only for 44 Participating Master's Programs in 24 universities. Pakistan is on the official 2027 eligible-countries list. ADMISSION FIRST: the application-form link is sent only to candidates admitted unconditionally (except finance) to a participating programme AND shortlisted by that university — you cannot apply to the World Bank directly; never pay an agent for a form/link." },
+  { title: "Global Korea Scholarship (GKS) Graduate 2027 — UPCOMING, not yet open (South Korea)", url: "https://www.studyinkorea.go.kr/ko/plan/scholarship.do", source: "studyinkorea.go.kr", category: "scholarship", note: "UPCOMING / not yet open as of 24 Dec 2026 (official Study in Korea schedule table): announcement expected February, application submission February–March (Embassy Track via Korean Embassy / University Track direct), screening April–June, final results June. Exact 2027 dates/deadline per embassy/university to be confirmed when announced — no exact deadline or Pakistan quota published yet. Apply only via the official embassy/university route, no agent fee." },
+  { title: "MEXT Teacher Training Scholarship 2027 — Pakistan deadline 22 January 2027 (Japan)", url: "https://www.pk.emb-japan.go.jp/itpr_en/MEXT_Teachers_Training.html", source: "pk.emb-japan.go.jp", category: "scholarship", note: "OPEN (checked 25 Dec 2026): last date to submit application 22 January 2027 (no closing hour published — post early). Graduate teachers with 5+ years primary/secondary teaching experience (excluding universities), born on or after 2 April 1992. Send the application by post to the Embassy of Japan, Islamabad, or Consulate General of Japan, Karachi for Karachi test/interview. Do not send directly to MEXT Japan." },
   { title: "DAAD scholarship database — Germany (check Pakistan eligibility)", url: "https://www2.daad.de/deutschland/stipendium/datenbank/en/21148-scholarship-database?detail=50076777", source: "daad.de", category: "scholarship", note: "Official DAAD programme page. Set country of origin to Pakistan in the DAAD database before planning." },
   { title: "UK Health and Care Worker visa — official rules", url: "https://www.gov.uk/health-care-worker-visa/print", source: "gov.uk", category: "job", note: "Official UK Health and Care Worker visa rules, salary and sponsorship." },
   { title: "UK Standard Visitor visa — official rules and fee", url: "https://www.gov.uk/standard-visitor", source: "gov.uk", category: "visa", note: "Official UK Standard Visitor visa rules and fee." },
@@ -302,12 +329,15 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
   const store = loadStore();
   switch (action) {
     case "getDashboard": {
-      const accountId = await resolveAccountId(store, optStr(args["token"]));
-      const mine = <T extends { accountId: number }>(rows: T[]) =>
-        accountId === null ? [] : rows.filter((r) => r.accountId === accountId);
-      const profile = accountId === null ? undefined : store.profiles[String(accountId)];
+      // Open, no login: every personal row saved on THIS device is the
+      // user's own — including rows saved earlier under a local account
+      // on this device. Nothing is hidden behind a login, nothing deleted.
+      const profile = store.profiles[String(OPEN_ACCOUNT_ID)]
+        ?? Object.values(store.profiles)[0];
+      const vaultCiphertext = store.vaults[String(OPEN_ACCOUNT_ID)]
+        ?? Object.values(store.vaults)[0] ?? "";
       return {
-        applications: mine(store.applications)
+        applications: store.applications
           .slice()
           .sort((a, b) => b.updatedAt - a.updatedAt)
           .map((a) => ({
@@ -323,14 +353,14 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
         status: refreshStatusShape(store.updatesCheckedAt),
         profileJson: profile?.profileJson ?? "{}",
         cvJson: profile?.cvJson ?? "{}",
-        saved: mine(store.saved).slice().reverse()
+        saved: store.saved.slice().reverse()
           .map((x) => ({ id: x.id, kind: x.kind, refId: x.refId, title: x.title, deadline: x.deadline })),
-        fileItems: mine(store.fileItems)
+        fileItems: store.fileItems
           .map((x) => ({ id: x.id, name: x.name, category: x.category, status: x.status, expiryDate: x.expiryDate, note: x.note })),
-        scamChecks: mine(store.scamChecks).slice().reverse().slice(0, 20)
+        scamChecks: store.scamChecks.slice().reverse().slice(0, 20)
           .map((x) => ({ id: x.id, title: x.title, verdict: x.verdict, createdAt: new Date(x.createdAt).toISOString() })),
-        vaultCiphertext: accountId === null ? "" : store.vaults[String(accountId)] ?? "",
-        authenticated: accountId !== null,
+        vaultCiphertext,
+        authenticated: true,
       };
     }
     case "refreshVisaUpdates": {
@@ -339,11 +369,10 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { status: refreshStatusShape(store.updatesCheckedAt) };
     }
     case "createApplication": {
-      const account = await requireAccount(store, optStr(args["token"]));
       const checklistRaw = Array.isArray(args["checklist"]) ? args["checklist"] : [];
       const now = Date.now();
       const app: LocalApplication = {
-        id: store.nextId++, accountId: account.id,
+        id: store.nextId++, accountId: OPEN_ACCOUNT_ID,
         nationality: str(args["nationality"]), residence: str(args["residence"]),
         destination: str(args["destination"]), purpose: str(args["purpose"]),
         profileJson: str(args["profileJson"]), readinessScore: num(args["readinessScore"]),
@@ -359,9 +388,8 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { id: app.id };
     }
     case "updateApplication": {
-      const account = await requireAccount(store, optStr(args["token"]));
-      const app = store.applications.find((a) => a.id === num(args["id"]) && a.accountId === account.id);
-      if (!app) throw new Error("Yeh application aap ke account mein nahi mili. / This application was not found in your account.");
+      const app = store.applications.find((a) => a.id === num(args["id"]));
+      if (!app) throw new Error("Yeh application is device par nahi mili. / This application was not found on this device.");
       app.stage = str(args["stage"]) || app.stage;
       app.targetDate = nullStr(args["targetDate"]);
       app.appointmentDate = nullStr(args["appointmentDate"]);
@@ -371,59 +399,49 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { ok: true };
     }
     case "toggleChecklistItem": {
-      const account = await requireAccount(store, optStr(args["token"]));
       let found = false;
       for (const app of store.applications) {
-        if (app.accountId !== account.id) continue;
         const item = app.checklist.find((c) => c.id === num(args["itemId"]));
         if (item) { item.done = args["done"] === true; found = true; }
       }
-      if (!found) throw new Error("Yeh checklist item aap ke account mein nahi mila. / This checklist item was not found in your account.");
+      if (!found) throw new Error("Yeh checklist item is device par nahi mila. / This checklist item was not found on this device.");
       saveStore(store);
       return { ok: true };
     }
     case "deleteApplication": {
-      const account = await requireAccount(store, optStr(args["token"]));
       const before = store.applications.length;
-      store.applications = store.applications.filter(
-        (a) => !(a.id === num(args["id"]) && a.accountId === account.id),
-      );
+      store.applications = store.applications.filter((a) => a.id !== num(args["id"]));
       if (store.applications.length === before) {
-        throw new Error("Yeh application aap ke account mein nahi mili. / This application was not found in your account.");
+        throw new Error("Yeh application is device par nahi mili. / This application was not found on this device.");
       }
       saveStore(store);
       return { ok: true };
     }
     case "saveProfile": {
-      const account = await requireAccount(store, optStr(args["token"]));
-      store.profiles[String(account.id)] = {
+      store.profiles[String(OPEN_ACCOUNT_ID)] = {
         profileJson: str(args["profileJson"]), cvJson: str(args["cvJson"]),
       };
       saveStore(store);
       return { ok: true };
     }
     case "toggleSaved": {
-      const account = await requireAccount(store, optStr(args["token"]));
       const kind = str(args["kind"]); const refId = str(args["refId"]);
-      const idx = store.saved.findIndex(
-        (x) => x.accountId === account.id && x.kind === kind && x.refId === refId,
-      );
+      const idx = store.saved.findIndex((x) => x.kind === kind && x.refId === refId);
       if (idx >= 0) {
         store.saved.splice(idx, 1);
         saveStore(store);
         return { saved: false };
       }
       store.saved.push({
-        id: store.nextId++, accountId: account.id, kind, refId,
+        id: store.nextId++, accountId: OPEN_ACCOUNT_ID, kind, refId,
         title: str(args["title"]), deadline: nullStr(args["deadline"]),
       });
       saveStore(store);
       return { saved: true };
     }
     case "addFileItem": {
-      const account = await requireAccount(store, optStr(args["token"]));
       const item = {
-        id: store.nextId++, accountId: account.id,
+        id: store.nextId++, accountId: OPEN_ACCOUNT_ID,
         name: str(args["name"]), category: str(args["category"]) || "Other",
         status: str(args["status"]) || "needed",
         expiryDate: nullStr(args["expiryDate"]), note: str(args["note"]),
@@ -433,9 +451,8 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { id: item.id };
     }
     case "updateFileItem": {
-      const account = await requireAccount(store, optStr(args["token"]));
-      const item = store.fileItems.find((x) => x.id === num(args["id"]) && x.accountId === account.id);
-      if (!item) throw new Error("Yeh file item aap ke account mein nahi mila. / This file item was not found in your account.");
+      const item = store.fileItems.find((x) => x.id === num(args["id"]));
+      if (!item) throw new Error("Yeh file item is device par nahi mila. / This file item was not found on this device.");
       item.status = str(args["status"]) || item.status;
       item.expiryDate = nullStr(args["expiryDate"]);
       if (typeof args["name"] === "string" && args["name"]) item.name = args["name"];
@@ -444,17 +461,13 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { ok: true };
     }
     case "deleteFileItem": {
-      const account = await requireAccount(store, optStr(args["token"]));
-      store.fileItems = store.fileItems.filter(
-        (x) => !(x.id === num(args["id"]) && x.accountId === account.id),
-      );
+      store.fileItems = store.fileItems.filter((x) => x.id !== num(args["id"]));
       saveStore(store);
       return { ok: true };
     }
     case "saveScamCheck": {
-      const account = await requireAccount(store, optStr(args["token"]));
       const row = {
-        id: store.nextId++, accountId: account.id,
+        id: store.nextId++, accountId: OPEN_ACCOUNT_ID,
         title: str(args["title"]), verdict: str(args["verdict"]), createdAt: Date.now(),
       };
       store.scamChecks.push(row);
@@ -462,21 +475,21 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { id: row.id };
     }
     case "saveVault": {
-      const account = await requireAccount(store, optStr(args["token"]));
-      store.vaults[String(account.id)] = str(args["ciphertext"]);
+      store.vaults[String(OPEN_ACCOUNT_ID)] = str(args["ciphertext"]);
       saveStore(store);
       return { ok: true };
     }
     case "deleteAllMyData": {
-      const account = await requireAccount(store, optStr(args["token"]));
-      store.applications = store.applications.filter((a) => a.accountId !== account.id);
-      store.saved = store.saved.filter((x) => x.accountId !== account.id);
-      store.fileItems = store.fileItems.filter((x) => x.accountId !== account.id);
-      store.scamChecks = store.scamChecks.filter((x) => x.accountId !== account.id);
-      store.sessions = store.sessions.filter((s) => s.accountId !== account.id);
-      delete store.profiles[String(account.id)];
-      delete store.vaults[String(account.id)];
-      store.accounts = store.accounts.filter((a) => a.id !== account.id);
+      // Explicit user action only: remove every personal row on this
+      // device (open profile + any earlier local account rows).
+      store.applications = [];
+      store.saved = [];
+      store.fileItems = [];
+      store.scamChecks = [];
+      store.sessions = [];
+      store.profiles = {};
+      store.vaults = {};
+      store.accounts = [];
       saveStore(store);
       return { ok: true };
     }
@@ -579,12 +592,12 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
     }
     case "createAccount": {
       const cnic = digitsOnly(str(args["cnic"]));
-      const existing = await accountByCnic(store, cnic);
-      if (existing) throw new Error("Is CNIC ka account pehle se bana hua hai — login karein. / An account with this CNIC already exists — please log in.");
       if (cnic.length !== 13) throw new Error("CNIC 13 digits ka hona chahiye (masalan 35202-1234567-1). / CNIC must be 13 digits.");
       const mobile = normalizeMobile(str(args["mobile"]));
       if (!/^03\d{9}$/.test(mobile)) throw new Error("Mobile number sahi likhein (masalan 0300-1234567). / Enter a valid Pakistani mobile number.");
       checkPassword(str(args["password"]));
+      const existing = await accountByCnic(store, cnic);
+      if (existing) throw new Error("Account nahi ban saka. Agar aap ka account pehle se hai to login karein, warna details check karke dobara koshish karein. / Could not create the account. If you already have an account, please log in; otherwise check your details and try again.");
       const salt = randomB64(16);
       const recoveryKey = makeRecoveryKey();
       const account: LocalAccount = {
@@ -627,7 +640,7 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { ok: true };
     }
     case "listSessions": {
-      const account = await requireAccount(store, optStr(args["token"]));
+      const account = await requireRealAccount(store, optStr(args["token"]));
       const currentHash = await sha256Hex(`session:${str(args["token"])}`);
       store.sessions = store.sessions.filter((s) => s.expiresAt > Date.now());
       saveStore(store);
@@ -644,17 +657,17 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       };
     }
     case "signOutEverywhere": {
-      const account = await requireAccount(store, optStr(args["token"]));
+      const account = await requireRealAccount(store, optStr(args["token"]));
       store.sessions = store.sessions.filter((s) => s.accountId !== account.id);
       saveStore(store);
       return { ok: true };
     }
     case "linkGmail": {
-      const account = await requireAccount(store, optStr(args["token"]));
+      const account = await requireRealAccount(store, optStr(args["token"]));
       const email = str(args["email"]).trim().toLowerCase();
       const hash = await sha256Hex(`gmail:${email}`);
       const other = store.accounts.find((a) => a.gmailHash === hash && a.id !== account.id);
-      if (other) throw new Error("Yeh Gmail kisi aur account ke saath link hai. / This Gmail is linked to a different account.");
+      if (other) throw new Error("Yeh Gmail link nahi ho saka — doosra Gmail try karein. / This Gmail could not be linked — please try a different one.");
       if (account.gmailHash && account.gmailHash !== hash) {
         throw new Error("Is account ke saath pehle se ek aur Gmail link hai. Pehle woh hatayein, phir naya link karein. / A different Gmail is already linked to this account.");
       }
@@ -664,61 +677,35 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { gmailMasked: account.gmailMasked, gmailVerified: false, googleConfigured: false };
     }
     case "unlinkGmail": {
-      const account = await requireAccount(store, optStr(args["token"]));
+      const account = await requireRealAccount(store, optStr(args["token"]));
       account.gmailHash = null;
       account.gmailMasked = null;
       saveStore(store);
       return { ok: true };
     }
     case "requestMobileRecovery": {
+      // No SMS delivery is connected: never generate/accept a code and
+      // answer the same for every CNIC/mobile (no enumeration, nothing
+      // to guess). Clear any code stored by an older version.
       const account = await accountByCnic(store, digitsOnly(str(args["cnic"])));
-      if (!account) throw new Error("CNIC ya registered mobile match nahi hua. / CNIC or registered mobile did not match.");
-      assertNotLocked(account);
-      const mobileOk = (await sha256Hex(`mobile:${normalizeMobile(str(args["mobile"]))}`)) === account.mobileHash;
-      if (!mobileOk) {
-        registerFailure(store, account);
-        throw new Error("CNIC ya registered mobile match nahi hua. / CNIC or registered mobile did not match.");
-      }
-      // Same honesty as the server: no SMS provider is connected, so no
-      // code is sent and smsConfigured stays false.
-      return { smsConfigured: false, mobileMasked: account.mobileMasked };
+      if (account) { account.recoveryCodeHash = null; account.recoveryCodeExpires = null; saveStore(store); }
+      return { smsConfigured: false, mobileMasked: "" };
     }
     case "requestEmailRecovery": {
-      const hash = await sha256Hex(`gmail:${str(args["email"]).trim().toLowerCase()}`);
-      const account = store.accounts.find((a) => a.gmailHash === hash);
-      if (!account) throw new Error("Yeh Gmail kisi account se link nahi hai. / This Gmail is not linked to any account.");
-      return { emailConfigured: false, gmailMasked: account.gmailMasked ?? "" };
+      // No email delivery is connected: same generic answer for every
+      // address, never revealing whether it is linked to an account.
+      return { emailConfigured: false, gmailMasked: "" };
     }
     case "resetPasswordWithCode": {
       const account = await accountByCnic(store, digitsOnly(str(args["cnic"])));
-      if (!account) throw new Error("Code ghalat hai ya expire ho gaya hai. / Code is wrong or expired.");
-      assertNotLocked(account);
-      checkPassword(str(args["newPassword"]));
-      const codeOk = !!account.recoveryCodeHash
-        && (await sha256Hex(`code:${str(args["code"])}`)) === account.recoveryCodeHash
-        && !!account.recoveryCodeExpires && account.recoveryCodeExpires > Date.now();
-      if (!codeOk) {
-        account.recoveryAttempts += 1;
-        if (account.recoveryAttempts >= 5) account.recoveryCodeHash = null;
-        saveStore(store);
-        throw new Error("Code ghalat hai ya expire ho gaya hai. / Code is wrong or expired.");
-      }
-      const salt = randomB64(16);
-      account.passwordSalt = salt;
-      account.passwordHash = await pbkdf2(str(args["newPassword"]), salt);
-      account.recoveryCodeHash = null;
-      account.recoveryCodeExpires = null;
-      account.recoveryAttempts = 0;
-      account.failedAttempts = 0;
-      account.lockedUntil = null;
-      store.sessions = store.sessions.filter((s) => s.accountId !== account.id);
-      saveStore(store);
-      return { ok: true };
+      if (account) { account.recoveryCodeHash = null; account.recoveryCodeExpires = null; saveStore(store); }
+      throw new Error("Mobile code se password reset abhi available nahi hai — apni recovery key istemal karein. / Password reset by mobile code is not available yet — please use your recovery key.");
     }
     case "resetPasswordWithRecoveryKey": {
       const account = await accountByCnic(store, digitsOnly(str(args["cnic"])));
       if (!account) throw new Error("CNIC ya recovery key ghalat hai. / CNIC or recovery key is incorrect.");
-      assertNotLocked(account);
+      // No lockout check: recovery key is the owner's escape hatch even
+      // while password login is locked (mirrors server/src/auth.ts).
       checkPassword(str(args["newPassword"]));
       const keyOk = (await sha256Hex(
         `recovery:${str(args["recoveryKey"]).replace(/[^A-Za-z0-9]/g, "").toUpperCase()}`,
@@ -739,7 +726,7 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { recoveryKey };
     }
     case "changePassword": {
-      const account = await requireAccount(store, optStr(args["token"]));
+      const account = await requireRealAccount(store, optStr(args["token"]));
       checkPassword(str(args["newPassword"]));
       if ((await pbkdf2(str(args["currentPassword"]), account.passwordSalt)) !== account.passwordHash) {
         registerFailure(store, account);
@@ -767,12 +754,76 @@ export function isStaticHost(): boolean {
 }
 
 /**
- * Fetch wrapper for the action client: on a static host (GitHub Pages)
- * every action runs locally in the browser. Anywhere else the real server
- * answers; only if ./actions is plainly absent (404/405 with a non-JSON
- * body, or a network failure) does the local engine take over, so the
- * Muse space behaviour is unchanged.
+ * Fetch wrapper for the action client — OPEN mode (24 Dec 2026).
+ *
+ * No login anywhere: personal saves always run locally on this device
+ * (open profile above), so every feature works without an account.
+ * Public actions (official updates, universities, research) still use
+ * the real server when there is one. getDashboard merges the server's
+ * public feed (+ any personal rows saved on the server earlier under a
+ * session token, so old data still shows) with this device's local
+ * personal rows. Local row ids are presented with a large offset in
+ * the merged dashboard so they can never collide with server row ids;
+ * id-based personal actions strip the offset and run locally, while a
+ * plain id with a session token is an older server row and goes to the
+ * server. On a static host (GitHub Pages) everything runs locally.
  */
+const LOCAL_ID_OFFSET = 1_000_000_000;
+const PERSONAL_ACTIONS = new Set([
+  "createApplication", "updateApplication", "toggleChecklistItem",
+  "deleteApplication", "saveProfile", "toggleSaved", "addFileItem",
+  "updateFileItem", "deleteFileItem", "saveScamCheck", "saveVault",
+  "deleteAllMyData",
+]);
+const ID_FIELD: Record<string, string> = {
+  updateApplication: "id", deleteApplication: "id",
+  updateFileItem: "id", deleteFileItem: "id",
+  toggleChecklistItem: "itemId",
+};
+
+type Row = Record<string, unknown>;
+const asRows = (v: unknown): Row[] =>
+  Array.isArray(v) ? v.filter((x): x is Row => !!x && typeof x === "object") : [];
+const offsetId = (row: Row): Row =>
+  typeof row["id"] === "number" ? { ...row, id: row["id"] + LOCAL_ID_OFFSET } : row;
+
+function mergeDashboard(server: Row, local: Row): Row {
+  const applications: Row[] = ([
+    ...asRows(local["applications"]).map((a): Row => ({
+      ...offsetId(a),
+      checklist: asRows(a["checklist"]).map(offsetId),
+    })),
+    ...asRows(server["applications"]),
+  ] as Row[]).sort((a, b) => String(b["updatedAt"] ?? "").localeCompare(String(a["updatedAt"] ?? "")));
+  const seenSaved = new Set<string>();
+  const saved = [...asRows(local["saved"]).map(offsetId), ...asRows(server["saved"])]
+    .filter((x) => {
+      const key = `${String(x["kind"] ?? "")}|${String(x["refId"] ?? "")}`;
+      if (seenSaved.has(key)) return false;
+      seenSaved.add(key);
+      return true;
+    });
+  const localProfile = typeof local["profileJson"] === "string" ? local["profileJson"] : "{}";
+  const localCv = typeof local["cvJson"] === "string" ? local["cvJson"] : "{}";
+  const useLocalProfile = localProfile !== "{}" || localCv !== "{}";
+  const scamChecks = [...asRows(local["scamChecks"]).map(offsetId), ...asRows(server["scamChecks"])]
+    .sort((a, b) => String(b["createdAt"] ?? "").localeCompare(String(a["createdAt"] ?? "")))
+    .slice(0, 20);
+  return {
+    ...server,
+    applications,
+    saved,
+    fileItems: [...asRows(local["fileItems"]).map(offsetId), ...asRows(server["fileItems"])],
+    scamChecks,
+    profileJson: useLocalProfile ? localProfile : server["profileJson"] ?? "{}",
+    cvJson: useLocalProfile ? localCv : server["cvJson"] ?? "{}",
+    vaultCiphertext: (typeof local["vaultCiphertext"] === "string" && local["vaultCiphertext"])
+      ? local["vaultCiphertext"]
+      : server["vaultCiphertext"] ?? "",
+    authenticated: true,
+  };
+}
+
 export const actionFetch = async (
   input: RequestInfo | URL,
   init?: RequestInit,
@@ -786,31 +837,77 @@ export const actionFetch = async (
     args = parsed.args && typeof parsed.args === "object" ? (parsed.args as Args) : {};
   } catch { /* not an action call — pass through below */ }
 
-  const runLocal = async (): Promise<Response> => {
+  const jsonResponse = (data: unknown): Response => new Response(JSON.stringify({ data }), {
+    status: 200, headers: { "content-type": "application/json" },
+  });
+  const errorResponse = (e: unknown): Response => new Response(
+    JSON.stringify({ error: e instanceof Error ? e.message : "Something went wrong. Please try again." }),
+    { status: 400, headers: { "content-type": "application/json" } },
+  );
+  const runLocal = async (localArgs: Args = args): Promise<Response> => {
     try {
-      const data = await runLocalAction(action, args);
-      return new Response(JSON.stringify({ data }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
+      return jsonResponse(await runLocalAction(action, localArgs));
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Something went wrong. Please try again.";
-      return new Response(JSON.stringify({ error: message }), {
-        status: 400,
-        headers: { "content-type": "application/json" },
-      });
+      return errorResponse(e);
+    }
+  };
+  const runServer = async (): Promise<Response | null> => {
+    try {
+      return await fetch(input, init);
+    } catch {
+      return null;
     }
   };
 
   if (!action) return fetch(input, init);
   if (isStaticHost()) return runLocal();
 
-  let response: Response;
-  try {
-    response = await fetch(input, init);
-  } catch {
+  if (action === "getDashboard") {
+    const response = await runServer();
+    if (response?.ok) {
+      try {
+        const payload = (await response.clone().json()) as { data?: unknown };
+        if (payload.data && typeof payload.data === "object") {
+          const local = (await runLocalAction(action, args)) as Row;
+          return jsonResponse(mergeDashboard(payload.data as Row, local));
+        }
+      } catch { /* fall through to local-only dashboard */ }
+    }
     return runLocal();
   }
+
+  if (PERSONAL_ACTIONS.has(action)) {
+    const token = optStr(args["token"]);
+    if (action === "deleteAllMyData") {
+      // Delete older server-saved data too when a session token exists,
+      // then this device's local data. No token = local only.
+      if (token) await runServer();
+      return runLocal();
+    }
+    const idField = ID_FIELD[action];
+    const rawId = idField ? num(args[idField]) : 0;
+    if (idField && rawId >= LOCAL_ID_OFFSET) {
+      return runLocal({ ...args, [idField]: rawId - LOCAL_ID_OFFSET });
+    }
+    if (idField && token) {
+      // Plain id + token = a row saved on the server earlier.
+      const response = await runServer();
+      if (response?.ok) return response;
+      return runLocal();
+    }
+    try {
+      const data = await runLocalAction(action, args);
+      if (data && typeof data === "object" && typeof (data as Row)["id"] === "number") {
+        return jsonResponse({ ...(data as Row), id: ((data as Row)["id"] as number) + LOCAL_ID_OFFSET });
+      }
+      return jsonResponse(data);
+    } catch (e) {
+      return errorResponse(e);
+    }
+  }
+
+  const response = await runServer();
+  if (!response) return runLocal();
   if (response.ok) return response;
   if (response.status === 404 || response.status === 405 || response.status === 501) {
     const text = await response.clone().text().catch(() => "");

@@ -8,10 +8,12 @@ type ReportInput,
 import { requirementFor } from "./requirements";
 import { downloadBlob, textDocumentPdf } from "./file-tools";
 import { pick, type Lang, type Quad, speechLangFor } from "./i18n";
+import { ListingWarning } from "./compare";
+import { eligibilityBadge, eligibilityBadgeClass } from "./eligibility";
 
 type LFn = (en: string, ur: string) => string;
 const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3.5 text-base outline-none focus:border-[#a67c1f]";
-const btnGold = "inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-[#0c3d4f] px-5 py-3.5 text-base font-extrabold text-white disabled:opacity-60 dark:bg-[#a67c1f] dark:text-[#0c3d4f]";
+const btnGold = "inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-5 py-3.5 text-base font-extrabold text-white disabled:opacity-60 dark:bg-[#a67c1f] dark:text-[#0b1220]";
 
 function Field(props: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -98,8 +100,8 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
   const goalBtn = (goal: ReportInput["goal"], icon: React.ReactNode, q: Quad, sub: Quad) => (
     <button key={goal} type="button" aria-pressed={input.goal === goal} aria-label={t(q)}
       onClick={() => set({ goal })}
-      className={`flex min-h-[96px] w-full items-center gap-4 rounded-3xl border-2 p-5 text-left ${input.goal === goal ? "border-[#177245] bg-[#177245]/10" : "border-[var(--border)] bg-[var(--surface)]"}`}>
-      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0c3d4f] text-white">{icon}</span>
+      className={`flex min-h-[96px] w-full items-center gap-4 rounded-3xl border-2 p-5 text-left ${input.goal === goal ? "border-[#15803d] bg-[#15803d]/10" : "border-[var(--border)] bg-[var(--surface)]"}`}>
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#1d4ed8] text-white">{icon}</span>
       <span><span className="block text-xl font-extrabold">{t(q)}{input.goal === goal ? " ✓" : ""}</span>
       <span className="mt-0.5 block text-sm leading-relaxed text-[var(--dim)]">{t(sub)}</span></span>
     </button>
@@ -134,7 +136,7 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
           </span>
         </div>
         <div className="mt-2 h-3 overflow-hidden rounded-full bg-[var(--surface2)]" role="progressbar" aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={4} aria-label={t(cur.title)}>
-          <div className="h-full bg-[#177245] transition-all" style={{ width: `${((step + 1) / 4) * 100}%` }} />
+          <div className="h-full bg-[#15803d] transition-all" style={{ width: `${((step + 1) / 4) * 100}%` }} />
         </div>
         {helpOpen && <p className="mt-3 rounded-2xl bg-[#a67c1f]/10 p-4 text-base leading-relaxed">{t(cur.help)}</p>}
       </div>
@@ -173,7 +175,7 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
             <div className="mt-2 flex flex-wrap gap-2">
               {["Not taken yet", "5.5", "6.0", "6.5", "7.0", "MOI available"].map((v) => (
                 <button key={v} type="button" aria-pressed={input.ielts === v} aria-label={`IELTS ${v}`} onClick={() => set({ ielts: v })}
-                  className={`min-h-12 rounded-full px-4 py-2.5 font-extrabold ${input.ielts === v ? "bg-[#177245] text-white" : "border border-[var(--border)]"}`}>
+                  className={`min-h-12 rounded-full px-4 py-2.5 font-extrabold ${input.ielts === v ? "bg-[#15803d] text-white" : "border border-[var(--border)]"}`}>
                   {v === "Not taken yet" ? L("Not taken yet", "Abhi nahi diya") : v === "MOI available" ? L("MOI letter hai", "MOI letter hai") : v}
                 </button>
               ))}
@@ -188,7 +190,7 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
             {([["fully-funded", L("Fully funded only", "Sirf fully funded"), L("Scholarship pays tuition + living help", "Scholarship tuition + rehne ka kharcha de")],
                ["any", L("Any funding", "Koi bhi funding"), L("Show partial and self-funded too", "Partial aur self-funded bhi dikhayein")]] as const).map(([v, label, sub]) => (
               <button key={v} type="button" aria-pressed={input.fundingPref === v} aria-label={label} onClick={() => set({ fundingPref: v })}
-                className={`min-h-[84px] rounded-3xl border-2 p-4 text-left ${input.fundingPref === v ? "border-[#177245] bg-[#177245]/10" : "border-[var(--border)]"}`}>
+                className={`min-h-[84px] rounded-3xl border-2 p-4 text-left ${input.fundingPref === v ? "border-[#15803d] bg-[#15803d]/10" : "border-[var(--border)]"}`}>
                 <span className="block text-lg font-extrabold">{label}{input.fundingPref === v ? " ✓" : ""}</span>
                 <span className="text-sm text-[var(--dim)]">{sub}</span>
               </button>
@@ -219,7 +221,7 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
                 return (
                   <button key={d.key} type="button" aria-pressed={on} aria-label={d.label}
                     onClick={() => set({ documentsReady: on ? input.documentsReady.filter((k) => k !== d.key) : [...input.documentsReady, d.key] })}
-                    className={`min-h-12 rounded-full px-4 py-2.5 font-bold ${on ? "bg-[#177245] text-white" : "border border-[var(--border)]"}`}>
+                    className={`min-h-12 rounded-full px-4 py-2.5 font-bold ${on ? "bg-[#15803d] text-white" : "border border-[var(--border)]"}`}>
                     {on ? "✓ " : ""}{d.label}
                   </button>
                 );
@@ -229,18 +231,22 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
 
           {(study.length > 0 || jobs.length > 0) ? (
             <div className="mt-5 rounded-2xl bg-[var(--surface2)] p-4" aria-label={L("Report preview", "Report preview")}>
-              <h3 className="text-lg font-extrabold">{L("Preview — your best choices", "Preview — aap ki best choices")}</h3>
+              <h3 className="text-lg font-extrabold">{L("Preview — choices checked against your eligibility", "Preview — aap ki eligibility se check kiye choices")}</h3>
+              <p className="mt-1 text-sm font-semibold text-[var(--dim)]">{L("Eligible matches come first. “Check official page” is not confirmed eligible. Ineligible options are hidden.", "Eligible matches pehle aate hain. “Official page check karein” confirmed eligible nahi hai. Ineligible options chhupaye gaye hain.")}</p>
               <ol className="mt-2 list-decimal space-y-3 pl-5 leading-relaxed">
                 {study.map((r) => { const req = requirementFor(r.listing); return (
                   <li key={r.listing.id}>
-                    <strong>{r.listing.title}</strong> — {r.listing.country} · {r.fit}
+                    <strong>{r.listing.title}</strong> — {r.listing.country}
+                    <span className={`ml-2 inline-block ${eligibilityBadgeClass(r.eligibility)}`}>{eligibilityBadge(r.eligibility, t)}</span>
                     {r.listing.deadline ? ` · ${L("last date", "aakhri tareekh")} ${r.listing.deadline}` : ""}
+                    <ListingWarning warning={r.listing.warning} className="my-2 text-sm" />
                     <span className="block text-sm"><strong>IELTS:</strong> {req.ieltsAnswer} <strong>{L("Minimum:", "Minimum:")}</strong> {req.ieltsOverall}; {L("each module", "har module")}: {req.ieltsEachModule}</span>
                     <span className="block text-sm"><strong>{L("Documents:", "Documents:")}</strong> {req.documents.slice(0, 4).join("; ")}…</span>
                     <span className="block text-sm text-[var(--dim)]">{L("Work during study:", "Study ke saath kaam:")} {workRuleFor(r.listing.country)?.duringStudy.split(";")[0] ?? L("check official", "official check karein")}</span>
                   </li>); })}
                 {jobs.map((r) => (
-                  <li key={r.channel.id}><strong>{r.channel.title}</strong> — {r.channel.countries.join(", ")} · {r.fit}</li>
+                  <li key={r.channel.id}><strong>{r.channel.title}</strong> — {r.channel.countries.join(", ")}
+                    <span className={`ml-2 inline-block ${eligibilityBadgeClass(r.eligibility)}`}>{eligibilityBadge(r.eligibility, t)}</span></li>
                 ))}
               </ol>
               <p className="mt-2 text-sm text-[var(--dim)]">
@@ -250,8 +256,8 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
             </div>
           ) : (
             <div className="mt-5 rounded-2xl bg-[var(--surface2)] p-4">
-              <p className="font-bold">{L("No choice found with these answers yet. Do not worry.", "In jawabon par abhi koi choice nahi mili. Fikar na karein.")}</p>
-              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{L("Tap Back, choose “Any funding” in Step 3, or clear preferred countries. Your report will still download with next steps.", "Back dabayein, Step 3 mein “Koi bhi funding” choose karein, ya pasandeeda mulk khali kar dein. Report phir bhi next steps ke saath download hogi.")}</p>
+              <p className="font-bold">{L("No eligible choice to show with these answers yet. Do not worry.", "In jawabon par abhi dikhane ko koi eligible choice nahi. Fikar na karein.")}</p>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{L("Ineligible options are hidden, never shown as if you could apply. Tap Back and change one answer (level, field, funding, country or trade), or improve the missing piece first (qualification, marks/GPA, IELTS, experience, employer offer). Your report will still download with next steps.", "Ineligible options chhupaye gaye hain, apply-able bana kar nahi dikhaye jatay. Back dabayein aur ek jawab badlein (level, field, funding, mulk ya hunar), ya pehle kami puri karein (qualification, marks/GPA, IELTS, tajurba, employer offer). Report phir bhi next steps ke saath download hogi.")}</p>
             </div>
           )}
 
@@ -279,7 +285,7 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
         {step < 3 && (
           <button type="button" onClick={() => { setHelpOpen(false); setStep((s) => Math.min(3, s + 1)); }}
             aria-label={t(["Next", "Agla", "اگلا", "التالي"])}
-            className="flex min-h-14 flex-[2] items-center justify-center gap-2 rounded-2xl bg-[#177245] px-5 py-3.5 text-lg font-extrabold text-white">
+            className="flex min-h-14 flex-[2] items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-5 py-3.5 text-lg font-extrabold text-white">
             {t(["Next →", "Agla →", "اگلا ←", "التالي ←"])} <ArrowRight size={20} aria-hidden />
           </button>
         )}

@@ -25,7 +25,7 @@ export type DocTypeId =
 
 export const DOC_TYPE_LABELS: Record<DocTypeId, Quad> = {
   passport: ["Passport", "Passport", "پاسپورٹ", "جواز السفر"],
-  cnic: ["CNIC / ID card", "CNIC / ID card", "شناختی کارڈ", "بطاقة الهوية"],
+  cnic: ["National ID card (CNIC in Pakistan)", "National ID card (Pakistan mein CNIC)", "شناختی کارڈ", "بطاقة الهوية"],
   photo: ["Passport-size photo", "Passport-size photo", "پاسپورٹ سائز تصویر", "صورة بحجم الجواز"],
   transcripts: ["Degree / transcript / marks sheet", "Degree / transcript / marks sheet", "ڈگری / مارکس شیٹ", "شهادة / كشف درجات"],
   certificates: ["Education / skill certificate", "Education / skill certificate", "تعلیمی / مہارت سرٹیفکیٹ", "شهادة تعليم / مهارة"],

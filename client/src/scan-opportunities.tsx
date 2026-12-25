@@ -16,6 +16,12 @@ import { api, getSessionToken, type ApiResponse } from "./api";
 import { parseCv, parseProfile } from "./doors";
 import { GUIDES } from "./visa-data";
 import { VisaRatioCard, globalSummary, isPakistanOnlyText, type GlobalContext } from "./global-flow";
+import { ListingWarning } from "./compare";
+import {
+  eligibilityBadge, eligibilityBadgeClass, hajjEligibility, loadEligibilityAnswers,
+  studyEligibility, visitEligibility, workEligibility, type EligibilityState,
+} from "./eligibility";
+import { listingMatchesLevel } from "./field-groups";
 
 type Dashboard = ApiResponse<typeof api, "getDashboard">;
 export type ScanGoal = "study" | "work" | "visit" | "hajj";
@@ -39,7 +45,7 @@ interface Profile {
 
 const card = "rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6";
 const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-base outline-none focus:border-[#a67c1f]";
-const btnGold = "rounded-2xl bg-[#0c3d4f] px-5 py-3.5 font-bold text-white disabled:opacity-50 dark:bg-[#a67c1f] dark:text-[#0c3d4f]";
+const btnGold = "rounded-2xl bg-[#1d4ed8] px-5 py-3.5 font-bold text-white disabled:opacity-50 dark:bg-[#a67c1f] dark:text-[#0b1220]";
 const btnGhost = "rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 font-bold disabled:opacity-50";
 
 const domainOf = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
@@ -50,8 +56,10 @@ const firstSentence = (s: string) => {
 
 interface Opportunity {
   key: string; door: ScanGoal; title: string; closest: boolean;
+  eligibility: EligibilityState;
   why: string[]; missing: string[]; cost: string; lastDate: string;
   nextStep: string; process: string[]; url: string; source: string; checked: string;
+  warning?: string;
   docsRoute: RouteId;
 }
 
@@ -223,8 +231,8 @@ export function ScanOpportunities(props: {
       line("Nationality", p.nationality),
       "Passport number: type it yourself from your passport (never shared here)",
       line("Passport expiry", p.passportExpiry),
-      "CNIC number: type it yourself from your CNIC (never shared here)",
-      line("CNIC expiry", p.cnicExpiry),
+      "National ID number: type it yourself from your ID card (CNIC in Pakistan; never shared here)",
+      line("National ID expiry (CNIC in Pakistan)", p.cnicExpiry),
       line("Education", p.education),
       line("Institution", p.institution),
       line("Field / subject", p.field),
@@ -288,8 +296,8 @@ export function ScanOpportunities(props: {
         </h3>
         <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
           {t([
-            "These details were read on your phone only. They are not sent to our server and not saved to your account. Correct anything wrong, then confirm. Scan can make mistakes — your original documents are always right.",
-            "Yeh details sirf aap ke phone par parhi gayi hain. Yeh hamaray server par nahi jatin aur account mein save nahi hotin. Jo ghalat ho theek karein, phir confirm karein. Scan ghalti kar sakta hai — asli documents hamesha sahi hain.",
+            "These details were read on your phone only. They are not sent anywhere and not saved anywhere else. Correct anything wrong, then confirm. Scan can make mistakes — your original documents are always right.",
+            "Yeh details sirf aap ke phone par parhi gayi hain. Yeh kahin nahi jatin aur kahin aur save nahi hotin. Jo ghalat ho theek karein, phir confirm karein. Scan ghalti kar sakta hai — asli documents hamesha sahi hain.",
             "یہ تفصیلات صرف آپ کے فون پر پڑھی گئی ہیں۔ یہ ہمارے سرور پر نہیں جاتیں اور اکاؤنٹ میں محفوظ نہیں ہوتیں۔ جو غلط ہو ٹھیک کریں، پھر تصدیق کریں۔ اسکین غلطی کر سکتا ہے — اصل دستاویزات ہمیشہ درست ہیں۔",
             "قُرئت هذه البيانات على هاتفك فقط. لا تُرسل إلى خادمنا ولا تُحفظ في حسابك. صحّح أي خطأ ثم أكّد. قد يخطئ المسح — مستنداتك الأصلية هي الصحيحة دائماً.",
           ])}
@@ -301,7 +309,7 @@ export function ScanOpportunities(props: {
             "نام اور تفصیلات چیک کریں۔ جو غلط ہو ٹھیک کریں۔ پھر مواقع دیکھنے کے لیے بڑا تصدیق بٹن دبائیں۔",
             "تحقق من اسمك وبياناتك. صحّح أي خطأ. ثم اضغط زر التأكيد الكبير لرؤية فرصك.",
           ]))}
-            className="flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#0c3d4f] px-4 py-3 text-base font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
+            className="flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-4 py-3 text-base font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
             <Volume2 size={21} aria-hidden /> {t(["Listen", "Sunein", "سنیں", "استمع"])}
           </button>
           {!confirmDeleteDetails ? (
@@ -326,7 +334,7 @@ export function ScanOpportunities(props: {
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--surface2)] p-3.5" role="status">
             <p className="font-semibold">{t(["Details deleted. Changed your mind?", "Details delete ho gayin. Irada badal gaya?", "تفصیلات حذف ہو گئیں۔ ارادہ بدل گیا؟", "حُذفت البيانات. غيّرت رأيك؟"])}</p>
             <button type="button" onClick={() => { setP(undoProfile); setUndoProfile(null); }}
-              className="flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#0c3d4f] px-4 py-2.5 font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
+              className="flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
               <Undo2 size={18} aria-hidden /> {t(["Undo", "Wapas layein", "واپس لائیں", "تراجع"])}
             </button>
           </div>
@@ -346,7 +354,7 @@ export function ScanOpportunities(props: {
         )}
 
         {/* Plain summary first — the user only checks, no list-selecting. */}
-        <div className="mt-4 rounded-3xl border-2 border-[#177245]/50 bg-[#177245]/5 p-4 sm:p-5">
+        <div className="mt-4 rounded-3xl border-2 border-[#15803d]/50 bg-[#15803d]/5 p-4 sm:p-5">
           <p className="text-lg font-extrabold">
             {t(["We found this from your CV / documents:", "Aap ki CV / documents se yeh mila:", "آپ کی CV / دستاویزات سے یہ ملا:", "وجدنا هذا من سيرتك الذاتية / مستنداتك:"])}
           </p>
@@ -388,7 +396,7 @@ export function ScanOpportunities(props: {
           {field(["Nationality", "Nationality", "قومیت", "الجنسية"], "nationality")}
           {field(["Age (from date of birth)", "Umar (date of birth se)", "عمر (تاریخ پیدائش سے)", "العمر (من تاريخ الميلاد)"], "age", { type: "number" })}
           {field(["Passport expiry date", "Passport expiry date", "پاسپورٹ ختم ہونے کی تاریخ", "تاريخ انتهاء الجواز"], "passportExpiry", { type: "date" })}
-          {field(["CNIC expiry date", "CNIC expiry date", "شناختی کارڈ ختم ہونے کی تاریخ", "تاريخ انتهاء الهوية"], "cnicExpiry", { type: "date" })}
+          {field(["National ID expiry date (CNIC in Pakistan)", "National ID expiry date (Pakistan mein CNIC)", "شناختی کارڈ ختم ہونے کی تاریخ", "تاريخ انتهاء الهوية"], "cnicExpiry", { type: "date" })}
           <label className="block">
             <span className="mb-1.5 block text-sm font-bold">{t(["Education level", "Taleem ki level", "تعلیم کی سطح", "المستوى التعليمي"])}</span>
             <select aria-label={t(["Education level", "Taleem ki level", "تعلیم کی سطح", "المستوى التعليمي"])} className={inputCls}
@@ -468,18 +476,18 @@ export function ScanOpportunities(props: {
 
         </details>
         {!confirmed ? (
-          <button type="button" className="mt-5 flex min-h-[64px] w-full items-center justify-center gap-2 rounded-2xl bg-[#177245] px-5 py-4 text-lg font-extrabold text-white"
+          <button type="button" className="mt-5 flex min-h-[64px] w-full items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-5 py-4 text-lg font-extrabold text-white"
             onClick={() => { setConfirmed(true); props.onConfirmed(); runResearch.mutate(); }}>
             <Sparkles size={20} aria-hidden />
             {t(["This is correct — open my Guide page", "Yeh theek hai — mera Guide page kholein", "یہ درست ہے — میرا گائیڈ پیج کھولیں", "هذا صحيح — افتح صفحة دليلي"])}
           </button>
         ) : (
           <div className="mt-5">
-            <p role="status" className="flex items-center gap-2 rounded-2xl bg-[#177245]/10 p-3.5 font-semibold text-[var(--teal)]">
+            <p role="status" className="flex items-center gap-2 rounded-2xl bg-[#15803d]/10 p-3.5 font-semibold text-[var(--teal)]">
               <CheckCircle2 size={19} aria-hidden />
               {t(["Details confirmed. Correct any field above if needed, then open your Guide page again.", "Details confirm ho gayin. Agar zaroorat ho to oopar koi field theek karein, phir apna Guide page dobara kholein.", "تفصیلات کی تصدیق ہو گئی۔ ضرورت ہو تو اوپر کوئی فیلڈ ٹھیک کریں، پھر اپنا گائیڈ پیج دوبارہ کھولیں۔", "تم تأكيد البيانات. صحّح أي حقل أعلاه إن لزم، ثم افتح صفحة دليلك مجدداً."])}
             </p>
-            <button type="button" className="mt-3 flex min-h-[64px] w-full items-center justify-center gap-2 rounded-2xl bg-[#177245] px-5 py-4 text-lg font-extrabold text-white"
+            <button type="button" className="mt-3 flex min-h-[64px] w-full items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-5 py-4 text-lg font-extrabold text-white"
               onClick={() => { props.onConfirmed(); runResearch.mutate(); }}>
               <Sparkles size={20} aria-hidden />
               {t(["Open my Guide page →", "Mera Guide page kholein →", "میرا گائیڈ پیج کھولیں ←", "افتح صفحة دليلي ←"])}
@@ -513,7 +521,7 @@ export function ScanOpportunities(props: {
               t(["Open the official website from your chosen option, apply yourself and pay only there. Never pay an agent.", "Apne choose kiye option se official website kholein, khud apply karein aur sirf wahin pay karein. Agent ko paisay kabhi na dein.", "اپنے منتخب آپشن سے سرکاری ویب سائٹ کھولیں، خود اپلائی کریں اور صرف وہیں ادا کریں۔ ایجنٹ کو پیسے کبھی نہ دیں۔", "افتح الموقع الرسمي من خيارك المختار، وقدّم بنفسك وادفع هناك فقط. لا تدفع لوكيل أبداً."]),
             ].map((stepText, i) => (
               <li key={i} className="flex gap-3 text-base leading-relaxed">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#d9b45c] text-sm font-extrabold text-[#0c3d4f]">{i + 1}</span>
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#d9b45c] text-sm font-extrabold text-[#1d4ed8]">{i + 1}</span>
                 <span className="pt-0.5">{stepText}</span>
               </li>
             ))}
@@ -544,7 +552,7 @@ export function ScanOpportunities(props: {
               "تُعرض فقط الخيارات الموثقة من مصدر رسمي، مع المصدر وتاريخ التحقق. لا ضمان لقبول أو تأشيرة أو وظيفة، ولا نسبة نجاح. قدّم وادفع بنفسك في الموقع الرسمي. لا تدفع لوكيل أبداً.",
             ])}
           </p>
-          <p className="mt-3 rounded-2xl bg-[#177245]/10 p-3.5 text-base font-semibold leading-relaxed">
+          <p className="mt-3 rounded-2xl bg-[#15803d]/10 p-3.5 text-base font-semibold leading-relaxed">
             {t([
               `Related because your documents show: ${[p.education, p.field, p.trade, p.experience ? `${p.experience} years experience` : "", p.languageTest ? `${p.languageTest} ${p.languageScore}`.trim() : ""].filter(Boolean).join(" · ") || "details still missing — add education/field above and this list updates itself"}. Each option below says why it matches you and what is missing.`,
               `Related is liye hain kyunke aap ke documents mein hai: ${[p.education, p.field, p.trade, p.experience ? `${p.experience} saal tajurba` : "", p.languageTest ? `${p.languageTest} ${p.languageScore}`.trim() : ""].filter(Boolean).join(" · ") || "details abhi missing hain — oopar taleem/field likhein, yeh list khud update ho jayegi"}. Neeche har option batata hai ke woh aap se kyun match karta hai aur kya kami hai.`,
@@ -565,7 +573,7 @@ export function ScanOpportunities(props: {
               ])}
             </p>
             <button type="button" disabled={runResearch.isPending} onClick={() => runResearch.mutate()}
-              className="mt-3 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-[#0c3d4f] px-5 py-3.5 text-lg font-extrabold text-white disabled:opacity-50 dark:bg-[#d9b45c] dark:text-[#10222b]">
+              className="mt-3 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-5 py-3.5 text-lg font-extrabold text-white disabled:opacity-50 dark:bg-[#d9b45c] dark:text-[#10222b]">
               <Search size={21} aria-hidden />
               {runResearch.isPending
                 ? t(["Researching official sources…", "Official sources research ho rahe hain…", "سرکاری ذرائع تلاش ہو رہے ہیں…", "جارٍ البحث في المصادر الرسمية…"])
@@ -596,10 +604,12 @@ export function ScanOpportunities(props: {
                     {research.results.map((r) => (
                       <li key={r.url} className="rounded-2xl bg-[var(--surface)] p-4">
                         <p className="font-extrabold">{r.title}</p>
+                        <span className={`mt-1.5 inline-block ${eligibilityBadgeClass("check")}`}>{eligibilityBadge("check", t)}</span>
+                        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{t(["Found by research — your eligibility for this exact programme/route is not confirmed here. Check marks/GPA, IELTS, subjects, funding and deadline on the official page before applying or paying.", "Research se mila — is exact programme/route ke liye aap ki eligibility yahan confirm nahi hai. Apply ya pay karne se pehle marks/GPA, IELTS, subjects, funding aur deadline official page par check karein.", "تحقیق سے ملا — اس درست پروگرام/راستے کے لیے آپ کی اہلیت یہاں تصدیق شدہ نہیں۔", "وجد بالبحث — أهليتك لهذا البرنامج/المسار الدقيق غير مؤكدة هنا."])}</p>
                         {r.snippet && <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{r.snippet}</p>}
                         <a href={r.url} target="_blank" rel="noreferrer"
                           aria-label={`${t(["Open official site", "Official site kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])} ${domainOf(r.url)}`}
-                          className="mt-2 flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-[#177245] px-4 py-3 text-center font-extrabold text-white">
+                          className="mt-2 flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-4 py-3 text-center font-extrabold text-white">
                           <ExternalLink size={18} aria-hidden /> {domainOf(r.url)}
                         </a>
                         {r.source && <p className="mt-1.5 text-xs text-[var(--dim)]">{t(["Source", "Source", "ذریعہ", "المصدر"])}: {r.source}</p>}
@@ -633,7 +643,7 @@ export function ScanOpportunities(props: {
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--surface2)] p-3.5" role="status">
               <p className="font-semibold">{t(["Opportunity removed from saved. Changed your mind?", "Opportunity saved se hat gayi. Irada badal gaya?", "موقع محفوظ سے ہٹ گیا۔ ارادہ بدل گیا؟", "أُزيلت الفرصة من المحفوظة. غيّرت رأيك؟"])}</p>
               <button type="button" onClick={() => { toggleSaved.mutate(undoSaved); setUndoSaved(null); }}
-                className="flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#0c3d4f] px-4 py-2.5 font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
+                className="flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
                 <Undo2 size={18} aria-hidden /> {t(["Undo", "Wapas layein", "واپس لائیں", "تراجع"])}
               </button>
             </div>
@@ -641,8 +651,8 @@ export function ScanOpportunities(props: {
           {visible.length === 0 ? (
             <p className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 font-semibold">
               {t([
-                "No verified match found for these details yet. This is honest — we will not invent one. Try “Any country”, check your field and education above, or look at the other doors. New verified options are added through daily updates.",
-                "In details ke liye abhi koi verified match nahi mila. Yeh sach hai — hum jhoota match nahi banayenge. “Koi bhi mulk” try karein, oopar field aur education check karein, ya doosray darwazay dekhein. Naye verified options daily updates se aate hain.",
+                "No eligible option to show for these details yet — options you are not eligible for are hidden, never shown as if you could apply. This is honest; we will not invent one. Check your education, field, marks/GPA and IELTS above, try “Any country”, or improve the missing piece first (IELTS, qualification, funds/home ties, employer offer). New verified options are added through daily updates.",
+                "In details ke liye abhi dikhane ko koi eligible option nahi — jin options ke liye aap eligible nahi, woh chhupaye gaye hain, apply-able bana kar nahi dikhaye jatay. Yeh sach hai; hum jhoota option nahi banayenge. Oopar education, field, marks/GPA aur IELTS check karein, “Koi bhi mulk” try karein, ya pehle kami puri karein (IELTS, qualification, funds/home ties, employer offer). Naye verified options daily updates se aate hain.",
                 "ان تفصیلات کے لیے ابھی کوئی تصدیق شدہ ملاپ نہیں ملا۔ یہ سچ ہے — ہم جھوٹا ملاپ نہیں بنائیں گے۔ ”کوئی بھی ملک“ آزمائیں، اوپر فیلڈ اور تعلیم چیک کریں، یا دوسرے دروازے دیکھیں۔",
                 "لا مطابقة موثقة لهذه البيانات بعد. هذا صدق — لن نخترع واحدة. جرّب «أي بلد»، وتحقق من مجالك وتعليمك أعلاه، أو انظر في الأبواب الأخرى.",
               ])}
@@ -655,15 +665,16 @@ export function ScanOpportunities(props: {
                 const ready = docs.filter((d) => props.readyTypes.includes(d.id));
                 const missingDocs = docs.filter((d) => !props.readyTypes.includes(d.id));
                 return (
-                  <article key={o.key} className={`rounded-3xl border-2 p-4 sm:p-5 ${idx === 0 ? "border-[#177245] bg-[#177245]/5" : "border-[var(--border)]"}`}>
+                  <article key={o.key} className={`rounded-3xl border-2 p-4 sm:p-5 ${idx === 0 && o.eligibility === "yes" ? "border-[#15803d] bg-[#15803d]/5" : "border-[var(--border)]"}`}>
                     <div className="flex flex-wrap items-center gap-2">
-                      {idx === 0 && (
-                        <span className="flex items-center gap-1 rounded-full bg-[#177245] px-3 py-1 text-xs font-extrabold text-white">
+                      {idx === 0 && o.eligibility === "yes" && (
+                        <span className="flex items-center gap-1 rounded-full bg-[#15803d] px-3 py-1 text-xs font-extrabold text-white">
                           <Sparkles size={13} aria-hidden />
                           {t(["BEST SUITABLE FOR YOU", "AAP KE LIYE SAB SE SUITABLE", "آپ کے لیے سب سے موزوں", "الأكثر ملاءمة لك"])}
                         </span>
                       )}
-                      <span className="rounded-full bg-[#0c3d4f] px-3 py-1 text-xs font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+                      <span className={eligibilityBadgeClass(o.eligibility)}>{eligibilityBadge(o.eligibility, t)}</span>
+                      <span className="rounded-full bg-[#1d4ed8] px-3 py-1 text-xs font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                         {o.door === "study" ? t(["STUDY", "STUDY", "اسٹڈی", "دراسة"]) : o.door === "work" ? t(["WORK", "WORK", "ورک", "عمل"]) : o.door === "visit" ? t(["VISIT", "VISIT", "وزٹ", "زيارة"]) : t(["HAJJ & UMRAH", "HAJJ & UMRAH", "حج و عمرہ", "الحج والعمرة"])}
                       </span>
                       {o.closest && (
@@ -673,6 +684,7 @@ export function ScanOpportunities(props: {
                       )}
                     </div>
                     <h4 className="mt-2 text-lg font-extrabold">{o.title}</h4>
+                    <ListingWarning warning={o.warning} className="mt-2 text-base" />
                     {o.why.length > 0 && (
                       <div className="mt-2">
                         <p className="text-sm font-extrabold text-[var(--teal)]">{t(["Why this matches you", "Yeh aap se kyun match karta hai", "یہ آپ سے کیوں ملتا ہے", "لماذا يناسبك هذا"])}</p>
@@ -703,7 +715,7 @@ export function ScanOpportunities(props: {
                       <p className="font-extrabold">{t(["Documents from your scanned file", "Aap ki scanned file se documents", "آپ کی اسکین فائل سے دستاویزات", "المستندات من ملفك الممسوح"])}</p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {ready.map((d) => (
-                          <span key={d.id} className="rounded-full bg-[#177245]/12 px-3 py-1.5 font-semibold text-[var(--teal)]">
+                          <span key={d.id} className="rounded-full bg-[#15803d]/12 px-3 py-1.5 font-semibold text-[var(--teal)]">
                             ✓ {t([d.en, d.ur, d.en, d.en])}
                           </span>
                         ))}
@@ -723,7 +735,7 @@ export function ScanOpportunities(props: {
                         <ol className="mt-2 space-y-2.5">
                           {o.process.map((step, i) => (
                             <li key={i} className="flex gap-3 text-base leading-relaxed">
-                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#177245] text-sm font-extrabold text-white">{i + 1}</span>
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#15803d] text-sm font-extrabold text-white">{i + 1}</span>
                               <span className="pt-0.5">{step}</span>
                             </li>
                           ))}
@@ -737,7 +749,7 @@ export function ScanOpportunities(props: {
                         <ol className="mt-3 space-y-2.5 px-1">
                           {o.process.map((step, i) => (
                             <li key={i} className="flex gap-3 text-base leading-relaxed">
-                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0c3d4f] text-sm font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">{i + 1}</span>
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1d4ed8] text-sm font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">{i + 1}</span>
                               <span className="pt-0.5">{step}</span>
                             </li>
                           ))}
@@ -760,7 +772,7 @@ export function ScanOpportunities(props: {
                     })()}
                     <a href={o.url} target="_blank" rel="noreferrer"
                       aria-label={`${t(["Open official site", "Official site kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])} ${domainOf(o.url)}`}
-                      className="mt-3 flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-[#177245] px-5 py-3.5 text-center font-extrabold text-white">
+                      className="mt-3 flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-5 py-3.5 text-center font-extrabold text-white">
                       <ExternalLink size={19} aria-hidden />
                       {t(["Apply yourself on the official site", "Official site par khud apply karein", "سرکاری ویب سائٹ پر خود اپلائی کریں", "قدّم بنفسك في الموقع الرسمي"])}: {domainOf(o.url)}
                     </a>
@@ -773,7 +785,7 @@ export function ScanOpportunities(props: {
             </div>
           )}
           {props.onOpenReport && (
-            <div className="mt-5 rounded-3xl bg-[#0c3d4f] p-4 text-white sm:p-5">
+            <div className="mt-5 rounded-3xl bg-[#1d4ed8] p-4 text-white sm:p-5">
               <p className="text-lg font-extrabold">
                 {t(["Step 5 — Your Personal Report (A to Z)", "Step 5 — Aap ki Personal Report (A to Z)", "قدم 5 — آپ کی ذاتی رپورٹ (A to Z)", "الخطوة 5 — تقريرك الشخصي (من الألف إلى الياء)"])}
               </p>
@@ -785,7 +797,7 @@ export function ScanOpportunities(props: {
               </p>
               <button type="button" disabled={savePrefs.isPending}
                 onClick={() => savePrefs.mutate(undefined, { onSuccess: () => props.onOpenReport?.() })}
-                className="mt-3 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-[#d9b45c] px-5 py-3.5 text-lg font-extrabold text-[#0c3d4f] disabled:opacity-50">
+                className="mt-3 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-[#d9b45c] px-5 py-3.5 text-lg font-extrabold text-[#1d4ed8] disabled:opacity-50">
                 <Sparkles size={21} aria-hidden />
                 {savePrefs.isPending
                   ? t(["Preparing…", "Tayyar ho raha hai…", "تیار ہو رہا ہے…", "جارٍ التحضير…"])
@@ -802,8 +814,8 @@ export function ScanOpportunities(props: {
         </h3>
         <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
           {t([
-            "Use this to fill the official form yourself, field by field. Check every detail against your original documents before submitting — the official application is yours. Passport and CNIC numbers are never written here; type those yourself from your documents.",
-            "Is se official form khud field by field bharein. Submit karne se pehle har detail asli documents se check karein — official application aap ki hai. Passport aur CNIC number yahan kabhi nahi likhe jate; woh documents se khud type karein.",
+            "Use this to fill the official form yourself, field by field. Check every detail against your original documents before submitting — the official application is yours. Passport and national ID numbers are never written here; type those yourself from your documents.",
+            "Is se official form khud field by field bharein. Submit karne se pehle har detail asli documents se check karein — official application aap ki hai. Passport aur national ID number yahan kabhi nahi likhe jate; woh documents se khud type karein.",
             "اس سے سرکاری فارم خود فیلڈ بہ فیلڈ بھریں۔ جمع کرانے سے پہلے ہر تفصیل اصل دستاویزات سے چیک کریں — سرکاری درخواست آپ کی ہے۔ پاسپورٹ اور شناختی کارڈ نمبر یہاں کبھی نہیں لکھے جاتے؛ وہ دستاویزات سے خود لکھیں۔",
             "استخدم هذا لملء النموذج الرسمي بنفسك، حقلاً بحقل. تحقق من كل تفصيل مقابل مستنداتك الأصلية قبل الإرسال — الطلب الرسمي طلبك. أرقام الجواز والهوية لا تُكتب هنا أبداً؛ اكتبها بنفسك من مستنداتك.",
           ])}
@@ -817,10 +829,10 @@ export function ScanOpportunities(props: {
           <button type="button" className={btnGhost} disabled={savePrefs.isPending} onClick={() => savePrefs.mutate()}>
             {savePrefs.isPending
               ? t(["Saving…", "Save ho raha hai…", "محفوظ ہو رہا ہے…", "جارٍ الحفظ…"])
-              : t(["Save preferences to my account (no name / numbers)", "Preferences account mein save karein (naam / number nahi)", "ترجیحات اکاؤنٹ میں محفوظ کریں (نام / نمبر نہیں)", "احفظ التفضيلات في حسابي (بدون اسم / أرقام)"])}
+              : t(["Save preferences on this device (no name / numbers)", "Preferences is device par save karein (naam / number nahi)", "ترجیحات اس ڈیوائس پر محفوظ کریں (نام / نمبر نہیں)", "احفظ التفضيلات على هذا الجهاز (بدون اسم / أرقام)"])}
           </button>
         </div>
-        {copyMsg && <p role="status" className="mt-3 rounded-2xl bg-[#177245]/10 p-3.5 font-semibold text-[var(--teal)]">{copyMsg}</p>}
+        {copyMsg && <p role="status" className="mt-3 rounded-2xl bg-[#15803d]/10 p-3.5 font-semibold text-[var(--teal)]">{copyMsg}</p>}
         {saveMsg && <p role="status" className="mt-3 rounded-2xl bg-[var(--surface2)] p-3.5 font-semibold">{saveMsg}</p>}
         <p className="mt-3 flex items-start gap-2 text-sm leading-relaxed text-[var(--dim)]">
           <ShieldCheck size={18} className="mt-0.5 shrink-0 text-[var(--teal)]" aria-hidden />
@@ -870,14 +882,67 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
        "قدّم وادفع بنفسك فقط في الموقع الرسمي أدناه. لا تدفع لوكيل أبداً. احتفظ بكل إيصال بأمان."]),
   ];
 
+  /* Eligibility answers from the scanned/confirmed profile only.
+     Exact marks/CGPA become the same bands the Guide uses; another
+     English test is never converted into an IELTS band. Unknown
+     facts stay unknown and produce "Check official page". */
+  const cleanAnswers = (a: Record<string, string>) =>
+    Object.fromEntries(Object.entries(a).filter(([, v]) => v));
+  const marksBand = p.marks && marks >= 0 && marks <= 100
+    ? marks >= 90 ? "m90" : marks >= 80 ? "m80" : marks >= 70 ? "m70"
+      : marks >= 60 ? "m60" : marks >= 50 ? "m50" : "m40" : "";
+  const cgpaNum = Number(p.cgpa);
+  const gpaBand = p.cgpa && cgpaNum > 0 && cgpaNum <= 4
+    ? cgpaNum >= 3.5 ? "g35" : cgpaNum >= 3 ? "g30" : cgpaNum >= 2.5 ? "g25" : "g20" : "";
+  const langNum = Number(p.languageScore);
+  const ieltsBand = p.languageTest === "IELTS" && langNum > 0
+    ? langNum >= 7.5 ? "b75" : langNum >= 7 ? "b70" : langNum >= 6.5 ? "b65"
+      : langNum >= 6 ? "b60" : langNum >= 5.5 ? "b55" : "b50" : "";
+  const qualByEducation: Record<string, string> = {
+    Matric: "matric", "FSc / Intermediate": "fsc", "Diploma (DAE)": "diploma",
+    Bachelor: "bs", Master: "ms", PhD: "phd",
+  };
+  const desiredLevel = p.education === "Matric" ? "foundation"
+    : p.education === "FSc / Intermediate" || p.education === "Diploma (DAE)" ? "bachelor"
+    : p.education === "Bachelor" ? "master"
+    : p.education === "Master" || p.education === "PhD" ? "phd" : "";
+  const studyAnswers = cleanAnswers({
+    qual: qualByEducation[p.education] ?? "",
+    level: desiredLevel,
+    marks: marksBand,
+    gpa: gpaBand,
+    ieltsDone: p.languageTest === "IELTS" ? "yes" : p.languageTest ? "other" : "",
+    ieltsBand,
+  });
+  const workAnswers = cleanAnswers({
+    jobQual: p.education === "Bachelor" || p.education === "Master" || p.education === "PhD" ? "degree"
+      : p.education === "Diploma (DAE)" ? "diploma"
+      : p.education === "FSc / Intermediate" ? "fsc"
+      : p.education === "Matric" ? "matric" : "",
+    experience: p.experience ? (Number(p.experience) >= 3 ? "much" : Number(p.experience) > 0 ? "some" : "none") : "",
+    trade: p.trade,
+    jobLanguage: p.languageScore ? "good" : "",
+  });
+  const capCheck = (v: { state: EligibilityState; notes: string[] }, note: string) => ({
+    state: v.state === "yes" ? "check" as const : v.state,
+    notes: [...new Set([...v.notes, note])],
+  });
+  const mergeVerdict = (why: string[], missing: string[], v: { state: EligibilityState; notes: string[] }) => ({
+    why: [...new Set(v.state === "yes" ? [...v.notes, ...why] : why)],
+    missing: [...new Set(v.state === "check" ? [...v.notes, ...missing] : missing)],
+  });
+
   /* Study */
-  const nextLevel = p.education === "Matric" || p.education === "FSc / Intermediate" || p.education === "Diploma (DAE)"
-    ? "Bachelor" : p.education === "Master" || p.education === "PhD" ? "PhD" : "Master";
+  const nextLevel = desiredLevel === "foundation" ? "Foundation / Diploma"
+    : desiredLevel ? desiredLevel[0]!.toUpperCase() + desiredLevel.slice(1) : "next";
   const nationality = ctx?.nationality || p.nationality;
   const studyScored = STUDY
     .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isExpired(s.deadline))
     .filter((s) => nationality === "Pakistan" || !isPakistanOnlyText(`${s.title} ${s.eligibility}`))
     .filter((s) => p.country === "any" || s.country === p.country || s.country.includes("Multiple"))
+    .filter((s) => !p.field || verifiedFields(s).includes(p.field) || s.subjects.includes("All subjects"))
+    .filter((s) => p.budget !== "scholarship" || s.scholarship)
+    .filter((s) => !desiredLevel || listingMatchesLevel(s, desiredLevel) || /\ball\b/i.test(s.level))
     .map((s) => {
       let score = 0;
       const why: string[] = [];
@@ -888,7 +953,7 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
       } else if (p.field && s.subjects.includes("All subjects")) {
         score += 1;
       }
-      if (s.level.includes(nextLevel) || s.level.includes("All")) {
+      if ((desiredLevel && listingMatchesLevel(s, desiredLevel)) || /\ball\b/i.test(s.level)) {
         score += 3;
         why.push(t([`It is for ${nextLevel} level — the next step after your ${p.education || "current"} education.`, `Yeh ${nextLevel} level ke liye hai — aap ki ${p.education || "maujooda"} taleem ke baad agla qadam.`, `یہ ${nextLevel} لیول کے لیے ہے — آپ کی ${p.education || "موجودہ"} تعلیم کے بعد اگلا قدم۔`, `هذا لمستوى ${nextLevel} — الخطوة التالية بعد تعليمك ${p.education || "الحالي"}.`]));
       }
@@ -920,23 +985,35 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
       if (passportGap) missing.push(passportGap);
       const d = daysUntil(s.deadline);
       if (d !== null && d >= 0 && d <= 45) missing.push(t([`Only ${d} days left. Start today.`, `Sirf ${d} din baqi hain. Aaj hi shuru karein.`, `صرف ${d} دن باقی ہیں۔ آج ہی شروع کریں۔`, `تبقّى ${d} يوماً فقط. ابدأ اليوم.`]));
-      return { s, score, why, missing };
+      let verdict = studyEligibility(s, studyAnswers, t, { preferences: true });
+      if (p.field && !verifiedFields(s).includes(p.field)) {
+        verdict = capCheck(verdict, t([`Your exact field (${p.field}) is not verified on this route — it is an all-subjects route, so confirm your programme on the official page.`, `Aap ki exact field (${p.field}) is route par verified nahi — yeh all-subjects route hai, official page par apna programme confirm karein.`, "آپ کی درست فیلڈ اس راستے پر تصدیق شدہ نہیں — سرکاری صفحے پر پروگرام تصدیق کریں۔", "مجالك الدقيق غير موثق في هذا المسار — أكّد برنامجك في الصفحة الرسمية."]));
+      }
+      if (desiredLevel === "bachelor" && (studyAnswers.qual === "fsc" || studyAnswers.qual === "diploma")) {
+        verdict = capCheck(verdict, t(["Your FSc subjects are not in the scanned details — medical/engineering/computer programmes check subjects, so confirm yours on the official programme page.", "Aap ke FSc subjects scanned details mein nahi hain — medical/engineering/computer programmes subjects check karte hain, official programme page par apne subjects confirm karein.", "آپ کے ایف ایس سی مضامین اسکین تفصیلات میں نہیں — سرکاری پروگرام صفحے پر تصدیق کریں۔", "مواد FSc ليست في البيانات الممسوحة — أكّدها في صفحة البرنامج الرسمية."]));
+      }
+      if (passportDays !== null && passportDays < 180) {
+        verdict = capCheck(verdict, passportGap);
+      }
+      return { s, score, why, missing, verdict };
     })
-    .sort((a, b) => b.score - a.score);
-  const strongStudy = studyScored.filter((x) => x.score >= 7).slice(0, 4);
-  const studyPick = strongStudy.length ? strongStudy : studyScored.slice(0, 2);
-  for (const { s, why, missing } of studyPick) {
+    .filter((x) => x.verdict.state !== "no")
+    .sort((a, b) => a.verdict.state === b.verdict.state
+      ? b.score - a.score : a.verdict.state === "yes" ? -1 : 1);
+  const studyPick = studyScored.filter((x) => x.score >= 5).slice(0, 4);
+  for (const { s, why, missing, verdict } of studyPick) {
+    const merged = mergeVerdict(why, missing, verdict);
     out.push({
-      key: `study-${s.id}`, door: "study", closest: strongStudy.length === 0,
+      key: `study-${s.id}`, door: "study", closest: false, eligibility: verdict.state,
       title: `${s.title} — ${s.country}`,
-      why, missing,
+      why: merged.why, missing: merged.missing,
       cost: `${s.budget === "Free to apply" ? t(["Applying is free. ", "Apply free hai. ", "اپلائی مفت ہے۔ ", "التقديم مجاني. "]) : ""}${firstSentence(s.funding)} ${t(["Other real costs (documents, test, travel) are separate — confirm the full cost on the official call before applying.", "Baqi asal kharchay (documents, test, safar) alag hain — apply se pehle official call par kul kharcha confirm karein.", "باقی اصل اخراجات (دستاویزات، ٹیسٹ، سفر) الگ ہیں — اپلائی سے پہلے سرکاری کال پر کل لاگت تصدیق کریں۔", "التكاليف الحقيقية الأخرى (مستندات، اختبار، سفر) منفصلة — أكّد التكلفة الكاملة في الإعلان الرسمي قبل التقديم."])}`,
       lastDate: s.deadline
         ? `${fmtDate(s.deadline, localeForLang(lang))}. ${firstSentence(s.deadlineNote)}`
         : `Deadline not confirmed — check official page. ${firstSentence(s.deadlineNote)}`,
       nextStep: s.steps[0] ?? t(["Open the official site below.", "Neeche official site kholein.", "نیچے سرکاری ویب سائٹ کھولیں۔", "افتح الموقع الرسمي أدناه."]),
       process: [...s.steps, ...finalSteps],
-      url: s.url, source: s.source, checked: s.fieldChecked ?? s.lastChecked,
+      url: s.url, source: s.source, checked: s.fieldChecked ?? s.lastChecked, warning: s.warning,
       docsRoute: "study",
     });
   }
@@ -967,14 +1044,25 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
     }
     missing.push(firstSentence(j.scamCheck));
     if (passportGap) missing.push(passportGap);
-    return { j, score, why, missing };
-  }).sort((a, b) => b.score - a.score);
-  const strongWork = workScored.filter((x) => x.score >= 5).slice(0, 3);
-  const workPick = strongWork.length ? strongWork : workScored.slice(0, 2);
-  for (const { j, why, missing } of workPick) {
+    let verdict = workEligibility(j, workAnswers, t,
+      p.trade ? { wantedTrades: [p.trade] } : undefined);
+    if (p.trade && j.trades.includes("All trades") && !j.trades.includes(p.trade)) {
+      verdict = capCheck(verdict, t([`General channel — the exact job advert must list your trade (${p.trade}) and qualification. Check it before applying.`, `General channel hai — exact job advert mein aap ka hunar (${p.trade}) aur qualification hona chahiye. Apply se pehle check karein.`, "عمومی چینل ہے — درست نوکری اشتہار میں آپ کا ہنر اور تعلیم ہونا چاہیے۔", "قناة عامة — يجب أن يذكر إعلان الوظيفة الدقيق مهنتك ومؤهلك."]));
+    }
+    if (passportDays !== null && passportDays < 180) verdict = capCheck(verdict, passportGap);
+    return { j, score, why, missing, verdict };
+  })
+    .filter((x) => x.verdict.state !== "no")
+    .sort((a, b) => a.verdict.state === b.verdict.state
+      ? b.score - a.score : a.verdict.state === "yes" ? -1 : 1);
+  const workPick = workScored
+    .filter((x) => x.score >= 3 || (!!p.trade && x.j.trades.includes(p.trade)))
+    .slice(0, 3);
+  for (const { j, why, missing, verdict } of workPick) {
+    const merged = mergeVerdict(why, missing, verdict);
     out.push({
-      key: `work-${j.id}`, door: "work", closest: strongWork.length === 0,
-      title: j.title, why, missing,
+      key: `work-${j.id}`, door: "work", closest: false, eligibility: verdict.state,
+      title: j.title, why: merged.why, missing: merged.missing,
       cost: `${t(["Never pay anyone for a job. ", "Job ke liye kisi ko paisay kabhi na dein. ", "نوکری کے لیے کسی کو پیسے کبھی نہ دیں۔ ", "لا تدفع لأحد مقابل وظيفة أبداً. "])}${firstSentence(j.salaryNote)}`,
       lastDate: t(["Jobs change every day. Check the official list today.", "Jobs roz badalti hain. Aaj hi official list check karein.", "نوکریاں روز بدلتی ہیں۔ آج ہی سرکاری فہرست چیک کریں۔", "الوظائف تتغير كل يوم. تحقق من القائمة الرسمية اليوم."]),
       nextStep: j.how[0] ?? t(["Open the official site below.", "Neeche official site kholein.", "نیچے سرکاری ویب سائٹ کھولیں۔", "افتح الموقع الرسمي أدناه."]),
@@ -984,15 +1072,18 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
     });
   }
 
-  /* Visit */
-  const visitGuides = (p.country !== "any" ? GUIDES.filter((g) => g.destination === p.country) : GUIDES.slice(0, 3)).slice(0, 3);
+  /* Visit — funds/ties/history come from the saved Guide answers;
+     without them this is "check official page", never eligible. */
+  const visitVerdict = visitEligibility(loadEligibilityAnswers("visit") ?? {}, t);
+  const visitGuides = visitVerdict.state === "no" ? []
+    : (p.country !== "any" ? GUIDES.filter((g) => g.destination === p.country) : GUIDES.slice(0, 3)).slice(0, 3);
   for (const g of visitGuides) {
     const first = g.links[0];
     out.push({
-      key: `visit-${g.destination}`, door: "visit", closest: p.country !== "any" && g.destination !== p.country,
+      key: `visit-${g.destination}`, door: "visit", closest: false, eligibility: visitVerdict.state,
       title: `${g.destination} — ${t(["Visit visa", "Visit visa", "وزٹ ویزا", "تأشيرة زيارة"])}`,
-      why: [t(["Official authority and official apply link with full domain.", "Official authority aur official apply link full domain ke saath.", "سرکاری اتھارٹی اور سرکاری اپلائی لنک مکمل ڈومین کے ساتھ۔", "الجهة الرسمية ورابط التقديم الرسمي مع النطاق الكامل."])],
-      missing: [t(["A visit visa does not allow work. Never pay for a guaranteed visa, fake booking or fake bank statement.", "Visit visa par kaam allowed nahi. Guaranteed visa, jaali booking ya jaali bank statement ke paisay kabhi na dein.", "وزٹ ویزا پر کام کی اجازت نہیں۔ گارنٹی شدہ ویزا، جعلی بکنگ یا جعلی بینک اسٹیٹمنٹ کے پیسے کبھی نہ دیں۔", "تأشيرة الزيارة لا تسمح بالعمل. لا تدفع أبداً مقابل تأشيرة مضمونة أو حجز مزور أو كشف حساب مزور."]), ...(passportGap ? [passportGap] : [])],
+      why: [...(visitVerdict.state === "yes" ? visitVerdict.notes : []), t(["Official authority and official apply link with full domain.", "Official authority aur official apply link full domain ke saath.", "سرکاری اتھارٹی اور سرکاری اپلائی لنک مکمل ڈومین کے ساتھ۔", "الجهة الرسمية ورابط التقديم الرسمي مع النطاق الكامل."])],
+      missing: [...(visitVerdict.state === "check" ? visitVerdict.notes : []), t(["A visit visa does not allow work. Never pay for a guaranteed visa, fake booking or fake bank statement.", "Visit visa par kaam allowed nahi. Guaranteed visa, jaali booking ya jaali bank statement ke paisay kabhi na dein.", "وزٹ ویزا پر کام کی اجازت نہیں۔ گارنٹی شدہ ویزا، جعلی بکنگ یا جعلی بینک اسٹیٹمنٹ کے پیسے کبھی نہ دیں۔", "تأشيرة الزيارة لا تسمح بالعمل. لا تدفع أبداً مقابل تأشيرة مضمونة أو حجز مزور أو كشف حساب مزور."]), ...(passportGap ? [passportGap] : [])],
       cost: g.feeNote,
       lastDate: g.timeNote,
       nextStep: g.whereApply,
@@ -1008,11 +1099,12 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
   }
 
   /* Hajj & Umrah */
+  const hajjVerdict = hajjEligibility(loadEligibilityAnswers("hajj") ?? {}, t, nationality);
   out.push({
-    key: "hajj-umrah-official", door: "hajj", closest: false,
+    key: "hajj-umrah-official", door: "hajj", closest: false, eligibility: hajjVerdict.state,
     title: t(["Umrah / Hajj — official route", "Umrah / Hajj — official route", "عمرہ / حج — سرکاری راستہ", "العمرة / الحج — المسار الرسمي"]),
     why: [t(["Official Nusuk/KSA Visa/MoRA route with season deadlines and permit warnings.", "Official Nusuk/KSA Visa/MoRA route season deadlines aur permit warnings ke saath.", "سرکاری نسک/KSA Visa/وزارت راستہ سیزن تاریخوں اور پرمٹ انتباہات کے ساتھ۔", "مسار نسك/KSA Visa/الوزارة الرسمي مع مواعيد الموسم وتحذيرات التصاريح."])],
-    missing: [t(["CHANGED (MoRA, checked 21 Dec 2026): Government Hajj 2027 registration REOPENED 21 Dec 2026 at 10:00am PKT for a few refund-vacated seats and is OPEN now, first-come first-served, lump sum via 1LINK PSID, Pak Hajj app / hajj.mora.gov.pk only; seat count/closing date not announced. Nusuk Umrah/Rawdah permits are free — never pay for a permit or guaranteed seat.", "CHANGED (MoRA, checked 21 Dec 2026): Government Hajj 2027 registration 21 Dec 2026 subah 10:00 PKT dobara KHUL chuki hai aur ab OPEN hai, refund se khali chand seats, first-come first-served, poori raqam 1LINK PSID se, sirf Pak Hajj app / hajj.mora.gov.pk; seat count/closing date announce nahi hui. Nusuk Umrah/Rawdah permits free hain — permit ya guaranteed seat ke paisay kabhi na dein.", "تبدیل شدہ (وزارت، تصدیق 21 دسمبر 2026): سرکاری حج 2027 رجسٹریشن 21 دسمبر 2026 صبح 10:00 دوبارہ کھل چکی ہے اور اب کھلی ہے، ریفنڈ سے خالی چند سیٹیں، پہلے آئیے پہلے پائیے، پوری رقم 1LINK PSID سے، صرف Pak Hajj ایپ / hajj.mora.gov.pk؛ سیٹ تعداد/اختتامی تاریخ کا اعلان نہیں ہوا۔ نسک عمرہ/روضہ پرمٹ مفت ہیں — پرمٹ یا گارنٹی شدہ سیٹ کے پیسے کبھی نہ دیں۔", "تغيّر (الوزارة، تحقق 21 ديسمبر 2026): أُعيد فتح تسجيل الحج الحكومي 2027 في 21 ديسمبر 2026 الساعة 10:00 لمقاعد قليلة شغرت بالاسترداد وهو مفتوح الآن، بالأسبقية، دفعة واحدة عبر 1LINK PSID، فقط Pak Hajj / hajj.mora.gov.pk؛ لم يُعلن عدد المقاعد/تاريخ الإغلاق. تصريحا نسك للعمرة والروضة مجانيان — لا تدفع مقابل تصريح أو مقعد مضمون."]), ...(passportGap ? [passportGap] : [])],
+    missing: [...hajjVerdict.notes, t(["CHANGED (MoRA, checked 21 Dec 2026): Government Hajj 2027 registration REOPENED 21 Dec 2026 at 10:00am PKT for a few refund-vacated seats and is OPEN now, first-come first-served, lump sum via 1LINK PSID, Pak Hajj app / hajj.mora.gov.pk only; seat count/closing date not announced. Nusuk Umrah/Rawdah permits are free — never pay for a permit or guaranteed seat.", "CHANGED (MoRA, checked 21 Dec 2026): Government Hajj 2027 registration 21 Dec 2026 subah 10:00 PKT dobara KHUL chuki hai aur ab OPEN hai, refund se khali chand seats, first-come first-served, poori raqam 1LINK PSID se, sirf Pak Hajj app / hajj.mora.gov.pk; seat count/closing date announce nahi hui. Nusuk Umrah/Rawdah permits free hain — permit ya guaranteed seat ke paisay kabhi na dein.", "تبدیل شدہ (وزارت، تصدیق 21 دسمبر 2026): سرکاری حج 2027 رجسٹریشن 21 دسمبر 2026 صبح 10:00 دوبارہ کھل چکی ہے اور اب کھلی ہے، ریفنڈ سے خالی چند سیٹیں، پہلے آئیے پہلے پائیے، پوری رقم 1LINK PSID سے، صرف Pak Hajj ایپ / hajj.mora.gov.pk؛ سیٹ تعداد/اختتامی تاریخ کا اعلان نہیں ہوا۔ نسک عمرہ/روضہ پرمٹ مفت ہیں — پرمٹ یا گارنٹی شدہ سیٹ کے پیسے کبھی نہ دیں۔", "تغيّر (الوزارة، تحقق 21 ديسمبر 2026): أُعيد فتح تسجيل الحج الحكومي 2027 في 21 ديسمبر 2026 الساعة 10:00 لمقاعد قليلة شغرت بالاسترداد وهو مفتوح الآن، بالأسبقية، دفعة واحدة عبر 1LINK PSID، فقط Pak Hajj / hajj.mora.gov.pk؛ لم يُعلن عدد المقاعد/تاريخ الإغلاق. تصريحا نسك للعمرة والروضة مجانيان — لا تدفع مقابل تصريح أو مقعد مضمون."]), ...(passportGap ? [passportGap] : [])],
     cost: t(["Official Umrah visa US$101 + insurance (KSA Visa). Hajj 2027 official cost was Rs 1,200,000 long / Rs 1,300,000 short; re-verify next cycle.", "Official Umrah visa US$101 + insurance (KSA Visa). Hajj 2027 official cost Rs 12,00,000 long / Rs 13,00,000 short thi; next cycle dobara verify karein.", "سرکاری عمرہ ویزا 101 ڈالر + انشورنس (KSA Visa)۔ حج 2027 سرکاری لاگت 12,00,000 طویل / 13,00,000 مختصر تھی؛ اگلا سائیکل دوبارہ تصدیق کریں۔", "تأشيرة العمرة الرسمية 101 دولار + تأمين (KSA Visa). كانت تكلفة حج 2027 الرسمية 1,200,000 طويل / 1,300,000 قصير؛ تحقق للدورة التالية."]),
     lastDate: t(["Umrah 1448: last visa issuance 9 Mar 2027, last entry 23 Mar 2027, last departure 7 Apr 2027.", "Umrah 1448: visa aakhri tareekh 9 Mar 2027, entry 23 Mar 2027, wapsi 7 Apr 2027.", "عمرہ 1448: ویزا آخری تاریخ 9 مارچ 2027، داخلہ 23 مارچ 2027، واپسی 7 اپریل 2027۔", "عمرة 1448: آخر إصدار تأشيرة 9 مارس 2027، آخر دخول 23 مارس 2027، آخر مغادرة 7 أبريل 2027."]),
     nextStep: t(["Confirm your exact route on Nusuk/KSA Visa/MoRA before paying anyone.", "Kisi ko pay karne se pehle apna exact route Nusuk/KSA Visa/MoRA par confirm karein.", "کسی کو ادائیگی سے پہلے اپنا درست راستہ نسک/KSA Visa/وزارت پر تصدیق کریں۔", "أكّد مسارك الدقيق في نسك/KSA Visa/الوزارة قبل الدفع لأي شخص."]),
@@ -1028,5 +1120,6 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
 
   // Goal door first, then Study/Jobs deepest, then Visit/Hajj.
   const order: ScanGoal[] = [p.goal, "study", "work", "visit", "hajj"];
-  return out.sort((a, b) => order.indexOf(a.door) - order.indexOf(b.door));
+  return out.sort((a, b) => order.indexOf(a.door) - order.indexOf(b.door)
+    || (a.eligibility === b.eligibility ? 0 : a.eligibility === "yes" ? -1 : 1));
 }

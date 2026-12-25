@@ -7,21 +7,36 @@ FlaskConical, GraduationCap, Hammer, HardHat, Home, Leaf, ListChecks, MoonStar, 
 RotateCcw, Scale, ScanSearch, ShieldAlert, ShieldCheck, Sparkles, Stethoscope, User, Users,
 Volume2, Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
-import { fmtDate, localeForLang, pick, type Lang, type Quad, speechLangFor } from "./i18n";
-import { FUNDING_LABELS, JOB_CHANNELS, STUDY, fundingKind, isExpired, type FundingKind, type StudyListing } from "./catalogue";
-import { api } from "./api";
+import { fmtDate, isRtl, localeForLang, pick, type Lang, type Quad, speechLangFor } from "./i18n";
+import { FUNDING_LABELS, JOB_CHANNELS, STUDY, effectiveStatus, fundingKind, fundingTags, isExpired, type FundingKind, type StudyListing } from "./catalogue";
+import { CompareButton, CompareTray, DaysLeftChip, ListingWarning, quadCompareLabels, useCompare, type CompareItem } from "./compare";
+import { api, getSessionToken } from "./api";
 import { trackUsage } from "./quality";
 import { requirementFor } from "./requirements";
+import {
+  destinationLanguageTest, jobRequiredTests, requiredTestsSummary,
+  studyRequiredTests, testStatusClass, TEST_STATUS_LABEL, type RequiredTest,
+} from "./required-tests";
 import { GUIDES } from "./visa-data";
 import {
 ALL_COUNTRIES_SORTED, CountryPicker, REGIONS, VisaRatioCard, directoryCountryFor,
-countryTheme, flagEmoji, globalSummary, isPakistanOnlyText, loadGlobalContext, regionOf, regionTheme, saveGlobalContext,
+countryIso, countryTheme, flagEmoji, globalSummary, isPakistanOnlyText, loadGlobalContext, regionOf, regionTheme, saveGlobalContext,
 type GlobalContext,
 } from "./global-flow";
 import { downloadBlob, mergeToPdf, type MergeEntry } from "./file-tools";
 import { ProcessSteps } from "./process-steps";
 import { CATEGORY_CHECKLISTS, CATEGORY_DOORS, CATEGORY_META, CATEGORY_QUESTIONS, categoryResults, type CategoryDoor } from "./visa-categories";
 import { LEVEL_LABELS, directoryMatchesFieldSelection, fieldGroup, groupDirectoryByField, groupListingsByField, isExactSubfield, listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield } from "./field-groups";
+import {
+  eligibilityBadge, eligibilityBadgeClass, hajjEligibility,
+  saveEligibilityAnswers, studyEligibility, visitEligibility, workEligibility,
+  type EligibilityState,
+} from "./eligibility";
+import { PopularCountryCards } from "./country-cards";
+import type { FeedUpdate } from "./opportunity-countries";
+import { countryPhoto, REGION_PHOTOS } from "./country-photos";
+import { FlagCircle } from "./flag-circle";
+import { FilterChips, HomeSearch, type ChipId, type SearchRoute } from "./compare-shift";
 
 // Easy Start — the main entry for a simple applicant.
 // One question per screen, very large tap targets, plain words, Listen
@@ -73,10 +88,10 @@ const QUESTIONS: Record<EasyDoor, Question[]> = {
   study: [
     { id: "funding",
       q: ["How do you want to fund your study?", "Apni parhai ki funding kaisay chahte hain?", "اپنی پڑھائی کی فنڈنگ کیسے چاہتے ہیں؟", "كيف تريد تمويل دراستك؟"],
-      help: ["Fully Funded means tuition plus living support (stipend/housing) is stated in the official call. Partially Funded covers only part — the rest is your own money. Tuition-Free / Tuition Covered means tuition is covered but living costs are yours. Scholarship / Discount means some help or a discount — never call it fully funded. Self-Funded means you or your family pays. After you tap one, the next page shows universities and study routes of that funding type in your chosen country. No scholarship is guaranteed.",
-             "Fully Funded ka matlab hai official call mein tuition ke saath rehne ka support (stipend/housing) bhi likha hai. Partially Funded sirf kuch hissa cover karta hai — baqi apna paisa. Tuition-Free / Tuition Covered ka matlab hai tuition cover hai lekin rehne ka kharcha aap ka. Scholarship / Discount ka matlab hai kuch madad ya discount — use fully funded kabhi na samjhein. Self-Funded ka matlab hai aap ya family pay karegi. Ek dabane ke baad agla page aap ke choose kiye mulk mein usi funding type ki universities aur study routes dikhayega. Kisi scholarship ki guarantee nahi.",
-             "Fully Funded کا مطلب ہے سرکاری کال میں ٹیوشن کے ساتھ رہنے کی مدد (وظیفہ/رہائش) بھی لکھی ہے۔ Partially Funded صرف کچھ حصہ پورا کرتا ہے — باقی اپنا پیسہ۔ Tuition-Free کا مطلب ہے ٹیوشن پوری ہے لیکن رہنے کا خرچ آپ کا۔ Scholarship / Discount کا مطلب ہے کچھ مدد یا رعایت — اسے مکمل فنڈڈ کبھی نہ سمجھیں۔ Self-Funded کا مطلب ہے آپ یا خاندان ادا کرے گا۔ ایک دبانے کے بعد اگلا صفحہ آپ کے منتخب ملک میں اسی فنڈنگ قسم کی یونیورسٹیاں اور اسٹڈی راستے دکھائے گا۔ کسی اسکالرشپ کی ضمانت نہیں۔",
-             "الممول بالكامل يعني أن الرسوم ودعم المعيشة (راتب/سكن) مذكوران في الإعلان الرسمي. الممول جزئياً يغطي جزءاً فقط — والباقي مالك. بدون رسوم يعني الرسوم مغطاة لكن المعيشة عليك. المنحة/الخصم يعني بعض المساعدة أو خصماً — لا تسمّه ممولاً بالكامل أبداً. التمويل الذاتي يعني أنك أو عائلتك تدفع. بعد الضغط، تعرض الصفحة التالية جامعات ومسارات دراسة من نوع التمويل هذا في بلدك المختار. لا منحة مضمونة."],
+      help: ["Fully Funded means tuition plus living support (stipend/housing) is stated in the official call. Partially Funded covers only part — the rest is your own money. Tuition-Free / Tuition Covered means tuition is covered but living costs are yours. Scholarship / Discount means some help or a discount — never call it fully funded. Self-Funded means you or your family pays. After you tap one, we ask your field, your exact sub-field and your level (BS/MS/PhD…). Only then your Guide shows universities and study routes of that funding type, field and level in your chosen country — never all fields. No scholarship is guaranteed.",
+             "Fully Funded ka matlab hai official call mein tuition ke saath rehne ka support (stipend/housing) bhi likha hai. Partially Funded sirf kuch hissa cover karta hai — baqi apna paisa. Tuition-Free / Tuition Covered ka matlab hai tuition cover hai lekin rehne ka kharcha aap ka. Scholarship / Discount ka matlab hai kuch madad ya discount — use fully funded kabhi na samjhein. Self-Funded ka matlab hai aap ya family pay karegi. Ek dabane ke baad hum aap ki field, exact sub-field aur level (BS/MS/PhD…) poochhenge. Us ke baad hi Guide aap ke choose kiye mulk mein usi funding type, field aur level ki universities aur study routes dikhayega — saari fields kabhi nahi. Kisi scholarship ki guarantee nahi.",
+             "Fully Funded کا مطلب ہے سرکاری کال میں ٹیوشن کے ساتھ رہنے کی مدد (وظیفہ/رہائش) بھی لکھی ہے۔ Partially Funded صرف کچھ حصہ پورا کرتا ہے — باقی اپنا پیسہ۔ Tuition-Free کا مطلب ہے ٹیوشن پوری ہے لیکن رہنے کا خرچ آپ کا۔ Scholarship / Discount کا مطلب ہے کچھ مدد یا رعایت — اسے مکمل فنڈڈ کبھی نہ سمجھیں۔ Self-Funded کا مطلب ہے آپ یا خاندان ادا کرے گا۔ ایک دبانے کے بعد ہم آپ کی فیلڈ، درست سب فیلڈ اور لیول (BS/MS/PhD…) پوچھیں گے۔ اس کے بعد ہی گائیڈ آپ کے منتخب ملک میں اسی فنڈنگ قسم، فیلڈ اور لیول کی یونیورسٹیاں اور اسٹڈی راستے دکھائے گا — ساری فیلڈز کبھی نہیں۔ کسی اسکالرشپ کی ضمانت نہیں۔",
+             "الممول بالكامل يعني أن الرسوم ودعم المعيشة (راتب/سكن) مذكوران في الإعلان الرسمي. الممول جزئياً يغطي جزءاً فقط — والباقي مالك. بدون رسوم يعني الرسوم مغطاة لكن المعيشة عليك. المنحة/الخصم يعني بعض المساعدة أو خصماً — لا تسمّه ممولاً بالكامل أبداً. التمويل الذاتي يعني أنك أو عائلتك تدفع. بعد الضغط نسأل عن مجالك ومجالك الدقيق ومستواك (BS/MS/PhD…). بعد ذلك فقط يعرض دليلك جامعات ومسارات دراسة من نوع التمويل والمجال والمستوى هذا في بلدك المختار — لا كل المجالات أبداً. لا منحة مضمونة."],
       options: [
         { id: "fully-funded", icon: Crown, label: ["Fully Funded", "Fully Funded — poori funding", "مکمل فنڈڈ", "ممول بالكامل"],
           hint: ["Tuition + living support / stipend stated", "Tuition + rehne ka support / stipend likha hai", "ٹیوشن + رہنے کی مدد / وظیفہ لکھا ہے", "الرسوم + دعم المعيشة / راتب مذكور"] },
@@ -134,25 +149,6 @@ const QUESTIONS: Record<EasyDoor, Question[]> = {
         { id: "foundation", icon: Sparkles, label: ["Foundation / Language / Preparatory", "Foundation / Language / Preparatory saal", "فاؤنڈیشن / زبان / تیاری کا سال", "سنة تأسيسية / لغة / تحضيرية"],
           hint: ["Year before the degree — language or preparation", "Degree se pehle ka saal — zaban ya tayyari", "ڈگری سے پہلے کا سال — زبان یا تیاری", "سنة قبل الدرجة — لغة أو تحضير"] },
         { id: "all", icon: Globe2, label: ["All levels — show me everything", "Saaray levels — sab kuch dikhayein", "سارے لیول — سب کچھ دکھائیں", "كل المستويات — أرني كل شيء"] },
-      ] },
-    { id: "country",
-      q: ["Which country?", "Konsa mulk?", "کونسا ملک؟", "أي بلد؟"],
-      help: ["If you do not mind, choose “Any country”. You will see more options.",
-             "Agar koi khaas mulk nahi, to “Koi bhi mulk” choose karein. Zyada options milenge.",
-             "اگر کوئی خاص ملک نہیں، تو ”کوئی بھی ملک“ منتخب کریں۔ زیادہ آپشنز ملیں گے۔",
-             "إذا لم يكن لديك بلد معين، اختر «أي بلد». سترى خيارات أكثر."],
-      options: [
-        { id: "any", icon: Globe2, label: ["Any country", "Koi bhi mulk", "کوئی بھی ملک", "أي بلد"] },
-        { id: "Hungary", icon: Plane, label: ["Hungary", "Hungary", "ہنگری", "المجر"] },
-        { id: "Germany", icon: Plane, label: ["Germany", "Germany", "جرمنی", "ألمانيا"] },
-        { id: "Turkey (Türkiye)", icon: Plane, label: ["Türkiye", "Türkiye", "ترکی", "تركيا"] },
-        { id: "Qatar", icon: Plane, label: ["Qatar", "Qatar", "قطر", "قطر"] },
-        { id: "Saudi Arabia", icon: Plane, label: ["Saudi Arabia", "Saudi Arabia", "سعودی عرب", "السعودية"] },
-        { id: "Italy", icon: Plane, label: ["Italy", "Italy", "اٹلی", "إيطاليا"] },
-        { id: "France", icon: Plane, label: ["France", "France", "فرانس", "فرنسا"] },
-        { id: "Portugal", icon: Plane, label: ["Portugal", "Portugal", "پرتگال", "البرتغال"] },
-        { id: "Netherlands", icon: Plane, label: ["Netherlands", "Netherlands", "نیدرلینڈز", "هولندا"] },
-        { id: "United Arab Emirates", icon: Plane, label: ["UAE (Dubai)", "UAE (Dubai)", "یو اے ای (دبئی)", "الإمارات (دبي)"] },
       ] },
   ],
   work: [
@@ -267,141 +263,141 @@ const QUESTIONS: Record<EasyDoor, Question[]> = {
    dedicated page per destination country). After the user picks a
    broad field (Medical, Computer/IT, Construction...), the NEXT page
    asks the exact sub-field (Dentist, Doctor, AI, Electrician...) and
-   only then moves forward. Technical names stay in English in every
-   language, like country names. */
-const tq = (en: string): Quad => [en, en, en, en];
-interface SubOption { id: string; label: string; hint?: string }
+   only then moves forward. Urdu script gets its own easy label
+   (labelUr, 25 Dec 2026) so Urdu mode never falls back to English
+   for the main question/options; degree codes (BDS, MBBS…) stay. */
+interface SubOption { id: string; label: string; labelUr: string; hint?: string; hintUr?: string }
 const STUDY_SUBFIELDS: Record<string, SubOption[]> = {
   medical: [
-    { id: "dentist", label: "Dentist (BDS / DDS)", hint: "Teeth doctor" },
-    { id: "doctor", label: "Doctor (MBBS / MD)" },
-    { id: "nurse", label: "Nursing & Midwifery" },
-    { id: "pharmacy", label: "Pharmacy (PharmD)" },
-    { id: "physio", label: "Physiotherapy & Rehabilitation" },
-    { id: "lab", label: "Medical Laboratory / Radiology" },
-    { id: "publichealth", label: "Public Health & Epidemiology" },
-    { id: "vet", label: "Veterinary Medicine (DVM)" },
-    { id: "other-medical", label: "Other medical field" },
+    { id: "dentist", label: "Dentist (BDS / DDS)", labelUr: "دانتوں کا ڈاکٹر (BDS / DDS)", hint: "Teeth doctor", hintUr: "دانتوں کا ڈاکٹر" },
+    { id: "doctor", label: "Doctor (MBBS / MD)", labelUr: "ڈاکٹر (MBBS / MD)" },
+    { id: "nurse", label: "Nursing & Midwifery", labelUr: "نرسنگ اور مڈوائفری" },
+    { id: "pharmacy", label: "Pharmacy (PharmD)", labelUr: "فارمیسی (PharmD)" },
+    { id: "physio", label: "Physiotherapy & Rehabilitation", labelUr: "فزیوتھراپی اور بحالی" },
+    { id: "lab", label: "Medical Laboratory / Radiology", labelUr: "طبی لیبارٹری / ریڈیالوجی" },
+    { id: "publichealth", label: "Public Health & Epidemiology", labelUr: "عوامی صحت اور وبائیات" },
+    { id: "vet", label: "Veterinary Medicine (DVM)", labelUr: "جانوروں کی طب (DVM)" },
+    { id: "other-medical", label: "Other medical field", labelUr: "دوسری طبی فیلڈ" },
   ],
   computer: [
-    { id: "cs", label: "Computer Science (CS)" },
-    { id: "software", label: "Software Engineering" },
-    { id: "ai", label: "Artificial Intelligence (AI)" },
-    { id: "data", label: "Data Science" },
-    { id: "cyber", label: "Cyber Security" },
-    { id: "itnetworks", label: "IT / Networks / Information Systems" },
-    { id: "other-computer", label: "Other computer field" },
+    { id: "cs", label: "Computer Science (CS)", labelUr: "کمپیوٹر سائنس (CS)" },
+    { id: "software", label: "Software Engineering", labelUr: "سافٹ ویئر انجینئرنگ" },
+    { id: "ai", label: "Artificial Intelligence (AI)", labelUr: "مصنوعی ذہانت (AI)" },
+    { id: "data", label: "Data Science", labelUr: "ڈیٹا سائنس" },
+    { id: "cyber", label: "Cyber Security", labelUr: "سائبر سیکیورٹی" },
+    { id: "itnetworks", label: "IT / Networks / Information Systems", labelUr: "آئی ٹی / نیٹ ورک / انفارمیشن سسٹمز" },
+    { id: "other-computer", label: "Other computer field", labelUr: "دوسری کمپیوٹر فیلڈ" },
   ],
   engineering: [
-    { id: "civil", label: "Civil Engineering" },
-    { id: "electrical", label: "Electrical Engineering" },
-    { id: "mechanical", label: "Mechanical Engineering" },
-    { id: "chemical", label: "Chemical Engineering" },
-    { id: "computer-eng", label: "Computer Engineering" },
-    { id: "architecture", label: "Architecture / Urban Planning" },
-    { id: "other-engineering", label: "Other engineering field" },
+    { id: "civil", label: "Civil Engineering", labelUr: "سول انجینئرنگ" },
+    { id: "electrical", label: "Electrical Engineering", labelUr: "الیکٹریکل انجینئرنگ" },
+    { id: "mechanical", label: "Mechanical Engineering", labelUr: "مکینیکل انجینئرنگ" },
+    { id: "chemical", label: "Chemical Engineering", labelUr: "کیمیکل انجینئرنگ" },
+    { id: "computer-eng", label: "Computer Engineering", labelUr: "کمپیوٹر انجینئرنگ" },
+    { id: "architecture", label: "Architecture / Urban Planning", labelUr: "فن تعمیر / شہری منصوبہ بندی" },
+    { id: "other-engineering", label: "Other engineering field", labelUr: "دوسری انجینئرنگ فیلڈ" },
   ],
   business: [
-    { id: "management", label: "Management / MBA" },
-    { id: "accounting", label: "Accounting" },
-    { id: "finance", label: "Finance / Islamic Finance" },
-    { id: "marketing", label: "Marketing" },
-    { id: "economics", label: "Economics" },
-    { id: "other-business", label: "Other business field" },
+    { id: "management", label: "Management / MBA", labelUr: "مینجمنٹ / MBA" },
+    { id: "accounting", label: "Accounting", labelUr: "اکاؤنٹنگ" },
+    { id: "finance", label: "Finance / Islamic Finance", labelUr: "فنانس / اسلامی فنانس" },
+    { id: "marketing", label: "Marketing", labelUr: "مارکیٹنگ" },
+    { id: "economics", label: "Economics", labelUr: "معاشیات" },
+    { id: "other-business", label: "Other business field", labelUr: "دوسری کاروباری فیلڈ" },
   ],
   arts: [
-    { id: "education", label: "Education / Teacher Training" },
-    { id: "law", label: "Law (LLB / LLM)" },
-    { id: "psychology", label: "Psychology" },
-    { id: "media", label: "Journalism & Media" },
-    { id: "social", label: "Social Sciences / Public Policy" },
-    { id: "other-arts", label: "Other subject" },
+    { id: "education", label: "Education / Teacher Training", labelUr: "تعلیم / اساتذہ کی تربیت" },
+    { id: "law", label: "Law (LLB / LLM)", labelUr: "قانون (LLB / LLM)" },
+    { id: "psychology", label: "Psychology", labelUr: "نفسیات" },
+    { id: "media", label: "Journalism & Media", labelUr: "صحافت اور میڈیا" },
+    { id: "social", label: "Social Sciences / Public Policy", labelUr: "سماجی سائنسز / عوامی پالیسی" },
+    { id: "other-arts", label: "Other subject", labelUr: "دوسرا مضمون" },
   ],
   law: [
-    { id: "llb", label: "Law (LLB)" },
-    { id: "international-law", label: "International Law (LLM)" },
-    { id: "business-law", label: "Business / Corporate Law" },
-    { id: "other-law", label: "Other law field" },
+    { id: "llb", label: "Law (LLB)", labelUr: "قانون (LLB)" },
+    { id: "international-law", label: "International Law (LLM)", labelUr: "بین الاقوامی قانون (LLM)" },
+    { id: "business-law", label: "Business / Corporate Law", labelUr: "کاروباری / کمپنی قانون" },
+    { id: "other-law", label: "Other law field", labelUr: "دوسری قانونی فیلڈ" },
   ],
   science: [
-    { id: "physics", label: "Physics" },
-    { id: "chemistry", label: "Chemistry" },
-    { id: "biology", label: "Biological Sciences" },
-    { id: "maths", label: "Mathematics / Statistics" },
-    { id: "environment", label: "Environmental Science" },
-    { id: "other-science", label: "Other science field" },
+    { id: "physics", label: "Physics", labelUr: "فزکس" },
+    { id: "chemistry", label: "Chemistry", labelUr: "کیمسٹری" },
+    { id: "biology", label: "Biological Sciences", labelUr: "حیاتیاتی سائنسز" },
+    { id: "maths", label: "Mathematics / Statistics", labelUr: "ریاضی / شماریات" },
+    { id: "environment", label: "Environmental Science", labelUr: "ماحولیاتی سائنس" },
+    { id: "other-science", label: "Other science field", labelUr: "دوسری سائنس فیلڈ" },
   ],
   agriculture: [
-    { id: "agriculture-general", label: "Agriculture" },
-    { id: "crop", label: "Crop / Plant Science" },
-    { id: "animal", label: "Animal Science" },
-    { id: "food", label: "Food Science & Technology" },
-    { id: "other-agriculture", label: "Other agriculture field" },
+    { id: "agriculture-general", label: "Agriculture", labelUr: "زراعت" },
+    { id: "crop", label: "Crop / Plant Science", labelUr: "فصل / پودوں کی سائنس" },
+    { id: "animal", label: "Animal Science", labelUr: "جانوروں کی سائنس" },
+    { id: "food", label: "Food Science & Technology", labelUr: "خوراک سائنس اور ٹیکنالوجی" },
+    { id: "other-agriculture", label: "Other agriculture field", labelUr: "دوسری زرعی فیلڈ" },
   ],
   design: [
-    { id: "architecture", label: "Architecture" },
-    { id: "urban", label: "Urban Planning" },
-    { id: "graphic", label: "Graphic / Product Design" },
-    { id: "other-design", label: "Other design field" },
+    { id: "architecture", label: "Architecture", labelUr: "فن تعمیر" },
+    { id: "urban", label: "Urban Planning", labelUr: "شہری منصوبہ بندی" },
+    { id: "graphic", label: "Graphic / Product Design", labelUr: "گرافک / پروڈکٹ ڈیزائن" },
+    { id: "other-design", label: "Other design field", labelUr: "دوسری ڈیزائن فیلڈ" },
   ],
   hospitality: [
-    { id: "hotel", label: "Hotel Management" },
-    { id: "tourism", label: "Tourism Management" },
-    { id: "culinary", label: "Culinary Arts (Chef)" },
-    { id: "other-hospitality", label: "Other hospitality field" },
+    { id: "hotel", label: "Hotel Management", labelUr: "ہوٹل مینجمنٹ" },
+    { id: "tourism", label: "Tourism Management", labelUr: "سیاحت مینجمنٹ" },
+    { id: "culinary", label: "Culinary Arts (Chef)", labelUr: "کھانا پکانا (شیف)" },
+    { id: "other-hospitality", label: "Other hospitality field", labelUr: "دوسری مہمان نوازی فیلڈ" },
   ],
 };
 const WORK_SUBFIELDS: Record<string, SubOption[]> = {
   construction: [
-    { id: "mason", label: "Mason (mistri)" },
-    { id: "steel-fixer", label: "Steel Fixer" },
-    { id: "scaffolder", label: "Scaffolder" },
-    { id: "painter", label: "Painter" },
-    { id: "labour", label: "Construction Worker / Helper" },
-    { id: "cleaner", label: "Cleaner" },
-    { id: "agriculture", label: "Agriculture Worker" },
+    { id: "mason", label: "Mason (mistri)", labelUr: "راج مستری" },
+    { id: "steel-fixer", label: "Steel Fixer", labelUr: "اسٹیل فکسر" },
+    { id: "scaffolder", label: "Scaffolder", labelUr: "مچان باندھنے والا" },
+    { id: "painter", label: "Painter", labelUr: "پینٹر" },
+    { id: "labour", label: "Construction Worker / Helper", labelUr: "تعمیراتی مزدور / مددگار" },
+    { id: "cleaner", label: "Cleaner", labelUr: "صفائی والا" },
+    { id: "agriculture", label: "Agriculture Worker", labelUr: "زرعی مزدور" },
   ],
   skilled: [
-    { id: "electrician", label: "Electrician" },
-    { id: "plumber", label: "Plumber" },
-    { id: "welder", label: "Welder" },
-    { id: "mechanic", label: "Mechanic" },
-    { id: "technician", label: "Technician" },
-    { id: "hvac", label: "AC / HVAC Technician" },
+    { id: "electrician", label: "Electrician", labelUr: "الیکٹریشن" },
+    { id: "plumber", label: "Plumber", labelUr: "پلمبر" },
+    { id: "welder", label: "Welder", labelUr: "ویلڈر" },
+    { id: "mechanic", label: "Mechanic", labelUr: "مکینک" },
+    { id: "technician", label: "Technician", labelUr: "ٹیکنیشن" },
+    { id: "hvac", label: "AC / HVAC Technician", labelUr: "اے سی / HVAC ٹیکنیشن" },
   ],
   medical: [
-    { id: "nurse", label: "Nurse" },
-    { id: "doctor", label: "Doctor" },
-    { id: "dentist", label: "Dentist" },
-    { id: "lab-tech", label: "Medical Laboratory Technician" },
-    { id: "pharmacist", label: "Pharmacist" },
-    { id: "care", label: "Care Worker" },
+    { id: "nurse", label: "Nurse", labelUr: "نرس" },
+    { id: "doctor", label: "Doctor", labelUr: "ڈاکٹر" },
+    { id: "dentist", label: "Dentist", labelUr: "دانتوں کا ڈاکٹر" },
+    { id: "lab-tech", label: "Medical Laboratory Technician", labelUr: "طبی لیبارٹری ٹیکنیشن" },
+    { id: "pharmacist", label: "Pharmacist", labelUr: "فارماسسٹ" },
+    { id: "care", label: "Care Worker", labelUr: "دیکھ بھال والا" },
   ],
   it: [
-    { id: "software", label: "Software / IT" },
-    { id: "engineer", label: "Engineer" },
-    { id: "data-ai", label: "Data / AI" },
-    { id: "technician", label: "Technician" },
+    { id: "software", label: "Software / IT", labelUr: "سافٹ ویئر / آئی ٹی" },
+    { id: "engineer", label: "Engineer", labelUr: "انجینئر" },
+    { id: "data-ai", label: "Data / AI", labelUr: "ڈیٹا / اے آئی" },
+    { id: "technician", label: "Technician", labelUr: "ٹیکنیشن" },
   ],
   chef: [
-    { id: "chef", label: "Chef / Cook" },
-    { id: "waiter", label: "Waiter / Service" },
-    { id: "housekeeping", label: "Housekeeping" },
-    { id: "hotel-desk", label: "Hotel Front Desk" },
+    { id: "chef", label: "Chef / Cook", labelUr: "شیف / باورچی" },
+    { id: "waiter", label: "Waiter / Service", labelUr: "ویٹر / سروس" },
+    { id: "housekeeping", label: "Housekeeping", labelUr: "ہاؤس کیپنگ" },
+    { id: "hotel-desk", label: "Hotel Front Desk", labelUr: "ہوٹل فرنٹ ڈیسک" },
   ],
   driver: [
-    { id: "car-driver", label: "Car Driver" },
-    { id: "truck-driver", label: "Truck Driver" },
-    { id: "bus-driver", label: "Bus Driver" },
-    { id: "delivery", label: "Delivery Rider / Driver" },
+    { id: "car-driver", label: "Car Driver", labelUr: "کار ڈرائیور" },
+    { id: "truck-driver", label: "Truck Driver", labelUr: "ٹرک ڈرائیور" },
+    { id: "bus-driver", label: "Bus Driver", labelUr: "بس ڈرائیور" },
+    { id: "delivery", label: "Delivery Rider / Driver", labelUr: "ڈیلیوری رائیڈر / ڈرائیور" },
   ],
   other: [
-    { id: "sales", label: "Sales / Shop Work" },
-    { id: "office", label: "Office / Admin" },
-    { id: "security", label: "Security Guard" },
-    { id: "tailor", label: "Tailor" },
-    { id: "beauty", label: "Barber / Beauty Work" },
-    { id: "other-work", label: "Other work" },
+    { id: "sales", label: "Sales / Shop Work", labelUr: "سیلز / دکان کا کام" },
+    { id: "office", label: "Office / Admin", labelUr: "دفتر / ایڈمن" },
+    { id: "security", label: "Security Guard", labelUr: "سیکیورٹی گارڈ" },
+    { id: "tailor", label: "Tailor", labelUr: "درزی" },
+    { id: "beauty", label: "Barber / Beauty Work", labelUr: "حجام / بیوٹی کا کام" },
+    { id: "other-work", label: "Other work", labelUr: "دوسرا کام" },
   ],
 };
 
@@ -414,12 +410,14 @@ function subQuestionFor(door: EasyDoor, answers: Record<string, string>): Questi
   const subs = door === "study" ? (parent ? STUDY_SUBFIELDS[parent] : undefined)
                                : (parent ? WORK_SUBFIELDS[parent] : undefined);
   if (!subs) return null;
-  const parentLabel = QUESTIONS[door].find((q) => q.id === parentId)?.options.find((o) => o.id === parent)?.label[0] ?? parent;
+  const parentOpt = QUESTIONS[door].find((q) => q.id === parentId)?.options.find((o) => o.id === parent);
+  const parentLabel = parentOpt?.label[0] ?? parent;
+  const parentLabelUr = parentOpt?.label[2] ?? parentLabel;
   return {
     id: door === "study" ? "subfield" : "subtrade",
     q: door === "study"
-      ? [`${parentLabel} — which exact field?`, `${parentLabel} — exact konsi field?`, `${parentLabel} — درست کونسی فیلڈ؟`, `${parentLabel} — أي مجال بالضبط؟`]
-      : [`${parentLabel} — which exact work?`, `${parentLabel} — exact konsa kaam?`, `${parentLabel} — درست کونسا کام؟`, `${parentLabel} — أي عمل بالضبط؟`],
+      ? [`${parentLabel} — which exact field?`, `${parentLabel} — exact konsi field?`, `${parentLabelUr} — درست کونسی فیلڈ؟`, `${parentLabel} — أي مجال بالضبط؟`]
+      : [`${parentLabel} — which exact work?`, `${parentLabel} — exact konsa kaam?`, `${parentLabelUr} — درست کونسا کام؟`, `${parentLabel} — أي عمل بالضبط؟`],
     help: ["Choose your exact field. We match only options where this exact field is really available or listed — a broad field name alone is never proof.",
            "Apni exact field choose karein. Hum sirf woh options match karte hain jahan yeh exact field asal mein mojood ya listed hai — sirf broad field ka naam saboot nahi hota.",
            "اپنی درست فیلڈ منتخب کریں۔ ہم صرف وہ آپشنز ملاتے ہیں جہاں یہ درست فیلڈ اصل میں موجود یا درج ہے — صرف بڑی فیلڈ کا نام ثبوت نہیں ہوتا۔",
@@ -427,30 +425,397 @@ function subQuestionFor(door: EasyDoor, answers: Record<string, string>): Questi
     options: subs.map((o) => ({
       id: o.id,
       icon: door === "study" ? GraduationCap : Briefcase,
-      label: tq(o.label),
-      hint: o.hint ? tq(o.hint) : undefined,
+      label: [o.label, o.label, o.labelUr, o.label] as Quad,
+      hint: o.hint ? [o.hint, o.hint, o.hintUr ?? o.hint, o.hint] as Quad : undefined,
     })),
   };
 }
 
 /** Full question list for a door, with the sub-field page inserted
  *  right after the broad field/trade page once it is chosen. */
-function questionsFor(door: EasyDoor, answers: Record<string, string>): Question[] {
+function questionsFor(door: EasyDoor, answers: Record<string, string>, nationality = ""): Question[] {
   const base = QUESTIONS[door];
   const sub = subQuestionFor(door, answers);
-  if (!sub) return base;
   const parentId = door === "study" ? "field" : "trade";
   const idx = base.findIndex((q) => q.id === parentId);
-  return [...base.slice(0, idx + 1), sub, ...base.slice(idx + 1)];
+  const withSub = sub ? [...base.slice(0, idx + 1), sub, ...base.slice(idx + 1)] : base;
+  if (door !== "study") {
+    /* Protector is a Pakistan-only step: asked only of Pakistani
+       users, never of anyone else (25 Dec 2026). */
+    const extra = (DOOR_ELIGIBILITY_QUESTIONS[door] ?? [])
+      .filter((q) => q.id !== "jobProtector" || nationality === "Pakistan");
+    return [...withSub, ...extra];
+  }
+  /* Eligibility check (owner order 24 Dec 2026): after level, ask what
+     the person actually has — qualification, subjects + marks or GPA,
+     IELTS done/band, IELTS or non-IELTS preference. Required-tests
+     check (25 Dec 2026): then ask which required tests they have
+     taken, with scores — HAT/USAT only for Pakistani users, their
+     own national test for everyone else, GRE/GMAT/SAT and other
+     language tests globally. Only questions that apply to their
+     answers/nationality are asked, one per page. */
+  const qual = answers.qual ?? "";
+  const elig = ELIGIBILITY_QUESTIONS.filter((q) => {
+    if (q.id === "fscSubjects") return qual === "fsc" || answers.level === "bachelor";
+    if (q.id === "marks") return qual === "matric" || qual === "fsc";
+    if (q.id === "gpa") return qual === "bs" || qual === "ms" || qual === "phd";
+    if (q.id === "ieltsBand") return answers.ieltsDone === "yes";
+    if (q.id === "hatUsat") return nationality === "Pakistan";
+    if (q.id === "hatUsatScore") return nationality === "Pakistan" && (answers.hatUsat === "hat" || answers.hatUsat === "usat");
+    if (q.id === "nationalTest") return nationality !== "Pakistan";
+    if (q.id === "greScore") return answers.greTest === "yes";
+    return true;
+  });
+  return [...withSub, ...elig];
 }
 
-/* Funding page (owner order 21 Dec 2026): right after the country is
-   chosen, the NEXT page asks the funding type — Fully Funded,
-   Partially Funded, Tuition-Free/Tuition Covered, Scholarship/Discount,
-   Self-Funded, or all — and the page after that shows universities /
-   study routes of THAT funding type in the chosen country. Matching
-   uses the catalogue's verified fundingKind classification; a discount
-   or check-official scholarship is never shown as fully funded. */
+
+/* Per-category eligibility questions (owner order 24 Dec 2026): every
+   category asks what its requirements need — Job: qualification +
+   language + offer; Visit: funds, travel history, ties; Business:
+   role + company; Family: sponsor income + proof; Medical: treatment
+   + funds; Transit: destination visa + passport validity; Hajj/Umrah:
+   health + group. One easy question at a time; answers drive the
+   suitability notes on the Guide. No invented requirements. */
+/* dq: en / Roman Urdu / Urdu script (25 Dec 2026 — Urdu mode must
+   not fall back to English for the main question or options). */
+const dq = (id: string, en: string, ur: string, urScript: string, opts: [string, string, string, string][]): Question => ({
+  id, q: [en, ur, urScript, en],
+  help: ["Honest answer only — routes that clearly do not fit are hidden; the rest are matched to your answers. Where exact criteria are not in our catalogue, check the official page — it is always final.",
+         "Sachha jawab dein — jo routes saaf fit nahi, woh chhupa diye jayenge; baqi aap ke jawabon se match honge. Jahan exact criteria catalogue mein nahi, official page check karein — wohi final hai.",
+         "صرف سچا جواب دیں — جو راستے صاف موزوں نہیں، وہ چھپا دیے جائیں گے؛ باقی آپ کے جوابوں سے ملائے جائیں گے۔ جہاں درست معیار ہمارے کیٹلاگ میں نہیں، سرکاری صفحہ چیک کریں — وہی حتمی ہے۔",
+         "Honest answer only — routes that clearly do not fit are hidden; the rest are matched to your answers. Where exact criteria are not in our catalogue, check the official page — it is always final."],
+  options: opts.map(([oid, oen, our, ourScript]) => ({ id: oid, icon: CheckCircle2, label: [oen, our, ourScript, oen] as Quad })),
+});
+const DOOR_ELIGIBILITY_QUESTIONS: Partial<Record<EasyDoor, Question[]>> = {
+  work: [
+    dq("jobQual", "Eligibility check — your qualification?", "Eligibility check — aap ki qualification?", "اہلیت چیک — آپ کی تعلیم؟", [
+      ["degree", "Bachelor / Master degree", "Bachelor / Master degree", "بیچلر / ماسٹر ڈگری"],
+      ["diploma", "Diploma / skill certificate", "Diploma / skill certificate", "ڈپلوما / ہنر سرٹیفکیٹ"],
+      ["fsc", "Higher secondary (FSc / Intermediate / A-Level / equivalent)", "Higher secondary (FSc / Intermediate / A-Level / equivalent)", "ہائر سیکنڈری (ایف ایس سی / انٹرمیڈیٹ / اے لیول / برابر)"],
+      ["matric", "Matric or below", "Matric ya us se kam", "میٹرک یا اس سے کم"]]),
+    dq("jobLanguage", "Your English / language level?", "Aap ki English / zaban ki level?", "آپ کی انگریزی / زبان کی سطح؟", [
+      ["good", "Good English (can interview)", "Achhi English (interview de sakta hoon)", "اچھی انگریزی (انٹرویو دے سکتا ہوں)"],
+      ["basic", "Basic English", "Basic English", "بنیادی انگریزی"],
+      ["none", "No English yet", "Abhi English nahi", "ابھی انگریزی نہیں"]]),
+    dq("jobOffer", "Do you have a job offer / employer?", "Kya aap ke paas job offer / employer hai?", "کیا آپ کے پاس نوکری کی پیشکش / آجر ہے؟", [
+      ["offer", "Yes — offer / employer ready", "Haan — offer / employer tayyar hai", "ہاں — پیشکش / آجر تیار ہے"],
+      ["searching", "Searching — no offer yet", "Dhoondh raha hoon — abhi offer nahi", "تلاش کر رہا ہوں — ابھی پیشکش نہیں"],
+      ["none", "No offer, just exploring", "Offer nahi, sirf dekh raha hoon", "پیشکش نہیں، صرف دیکھ رہا ہوں"]]),
+    dq("jobMedical", "Required tests check — have you done your medical test (for Gulf: Wafid/GAMCA medical)?", "Required tests check — kya aap ne medical test karwaya hai (Gulf ke liye: Wafid/GAMCA medical)?", "لازمی ٹیسٹ چیک — کیا آپ نے طبی ٹیسٹ کروایا ہے (گلف کے لیے: Wafid/GAMCA میڈیکل)؟", [
+      ["done", "Yes — medical done / fit", "Haan — medical ho gaya / fit", "ہاں — میڈیکل ہو گیا / فٹ"],
+      ["not-yet", "Not yet", "Abhi nahi", "ابھی نہیں"],
+      ["not-sure", "Not sure if needed", "Pata nahi chahiye ya nahi", "پتا نہیں چاہیے یا نہیں"]]),
+    dq("jobSkillTest", "Have you passed a trade / skills / driving test or licence for your work?", "Kya aap ne apnay kaam ka trade / skills / driving test ya licence pass kiya hai?", "کیا آپ نے اپنے کام کا ٹریڈ / اسکلز / ڈرائیونگ ٹیسٹ یا لائسنس پاس کیا ہے؟", [
+      ["yes", "Yes — passed / licence ready", "Haan — pass / licence tayyar hai", "ہاں — پاس / لائسنس تیار ہے"],
+      ["planned", "I will take it soon", "Jald dunga/dungi", "جلد دوں گا/گی"],
+      ["no", "Not yet", "Abhi nahi", "ابھی نہیں"]]),
+    dq("jobProtector", "Protector registration done? [Pakistan only — after visa + contract]", "Protector registration ho gayi? [Sirf Pakistan — visa + contract ke baad]", "پروٹیکٹر رجسٹریشن ہو گئی؟ [صرف پاکستان — ویزا + معاہدے کے بعد]", [
+      ["done", "Yes — Protector done", "Haan — Protector ho gaya", "ہاں — پروٹیکٹر ہو گیا"],
+      ["not-yet", "Not yet (normal before visa)", "Abhi nahi (visa se pehle normal hai)", "ابھی نہیں (ویزا سے پہلے معمول ہے)"]]),
+  ],
+  visit: [
+    dq("visitFunds", "Eligibility check — your funds / bank statement?", "Eligibility check — aap ke funds / bank statement?", "اہلیت چیک — آپ کے فنڈز / بینک اسٹیٹمنٹ؟", [
+      ["strong", "Strong — can show full trip cost", "Mazboot — poora trip kharcha dikha sakta hoon", "مضبوط — پورا سفری خرچہ دکھا سکتا ہوں"],
+      ["some", "Some savings", "Kuch savings hain", "کچھ بچت ہے"],
+      ["low", "Low / no bank statement yet", "Kam / abhi bank statement nahi", "کم / ابھی بینک اسٹیٹمنٹ نہیں"]]),
+    dq("travelHistory", "Your travel history?", "Aap ki travel history?", "آپ کی سفری تاریخ؟", [
+      ["travelled", "Travelled abroad before", "Pehle bahir safar kiya hai", "پہلے باہر سفر کیا ہے"],
+      ["never", "Never travelled abroad", "Kabhi bahir safar nahi kiya", "کبھی باہر سفر نہیں کیا"],
+      ["refusal", "Visa refused before", "Pehle visa refuse hua hai", "پہلے ویزا مسترد ہوا ہے"]]),
+    dq("ties", "Your ties at home (job / business / study)?", "Ghar par aap ke ties (job / business / study)?", "گھر پر آپ کے تعلقات (نوکری / کاروبار / پڑھائی)؟", [
+      ["job", "Job / business — can show proof", "Job / business — saboot dikha sakta hoon", "نوکری / کاروبار — ثبوت دکھا سکتا ہوں"],
+      ["student", "Student — enrolled", "Student — enrolled hoon", "طالب علم — داخلہ ہے"],
+      ["family", "Family at home", "Family ghar par hai", "خاندان گھر پر ہے"],
+      ["none", "No strong ties yet", "Abhi mazboot ties nahi", "ابھی مضبوط تعلق نہیں"]]),
+  ],
+  business: [
+    dq("bizRole", "Eligibility check — your role?", "Eligibility check — aap ka role?", "اہلیت چیک — آپ کا کردار؟", [
+      ["owner", "Business owner / director", "Business owner / director", "کاروبار کا مالک / ڈائریکٹر"],
+      ["employee", "Employee sent by company", "Company ka bheja employee", "کمپنی کا بھیجا ملازم"],
+      ["freelancer", "Freelancer / self-employed", "Freelancer / self-employed", "فری لانسر / خود روزگار"]]),
+    dq("bizCompany", "Is your company registered?", "Kya aap ki company registered hai?", "کیا آپ کی کمپنی رجسٹرڈ ہے؟", [
+      ["registered", "Yes — registered, documents ready", "Haan — registered, documents tayyar", "ہاں — رجسٹرڈ، دستاویزات تیار"],
+      ["not", "Not registered yet", "Abhi registered nahi", "ابھی رجسٹرڈ نہیں"]]),
+  ],
+  family: [
+    dq("sponsorIncome", "Eligibility check — sponsor income abroad?", "Eligibility check — bahir sponsor ki income?", "اہلیت چیک — باہر اسپانسر کی آمدنی؟", [
+      ["meets", "Sponsor earns enough (can show proof)", "Sponsor ki income kafi hai (saboot dikha sakta hai)", "اسپانسر کی آمدنی کافی ہے (ثبوت دکھا سکتا ہے)"],
+      ["unsure", "Not sure", "Pata nahi", "پتا نہیں"],
+      ["low", "Income is low", "Income kam hai", "آمدنی کم ہے"]]),
+    dq("relationProof", "Relationship documents ready (marriage / birth certificate)?", "Rishtay ke documents tayyar hain (marriage / birth certificate)?", "رشتے کی دستاویزات تیار ہیں (نکاح / پیدائش سرٹیفکیٹ)؟", [
+      ["ready", "Yes — ready", "Haan — tayyar hain", "ہاں — تیار ہیں"],
+      ["not", "Not yet", "Abhi nahi", "ابھی نہیں"]]),
+  ],
+  medical: [
+    dq("treatment", "Eligibility check — what treatment?", "Eligibility check — konsa ilaaj?", "اہلیت چیک — کونسا علاج؟", [
+      ["surgery", "Surgery / operation", "Surgery / operation", "سرجری / آپریشن"],
+      ["checkup", "Checkup / second opinion", "Checkup / second opinion", "چیک اپ / دوسری رائے"],
+      ["long", "Long treatment (weeks/months)", "Lamba ilaaj (haftay/mahinay)", "لمبا علاج (ہفتے/مہینے)"]]),
+    dq("medFunds", "Treatment + travel funds ready?", "Ilaaj + safar ke funds tayyar hain?", "علاج + سفر کے فنڈز تیار ہیں؟", [
+      ["ready", "Yes — funds / insurance ready", "Haan — funds / insurance tayyar", "ہاں — فنڈز / انشورنس تیار"],
+      ["partial", "Partially ready", "Kuch tayyar hain", "کچھ تیار ہیں"],
+      ["no", "Not ready yet", "Abhi tayyar nahi", "ابھی تیار نہیں"]]),
+  ],
+  transit: [
+    dq("destVisa", "Eligibility check — destination country visa?", "Eligibility check — manzil mulk ka visa?", "اہلیت چیک — منزل ملک کا ویزا؟", [
+      ["have", "Yes — destination visa ready", "Haan — manzil ka visa tayyar hai", "ہاں — منزل کا ویزا تیار ہے"],
+      ["not-needed", "Not needed for destination", "Manzil ke liye zaroorat nahi", "منزل کے لیے ضرورت نہیں"],
+      ["not-yet", "Not yet", "Abhi nahi", "ابھی نہیں"]]),
+    dq("passportValidity", "Passport validity?", "Passport ki validity?", "پاسپورٹ کی مدت؟", [
+      ["6plus", "6+ months valid", "6+ mahinay valid", "6+ مہینے کارآمد"],
+      ["less", "Less than 6 months", "6 mahinay se kam", "6 مہینے سے کم"]]),
+  ],
+  hajj: [
+    dq("hajjHealth", "Eligibility check — age / health basics?", "Eligibility check — umar / sehat ki bunyad?", "اہلیت چیک — عمر / صحت کی بنیاد؟", [
+      ["fit", "Fit to travel and walk", "Safar aur chalne ke liye fit hoon", "سفر اور چلنے کے لیے ٹھیک ہوں"],
+      ["support", "Need wheelchair / support", "Wheelchair / support chahiye", "وہیل چیئر / مدد چاہیے"],
+      ["medical", "Medical condition — doctor advice needed", "Medical masla hai — doctor ki salah chahiye", "طبی مسئلہ ہے — ڈاکٹر کی صلاح چاہیے"]]),
+    dq("hajjGroup", "Travelling with a group?", "Group ke saath safar?", "گروپ کے ساتھ سفر؟", [
+      ["group", "Licensed group / operator", "Licensed group / operator ke saath", "لائسنس یافتہ گروپ / آپریٹر کے ساتھ"],
+      ["family", "With family", "Family ke saath", "خاندان کے ساتھ"],
+      ["alone", "Alone", "Akelay", "اکیلے"]]),
+  ],
+};
+
+/* Suitability notes from the eligibility answers — plain, honest,
+   official page final. Shown on every Guide card for that door. */
+/* Urdu-script versions of the suitability notes above (25 Dec 2026),
+   keyed by the English note so Urdu mode never shows English notes. */
+const NOTE_UR: Record<string, string> = {
+  "Most work visas need an employer/job offer first — apply only through official employer/government channels, never pay for a job.":
+    "زیادہ تر ورک ویزوں کے لیے پہلے آجر/نوکری کی پیشکش چاہیے — صرف سرکاری آجر/حکومتی چینلز سے اپلائی کریں، نوکری کے پیسے کبھی نہ دیں۔",
+  "No English yet: Gulf labour routes may still fit; skilled/Europe routes usually need language — check the official job page.":
+    "انگریزی نہیں: گلف مزدور راستے موزوں ہو سکتے ہیں؛ ہنر مند/یورپ راستوں میں عموماً زبان چاہیے — سرکاری نوکری صفحہ چیک کریں۔",
+  "No experience yet: entry-level/trainee routes fit you; experienced-only jobs will not.":
+    "تجربہ نہیں: ابتدائی/ٹرینی راستے موزوں ہیں؛ صرف تجربہ کار والی نوکریاں نہیں۔",
+  "Weak funds are the top visit-visa refusal reason — build a real bank statement first; never borrow money to show.":
+    "کم فنڈز وزٹ ویزا مسترد ہونے کی سب سے بڑی وجہ ہے — پہلے اصلی بینک اسٹیٹمنٹ بنائیں؛ دکھانے کے لیے ادھار کبھی نہ لیں۔",
+  "Previous refusal: declare it honestly and fix the refusal reason before applying again.":
+    "پہلا انکار: سچ بتائیں اور دوبارہ اپلائی سے پہلے انکار کی وجہ ٹھیک کریں۔",
+  "No strong home ties yet: show job/business/study/family proof of return — officers decide on this.":
+    "مضبوط گھریلو تعلق نہیں: واپسی کا نوکری/کاروبار/پڑھائی/خاندان ثبوت دکھائیں — افسر اسی پر فیصلہ کرتا ہے۔",
+  "No host company: business-visit routes usually need an invitation — get one from the real host first.":
+    "میزبان کمپنی نہیں: کاروباری وزٹ راستوں میں عموماً دعوت نامہ چاہیے — پہلے اصلی میزبان سے لیں۔",
+  "Company not registered: register and prepare tax/bank proof before applying.":
+    "کمپنی رجسٹرڈ نہیں: اپلائی سے پہلے رجسٹر کریں اور ٹیکس/بینک ثبوت تیار کریں۔",
+  "Sponsor income decides most family routes — confirm the official income threshold for your country first.":
+    "اسپانسر آمدنی زیادہ تر خاندانی راستوں کا فیصلہ کرتی ہے — پہلے اپنے ملک کی سرکاری آمدنی حد تصدیق کریں۔",
+  "Relationship documents (marriage/birth certificate, attested/translated) must be ready before applying.":
+    "رشتے کی دستاویزات (نکاح/پیدائش سرٹیفکیٹ، تصدیق شدہ/ترجمہ شدہ) اپلائی سے پہلے تیار ہونی چاہئیں۔",
+  "Hospital letter/appointment first — medical visas are decided on it.":
+    "پہلے اسپتال خط/اپائنٹمنٹ — طبی ویزا کا فیصلہ اسی پر ہوتا ہے۔",
+  "Treatment + travel funds (or insurance/sponsor proof) must be shown — prepare before applying.":
+    "علاج + سفر فنڈز (یا انشورنس/اسپانسر ثبوت) دکھانا ہوگا — اپلائی سے پہلے تیار کریں۔",
+  "Onward ticket + destination visa first — transit is decided on them.":
+    "پہلے آگے کا ٹکٹ + منزل کا ویزا — ٹرانزٹ کا فیصلہ انہی پر ہوتا ہے۔",
+  "Passport under 6 months: renew it first — most countries refuse entry.":
+    "پاسپورٹ 6 مہینے سے کم: پہلے نیا بنوائیں — زیادہ تر ملک داخلہ مسترد کر دیتے ہیں۔",
+  "Health support needed: take doctor advice + medical certificate, and choose a licensed operator who supports it.":
+    "صحت مدد چاہیے: ڈاکٹر کی صلاح + طبی سرٹیفکیٹ لیں، اور لائسنس یافتہ آپریٹر منتخب کریں جو مدد دے۔",
+  "Hajj is quota + licensed-operator only in most countries — alone/self Hajj routes generally do not exist; official route only.":
+    "حج زیادہ تر ملکوں میں کوٹہ + لائسنس یافتہ آپریٹر سے ہی ہوتا ہے — اکیلے/خود حج راستہ عموماً نہیں ہوتا؛ صرف سرکاری راستہ۔",
+};
+function doorSuitabilityNotes(door: EasyDoor, a: Record<string, string>, t: (q: Quad) => string): string[] {
+  const n: string[] = [];
+  const add = (en: string, ur: string) => n.push(t([en, ur, NOTE_UR[en] ?? en, en]));
+  if (door === "work") {
+    if (a.jobOffer !== "offer") add("Most work visas need an employer/job offer first — apply only through official employer/government channels, never pay for a job.", "Zyada tar work visas ke liye pehle employer/job offer chahiye — sirf official employer/government channels se apply karein, job ke paisay kabhi na dein.");
+    if (a.jobLanguage === "none") add("No English yet: Gulf labour routes may still fit; skilled/Europe routes usually need language — check the official job page.", "English nahi: Gulf labour routes fit ho sakte hain; skilled/Europe routes mein aam tor par zaban chahiye — official job page check karein.");
+    if (a.experience === "none") add("No experience yet: entry-level/trainee routes fit you; experienced-only jobs will not.", "Tajurba nahi: entry-level/trainee routes fit hain; sirf experienced wali jobs nahi.");
+  }
+  if (door === "visit") {
+    if (a.visitFunds === "low") add("Weak funds are the top visit-visa refusal reason — build a real bank statement first; never borrow money to show.", "Kam funds visit visa refuse ki sab se bari wajah hai — pehle asli bank statement banayein; dikhane ke liye udhaar kabhi na lein.");
+    if (a.travelHistory === "refusal") add("Previous refusal: declare it honestly and fix the refusal reason before applying again.", "Pehla refusal: sach bataein aur dobara apply se pehle refusal ki wajah theek karein.");
+    if (a.ties === "none") add("No strong home ties yet: show job/business/study/family proof of return — officers decide on this.", "Mazboot home ties nahi: wapas aane ka job/business/study/family saboot dikhayein — officer isi par faisla karta hai.");
+  }
+  if (door === "business") {
+    if (a.invitation === "no-host") add("No host company: business-visit routes usually need an invitation — get one from the real host first.", "Host company nahi: business-visit routes mein aam tor par invitation chahiye — pehle asli host se lein.");
+    if (a.bizCompany === "not") add("Company not registered: register and prepare tax/bank proof before applying.", "Company registered nahi: apply se pehle register karein aur tax/bank saboot tayyar karein.");
+  }
+  if (door === "family") {
+    if (a.sponsorIncome === "low" || a.sponsorIncome === "unsure") add("Sponsor income decides most family routes — confirm the official income threshold for your country first.", "Sponsor income zyada tar family routes ka faisla karti hai — pehle apne mulk ki official income hadd confirm karein.");
+    if (a.relationProof === "not") add("Relationship documents (marriage/birth certificate, attested/translated) must be ready before applying.", "Rishtay ke documents (marriage/birth certificate, attested/translated) apply se pehle tayyar honay chahiye.");
+  }
+  if (door === "medical") {
+    if (a.hospital === "searching") add("Hospital letter/appointment first — medical visas are decided on it.", "Pehle hospital letter/appointment — medical visa ka faisla isi par hota hai.");
+    if (a.medFunds !== "ready") add("Treatment + travel funds (or insurance/sponsor proof) must be shown — prepare before applying.", "Ilaaj + safar funds (ya insurance/sponsor saboot) dikhana hoga — apply se pehle tayyar karein.");
+  }
+  if (door === "transit") {
+    if (a.onward === "neither" || a.destVisa === "not-yet") add("Onward ticket + destination visa first — transit is decided on them.", "Pehle onward ticket + manzil ka visa — transit ka faisla inhi par hota hai.");
+    if (a.passportValidity === "less") add("Passport under 6 months: renew it first — most countries refuse entry.", "Passport 6 mahinay se kam: pehle renew karwayein — zyada tar mulk entry refuse kar dete hain.");
+  }
+  if (door === "hajj") {
+    if (a.hajjHealth === "support" || a.hajjHealth === "medical") add("Health support needed: take doctor advice + medical certificate, and choose a licensed operator who supports it.", "Sehat support chahiye: doctor ki salah + medical certificate lein, aur licensed operator choose karein jo support de.");
+    if (a.hajjGroup === "alone" && a.journey === "hajj") add("Hajj is quota + licensed-operator only in most countries — alone/self Hajj routes generally do not exist; official route only.", "Hajj zyada tar mulkon mein quota + licensed operator se hi hota hai — akelay/self Hajj route aam tor par nahi hota; sirf official route.");
+  }
+  return n;
+}
+
+const ELIGIBILITY_QUESTIONS: Question[] = [
+  { id: "qual",
+    q: ["Eligibility check — your last completed qualification?", "Eligibility check — aap ki aakhri mukammal qualification?", "اہلیت چیک — آپ کی آخری مکمل تعلیم؟", "فحص الأهلية — آخر مؤهل أكملته؟"],
+    help: ["We show ONLY universities you are eligible for. First tell us what you have completed.", "Hum SIRF wohi universities dikhayenge jin ke liye aap eligible hain. Pehle batayein aap ne kya mukammal kiya hai.", "ہم صرف وہی یونیورسٹیاں دکھائیں گے جن کے لیے آپ اہل ہیں۔ پہلے بتائیں آپ نے کیا مکمل کیا ہے۔", "سنعرض فقط الجامعات التي أنت مؤهل لها. أخبرنا أولاً بما أكملته."],
+    options: [
+      { id: "matric", icon: BookOpen, label: ["Secondary school (Matric / O-Level / equivalent)", "Secondary school (Matric / O-Level / equivalent)", "سیکنڈری اسکول (میٹرک / او لیول / برابر)", "ثانوية (Matric / O-Level / ما يعادلها)"] },
+      { id: "fsc", icon: GraduationCap, label: ["Higher secondary (FSc / Intermediate / A-Level / equivalent)", "Higher secondary (FSc / Intermediate / A-Level / equivalent)", "ہائر سیکنڈری (ایف ایس سی / انٹرمیڈیٹ / اے لیول / برابر)", "ثانوية عليا (FSc / A-Level / ما يعادلها)"] },
+      { id: "bs", icon: GraduationCap, label: ["Bachelor / BS completed", "Bachelor / BS mukammal", "بیچلر / BS مکمل", "بكالوريوس مكتمل"] },
+      { id: "ms", icon: BookOpen, label: ["Master / MS completed", "Master / MS mukammal", "ماسٹر / MS مکمل", "ماجستير مكتمل"] },
+      { id: "phd", icon: FlaskConical, label: ["PhD completed", "PhD mukammal", "پی ایچ ڈی مکمل", "دكتوراه مكتملة"] },
+    ] },
+  { id: "fscSubjects",
+    q: ["Your higher-secondary subjects (FSc / Intermediate / A-Level or equivalent)?", "Aap ke higher-secondary subjects (FSc / Intermediate / A-Level ya equivalent)?", "آپ کے ہائر سیکنڈری مضامین (ایف ایس سی / انٹرمیڈیٹ / اے لیول یا برابر)؟", "مواد الثانوية العليا الخاصة بك؟"],
+    help: ["Medical degrees (MBBS/BDS) normally need Pre-Medical. Engineering needs Pre-Engineering or equivalent — the official programme page is final.", "Medical degrees (MBBS/BDS) ke liye aam tor par Pre-Medical chahiye. Engineering ke liye Pre-Engineering — official programme page final hai.", "طبی ڈگریوں کے لیے عموماً پری میڈیکل چاہیے۔ انجینئرنگ کے لیے پری انجینئرنگ — سرکاری پروگرام صفحہ حتمی ہے۔", "الدرجات الطبية تحتاج عادة قبل الطب. الهندسة تحتاج قبل الهندسة — صفحة البرنامج الرسمية هي الحاسمة."],
+    options: [
+      { id: "pre-medical", icon: Stethoscope, label: ["Pre-Medical (Bio, Chem, Physics)", "Pre-Medical (Bio, Chem, Physics)", "پری میڈیکل", "قبل الطب"] },
+      { id: "pre-engineering", icon: Wrench, label: ["Pre-Engineering (Maths, Physics, Chem)", "Pre-Engineering (Maths, Physics, Chem)", "پری انجینئرنگ", "قبل الهندسة"] },
+      { id: "ics", icon: Cpu, label: ["ICS / Computer Science", "ICS / Computer Science", "آئی سی ایس / کمپیوٹر سائنس", "ICS / علوم حاسوب"] },
+      { id: "commerce", icon: Briefcase, label: ["Commerce / Business", "Commerce / Business", "کامرس / بزنس", "تجارة / أعمال"] },
+      { id: "arts", icon: Palette, label: ["Arts / Humanities / Other", "Arts / Humanities / Doosra", "آرٹس / دیگر", "آداب / أخرى"] },
+    ] },
+  { id: "marks",
+    q: ["Your higher-secondary marks percentage?", "Aap ke higher-secondary marks percentage?", "آپ کے ہائر سیکنڈری نمبر فیصد؟", "نسبة درجات الثانوية العليا الخاصة بك؟"],
+    help: ["Choose your band. Universities asking more than your band will NOT be shown.", "Apna band choose karein. Aap ke band se zyada mangne wali universities NAHI dikhayenge.", "اپنا بینڈ منتخب کریں۔ آپ کے بینڈ سے زیادہ مانگنے والی یونیورسٹیاں نہیں دکھائیں گے۔", "اختر نطاقك. لن نعرض جامعات تطلب أكثر من نطاقك."],
+    options: [
+      { id: "m90", icon: Crown, label: ["90% or above", "90% ya zyada", "90٪ یا زیادہ", "90٪ أو أكثر"] },
+      { id: "m80", icon: Sparkles, label: ["80–89%", "80–89%", "80–89٪", "80–89٪"] },
+      { id: "m70", icon: CheckCircle2, label: ["70–79%", "70–79%", "70–79٪", "70–79٪"] },
+      { id: "m60", icon: CheckCircle2, label: ["60–69%", "60–69%", "60–69٪", "60–69٪"] },
+      { id: "m50", icon: BookOpen, label: ["50–59%", "50–59%", "50–59٪", "50–59٪"] },
+      { id: "m40", icon: BookOpen, label: ["Below 50%", "50% se kam", "50٪ سے کم", "أقل من 50٪"] },
+    ] },
+  { id: "gpa",
+    q: ["Your GPA / CGPA (out of 4.0)?", "Aap ka GPA / CGPA (4.0 mein se)?", "آپ کا GPA / CGPA (4.0 میں سے)؟", "معدلك GPA (من 4.0)؟"],
+    help: ["Choose your band. Universities asking a higher GPA will NOT be shown.", "Apna band choose karein. Zyada GPA mangne wali universities NAHI dikhayenge.", "اپنا بینڈ منتخب کریں۔ زیادہ GPA مانگنے والی یونیورسٹیاں نہیں دکھائیں گے۔", "اختر نطاقك. لن نعرض جامعات تطلب معدلاً أعلى."],
+    options: [
+      { id: "g35", icon: Crown, label: ["3.5 – 4.0", "3.5 – 4.0", "3.5 – 4.0", "3.5 – 4.0"] },
+      { id: "g30", icon: Sparkles, label: ["3.0 – 3.49", "3.0 – 3.49", "3.0 – 3.49", "3.0 – 3.49"] },
+      { id: "g25", icon: CheckCircle2, label: ["2.5 – 2.99", "2.5 – 2.99", "2.5 – 2.99", "2.5 – 2.99"] },
+      { id: "g20", icon: BookOpen, label: ["Below 2.5", "2.5 se kam", "2.5 سے کم", "أقل من 2.5"] },
+    ] },
+  { id: "ieltsDone",
+    q: ["Have you done IELTS?", "Kya aap ne IELTS kiya hai?", "کیا آپ نے IELTS کیا ہے؟", "هل أجريت IELTS؟"],
+    help: ["Honest answer only — we match universities to it.", "Sachha jawab dein — hum universities usi hisaab se match karenge.", "سچا جواب دیں — ہم یونیورسٹیاں اسی حساب سے ملائیں گے۔", "إجابة صادقة فقط — سنطابق الجامعات معها."],
+    options: [
+      { id: "yes", icon: CheckCircle2, label: ["Yes, I have IELTS", "Haan, mera IELTS hai", "ہاں، میرا IELTS ہے", "نعم، لدي IELTS"] },
+      { id: "no", icon: BookOpen, label: ["No IELTS yet", "Abhi IELTS nahi", "ابھی IELTS نہیں", "لا IELTS بعد"] },
+      { id: "other", icon: Globe2, label: ["TOEFL / PTE / Duolingo / other English test done", "TOEFL / PTE / Duolingo / doosra English test diya hai", "TOEFL / PTE / Duolingo / دوسرا انگریزی ٹیسٹ دیا ہے", "أجريت TOEFL / PTE / Duolingo / اختبار إنجليزية آخر"] },
+      { id: "planned", icon: CalendarClock, label: ["I will do IELTS soon", "Jald IELTS karunga/karungi", "جلد IELTS کروں گا/گی", "سأجري IELTS قريباً"] },
+    ] },
+  { id: "ieltsBand",
+    q: ["Your IELTS overall band score?", "Aap ka IELTS overall band score?", "آپ کا IELTS مجموعی بینڈ؟", "درجة IELTS العامة الخاصة بك؟"],
+    help: ["Universities asking a higher band will NOT be shown.", "Zyada band mangne wali universities NAHI dikhayenge.", "زیادہ بینڈ مانگنے والی یونیورسٹیاں نہیں دکھائیں گے۔", "لن نعرض جامعات تطلب درجة أعلى."],
+    options: [
+      { id: "b75", icon: Crown, label: ["7.5 or above", "7.5 ya zyada", "7.5 یا زیادہ", "7.5 أو أكثر"] },
+      { id: "b70", icon: Sparkles, label: ["7.0", "7.0", "7.0", "7.0"] },
+      { id: "b65", icon: CheckCircle2, label: ["6.5", "6.5", "6.5", "6.5"] },
+      { id: "b60", icon: CheckCircle2, label: ["6.0", "6.0", "6.0", "6.0"] },
+      { id: "b55", icon: BookOpen, label: ["5.5", "5.5", "5.5", "5.5"] },
+      { id: "b50", icon: BookOpen, label: ["5.0 or below", "5.0 ya kam", "5.0 یا کم", "5.0 أو أقل"] },
+    ] },
+  { id: "ieltsPref",
+    q: ["IELTS or non-IELTS universities?", "IELTS wali ya non-IELTS universities?", "IELTS والی یا بغیر IELTS یونیورسٹیاں؟", "جامعات بـIELTS أم بدون IELTS؟"],
+    help: ["Non-IELTS only = we hide every route that requires IELTS.", "Sirf non-IELTS = IELTS mangne wala har route chhupa denge.", "صرف بغیر IELTS = IELTS مانگنے والا ہر راستہ چھپا دیں گے۔", "بدون IELTS فقط = نخفي كل مسار يتطلب IELTS."],
+    options: [
+      { id: "non-ielts", icon: ShieldCheck, label: ["Non-IELTS only — no IELTS", "Sirf non-IELTS — IELTS nahi", "صرف بغیر IELTS", "بدون IELTS فقط"] },
+      { id: "ielts-ok", icon: CheckCircle2, label: ["IELTS is fine for me", "IELTS mere liye theek hai", "IELTS میرے لیے ٹھیک ہے", "IELTS مناسب لي"] },
+      { id: "both", icon: Globe2, label: ["Show both", "Dono dikhayein", "دونوں دکھائیں", "أرني كليهما"] },
+    ] },
+  /* Required-tests check (25 Dec 2026): ask first which tests the
+     person has taken, with scores — then show only eligible
+     options. HAT/USAT is Pakistan-only; everyone else is asked
+     about their own country's national test instead. */
+  { id: "hatUsat",
+    q: ["Required tests check — have you taken the HEC test (HAT / USAT)? [Pakistan only]", "Required tests check — kya aap ne HEC test (HAT / USAT) diya hai? [Sirf Pakistan]", "لازمی ٹیسٹ چیک — کیا آپ نے HEC ٹیسٹ (HAT / USAT) دیا ہے؟ [صرف پاکستان]", "فحص الاختبارات المطلوبة — هل أجريت اختبار HEC (HAT / USAT)؟ [باكستان فقط]"],
+    help: ["Some Pakistan/HEC scholarships require it: USAT for Bachelor, HAT for Master/PhD, minimum 50/100. Choose the test for your level. Routes needing a test you have not taken will be hidden or clearly marked — never shown as eligible.",
+           "Kuch Pakistan/HEC scholarships mein yeh lazmi hai: Bachelor ke liye USAT, Master/PhD ke liye HAT, minimum 50/100. Apnay level ka test choose karein. Jin routes ko woh test chahiye jo aap ne nahi diya, woh chhupaye jayenge ya saaf mark honge — eligible kabhi nahi dikhayenge.",
+           "کچھ پاکستان/HEC اسکالرشپس میں یہ لازم ہے: بیچلر کے لیے USAT، ماسٹر/پی ایچ ڈی کے لیے HAT، کم از کم 50/100۔ اپنے لیول کا ٹیسٹ منتخب کریں۔",
+           "بعض منح باكستان/HEC تتطلبه: USAT للبكالوريوس، HAT للماجستير/الدكتوراه، بحد أدنى 50/100. اختر اختبار مستواك."],
+    options: [
+      { id: "hat", icon: CheckCircle2, label: ["Yes — HAT taken (Master/PhD)", "Haan — HAT diya hai (Master/PhD)", "ہاں — HAT دیا ہے (ماسٹر/پی ایچ ڈی)", "نعم — أجريت HAT"] },
+      { id: "usat", icon: CheckCircle2, label: ["Yes — USAT taken (Bachelor)", "Haan — USAT diya hai (Bachelor)", "ہاں — USAT دیا ہے (بیچلر)", "نعم — أجريت USAT"] },
+      { id: "planned", icon: CalendarClock, label: ["I will take it soon", "Jald dunga/dungi", "جلد دوں گا/گی", "سأجريه قريباً"] },
+      { id: "none", icon: BookOpen, label: ["Not taken yet", "Abhi nahi diya", "ابھی نہیں دیا", "لم أجره بعد"] },
+    ] },
+  { id: "hatUsatScore",
+    q: ["Your HAT / USAT score (out of 100)?", "Aap ka HAT / USAT score (100 mein se)?", "آپ کا HAT / USAT اسکور (100 میں سے)؟", "درجتك في HAT / USAT (من 100)؟"],
+    help: ["HEC routes in our catalogue need minimum 50/100; one route states HAT 60%+. Below the stated score, that route is hidden until you retake.",
+           "Hamary catalogue ke HEC routes ko minimum 50/100 chahiye; ek route mein HAT 60%+ likha hai. Stated score se kam ho to woh route dobara test tak chhupaya jayega.",
+           "ہمارے کیٹلاگ کے HEC راستوں کو کم از کم 50/100 چاہیے؛ ایک راستے میں HAT 60%+ لکھا ہے۔",
+           "مسارات HEC في كتالوجنا تحتاج 50/100 على الأقل؛ ومسار واحد يذكر HAT 60%+."],
+    options: [
+      { id: "s60", icon: Crown, label: ["60 or above", "60 ya zyada", "60 یا زیادہ", "60 أو أكثر"] },
+      { id: "s50", icon: CheckCircle2, label: ["50–59", "50–59", "50–59", "50–59"] },
+      { id: "below", icon: BookOpen, label: ["Below 50", "50 se kam", "50 سے کم", "أقل من 50"] },
+    ] },
+  { id: "nationalTest",
+    q: ["Required tests check — have you taken your own country's national / entrance test, if your country or scholarship asks one?", "Required tests check — kya aap ne apnay mulk ka national / entrance test diya hai, agar aap ka mulk ya scholarship mangta hai?", "لازمی ٹیسٹ چیک — کیا آپ نے اپنے ملک کا قومی / داخلہ ٹیسٹ دیا ہے، اگر آپ کا ملک یا اسکالرشپ مانگتا ہے؟", "فحص الاختبارات المطلوبة — هل أجريت الاختبار الوطني / اختبار القبول في بلدك، إن كان بلدك أو المنحة يطلبه؟"],
+    help: ["Every country is different: some scholarships are nominated through a national test in your own country. Pakistan's HAT/USAT does not apply to you. If your route needs a national test you have not taken, it will be marked clearly — check your own country's official scholarship page.",
+           "Har mulk alag hai: kuch scholarships apnay mulk ke national test se nominate hoti hain. Pakistan ka HAT/USAT aap par apply nahi hota. Agar aap ke route ko national test chahiye jo aap ne nahi diya, woh saaf mark hoga — apnay mulk ki official scholarship page check karein.",
+           "ہر ملک الگ ہے: کچھ اسکالرشپس اپنے ملک کے قومی ٹیسٹ سے نامزد ہوتی ہیں۔ پاکستان کا HAT/USAT آپ پر لاگو نہیں ہوتا۔",
+           "كل بلد مختلف: بعض المنح تُرشَّح عبر اختبار وطني في بلدك. اختبار باكستان HAT/USAT لا ينطبق عليك."],
+    options: [
+      { id: "yes", icon: CheckCircle2, label: ["Yes — taken", "Haan — diya hai", "ہاں — دیا ہے", "نعم — أجريته"] },
+      { id: "planned", icon: CalendarClock, label: ["I will take it soon", "Jald dunga/dungi", "جلد دوں گا/گی", "سأجريه قريباً"] },
+      { id: "no", icon: BookOpen, label: ["Not taken yet", "Abhi nahi diya", "ابھی نہیں دیا", "لم أجره بعد"] },
+      { id: "not-sure", icon: CircleHelp, label: ["Not sure / my country does not ask", "Pata nahi / mera mulk nahi mangta", "پتا نہیں / میرا ملک نہیں مانگتا", "غير متأكد / بلدي لا يطلبه"] },
+    ] },
+  { id: "greTest",
+    q: ["Have you taken the GRE test?", "Kya aap ne GRE test diya hai?", "کیا آپ نے GRE ٹیسٹ دیا ہے؟", "هل أجريت اختبار GRE؟"],
+    help: ["Some scholarships/programmes require GRE (for example Fulbright: 145+ in each section). Routes needing GRE you have not taken will be hidden or clearly marked.",
+           "Kuch scholarships/programmes GRE mangte hain (masalan Fulbright: har section 145+). Jin routes ko GRE chahiye jo aap ne nahi diya, woh chhupaye jayenge ya saaf mark honge.",
+           "کچھ اسکالرشپس/پروگرامز GRE مانگتے ہیں (مثلاً فل برائٹ: ہر سیکشن 145+)۔",
+           "بعض المنح/البرامج تتطلب GRE (مثلاً فولبرايت: 145+ في كل قسم)."],
+    options: [
+      { id: "yes", icon: CheckCircle2, label: ["Yes — GRE taken", "Haan — GRE diya hai", "ہاں — GRE دیا ہے", "نعم — أجريت GRE"] },
+      { id: "planned", icon: CalendarClock, label: ["I will take GRE soon", "Jald GRE dunga/dungi", "جلد GRE دوں گا/گی", "سأجري GRE قريباً"] },
+      { id: "none", icon: BookOpen, label: ["No GRE yet", "Abhi GRE nahi", "ابھی GRE نہیں", "لا GRE بعد"] },
+    ] },
+  { id: "greScore",
+    q: ["Your GRE score?", "Aap ka GRE score?", "آپ کا GRE اسکور؟", "درجتك في GRE؟"],
+    help: ["Choose the closest. Fulbright states 145+ in EACH section; one HEC route states GRE 300+ total.",
+           "Sab se qareeb wala choose karein. Fulbright har section mein 145+ mangta hai; ek HEC route GRE 300+ total mangta hai.",
+           "قریب ترین منتخب کریں۔ فل برائٹ ہر سیکشن میں 145+ مانگتا ہے؛ ایک HEC راستہ GRE 300+ کل مانگتا ہے۔",
+           "اختر الأقرب. فولبرايت يتطلب 145+ في كل قسم؛ ومسار HEC واحد يتطلب GRE 300+ إجمالاً."],
+    options: [
+      { id: "g300", icon: Crown, label: ["300+ total", "300+ total", "300+ کل", "300+ إجمالاً"] },
+      { id: "g145", icon: CheckCircle2, label: ["145+ in each section (below 300 total)", "Har section 145+ (total 300 se kam)", "ہر سیکشن 145+ (کل 300 سے کم)", "145+ في كل قسم (أقل من 300 إجمالاً)"] },
+      { id: "below", icon: BookOpen, label: ["Below 145 in a section", "Ek section mein 145 se kam", "ایک سیکشن میں 145 سے کم", "أقل من 145 في قسم"] },
+    ] },
+  { id: "gmatSat",
+    q: ["Have you taken GMAT or SAT?", "Kya aap ne GMAT ya SAT diya hai?", "کیا آپ نے GMAT یا SAT دیا ہے؟", "هل أجريت GMAT أو SAT؟"],
+    help: ["Some business/freshman programmes ask GMAT/SAT. The exact programme page decides the score — we mark those routes clearly.",
+           "Kuch business/freshman programmes GMAT/SAT mangte hain. Exact score programme page tay karta hai — hum woh routes saaf mark karte hain.",
+           "کچھ بزنس/فریش مین پروگرامز GMAT/SAT مانگتے ہیں۔ درست اسکور پروگرام صفحہ طے کرتا ہے۔",
+           "بعض برامج الأعمال/السنة الأولى تتطلب GMAT/SAT. صفحة البرنامج الدقيقة تحدد الدرجة."],
+    options: [
+      { id: "gmat", icon: CheckCircle2, label: ["GMAT taken", "GMAT diya hai", "GMAT دیا ہے", "أجريت GMAT"] },
+      { id: "sat", icon: CheckCircle2, label: ["SAT taken", "SAT diya hai", "SAT دیا ہے", "أجريت SAT"] },
+      { id: "both", icon: Crown, label: ["Both GMAT and SAT taken", "GMAT aur SAT dono diye hain", "GMAT اور SAT دونوں دیے ہیں", "أجريت GMAT وSAT"] },
+      { id: "planned", icon: CalendarClock, label: ["I will take it soon", "Jald dunga/dungi", "جلد دوں گا/گی", "سأجريه قريباً"] },
+      { id: "none", icon: BookOpen, label: ["Neither yet", "Abhi dono nahi", "ابھی دونوں نہیں", "لا أي منهما بعد"] },
+    ] },
+  { id: "otherLanguageTest",
+    q: ["Have you taken another language test (German, French, Chinese HSK, Korean TOPIK, Japanese JLPT, etc.)?", "Kya aap ne doosri zaban ka test diya hai (German, French, Chinese HSK, Korean TOPIK, Japanese JLPT waghera)?", "کیا آپ نے دوسری زبان کا ٹیسٹ دیا ہے (جرمن، فرانسیسی، چینی HSK، کورین TOPIK، جاپانی JLPT وغیرہ)؟", "هل أجريت اختبار لغة أخرى (الألمانية، الفرنسية، HSK الصينية، TOPIK الكورية، JLPT اليابانية، إلخ)؟"],
+    help: ["Programmes taught in the local language ask its test: TestDaF/DSH/Goethe (German), DELF/DALF/TCF (French), HSK (Chinese), TOPIK (Korean), JLPT (Japanese), DELE (Spanish) and similar. English-taught programmes ask English proof instead.",
+           "Local zaban mein parhaye janay walay programmes us ka test mangte hain: TestDaF/DSH/Goethe (German), DELF/DALF/TCF (French), HSK (Chinese), TOPIK (Korean), JLPT (Japanese), DELE (Spanish) waghera. English-taught programmes English proof mangte hain.",
+           "مقامی زبان میں پڑھائے جانے والے پروگرامز اس کا ٹیسٹ مانگتے ہیں: TestDaF/DSH/Goethe (جرمن)، DELF/DALF/TCF (فرانسیسی)، HSK (چینی)، TOPIK (کورین)، JLPT (جاپانی)، DELE (ہسپانوی) وغیرہ۔",
+           "البرامج المدرّسة باللغة المحلية تتطلب اختبارها: TestDaF/DSH/Goethe (الألمانية)، DELF/DALF/TCF (الفرنسية)، HSK (الصينية)، TOPIK (الكورية)، JLPT (اليابانية)، DELE (الإسبانية) ونحوها."],
+    options: [
+      { id: "yes", icon: CheckCircle2, label: ["Yes — taken", "Haan — diya hai", "ہاں — دیا ہے", "نعم — أجريته"] },
+      { id: "planned", icon: CalendarClock, label: ["I will take it soon", "Jald dunga/dungi", "جلد دوں گا/گی", "سأجريه قريباً"] },
+      { id: "no", icon: BookOpen, label: ["Not taken yet", "Abhi nahi diya", "ابھی نہیں دیا", "لم أجره بعد"] },
+    ] },
+];
+
+/* Funding page (owner orders 21-23 Dec 2026): right after the country
+   page (residence/passport), the NEXT page asks the funding type —
+   Fully Funded, Partially Funded, Tuition-Free/Tuition Covered,
+   Scholarship/Discount, Self-Funded, or all — then field, exact
+   sub-field and level. Universities/routes appear ONLY on the Guide
+   after that, filtered by country+funding+field+sub-field+level.
+   Matching uses the catalogue's verified fundingKind classification;
+   a discount or check-official scholarship is never fully funded. */
 export const FUNDING_KINDS_BY_ANSWER: Record<string, FundingKind[]> = {
   "fully-funded": ["fully-funded"],
   "partial": ["partial"],
@@ -474,13 +839,13 @@ const CHECKLISTS: Record<EasyDoor, Quad[]> = {
     ["Passport (valid 6+ months)", "Passport (6+ mahinay valid)", "پاسپورٹ (6+ مہینے کارآمد)", "جواز سفر (صالح 6+ أشهر)"],
     ["School / degree certificates", "School / degree certificates", "اسکول / ڈگری سرٹیفکیٹس", "شهادات المدرسة / الدرجة"],
     ["Marks sheets (transcripts)", "Marks sheets (transcripts)", "مارکس شیٹس", "كشوف الدرجات"],
-    ["CNIC copy", "CNIC copy", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
+    ["National ID card copy (CNIC in Pakistan)", "National ID card copy (Pakistan mein CNIC)", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
     ["Passport-size photos", "Passport-size photos", "پاسپورٹ سائز تصاویر", "صور بحجم الجواز"],
     ["English test result, if asked (IELTS)", "English test result, agar manga jaye (IELTS)", "انگریزی ٹیسٹ کا نتیجہ، اگر مانگا جائے (IELTS)", "نتيجة اختبار الإنجليزية إن طُلبت (IELTS)"],
   ],
   work: [
     ["Passport (valid 6+ months)", "Passport (6+ mahinay valid)", "پاسپورٹ (6+ مہینے کارآمد)", "جواز سفر (صالح 6+ أشهر)"],
-    ["CNIC copy", "CNIC copy", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
+    ["National ID card copy (CNIC in Pakistan)", "National ID card copy (Pakistan mein CNIC)", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
     ["Work experience papers", "Kaam ke tajurbay ke papers", "کام کے تجربے کے کاغذات", "أوراق خبرة العمل"],
     ["Skill certificate / diploma, if you have one", "Skill certificate / diploma, agar hai", "مہارت سرٹیفکیٹ / ڈپلومہ، اگر ہے", "شهادة مهارة / دبلوم إن وجدت"],
     ["Passport-size photos", "Passport-size photos", "پاسپورٹ سائز تصاویر", "صور بحجم الجواز"],
@@ -488,7 +853,7 @@ const CHECKLISTS: Record<EasyDoor, Quad[]> = {
   ],
   visit: [
     ["Passport (valid 6+ months)", "Passport (6+ mahinay valid)", "پاسپورٹ (6+ مہینے کارآمد)", "جواز سفر (صالح 6+ أشهر)"],
-    ["CNIC copy", "CNIC copy", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
+    ["National ID card copy (CNIC in Pakistan)", "National ID card copy (Pakistan mein CNIC)", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
     ["Passport-size photos", "Passport-size photos", "پاسپورٹ سائز تصاویر", "صور بحجم الجواز"],
     ["Bank statement / funds proof", "Bank statement / funds proof", "بینک اسٹیٹمنٹ / فنڈز ثبوت", "كشف حساب / إثبات أموال"],
     ["Travel plan + return plan", "Travel plan + wapsi plan", "سفری منصوبہ + واپسی منصوبہ", "خطة سفر + خطة عودة"],
@@ -497,7 +862,7 @@ const CHECKLISTS: Record<EasyDoor, Quad[]> = {
   ],
   hajj: [
     ["Passport", "Passport", "پاسپورٹ", "جواز سفر"],
-    ["CNIC copy", "CNIC copy", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
+    ["National ID card copy (CNIC in Pakistan)", "National ID card copy (Pakistan mein CNIC)", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
     ["Passport-size photos", "Passport-size photos", "پاسپورٹ سائز تصاویر", "صور بحجم الجواز"],
     ["Vaccination / health certificate", "Vaccination / health certificate", "ویکسینیشن / صحت سرٹیفکیٹ", "شهادة تطعيم / صحة"],
     ["Official booking proof (Pak Hajj app / Nusuk)", "Official booking proof (Pak Hajj app / Nusuk)", "سرکاری بکنگ ثبوت (Pak Hajj app / نسک)", "إثبات حجز رسمي (Pak Hajj / نسك)"],
@@ -526,18 +891,59 @@ interface EasyResult {
   url: string;
   source: string;
   checked: string;
+  /* Compare facts (23 Dec 2026): structured where the catalogue
+     states them; absent = the compare table honestly says
+     "Check official page" instead of inventing a figure. */
+  country?: string;
+  fundingType?: string;
+  fee?: string;
+  english?: string;
+  levelField?: string;
+  deadline?: string | null;
+  deadlineStatus?: string;
+  /* Safety-critical listing warning, rendered bold on the Guide
+     card and in compare — never only inside lastDate prose. */
+  warning?: string;
+  /* Eligibility gate (24 Dec 2026): yes = stated criteria met;
+     check = check official page, not confirmed eligible;
+     no = only on the honest empty-state card, never an option. */
+  eligibility?: EligibilityState;
+  /* Filter-chip facts (25 Dec 2026): set only from verified
+     catalogue fields; absent = unknown, and unknown is excluded by
+     the chip — never shown as free/open/scholarship. */
+  scholarship?: boolean;
+  fullyFunded?: boolean;
+  noFee?: boolean;
+  /* Required tests check (25 Dec 2026): which tests this option
+     requires / may require / does not require, nationality-aware. */
+  requiredTests?: RequiredTest[];
 }
 
 /* Full step-by-step process shown on the separate Guide page for every
    option (owner order 21 Dec 2026). Catalogue routes use their own
    verified steps; these are the safe official-channel steps. */
-function officialProcess(t: (q: Quad) => string, first?: string): string[] {
+/* Verified official guide link for a destination, when we have one
+   loaded (visa-data GUIDES, checked 16–17 Dec 2026). Generic roadmap
+   cards use it so the Guide still carries a real official link;
+   destinations without a guide stay link-less and say so. */
+function officialGuideLink(dest: string): { url: string; label: string; checked: string } | null {
+  const g = GUIDES.find((x) => x.destination === dest);
+  const first = g?.links[0];
+  return g && first ? { url: first.url, label: first.label, checked: g.lastChecked } : null;
+}
+
+function officialProcess(t: (q: Quad) => string, first?: string, hasUrl = true): string[] {
   return [
     ...(first ? [first] : []),
-    t(["Open the official website below and create your own account there. Never use an agent's account or email.",
+    hasUrl
+      ? t(["Open the official website below and create your own account there. Never use an agent's account or email.",
        "Neeche official website kholein aur wahan apna account khud banayein. Agent ka account ya email kabhi use na karein.",
        "نیچے سرکاری ویب سائٹ کھولیں اور وہاں اپنا اکاؤنٹ خود بنائیں۔ ایجنٹ کا اکاؤنٹ یا ای میل کبھی استعمال نہ کریں۔",
-       "افتح الموقع الرسمي أدناه وأنشئ حسابك بنفسك هناك. لا تستخدم حساب وكيل أو بريده أبداً."]),
+       "افتح الموقع الرسمي أدناه وأنشئ حسابك بنفسك هناك. لا تستخدم حساب وكيل أو بريده أبداً."])
+      : t(["No official link is loaded for this exact option yet, so type the official university / government / embassy address yourself — never use a link an agent sends you. Create your own account there; never use an agent's account or email.",
+       "Is exact option ke liye abhi official link load nahi hai, is liye official university / government / embassy ka address khud type karein — agent ka bheja link kabhi use na karein. Wahan apna account khud banayein; agent ka account ya email kabhi use na karein.",
+       "اس درست آپشن کے لیے ابھی سرکاری لنک لوڈ نہیں ہے، اس لیے سرکاری یونیورسٹی / حکومت / سفارت خانے کا پتہ خود لکھیں — ایجنٹ کا بھیجا لنک کبھی استعمال نہ کریں۔ وہاں اپنا اکاؤنٹ خود بنائیں۔",
+       "لا رابط رسمي محمّل لهذا الخيار الدقيق بعد، فاكتب عنوان الجامعة/الحكومة/السفارة الرسمي بنفسك — لا تستخدم رابطاً يرسله وكيل. أنشئ حسابك بنفسك هناك."]),
     t(["On the official page, confirm eligibility, last date, fees and the exact document list for your nationality before paying anything.",
        "Official page par kuch pay karne se pehle apni nationality ke liye eligibility, aakhri tareekh, fees aur exact document list confirm karein.",
        "سرکاری صفحے پر کچھ ادا کرنے سے پہلے اپنی قومیت کے لیے اہلیت، آخری تاریخ، فیس اور درست دستاویز فہرست تصدیق کریں۔",
@@ -561,14 +967,20 @@ function officialProcess(t: (q: Quad) => string, first?: string): string[] {
   ];
 }
 
+
+/* Eligibility verdicts live in ./eligibility (shared by Guide,
+   spotlight, catalogue, universities and scan matches): stated
+   criteria not met = hidden; unknown criteria = "check official
+   page", never invented eligibility. */
+
 function studyResults(answers: Record<string, string>, t: (q: Quad) => string, lang: Lang, ctx: GlobalContext): EasyResult[] {
   // No degree selection (owner order 21 Dec 2026): universities are
   // arranged by field, and each route card shows its own levels.
   const field = answers.field ?? "all";
   const subfield = answers.subfield ?? "";
-  const subLabel = isExactSubfield(subfield)
-    ? (STUDY_SUBFIELDS[field] ?? []).find((o) => o.id === subfield)?.label ?? ""
-    : "";
+  const subOpt = isExactSubfield(subfield)
+    ? (STUDY_SUBFIELDS[field] ?? []).find((o) => o.id === subfield) : undefined;
+  const subLabel = lang === "ur" ? (subOpt?.labelUr ?? "") : (subOpt?.label ?? "");
   const exactSub = (x: StudyListing) => listingMatchesSubfield(x, subfield);
   const fieldMatch = (s: StudyListing) => listingMatchesFieldSelection(s, field, subfield);
   const dest = ctx.destination !== "any" ? ctx.destination : (answers.country && answers.country !== "any" ? answers.country : "");
@@ -613,16 +1025,43 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
       return { s, score, why, missing };
     })
     .sort((a, b) => b.score - a.score);
-  const strong = scored.filter((x) => x.score >= 4).slice(0, 3);
+  /* Eligibility: hide every route whose stated criteria the person
+     does not meet; eligible first, check-official after. */
+  const eligActive = !!answers.qual;
+  const withVerdict = scored.map((x) => ({ ...x, verdict: studyEligibility(x.s, answers, t, { preferences: true }) }));
+  const eligible = withVerdict.filter((x) => x.verdict.state === "yes");
+  const checkFirst = withVerdict.filter((x) => x.verdict.state === "check");
+  const hiddenCount = withVerdict.length - eligible.length - checkFirst.length;
+  const strong = [...eligible, ...checkFirst].slice(0, 6).map((x) => ({ ...x, why: [...x.verdict.notes, ...x.why], missing: x.verdict.state === "check" ? [t(["Check the official page first — some criteria for this route are not fully stated in our catalogue, so we do not call it confirmed eligible.", "Pehle official page check karein — is route ke kuch criteria catalogue mein mukammal nahi, is liye hum ise confirmed eligible nahi kehte.", "پہلے سرکاری صفحہ چیک کریں — کچھ معیار کیٹلاگ میں مکمل نہیں۔", "تحقق في الصفحة الرسمية أولاً — بعض المعايير غير مذكورة بالكامل في كتالوجنا."]), ...x.missing] : x.missing }));
   // A specific chosen country must never end in an empty screen: show its
   // closest verified routes, or an honest country roadmap when we have
   // no verified route loaded for it yet (never an invented one).
-  const picked = strong.length ? strong : (dest || field !== "all") ? scored.slice(0, 3) : [];
+  const picked = strong;
   const levelLabel = answers.level && answers.level !== "all" ? LEVEL_LABELS[answers.level] ?? "" : "";
   const fieldLabel = [subLabel || (field !== "all" ? t(fieldGroup(field).label) : ""), levelLabel].filter(Boolean).join(" · ");
-  if (dest && picked.length === 0) {
+  if (eligActive && picked.length === 0 && scored.length > 0) {
     return [{
-      key: `study-generic-${dest}-${field}-${subfield}-${answers.level ?? ""}`,
+      key: "study-eligibility-none",
+      title: t(["No eligible university found for your criteria yet", "Aap ke criteria ke liye abhi koi eligible university nahi mili", "آپ کے معیار کے لیے ابھی کوئی اہل یونیورسٹی نہیں ملی", "لا جامعة مؤهلة لمعاييرك بعد"]),
+      canApply: t([
+        `${hiddenCount} route(s) were hidden because their stated criteria (qualification, marks/GPA or IELTS) do not match what you told us — we show only universities you can actually apply to. Go Back and change one answer (for example IELTS preference, funding type or country), or improve the missing piece first (IELTS, marks/GPA, previous qualification), then check again. Selection is never guaranteed anywhere.`,
+        `${hiddenCount} route(s) chhupaye gaye kyunke un ke stated criteria (qualification, marks/GPA ya IELTS) aap ke jawab se match nahi karte — hum sirf wohi universities dikhate hain jahan aap waqai apply kar sakte hain. Wapas ja kar ek jawab badlein (maslan IELTS preference, funding type ya mulk), ya pehle kami puri karein (IELTS, marks/GPA, pichhli qualification), phir dobara check karein. Selection ki guarantee kahin nahi hoti.`,
+        `${hiddenCount} راستے چھپائے گئے کیونکہ ان کے معیار آپ کے جواب سے میل نہیں کھاتے — ہم صرف وہی یونیورسٹیاں دکھاتے ہیں جہاں آپ واقعی اپلائی کر سکتے ہیں۔ واپس جا کر ایک جواب بدلیں یا پہلے کمی پوری کریں۔ انتخاب کی ضمانت کہیں نہیں ہوتی۔`,
+        `أُخفي ${hiddenCount} مسار لأن معاييره لا تطابق إجاباتك — نعرض فقط الجامعات التي يمكنك التقديم لها فعلاً. ارجع وغيّر إجابة واحدة أو أكمل النقص أولاً. الاختيار غير مضمون أبداً.`]),
+      cost: t(["Do not pay any agent for admission or a seat.", "Admission ya seat ke liye kisi agent ko paisay na dein.", "داخلے یا سیٹ کے لیے کسی ایجنٹ کو پیسے نہ دیں۔", "لا تدفع لوكيل مقابل قبول أو مقعد."]),
+      lastDate: t(["Deadlines differ per university — check the official page.", "Har university ki deadline alag hai — official page check karein.", "ہر یونیورسٹی کی آخری تاریخ الگ ہے — سرکاری صفحہ چیک کریں۔", "المواعيد تختلف لكل جامعة — تحقق في الصفحة الرسمية."]),
+      documents: t(["Keep passport, certificates and transcripts ready.", "Passport, certificates aur transcripts tayyar rakhein.", "پاسپورٹ، سرٹیفکیٹس اور ٹرانسکرپٹس تیار رکھیں۔", "جهّز الجواز والشهادات وكشوف الدرجات."]),
+      nextStep: t(["Go Back, change one answer, and see your eligible list again.", "Wapas jayein, ek jawab badlein, aur eligible list dobara dekhein.", "واپس جائیں، ایک جواب بدلیں، اور اہل فہرست دوبارہ دیکھیں۔", "ارجع، غيّر إجابة واحدة، وانظر قائمة المؤهلة مجدداً."]),
+      eligibility: "no" as const,
+      why: [t(["Only eligible universities are shown — ineligible ones are hidden, never dressed up as options.", "Sirf eligible universities dikhayi jati hain — ineligible chhupayi jati hain, options bana kar nahi dikhayi jatin.", "صرف اہل یونیورسٹیاں دکھائی جاتی ہیں — نااہل چھپائی جاتی ہیں۔", "تُعرض الجامعات المؤهلة فقط — غير المؤهلة تُخفى."])],
+      missing: [], process: officialProcess(t, undefined, false), country: dest || undefined, deadline: null,
+      url: "", source: t(["Official university / government channel only", "Sirf official university / government channel", "صرف سرکاری یونیورسٹی / حکومتی چینل", "قناة الجامعة/الحكومة الرسمية فقط"]), checked: "24 Dec 2026",
+    }];
+  }
+  if (dest && picked.length === 0) {
+    const guideLink = officialGuideLink(dest);
+    return [{
+      key: `study-generic-${dest}-${field}-${subfield}-${answers.level ?? ""}`, eligibility: "check" as const,
       title: `${dest} — ${t(["Study", "Parhai (Study)", "پڑھائی (اسٹڈی)", "الدراسة"])}`,
       canApply: t([
         `We do not have a verified ${fundingAnswerLabel(answers.funding, t)}${fieldLabel ? ` ${fieldLabel}` : ""} study route loaded for ${dest} yet — only ${fieldLabel || "your chosen field"} routes are shown for your field, never other fields, so this list is honestly empty rather than filled with unrelated options, and we will not invent fees, deadlines or links. Go Back and choose another funding type to see other routes in ${dest}. Use the universities in ${dest} shown on this page: open the official university website, find Admissions / Apply, and check your exact programme, teaching language, fees and deadline there.`,
@@ -651,11 +1090,19 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
                    "Kuch bhi pay karne se pehle degree ki recognition apne mulk mein aur apni nationality ke student-visa rules check karein.",
                    "کچھ بھی ادا کرنے سے پہلے ڈگری کی تسلیم اپنے ملک میں اور اپنی قومیت کے اسٹوڈنٹ ویزا قواعد چیک کریں۔",
                    "تحقق من الاعتراف بالدرجة في بلدك وقواعد تأشيرة الطالب لجنسيتك قبل دفع أي شيء."])],
-      process: officialProcess(t),
-      url: "", source: t(["Official university / government channel only", "Sirf official university / government channel", "صرف سرکاری یونیورسٹی / حکومتی چینل", "قناة الجامعة/الحكومة الرسمية فقط"]), checked: "20 Dec 2026",
+      process: officialProcess(t, undefined, !!guideLink), country: dest, deadline: null,
+      requiredTests: [
+        { id: "generic-english", name: "English test (IELTS / TOEFL / PTE / Duolingo)", status: "check" as const,
+          detail: "English-taught programmes set their own English test and score — check the exact programme page before booking. A test your programme does not name may not count." },
+        ...(destinationLanguageTest(dest) ? [destinationLanguageTest(dest)!] : []),
+        { id: "generic-aptitude", name: "GRE / GMAT / SAT / entrance test", status: "check" as const,
+          detail: "Only if your exact programme asks it — the programme page names the test and score. Never book on an agent's word." },
+      ],
+      url: guideLink?.url ?? "", source: guideLink?.label ?? t(["Official university / government channel only", "Sirf official university / government channel", "صرف سرکاری یونیورسٹی / حکومتی چینل", "قناة الجامعة/الحكومة الرسمية فقط"]), checked: guideLink?.checked ?? "20 Dec 2026",
     }];
   }
-  return picked.map(({ s, why, missing }) => ({
+  return picked.map(({ s, why, missing, verdict }) => ({
+    eligibility: verdict.state,
     key: s.id,
     title: `${s.title} — ${s.country}`,
     canApply: firstSentence(s.eligibility),
@@ -668,6 +1115,20 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
     process: s.steps.length ? s.steps : officialProcess(t),
     why, missing,
     url: s.url, source: s.source, checked: s.lastChecked,
+    country: s.country,
+    fundingType: `${FUNDING_LABELS[fundingKind(s)]}${fundingTags(s).length ? ` · ${fundingTags(s).join(", ")}` : ""}`,
+    fee: s.tuitionNote ?? (s.budget === "Free to apply"
+      ? t(["Free to apply — confirm any programme fee on the official page.", "Apply free hai — programme fee official page par confirm karein.", "اپلائی مفت ہے — پروگرام فیس سرکاری صفحے پر تصدیق کریں۔", "التقديم مجاني — أكّد أي رسوم برنامج في الصفحة الرسمية."])
+      : t([`Budget level: ${s.budget}. Exact fee — check official page.`, `Budget level: ${s.budget}. Exact fee — official page check karein.`, `بجٹ سطح: ${s.budget}۔ درست فیس — سرکاری صفحہ دیکھیں۔`, `مستوى الميزانية: ${s.budget}. الرسوم الدقيقة — تحقق من الصفحة الرسمية.`])),
+    english: `${requirementFor(s).ieltsAnswer} ${t(["Minimum:", "Minimum:", "کم از کم:", "الحد الأدنى:"])} ${requirementFor(s).ieltsOverall}; ${t(["each module:", "har module:", "ہر ماڈیول:", "كل قسم:"])} ${requirementFor(s).ieltsEachModule}`,
+    levelField: `${s.level} · ${[...(s.fieldTags ?? []), ...(s.medicalFields ?? []), ...s.subjects].slice(0, 6).join(", ")}`,
+    deadline: s.deadline,
+    deadlineStatus: effectiveStatus(s),
+    scholarship: s.scholarship,
+    fullyFunded: fundingKind(s) === "fully-funded",
+    noFee: s.budget === "Free to apply",
+    warning: s.warning,
+    requiredTests: studyRequiredTests(s, ctx.nationality),
   }));
 }
 
@@ -717,14 +1178,45 @@ function workResults(answers: Record<string, string>, t: (q: Quad) => string, ct
     missing.push(firstSentence(j.scamCheck));
     return { j, score, why, missing };
   }).sort((a, b) => b.score - a.score);
-  const strongWork = scored.filter((x) => x.score >= 4).slice(0, 3);
-  // A specific chosen country must never end in an empty screen: show its
-  // closest verified work channels, or an honest country roadmap when we
-  // have no verified channel loaded for it yet (never an invented one).
-  const pickedWork = strongWork.length ? strongWork : dest ? scored.slice(0, 2) : [];
-  if (dest && pickedWork.length === 0) {
+  /* Eligibility gate: channels whose stated requirements (trade,
+     degree/professional qualification) do not match are hidden;
+     offer/language/experience gaps are labelled check-official.
+     Eligible first, then check-official. Never fall back to
+     ineligible channels to fill the screen. */
+  const gatedWork = scored
+    .map((x) => {
+      const verdict = workEligibility(x.j, answers, t, { wantedTrades: wanted, nationality: ctx.nationality });
+      const generalOnly = x.j.trades.includes("All trades") && !x.j.trades.some((tr) => wanted.includes(tr));
+      return { ...x, verdict: generalOnly && verdict.state === "yes"
+        ? { state: "check" as const, notes: [...verdict.notes, t(["General channel — the exact job advert must match your trade and qualification. Check it before applying.", "General channel hai — exact job advert aap ke hunar aur qualification se match hona chahiye. Apply se pehle check karein.", "عمومی چینل ہے — درست نوکری اشتہار آپ کے ہنر اور تعلیم سے ملنا چاہیے۔", "قناة عامة — يجب أن يطابق إعلان الوظيفة الدقيق مهنتك ومؤهلك."])] }
+        : verdict };
+    })
+    .filter((x) => x.verdict.state !== "no" && x.score >= 1)
+    .sort((a, b) => (a.verdict.state === b.verdict.state ? b.score - a.score : a.verdict.state === "yes" ? -1 : 1));
+  const pickedWork = gatedWork.slice(0, 4);
+  if (pickedWork.length === 0 && scored.length > 0) {
     return [{
-      key: `work-generic-${dest}`,
+      key: "work-eligibility-none", eligibility: "no" as const,
+      title: t(["No eligible job channel found for your answers yet", "Aap ke jawabon ke liye abhi koi eligible job channel nahi mila", "آپ کے جوابوں کے لیے ابھی کوئی اہل جاب چینل نہیں ملا", "لا قناة وظائف مؤهلة لإجاباتك بعد"]),
+      canApply: t([
+        "Channels that do not match your trade or qualification were hidden — we show only work routes you can actually use. Go Back and change one answer (trade, region or country), or improve the missing piece first: a skill/diploma certificate, experience letters, English, or a real employer offer. Never pay anyone for a job or offer letter.",
+        "Jo channels aap ke hunar ya qualification se match nahi karte woh chhupaye gaye — hum sirf wohi work routes dikhate hain jo aap waqai use kar sakte hain. Wapas ja kar ek jawab badlein (hunar, region ya mulk), ya pehle kami puri karein: skill/diploma certificate, experience letters, English, ya asal employer offer. Job ya offer letter ke paisay kabhi na dein.",
+        "جو چینلز آپ کے ہنر یا تعلیم سے میل نہیں کھاتے وہ چھپائے گئے — ہم صرف وہی ورک راستے دکھاتے ہیں جو آپ واقعی استعمال کر سکتے ہیں۔",
+        "أُخفيت القنوات التي لا تطابق مهنتك أو مؤهلك — نعرض فقط مسارات العمل التي يمكنك استخدامها فعلاً."],
+      ),
+      cost: t(["Never pay anyone for a job, a work permit or an offer letter.", "Job, work permit ya offer letter ke liye kisi ko paisay kabhi na dein.", "نوکری، ورک پرمٹ یا آفر لیٹر کے لیے کسی کو پیسے کبھی نہ دیں۔", "لا تدفع لأحد مقابل وظيفة أو تصريح عمل أو خطاب عرض."]),
+      lastDate: t(["Jobs change every day — check again after improving the missing piece.", "Jobs roz badalti hain — kami puri karke dobara check karein.", "نوکریاں روز بدلتی ہیں — کمی پوری کرکے دوبارہ چیک کریں۔", "الوظائف تتغير كل يوم — تحقق مجدداً بعد إكمال النقص."]),
+      documents: t(["Passport, national ID card copy (CNIC in Pakistan), experience papers, skill certificate if you have one, photos.", "Passport, national ID card copy (Pakistan mein CNIC), tajurbay ke papers, skill certificate agar hai, photos.", "پاسپورٹ، شناختی کارڈ نقل، تجربے کے کاغذات، مہارت سرٹیفکیٹ اگر ہے، تصاویر۔", "جواز، نسخة هوية، أوراق خبرة، شهادة مهارة إن وجدت، صور."]),
+      nextStep: t(["Go Back, change one answer, and see your eligible list again.", "Wapas jayein, ek jawab badlein, aur eligible list dobara dekhein.", "واپس جائیں، ایک جواب بدلیں، اور اہل فہرست دوبارہ دیکھیں۔", "ارجع، غيّر إجابة واحدة، وانظر قائمة المؤهلة مجدداً."]),
+      why: [t(["Only eligible job channels are shown — ineligible ones are hidden.", "Sirf eligible job channels dikhaye jatay hain — ineligible chhupaye jatay hain.", "صرف اہل جاب چینلز دکھائے جاتے ہیں — نااہل چھپائے جاتے ہیں۔", "تُعرض قنوات الوظائف المؤهلة فقط — غير المؤهلة تُخفى."])],
+      missing: [], process: officialProcess(t, undefined, false), country: dest || undefined, deadline: null,
+      url: "", source: t(["Official government immigration/labour channel only", "Sirf official government immigration/labour channel", "صرف سرکاری حکومتی امیگریشن/لیبر چینل", "قناة الحكومة الرسمية للهجرة/العمل فقط"]), checked: "24 Dec 2026",
+    }];
+  }
+  if (dest && pickedWork.length === 0) {
+    const guideLink = officialGuideLink(dest);
+    return [{
+      key: `work-generic-${dest}`, eligibility: "check" as const,
       title: `${dest} — ${t(["Job / Work", "Naukri (Job)", "نوکری (جاب)", "وظيفة / عمل"])}`,
       canApply: t([
         `We do not have a verified work channel loaded for ${dest} yet, so we will not invent jobs or links. A legal work route normally needs a real employer offer first, then a work permit/visa from the official ${dest} immigration authority. Check the official ${dest} government immigration/labour website and its embassy in ${ctx.residence || "your country of residence"}.`,
@@ -739,8 +1231,8 @@ function workResults(answers: Record<string, string>, t: (q: Quad) => string, ct
                    "Jobs roz badalti hain. Aaj official lists check karein aur documents bhejne se pehle har employer verify karein.",
                    "نوکریاں روز بدلتی ہیں۔ آج سرکاری فہرستیں چیک کریں اور دستاویزات بھیجنے سے پہلے ہر آجر کی تصدیق کریں۔",
                    "الوظائف تتغير كل يوم. تحقق من القوائم الرسمية اليوم وتأكد من كل صاحب عمل قبل إرسال المستندات."]),
-      documents: t(["Passport, CNIC copy, experience papers, skill certificate if you have one, photos. Full list below.",
-                    "Passport, CNIC copy, tajurbay ke papers, skill certificate agar hai, photos. Poori list neeche hai.",
+      documents: t(["Passport, national ID card copy (CNIC in Pakistan), experience papers, skill certificate if you have one, photos. Full list below.",
+                    "Passport, national ID card copy (CNIC in Pakistan), tajurbay ke papers, skill certificate agar hai, photos. Poori list neeche hai.",
                     "پاسپورٹ، شناختی کارڈ نقل، تجربے کے کاغذات، مہارت سرٹیفکیٹ اگر ہے، تصاویر۔ پوری فہرست نیچے ہے۔",
                     "جواز، نسخة هوية، أوراق خبرة، شهادة مهارة إن وجدت، صور. القائمة الكاملة أدناه."]),
       nextStep: t([
@@ -753,27 +1245,56 @@ function workResults(answers: Record<string, string>, t: (q: Quad) => string, ct
                    "Visit visa par zyada tar mulkon mein kaam allowed nahi. Illegal kaam ke liye visit visa par safar kabhi na karein.",
                    "وزٹ ویزا پر زیادہ تر ممالک میں کام کی اجازت نہیں۔ غیر قانونی کام کے لیے وزٹ ویزا پر سفر کبھی نہ کریں۔",
                    "تأشيرة الزيارة لا تسمح بالعمل في معظم الدول. لا تسافر بتأشيرة زيارة للعمل غير القانوني أبداً."])],
-      process: officialProcess(t),
-      url: "", source: t(["Official government immigration/labour channel only", "Sirf official government immigration/labour channel", "صرف سرکاری حکومتی امیگریشن/لیبر چینل", "قناة الحكومة الرسمية للهجرة/العمل فقط"]), checked: "20 Dec 2026",
+      process: officialProcess(t, undefined, !!guideLink), country: dest, deadline: null,
+      requiredTests: [
+        ...(destinationLanguageTest(dest) ? [destinationLanguageTest(dest)!] : []),
+        { id: "generic-medical", name: "Medical test", status: "check" as const,
+          detail: "Work visas commonly need a medical at an approved centre (Gulf: Wafid/GAMCA) after a real offer/visa stage — book only through the official channel, never buy a fit report." },
+        { id: "generic-skills", name: "Trade / skills / driving test or licence", status: "check" as const,
+          detail: "Skilled, health and driver jobs commonly need the destination licence/registration or a skills test — check the official advert/regulator for your exact job." },
+      ],
+      url: guideLink?.url ?? "", source: guideLink?.label ?? t(["Official government immigration/labour channel only", "Sirf official government immigration/labour channel", "صرف سرکاری حکومتی امیگریشن/لیبر چینل", "قناة الحكومة الرسمية للهجرة/العمل فقط"]), checked: guideLink?.checked ?? "20 Dec 2026",
     }];
   }
-  return pickedWork.map(({ j, why, missing }) => ({
+  return pickedWork.map(({ j, why, missing, verdict }) => ({
+    eligibility: verdict.state,
     key: j.id,
     title: j.title,
     canApply: t([`Countries: ${j.countries.join(", ")}. Work: ${j.trades.join(", ")}.`, `Mulk: ${j.countries.join(", ")}. Kaam: ${j.trades.join(", ")}.`, `ممالک: ${j.countries.join("، ")}۔ کام: ${j.trades.join("، ")}۔`, `الدول: ${j.countries.join("، ")}. العمل: ${j.trades.join("، ")}.`]),
     cost: `${t(["Never pay anyone for a job. ", "Job ke liye kisi ko paisay kabhi na dein. ", "نوکری کے لیے کسی کو پیسے کبھی نہ دیں۔ ", "لا تدفع لأحد مقابل وظيفة أبداً. "])}${firstSentence(j.salaryNote)}`,
     lastDate: t(["Jobs change every day. Check the official list today and apply fast to real jobs.", "Jobs roz badalti hain. Aaj hi official list check karein aur asal jobs mein jald apply karein.", "نوکریاں روز بدلتی ہیں۔ آج ہی سرکاری فہرست چیک کریں اور اصل نوکریوں میں جلد اپلائی کریں۔", "الوظائف تتغير كل يوم. تحقق من القائمة الرسمية اليوم وقدّم بسرعة للوظائف الحقيقية."]),
-    documents: t(["Passport, CNIC copy, experience papers, photos. Full list below.", "Passport, CNIC copy, tajurbay ke papers, photos. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تجربے کے کاغذات، تصاویر۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، أوراق خبرة، صور. القائمة الكاملة أدناه."]),
+    documents: t(["Passport, national ID card copy (CNIC in Pakistan), experience papers, photos. Full list below.", "Passport, national ID card copy (Pakistan mein CNIC), tajurbay ke papers, photos. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تجربے کے کاغذات، تصاویر۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، أوراق خبرة، صور. القائمة الكاملة أدناه."]),
     nextStep: j.how[0] ?? t(["Open the official site below.", "Neeche official site kholein.", "نیچے سرکاری ویب سائٹ کھولیں۔", "افتح الموقع الرسمي أدناه."]),
     process: j.how.length ? j.how : officialProcess(t),
-    why, missing,
+    why: [...verdict.notes, ...why], missing,
     url: j.url, source: j.source, checked: j.lastChecked,
+    country: j.countries.join(", "),
+    fundingType: t(["No scholarship — a job. Nobody may charge you for a job.", "Scholarship nahi — job hai. Job ke liye koi paisa nahi le sakta.", "اسکالرشپ نہیں — نوکری ہے۔ نوکری کے لیے کوئی پیسہ نہیں لے سکتا۔", "لا منحة — وظيفة. لا أحد يأخذ مالاً مقابل وظيفة."]),
+    fee: j.costNote ?? t(["Check official page — government fees only by official challan/receipt where stated.", "Official page check karein — government fees sirf official challan/receipt se, jahan likhi hon.", "سرکاری صفحہ دیکھیں — حکومتی فیس صرف سرکاری چالان/رسید سے، جہاں لکھی ہو۔", "تحقق من الصفحة الرسمية — رسوم حكومية بإيصال رسمي فقط حيث تُذكر."]),
+    levelField: j.trades.join(", "),
+    deadline: null,
+    requiredTests: jobRequiredTests(j, ctx.nationality),
   }));
 }
 
 
 function visitResults(answers: Record<string, string>, t: (q: Quad) => string, ctx: GlobalContext): EasyResult[] {
   const dest = ctx.destination !== "any" ? ctx.destination : (answers.country && answers.country !== "any" ? answers.country : "");
+  const verdict = visitEligibility(answers, t);
+  if (verdict.state === "no") {
+    return [{
+      key: "visit-eligibility-none", eligibility: "no" as const,
+      title: t(["Visit visa — not ready yet", "Visit visa — abhi tayyar nahi", "وزٹ ویزا — ابھی تیار نہیں", "تأشيرة زيارة — غير جاهز بعد"]),
+      canApply: verdict.notes.join(" "),
+      cost: t(["Do not pay any agent or buy fake bank statements/bookings — that causes refusal and bans.", "Kisi agent ko paisay na dein aur jaali bank statement/booking na lein — is se refusal aur ban hota hai.", "کسی ایجنٹ کو پیسے نہ دیں اور جعلی بینک اسٹیٹمنٹ/بکنگ نہ لیں۔", "لا تدفع لوكيل ولا تشترِ كشوف حساب/حجوزات مزورة."]),
+      lastDate: t(["Apply only when funds + home-tie proof are real and ready.", "Sirf tab apply karein jab funds + home-tie saboot asli aur tayyar ho.", "صرف تب اپلائی کریں جب فنڈز + گھر سے تعلق کا ثبوت اصل اور تیار ہو۔", "قدّم فقط عندما تكون الأموال + إثبات الروابط حقيقية وجاهزة."]),
+      documents: t(["Bank statement, job/business/study proof, family proof, travel plan — build these first.", "Bank statement, job/business/study saboot, family saboot, travel plan — pehle yeh banayein.", "بینک اسٹیٹمنٹ، نوکری/کاروبار/تعلیم ثبوت، خاندان ثبوت، سفری منصوبہ — پہلے یہ بنائیں۔", "كشف حساب، إثبات عمل/دراسة، إثبات عائلة، خطة سفر — ابنِ هذه أولاً."]),
+      nextStep: t(["Improve funds and home ties, then come back and check again — your eligible options will show here.", "Funds aur home ties behtar karein, phir wapas aa kar dobara check karein — eligible options yahan dikhenge.", "فنڈز اور گھر سے تعلق بہتر کریں، پھر واپس آ کر دوبارہ چیک کریں۔", "حسّن الأموال والروابط، ثم ارجع وتحقق مجدداً."]),
+      why: [t(["Only ready/eligible visit options are shown — not-ready applications are stopped here, before money is wasted.", "Sirf tayyar/eligible visit options dikhaye jatay hain — na-tayyar application yahin roki jati hai, paisa zaya honay se pehle.", "صرف تیار/اہل وزٹ آپشنز دکھائے جاتے ہیں۔", "تُعرض خيارات الزيارة الجاهزة/المؤهلة فقط."])],
+      missing: [], process: officialProcess(t, undefined, false), country: dest || undefined, deadline: null,
+      url: "", source: t(["Official embassy/government channel only", "Sirf official embassy/government channel", "صرف سرکاری سفارت خانہ/حکومتی چینل", "القناة الرسمية للسفارة/الحكومة فقط"]), checked: "24 Dec 2026",
+    }];
+  }
   const chosen = dest ? GUIDES.filter((g) => g.destination === dest) : GUIDES.slice(0, 3);
   if (dest && chosen.length === 0) {
     // Honest global fallback: no verified guide loaded for this destination
@@ -808,7 +1329,7 @@ function visitResults(answers: Record<string, string>, t: (q: Quad) => string, c
                    "Visit visa par zyada tar mulkon mein kaam allowed nahi. Guaranteed visa ya jaali documents ke paisay kabhi na dein.",
                    "وزٹ ویزا پر زیادہ تر ممالک میں کام کی اجازت نہیں۔ گارنٹی شدہ ویزا یا جعلی دستاویزات کے پیسے کبھی نہ دیں۔",
                    "تأشيرة الزيارة لا تسمح بالعمل في معظم الدول. لا تدفع أبداً مقابل تأشيرة مضمونة أو مستندات مزورة."])],
-      process: officialProcess(t),
+      process: officialProcess(t, undefined, false), country: dest, deadline: null, eligibility: "check" as const,
       url: "", source: t(["Official embassy/government channel only", "Sirf official embassy/government channel", "صرف سرکاری سفارت خانہ/حکومتی چینل", "القناة الرسمية للسفارة/الحكومة فقط"]), checked: "18 Dec 2026",
     }];
   }
@@ -820,301 +1341,63 @@ function visitResults(answers: Record<string, string>, t: (q: Quad) => string, c
       canApply: `${g.authority}. ${g.formName}.`,
       cost: g.feeNote,
       lastDate: g.timeNote,
-      documents: t(["Passport, CNIC copy, photos, bank statement, travel plan, hotel/invitation and insurance where required. Full list below.", "Passport, CNIC copy, photos, bank statement, travel plan, hotel/invitation aur jahan lazmi ho insurance. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تصاویر، بینک اسٹیٹمنٹ، سفری منصوبہ، ہوٹل/دعوت اور جہاں لازم ہو انشورنس۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، صور، كشف حساب، خطة سفر، فندق/دعوة وتأمين إن لزم. القائمة الكاملة أدناه."]),
+      documents: t(["Passport, national ID card copy (CNIC in Pakistan), photos, bank statement, travel plan, hotel/invitation and insurance where required. Full list below.", "Passport, national ID card copy (Pakistan mein CNIC), photos, bank statement, travel plan, hotel/invitation aur jahan lazmi ho insurance. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تصاویر، بینک اسٹیٹمنٹ، سفری منصوبہ، ہوٹل/دعوت اور جہاں لازم ہو انشورنس۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، صور، كشف حساب، خطة سفر، فندق/دعوة وتأمين إن لزم. القائمة الكاملة أدناه."]),
       nextStep: g.whereApply,
-      why: [t(["Official authority and official apply link are shown with the full domain.", "Official authority aur official apply link full domain ke saath dikhaya gaya hai.", "سرکاری اتھارٹی اور سرکاری اپلائی لنک مکمل ڈومین کے ساتھ دکھایا گیا ہے۔", "تظهر الجهة الرسمية ورابط التقديم الرسمي مع النطاق الكامل."])],
+      eligibility: verdict.state,
+      why: [...verdict.notes, t(["Official authority and official apply link are shown with the full domain.", "Official authority aur official apply link full domain ke saath dikhaya gaya hai.", "سرکاری اتھارٹی اور سرکاری اپلائی لنک مکمل ڈومین کے ساتھ دکھایا گیا ہے۔", "تظهر الجهة الرسمية ورابط التقديم الرسمي مع النطاق الكامل."])],
       missing: [t(["A visit visa does not allow work. Never pay for a guaranteed visa, fake booking or fake bank statement.", "Visit visa par kaam allowed nahi. Guaranteed visa, jaali booking ya jaali bank statement ke paisay kabhi na dein.", "وزٹ ویزا پر کام کی اجازت نہیں۔ گارنٹی شدہ ویزا، جعلی بکنگ یا جعلی بینک اسٹیٹمنٹ کے پیسے کبھی نہ دیں۔", "تأشيرة الزيارة لا تسمح بالعمل. لا تدفع أبداً مقابل تأشيرة مضمونة أو حجز مزور أو كشف حساب مزور."]), ...g.special.slice(0, 2)],
       process: officialProcess(t, g.whereApply),
       url: first?.url ?? "", source: g.authority, checked: "17 Dec 2026",
+      country: g.destination, fee: g.feeNote, deadline: null,
     };
   });
 }
 
-function hajjResults(answers: Record<string, string>, t: (q: Quad) => string): EasyResult[] {
+function hajjResults(answers: Record<string, string>, t: (q: Quad) => string, ctx?: GlobalContext): EasyResult[] {
+  const verdict = hajjEligibility(answers, t, ctx?.nationality);
   const umrah = answers.journey !== "hajj";
   const comfort = answers.style === "comfort";
   if (umrah) return [{
-    key: "umrah-official",
+    key: "umrah-official", eligibility: verdict.state,
     title: t(["Umrah — official route", "Umrah — official route", "عمرہ — سرکاری راستہ", "العمرة — المسار الرسمي"]),
     canApply: t(["Check your exact route on Nusuk / KSA Visa / MoRA before paying anyone. Pakistan routes may require a MoRA-attested operator; eligibility depends on passport and residence.", "Kisi ko pay karne se pehle apna exact route Nusuk / KSA Visa / MoRA par check karein. Pakistan route mein MoRA-attested operator lazmi ho sakta hai; eligibility passport aur residence par depend karti hai.", "کسی کو ادائیگی سے پہلے اپنا درست راستہ نسک / KSA Visa / وزارت پر چیک کریں۔ پاکستان راستے میں وزارت سے تصدیق شدہ آپریٹر لازم ہو سکتا ہے؛ اہلیت پاسپورٹ اور رہائش پر منحصر ہے۔", "تحقق من مسارك الدقيق في نسك / KSA Visa / الوزارة قبل الدفع لأي شخص. قد يتطلب مسار باكستان مشغّلاً معتمداً؛ وتعتمد الأهلية على الجواز والإقامة."]),
     cost: t(["Official Umrah visa: US$80 + US$10.50 + US$10.50 + medical insurance (KSA Visa). Hotel/transport/package prices are operator estimates — get the split in writing.", "Official Umrah visa: US$80 + US$10.50 + US$10.50 + medical insurance (KSA Visa). Hotel/transport/package prices operator estimates hain — split likh kar lein.", "سرکاری عمرہ ویزا: 80 + 10.50 + 10.50 ڈالر + طبی انشورنس (KSA Visa)۔ ہوٹل/ٹرانسپورٹ/پیکج قیمتیں آپریٹر تخمینے ہیں — تقسیم لکھ کر لیں۔", "تأشيرة العمرة الرسمية: 80 + 10.50 + 10.50 دولاراً + تأمين طبي (KSA Visa). أسعار الفندق/النقل/الباقة تقديرات مشغّل — خذ التفصيل كتابة."]),
     lastDate: t(["Umrah 1448: last visa issuance 9 Mar 2027, last entry 23 Mar 2027, last departure 7 Apr 2027. Confirm in Nusuk before booking.", "Umrah 1448: visa ki aakhri tareekh 9 Mar 2027, entry 23 Mar 2027, wapsi 7 Apr 2027. Booking se pehle Nusuk mein confirm karein.", "عمرہ 1448: ویزا آخری تاریخ 9 مارچ 2027، داخلہ 23 مارچ 2027، واپسی 7 اپریل 2027۔ بکنگ سے پہلے نسک میں تصدیق کریں۔", "عمرة 1448: آخر إصدار تأشيرة 9 مارس 2027، آخر دخول 23 مارس 2027، آخر مغادرة 7 أبريل 2027. أكّد في نسك قبل الحجز."]),
-    documents: t(["Passport, CNIC copy, photos, vaccination/health papers and official booking proof. Full list below.", "Passport, CNIC copy, photos, vaccination/health papers aur official booking proof. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تصاویر، ویکسینیشن/صحت کاغذات اور سرکاری بکنگ ثبوت۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، صور، أوراق تطعيم/صحة وإثبات حجز رسمي. القائمة الكاملة أدناه."]),
+    documents: t(["Passport, national ID card copy (CNIC in Pakistan), photos, vaccination/health papers and official booking proof. Full list below.", "Passport, national ID card copy (Pakistan mein CNIC), photos, vaccination/health papers aur official booking proof. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تصاویر، ویکسینیشن/صحت کاغذات اور سرکاری بکنگ ثبوت۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، صور، أوراق تطعيم/صحة وإثبات حجز رسمي. القائمة الكاملة أدناه."]),
     nextStep: t(["Open Nusuk/KSA Visa below, confirm your route and season dates, then book only through the official route.", "Neeche Nusuk/KSA Visa kholein, apna route aur season dates confirm karein, phir sirf official route se book karein.", "نیچے نسک/KSA Visa کھولیں، اپنا راستہ اور سیزن تاریخیں تصدیق کریں، پھر صرف سرکاری راستے سے بک کریں۔", "افتح نسك/KSA Visa أدناه، أكّد مسارك وتواريخ الموسم، ثم احجز عبر المسار الرسمي فقط."]),
     why: [comfort ? t(["Comfortable/VIP money buys closer hotel and easier transport — not different rites.", "Comfortable/VIP paisa qareebi hotel aur asaan transport deta hai — manasik alag nahi hotay.", "آرام دہ/VIP پیسہ قریبی ہوٹل اور آسان ٹرانسپورٹ دیتا ہے — مناسک الگ نہیں ہوتے۔", "مال الراحة/VIP يشتري فندقاً أقرب ونقلاً أسهل — لا مناسك مختلفة."]) : t(["Simple stay keeps cost lower; check walking distance to Haram in minutes before booking.", "Simple stay kharcha kam rakhta hai; booking se pehle Haram tak paidal minutes check karein.", "سادہ قیام خرچہ کم رکھتا ہے؛ بکنگ سے پہلے حرم تک پیدل منٹ چیک کریں۔", "الإقامة البسيطة تخفض التكلفة؛ تحقق من دقائق المشي إلى الحرم قبل الحجز."])],
-    missing: [t(["Nusuk Umrah and Rawdah permits are free — never pay anyone for a permit. Nobody can guarantee a Rawdah slot.", "Nusuk Umrah aur Rawdah permits free hain — permit ke paisay kisi ko kabhi na dein. Rawdah slot ki guarantee koi nahi de sakta.", "نسک عمرہ اور روضہ پرمٹ مفت ہیں — پرمٹ کے پیسے کسی کو کبھی نہ دیں۔ روضہ سلاٹ کی ضمانت کوئی نہیں دے سکتا۔", "تصريحا نسك للعمرة والروضة مجانيان — لا تدفع لأحد مقابل تصريح. لا أحد يضمن موعد روضة."])],
+    missing: [...verdict.notes, t(["Nusuk Umrah and Rawdah permits are free — never pay anyone for a permit. Nobody can guarantee a Rawdah slot.", "Nusuk Umrah aur Rawdah permits free hain — permit ke paisay kisi ko kabhi na dein. Rawdah slot ki guarantee koi nahi de sakta.", "نسک عمرہ اور روضہ پرمٹ مفت ہیں — پرمٹ کے پیسے کسی کو کبھی نہ دیں۔ روضہ سلاٹ کی ضمانت کوئی نہیں دے سکتا۔", "تصريحا نسك للعمرة والروضة مجانيان — لا تدفع لأحد مقابل تصريح. لا أحد يضمن موعد روضة."])],
     process: officialProcess(t),
     url: "https://www.nusuk.sa/en/umrah-visa/", source: "nusuk.sa · ksavisa.sa · haj.gov.sa", checked: "17 Dec 2026",
+    country: "Saudi Arabia", deadline: "2027-03-09", deadlineStatus: "open",
   }];
   return [{
-    key: "hajj-official",
+    key: "hajj-official", eligibility: verdict.state,
     title: t(["Hajj — official Pakistan route", "Hajj — official Pakistan route", "حج — سرکاری پاکستان راستہ", "الحج — مسار باكستان الرسمي"]),
     canApply: t(["CHANGED (MoRA notice 17/18 Dec 2026, checked 21 Dec 2026): Government Hajj Scheme 2027 registration REOPENED 21 December 2026 at 10:00am PKT for a few refund-vacated long/short seats and is OPEN now, first-come first-served, only through the Pak Hajj app / hajj.mora.gov.pk, full lump sum via 1LINK PSID. Seat count and closing date are not announced. We never register or take payment — you do it yourself on the official app/portal.", "CHANGED (MoRA notice 17/18 Dec 2026, checked 21 Dec 2026): Government Hajj Scheme 2027 registration 21 December 2026 subah 10:00 PKT dobara KHUL chuki hai aur ab OPEN hai, refund se khali chand long/short seats, first-come first-served, sirf Pak Hajj app / hajj.mora.gov.pk se, poori raqam ek saath 1LINK PSID se. Seat count aur closing date announce nahi hui. Hum registration/payment kabhi nahi karte — aap khud official app/portal par karein.", "تبدیل شدہ (وزارت اعلان 17/18 دسمبر 2026، تصدیق 21 دسمبر 2026): سرکاری حج اسکیم 2027 رجسٹریشن 21 دسمبر 2026 صبح 10:00 دوبارہ کھل چکی ہے اور اب کھلی ہے، ریفنڈ سے خالی چند طویل/مختصر سیٹیں، پہلے آئیے پہلے پائیے، صرف Pak Hajj ایپ / hajj.mora.gov.pk سے، پوری رقم ایک ساتھ 1LINK PSID سے۔ سیٹ تعداد اور اختتامی تاریخ کا اعلان نہیں ہوا۔ ہم رجسٹریشن/ادائیگی کبھی نہیں کرتے — آپ خود سرکاری ایپ/پورٹل پر کریں۔", "تغيّر (إعلان الوزارة 17/18 ديسمبر 2026، تحقق 21 ديسمبر 2026): أُعيد فتح تسجيل حصة الحج الحكومية 2027 في 21 ديسمبر 2026 الساعة 10:00 لمقاعد قليلة طويلة/قصيرة شغرت بالاسترداد وهو مفتوح الآن، بالأسبقية، فقط عبر Pak Hajj / hajj.mora.gov.pk، دفعة واحدة عبر 1LINK PSID. لم يُعلن عدد المقاعد وتاريخ الإغلاق. لا نسجّل ولا نأخذ دفعاً أبداً — أنت تفعل ذلك بنفسك في التطبيق/البوابة الرسمية."]),
     cost: t(["Hajj 2027 official cost was Rs 1,200,000 long / Rs 1,300,000 short. Re-verify next cycle before budgeting; private prices are operator estimates, never official.", "Hajj 2027 official cost Rs 12,00,000 long / Rs 13,00,000 short thi. Budget se pehle next cycle dobara verify karein; private prices operator estimates hain, official kabhi nahi.", "حج 2027 سرکاری لاگت 12,00,000 روپے طویل / 13,00,000 مختصر تھی۔ بجٹ سے پہلے اگلا سائیکل دوبارہ تصدیق کریں؛ نجی قیمتیں آپریٹر تخمینے ہیں، سرکاری کبھی نہیں۔", "كانت تكلفة حج 2027 الرسمية 1,200,000 روبية طويل / 1,300,000 قصير. تحقق للدورة التالية قبل الميزانية؛ الأسعار الخاصة تقديرات مشغّلين، ليست رسمية أبداً."]),
     lastDate: t(["OPEN now — reopened 21 December 2026 at 10:00am PKT (MoRA), first-come first-served. Closing date and seat count not announced; anyone selling a guaranteed seat is a scam red flag.", "Ab OPEN hai — 21 December 2026 subah 10:00 PKT dobara KHUL chuka hai (MoRA), first-come first-served. Closing date aur seat count announce nahi hui; guaranteed seat bechne wala scam red flag hai.", "اب کھلا ہے — 21 دسمبر 2026 صبح 10:00 دوبارہ کھل چکا ہے (وزارت)، پہلے آئیے پہلے پائیے۔ اختتامی تاریخ اور سیٹ تعداد کا اعلان نہیں ہوا؛ گارنٹی شدہ سیٹ بیچنے والا اسکیم کی علامت ہے۔", "مفتوح الآن — أُعيد الفتح في 21 ديسمبر 2026 الساعة 10:00 (الوزارة)، بالأسبقية. لم يُعلن تاريخ الإغلاق وعدد المقاعد؛ من يبيع مقعداً مضموناً علامة احتيال."]),
-    documents: t(["Passport, CNIC copy, photos, vaccination/health papers and official booking proof. Full list below.", "Passport, CNIC copy, photos, vaccination/health papers aur official booking proof. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تصاویر، ویکسینیشن/صحت کاغذات اور سرکاری بکنگ ثبوت۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، صور، أوراق تطعيم/صحة وإثبات حجز رسمي. القائمة الكاملة أدناه."]),
+    documents: t(["Passport, national ID card copy (CNIC in Pakistan), photos, vaccination/health papers and official booking proof. Full list below.", "Passport, national ID card copy (Pakistan mein CNIC), photos, vaccination/health papers aur official booking proof. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تصاویر، ویکسینیشن/صحت کاغذات اور سرکاری بکنگ ثبوت۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، صور، أوراق تطعيم/صحة وإثبات حجز رسمي. القائمة الكاملة أدناه."]),
     nextStep: t(["Open MoRA below and follow only the official announcement and Pak Hajj app / official portal.", "Neeche MoRA kholein aur sirf official announcement aur Pak Hajj app / official portal follow karein.", "نیچے وزارت کھولیں اور صرف سرکاری اعلان اور Pak Hajj app / سرکاری پورٹل کی پیروی کریں۔", "افتح الوزارة أدناه واتبع الإعلان الرسمي وPak Hajj / البوابة الرسمية فقط."]),
     why: [comfort ? t(["VIP money buys distance, room sharing and transport comfort — not a different Hajj.", "VIP paisa doori, room sharing aur transport comfort deta hai — alag Hajj nahi.", "VIP پیسہ دوری، کمرہ شیئرنگ اور ٹرانسپورٹ آرام دیتا ہے — الگ حج نہیں۔", "مال VIP يشتري المسافة ومشاركة الغرفة وراحة النقل — لا حجاً مختلفاً."]) : t(["Government simple package keeps the official cost and inclusions clear.", "Government simple package official cost aur shamil cheezein saaf rakhta hai.", "سرکاری سادہ پیکج سرکاری لاگت اور شامل چیزیں واضح رکھتا ہے۔", "الباقة الحكومية البسيطة تبقي التكلفة الرسمية والمشمولات واضحة."])],
-    missing: [t(["Never pay a private operator directly. The package must appear inside Pak Hajj app / official system.", "Private operator ko direct payment kabhi na karein. Package Pak Hajj app / official system ke andar nazar aana chahiye.", "نجی آپریٹر کو براہ راست ادائیگی کبھی نہ کریں۔ پیکج Pak Hajj app / سرکاری نظام کے اندر نظر آنا چاہیے۔", "لا تدفع لمشغّل خاص مباشرة أبداً. يجب أن تظهر الباقة داخل Pak Hajj / النظام الرسمي."])],
+    missing: [...verdict.notes, t(["Never pay a private operator directly. The package must appear inside Pak Hajj app / official system.", "Private operator ko direct payment kabhi na karein. Package Pak Hajj app / official system ke andar nazar aana chahiye.", "نجی آپریٹر کو براہ راست ادائیگی کبھی نہ کریں۔ پیکج Pak Hajj app / سرکاری نظام کے اندر نظر آنا چاہیے۔", "لا تدفع لمشغّل خاص مباشرة أبداً. يجب أن تظهر الباقة داخل Pak Hajj / النظام الرسمي."])],
     process: officialProcess(t),
     url: "https://www.mora.gov.pk/LatestNews", source: "mora.gov.pk · hajj.mora.gov.pk", checked: "21 Dec 2026",
+    country: "Saudi Arabia (via Pakistan)", deadline: null,
   }];
 }
 
-/* Universities page shown IMMEDIATELY after the funding type is chosen
-   (owner orders 21 Dec 2026): country -> funding type -> universities
-   ARRANGED BY FIELD. No degree selection anywhere: Computer/IT
-   separate, Medical separate, Engineering, Business and every other
-   field in its own section. Tapping "Choose this field" in a section
-   is the field selection and opens the exact sub-field page.
-   Verified routes are grouped by their own verified subjects/tags;
-   directory universities are grouped only by words in their name and
-   labelled as such (the directory states no field or funding). */
+/* Field colours for the Guide's field sections. Universities/routes
+   are shown ONLY on the Guide, after funding + field + exact
+   sub-field + level are chosen (owner order 23 Dec 2026) — never an
+   all-fields page before that. Directory universities are grouped
+   only by words in their name and labelled as such. */
 const FIELD_COLOURS: Record<string, string> = {
   computer: "#1e3a5f", medical: "#7f1d2d", engineering: "#8a4a0e",
   business: "#0f5f54", law: "#3d2c6b", science: "#0d4d6b",
   agriculture: "#14532d", design: "#8a3324", arts: "#5c2e0e",
-  hospitality: "#1d6488", all: "#0c3d4f", general: "#38505c",
+  hospitality: "#1d6488", all: "#1d4ed8", general: "#38505c",
 };
-
-function FundingUniversities(props: {
-  lang: Lang;
-  ctx: GlobalContext;
-  funding: string;
-  onContinue: () => void;
-  onChooseField: (fieldId: string) => void;
-  onChangeFunding: () => void;
-  onOpenUniversities?: () => void;
-}) {
-  const { lang, ctx } = props;
-  const t = (q: Quad) => pick(lang, q);
-  const dest = ctx.destination;
-  const fundingLabel = fundingAnswerLabel(props.funding, t);
-  const filter = "show-all";
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const countriesQ = useQuery({
-    queryKey: ["universities-countries"],
-    queryFn: () => api.searchUniversities({ query: "", country: "", limit: 1, offset: 0 }),
-    enabled: dest !== "any",
-  });
-  const dirCountry = countriesQ.data ? directoryCountryFor(dest, countriesQ.data.countries) : null;
-  /* Field-name searches surface Medical / Technology / Business etc.
-     universities beyond the first alphabetical page of the directory. */
-  const uniQ = useQuery({
-    queryKey: ["universities-field-groups", dirCountry],
-    queryFn: async () => {
-      const terms = ["", "medical", "technology", "business", "agriculture", "computer", "law"];
-      const pages = await Promise.all(terms.map((term) =>
-        api.searchUniversities({ query: term, country: dirCountry ?? "", limit: term ? 8 : 12, offset: 0 })));
-      const seen = new Set<string>();
-      const merged = pages.flatMap((pg) => pg.results).filter((u) => {
-        const key = `${u.name}|${u.domains[0] ?? ""}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-      return { merged, totalMatches: pages[0]?.totalMatches ?? 0 };
-    },
-    enabled: !!dirCountry,
-  });
-  const routes = STUDY
-    .filter((x) => x.id !== "maeci-italy" && (!x.status || x.status === "open") && !isExpired(x.deadline))
-    .filter((x) => ctx.nationality === "Pakistan" || !isPakistanOnlyText(`${x.title} ${x.eligibility}`))
-    .filter((x) => dest === "any" || x.country === dest || x.country.includes("Multiple"))
-    .filter((x) => fundingMatches(props.funding, x));
-  const routeGroups = groupListingsByField(routes);
-  const universities = uniQ.data?.merged ?? [];
-  const uniTotal = uniQ.data?.totalMatches ?? 0;
-  const uniGroups = groupDirectoryByField(universities);
-  const uniLoading = dest !== "any" && (countriesQ.isPending || (!!dirCountry && uniQ.isPending));
-  const place = dest === "any" ? t(["worldwide", "duniya bhar mein", "دنیا بھر میں", "في العالم"]) : dest;
-  const visibleRouteGroups = filter === "show-all" ? routeGroups : routeGroups.filter((x) => x.group.id === filter);
-  const visibleUniGroups = filter === "show-all" ? uniGroups : uniGroups.filter((x) => x.group.id === filter);
-
-  const chooseButton = (fieldId: string, label: string) => (
-    <button type="button" onClick={() => props.onChooseField(fieldId)}
-      aria-label={`${t(["Choose this field", "Yeh field choose karein", "یہ فیلڈ منتخب کریں", "اختر هذا المجال"])}: ${label}`}
-      className="mt-3 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-base font-extrabold text-white shadow-sm"
-      style={{ backgroundColor: FIELD_COLOURS[fieldId] ?? "#0c3d4f" }}>
-      {fieldId === "all"
-        ? t(["All Subjects →", "Saaray Subjects →", "تمام مضامین ←", "كل المواد ←"])
-        : t([`Choose ${label} →`, `${label} choose karein →`, `${label} منتخب کریں ←`, `اختر ${label} ←`])}
-    </button>
-  );
-
-  return (
-    <div className="mt-5">
-      <h2 className="text-2xl font-extrabold leading-tight">
-        {t([`${fundingLabel} — ${place}`, `${fundingLabel} — ${place}`, `${fundingLabel} — ${place}`, `${fundingLabel} — ${place}`])}
-      </h2>
-
-      <h3 className="mt-4 flex items-center gap-2 text-xl font-extrabold">
-        <Sparkles className="shrink-0 text-[var(--gold)]" aria-hidden />
-        {t([`Study routes (${routes.length})`, `Study routes (${routes.length})`, `اسٹڈی راستے (${routes.length})`, `مسارات الدراسة (${routes.length})`])}
-      </h3>
-
-      {visibleRouteGroups.length > 0 ? visibleRouteGroups.map(({ group, items }) => {
-        const Icon = group.icon;
-        const colour = FIELD_COLOURS[group.id] ?? "#0c3d4f";
-        const shown = expanded[group.id] ? items : items.slice(0, 3);
-        return (
-          <section key={group.id} className="mt-5 rounded-3xl border-2 bg-[var(--surface)] p-4 shadow-sm sm:p-5"
-            style={{ borderColor: colour }}
-            aria-label={`${t(group.label)} — ${items.length}`}>
-            <h4 className="flex flex-wrap items-center gap-3 text-2xl font-extrabold leading-tight">
-              <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white" style={{ backgroundColor: colour }}>
-                <Icon size={26} />
-              </span>
-              <span className="min-w-0 flex-1">{t(group.label)}</span>
-              <span className="rounded-full px-3 py-1 text-sm font-extrabold text-white" style={{ backgroundColor: colour }}>{items.length}</span>
-            </h4>
-            <ul className="mt-3 space-y-3">
-              {shown.map((x) => (
-                <li key={x.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface2)]/40 p-4">
-                  <p className="text-lg font-extrabold leading-snug">{x.title}</p>
-                  <p className="mt-1 text-base font-semibold text-[var(--dim)]">{x.institution} · {x.country} · {x.level}</p>
-                  <p className="mt-2 flex flex-wrap gap-1.5">
-                    <span className="inline-block rounded-full bg-[#a67c1f]/15 px-3 py-1.5 text-sm font-extrabold text-[var(--amber)]">{FUNDING_LABELS[fundingKind(x)]}</span>
-                    {x.subjects.map((sub) => (
-                      <span key={sub} className="inline-block rounded-full bg-[var(--surface)] px-3 py-1.5 text-sm font-bold text-[var(--dim)]">{sub}</span>
-                    ))}
-                  </p>
-                  <p className="mt-2 text-base leading-relaxed"><strong>{t(["What is covered:", "Kya cover hai:", "کیا پورا ہے:", "ما المغطى:"])}</strong> {firstSentence(x.funding)}</p>
-                  <p className="mt-1 text-base leading-relaxed">
-                    <strong>{t(["Last date:", "Aakhri tareekh:", "آخری تاریخ:", "آخر موعد:"])}</strong>{" "}
-                    {x.deadline ? fmtDate(x.deadline, localeForLang(lang)) : t(["Not confirmed — check the official page", "Confirm nahi — official page check karein", "تصدیق شدہ نہیں — سرکاری صفحہ دیکھیں", "غير مؤكد — تحقق من الصفحة الرسمية"])}
-                  </p>
-                  <a href={x.url} target="_blank" rel="noreferrer"
-                    aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(x.url)}`}
-                    className="mt-3 flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border-2 border-[#0c3d4f] bg-[var(--surface)] px-4 py-3 font-extrabold dark:border-[#a67c1f]">
-                    <span className="break-all" dir="ltr">{domainOf(x.url)}</span>
-                    <ExternalLink size={22} className="shrink-0" aria-hidden />
-                  </a>
-                </li>
-              ))}
-            </ul>
-            {items.length > 3 && (
-              <button type="button" aria-expanded={!!expanded[group.id]}
-                onClick={() => setExpanded((e) => ({ ...e, [group.id]: !e[group.id] }))}
-                className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-base font-extrabold">
-                {expanded[group.id]
-                  ? t([`Show less in ${t(group.label)}`, `${t(group.label)} mein kam dikhayein`, `${t(group.label)} میں کم دکھائیں`, `أظهر أقل في ${t(group.label)}`])
-                  : t([`Show all ${items.length} in ${t(group.label)}`, `${t(group.label)} ke saaray ${items.length} dikhayein`, `${t(group.label)} کے تمام ${items.length} دکھائیں`, `أظهر كل ${items.length} في ${t(group.label)}`])}
-              </button>
-            )}
-            {chooseButton(group.id, t(group.label))}
-          </section>
-        );
-      }) : (
-        <div className="mt-3 rounded-3xl bg-[var(--surface2)] p-4 sm:p-5">
-          <p className="text-base font-bold leading-relaxed">
-            {filter !== "show-all"
-              ? t([`No verified ${fundingLabel} route is loaded for ${t(fieldGroup(filter).label)} in ${place} right now. This is the truth — we will not invent one. You can still choose this field below, check the universities under it, or choose another field or funding type.`,
-                   `Abhi ${place} mein ${t(fieldGroup(filter).label)} ke liye verified ${fundingLabel} route load nahi hai. Yeh sach hai — hum jhoota route nahi banayenge. Aap phir bhi neeche yeh field choose kar sakte hain, is ke neeche universities check kar sakte hain, ya doosri field ya funding type choose kar sakte hain.`,
-                   `ابھی ${place} میں ${t(fieldGroup(filter).label)} کے لیے تصدیق شدہ ${fundingLabel} راستہ لوڈ نہیں ہے۔ یہ سچ ہے — ہم جھوٹا راستہ نہیں بنائیں گے۔ آپ پھر بھی نیچے یہ فیلڈ منتخب کر سکتے ہیں، اس کے نیچے یونیورسٹیاں چیک کر سکتے ہیں، یا دوسری فیلڈ یا فنڈنگ قسم منتخب کر سکتے ہیں۔`,
-                   `لا مسار ${fundingLabel} موثق محمّل لـ${t(fieldGroup(filter).label)} في ${place} الآن. هذه الحقيقة — لن نخترع مساراً. يمكنك مع ذلك اختيار هذا المجال أدناه، أو التحقق من الجامعات تحته، أو اختيار مجال أو نوع تمويل آخر.`])
-              : t([`No verified ${fundingLabel} study route is loaded for ${place} right now. This is the truth — we will not label a discount or self-funded route as ${fundingLabel}. Choose another funding type, or check the universities below field by field on their official websites.`,
-                   `Abhi ${place} ke liye verified ${fundingLabel} study route load nahi hai. Yeh sach hai — hum discount ya self-funded route ko ${fundingLabel} nahi kahenge. Doosri funding type choose karein, ya neeche universities ko field ke hisab se un ki official websites par check karein.`,
-                   `ابھی ${place} کے لیے تصدیق شدہ ${fundingLabel} اسٹڈی راستہ لوڈ نہیں ہے۔ یہ سچ ہے — ہم رعایت یا خود فنڈڈ راستے کو ${fundingLabel} نہیں کہیں گے۔ دوسری فنڈنگ قسم منتخب کریں، یا نیچے یونیورسٹیوں کو فیلڈ کے حساب سے ان کی سرکاری ویب سائٹس پر چیک کریں۔`,
-                   `لا مسار دراسة ${fundingLabel} موثق محمّل لـ${place} الآن. هذه الحقيقة — لن نسمّي خصماً أو تمويلاً ذاتياً ${fundingLabel}. اختر نوع تمويل آخر، أو تحقق من الجامعات أدناه مجالاً بمجال في مواقعها الرسمية.`])}
-          </p>
-          {filter !== "show-all" && chooseButton(filter, t(fieldGroup(filter).label))}
-          <button type="button" onClick={props.onChangeFunding}
-            className="mt-3 flex min-h-[56px] w-full items-center justify-center rounded-2xl border-2 border-[#177245] bg-[var(--surface)] px-4 py-3 text-base font-extrabold">
-            {t(["Choose another funding type", "Doosri funding type choose karein", "دوسری فنڈنگ قسم منتخب کریں", "اختر نوع تمويل آخر"])}
-          </button>
-        </div>
-      )}
-
-      {dest !== "any" && (
-        <>
-          <h3 className="mt-7 flex items-center gap-2 text-xl font-extrabold">
-            <Building2 className="shrink-0 text-[var(--teal)]" aria-hidden />
-            {t([`Universities — ${dest}`, `Universities — ${dest}`, `یونیورسٹیاں — ${dest}`, `الجامعات — ${dest}`])}
-          </h3>
-          {uniLoading ? (
-            <p role="status" className="mt-2 text-base font-semibold text-[var(--dim)]">
-              {t(["Loading universities for this country… please wait.", "Is mulk ki universities load ho rahi hain… baraye meharbani intezar karein.", "اس ملک کی یونیورسٹیاں لوڈ ہو رہی ہیں… برائے مہربانی انتظار کریں۔", "جارٍ تحميل جامعات هذا البلد… يرجى الانتظار."])}
-            </p>
-          ) : universities.length > 0 ? (
-            <>
-              <p className="mt-1.5 text-base leading-relaxed">
-                {t([`${uniTotal} universities in our directory for ${dest}. Showing ${universities.length} here, arranged by field.`, `${dest} ke liye hamari directory mein ${uniTotal} universities hain. Yahan ${universities.length} dikha rahe hain, field ke hisab se arrange.`, `${dest} کے لیے ہماری ڈائریکٹری میں ${uniTotal} یونیورسٹیاں ہیں۔ یہاں ${universities.length} دکھا رہے ہیں، فیلڈ کے حساب سے ترتیب۔`, `${uniTotal} جامعة في دليلنا لـ${dest}. نعرض ${universities.length} هنا، مرتبة حسب المجال.`])}
-              </p>
-              {visibleUniGroups.length > 0 ? visibleUniGroups.map(({ group, items }) => {
-                const Icon = group.icon;
-                const colour = FIELD_COLOURS[group.id] ?? "#38505c";
-                return (
-                  <section key={group.id} className="mt-4 rounded-3xl border-2 bg-[var(--surface)] p-4 shadow-sm"
-                    style={{ borderColor: colour }} aria-label={`${t(group.label)} — ${items.length}`}>
-                    <h4 className="flex flex-wrap items-center gap-3 text-xl font-extrabold leading-tight">
-                      <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ backgroundColor: colour }}>
-                        <Icon size={24} />
-                      </span>
-                      <span className="min-w-0 flex-1">{t(group.label)}</span>
-                      <span className="rounded-full px-3 py-1 text-sm font-extrabold text-white" style={{ backgroundColor: colour }}>{items.length}</span>
-                    </h4>
-                    <ul className="mt-3 space-y-2">
-                      {items.map((u) => {
-                        const site = u.webPages[0] ?? "";
-                        return (
-                          <li key={`${u.name}-${u.domains[0] ?? ""}`} className="rounded-2xl border border-[var(--border)] bg-[var(--surface2)]/40 p-3.5">
-                            <p className="text-base font-extrabold leading-snug">{u.name}</p>
-                            {u.stateProvince && <p className="text-sm font-semibold text-[var(--dim)]">{u.stateProvince} · {dest}</p>}
-                            {site && (
-                              <a href={site} target="_blank" rel="noreferrer"
-                                aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(site)}`}
-                                className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#0c3d4f] bg-[var(--surface)] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
-                                <span className="break-all" dir="ltr">{domainOf(site)}</span>
-                                <ExternalLink size={20} className="shrink-0" aria-hidden />
-                              </a>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    {group.id !== "general" && chooseButton(group.id, t(group.label))}
-                  </section>
-                );
-              }) : (
-                <p className="mt-2 rounded-2xl bg-[var(--surface2)] p-3.5 text-base leading-relaxed">
-                  {t([`No ${t(fieldGroup(filter).label)}-named university in the list shown here. Tap “All fields” above, or see all universities in this country below and search there.`,
-                      `Yahan dikhayi list mein ${t(fieldGroup(filter).label)} naam wali university nahi hai. Oopar “Saari fields” dabayein, ya neeche is mulk ki saari universities dekh kar wahan search karein.`,
-                      `یہاں دکھائی فہرست میں ${t(fieldGroup(filter).label)} نام والی یونیورسٹی نہیں ہے۔ اوپر ”تمام فیلڈز“ دبائیں، یا نیچے اس ملک کی تمام یونیورسٹیاں دیکھ کر وہاں تلاش کریں۔`,
-                      `لا جامعة باسم ${t(fieldGroup(filter).label)} في القائمة المعروضة هنا. اضغط «كل المجالات» أعلاه، أو شاهد كل جامعات هذا البلد أدناه وابحث هناك.`])}
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="mt-2 rounded-2xl bg-[var(--surface2)] p-3.5 text-base leading-relaxed">
-              {t([`No universities loaded for ${dest} in our directory yet. This is the truth — we will not invent one.`,
-                  `${dest} ke liye hamari directory mein abhi universities load nahi hain. Yeh sach hai — hum jhooti university nahi banayenge.`,
-                  `${dest} کے لیے ہماری ڈائریکٹری میں ابھی یونیورسٹیاں لوڈ نہیں ہیں۔ یہ سچ ہے — ہم جھوٹی یونیورسٹی نہیں بنائیں گے۔`,
-                  `لا جامعات محمّلة لـ${dest} في دليلنا بعد. هذه الحقيقة — لن نخترع جامعة.`])}
-            </p>
-          )}
-          {props.onOpenUniversities && (
-            <button type="button" onClick={props.onOpenUniversities}
-              aria-label={t([`See all universities in ${dest}`, `${dest} ki saari universities dekhein`, `${dest} کی تمام یونیورسٹیاں دیکھیں`, `شاهد كل جامعات ${dest}`])}
-              className="mt-4 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[#0c3d4f] px-5 py-3 text-base font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
-              <Building2 size={22} aria-hidden />
-              {t(["All universities", "Saari universities", "تمام یونیورسٹیاں", "كل الجامعات"])}
-            </button>
-          )}
-        </>
-      )}
-
-      <button type="button" onClick={props.onContinue}
-        className="mt-6 flex min-h-[68px] w-full items-center justify-center gap-2 rounded-3xl bg-[#177245] px-5 py-4 text-lg font-extrabold text-white shadow-md">
-        {t(["Choose my field →", "Meri field choose karein →", "میری فیلڈ منتخب کریں ←", "اختر مجالي ←"])}
-      </button>
-      <button type="button" onClick={props.onChangeFunding}
-        className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-base font-extrabold">
-        {t(["Change funding type", "Funding type badlein", "فنڈنگ قسم بدلیں", "غيّر نوع التمويل"])}
-      </button>
-    </div>
-  );
-}
 
 /* Suitable universities & work for the ONE specific country the user
    chose (destination region -> specific country -> this panel).
@@ -1133,6 +1416,9 @@ function DestinationSpotlight(props: {
   subfield?: string;
   /** Selected study level (BS/MS/PhD…): only routes stating it show. */
   level?: string;
+  /** Person's eligibility answers: routes/channels they are not
+   *  eligible for are hidden here too, never shown as suitable. */
+  answers?: Record<string, string>;
   onOpenUniversities?: () => void;
 }) {
   const { lang, ctx } = props;
@@ -1176,16 +1462,25 @@ function DestinationSpotlight(props: {
     enabled: showStudy && !!dirCountry,
   });
   if (dest === "any") return null;
+  const studyRouteVerdicts = new Map(STUDY.map((x) => [x.id,
+    studyEligibility(x, props.answers ?? {}, t, { preferences: true })]));
   const studyRoutes = STUDY
     .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isExpired(s.deadline))
     .filter((s) => ctx.nationality === "Pakistan" || !isPakistanOnlyText(`${s.title} ${s.eligibility}`))
     .filter((s) => s.country === dest || s.country.includes("Multiple"))
     .filter((s) => fundingMatches(props.funding, s))
     .filter((s) => listingMatchesFieldSelection(s, props.field, props.subfield))
-    .filter((s) => listingMatchesLevel(s, props.level));
+    .filter((s) => listingMatchesLevel(s, props.level))
+    .filter((s) => studyRouteVerdicts.get(s.id)?.state !== "no")
+    .sort((a, b) => (studyRouteVerdicts.get(a.id)?.state === studyRouteVerdicts.get(b.id)?.state ? 0
+      : studyRouteVerdicts.get(a.id)?.state === "yes" ? -1 : 1));
+  const workVerdicts = new Map(JOB_CHANNELS.map((j) => [j.id, workEligibility(j, props.answers ?? {}, t)]));
   const workChannels = JOB_CHANNELS
     .filter((j) => ctx.nationality === "Pakistan" || !/beoe|oec|pakistan/i.test(`${j.id} ${j.title} ${j.source}`))
     .filter((j) => j.countries.includes(dest))
+    .filter((j) => workVerdicts.get(j.id)?.state !== "no")
+    .sort((a, b) => (workVerdicts.get(a.id)?.state === workVerdicts.get(b.id)?.state ? 0
+      : workVerdicts.get(a.id)?.state === "yes" ? -1 : 1))
     .slice(0, 4);
   const uniLoading = showStudy && (countriesQ.isPending || (!!dirCountry && uniQ.isPending));
   const allUniversities = uniQ.data?.merged ?? [];
@@ -1193,24 +1488,24 @@ function DestinationSpotlight(props: {
     directoryMatchesFieldSelection(u.name, props.field, props.subfield));
   const uniTotal = uniQ.data?.totalMatches ?? 0;
   const fieldSelected = !!props.field && props.field !== "all";
-  const subLabel = isExactSubfield(props.subfield)
-    ? (STUDY_SUBFIELDS[props.field ?? ""] ?? []).find((o) => o.id === props.subfield)?.label ?? ""
-    : "";
+  const subOpt = isExactSubfield(props.subfield)
+    ? (STUDY_SUBFIELDS[props.field ?? ""] ?? []).find((o) => o.id === props.subfield) : undefined;
+  const subLabel = lang === "ur" ? (subOpt?.labelUr ?? "") : (subOpt?.label ?? "");
   const levelLabel = props.level && props.level !== "all" ? LEVEL_LABELS[props.level] ?? "" : "";
   const fieldLabel = [subLabel || (fieldSelected ? t(fieldGroup(props.field!).label) : ""), levelLabel].filter(Boolean).join(" · ");
 
   return (
-    <section className="mt-4 rounded-3xl border-2 border-[#177245]/50 bg-[#177245]/5 p-4 sm:p-5"
-      aria-label={t([`Suitable in ${dest}: universities & work`, `${dest} mein suitable: universities aur work`, `${dest} میں موزوں: یونیورسٹیاں اور کام`, `المناسب في ${dest}: الجامعات والعمل`])}>
+    <section className="mt-4 rounded-3xl border-2 border-[#15803d]/50 bg-[#15803d]/5 p-4 sm:p-5"
+      aria-label={t([`In ${dest}: eligibility-checked routes & universities`, `${dest} mein: eligibility-check kiye routes aur universities`, `${dest} میں: اہلیت چیک کیے راستے اور یونیورسٹیاں`, `في ${dest}: مسارات وجامعات مفحوصة الأهلية`])}>
       <h3 className="flex items-center gap-2 text-xl font-extrabold leading-tight">
         <Building2 className="shrink-0 text-[var(--teal)]" aria-hidden />
-        {t([`Suitable in ${dest}: universities & work`, `${dest} mein suitable: universities aur work`, `${dest} میں موزوں: یونیورسٹیاں اور کام`, `المناسب في ${dest}: الجامعات والعمل`])}
+        {t([`In ${dest}: eligibility-checked routes & universities`, `${dest} mein: eligibility-check kiye routes aur universities`, `${dest} میں: اہلیت چیک کیے راستے اور یونیورسٹیاں`, `في ${dest}: مسارات وجامعات مفحوصة الأهلية`])}
       </h3>
       <p className="mt-1.5 text-base leading-relaxed text-[var(--dim)]">
-        {t(["Suitable means: in your chosen country, open now, and open for your nationality. Scan your CV or documents and we match them to your education, field and experience.",
-            "Suitable ka matlab hai: aap ke choose kiye mulk mein, abhi open, aur aap ki nationality ke liye open. Apni CV ya documents scan karein, hum unhein aap ki taleem, field aur tajurbay se match karenge.",
-            "موزوں کا مطلب ہے: آپ کے منتخب ملک میں، ابھی کھلا، اور آپ کی قومیت کے لیے کھلا۔ اپنی CV یا دستاویزات اسکین کریں، ہم انہیں آپ کی تعلیم، فیلڈ اور تجربے سے ملائیں گے۔",
-            "المناسب يعني: في بلدك المختار، مفتوح الآن، ومفتوح لجنسيتك. امسح سيرتك الذاتية أو مستنداتك وسنطابقها مع تعليمك ومجالك وخبرتك."])}
+        {t(["Routes below are checked against your answers: ineligible ones are hidden, “Check official page” is not confirmed eligible. Directory universities state no programme criteria, so each one is check-official-page until you confirm your exact programme there.",
+            "Neeche routes aap ke jawabon se check kiye gaye hain: ineligible chhupaye gaye hain, “Official page check karein” confirmed eligible nahi hai. Directory universities programme criteria nahi batatin, is liye har ek official-page-check hai jab tak aap exact programme wahan confirm na karein.",
+            "نیچے راستے آپ کے جوابوں سے چیک کیے گئے ہیں: نااہل چھپائے گئے ہیں۔ ڈائریکٹری یونیورسٹیاں پروگرام معیار نہیں بتاتیں۔",
+            "المسارات أدناه مفحوصة مقابل إجاباتك: غير المؤهلة مخفية. جامعات الدليل لا تذكر معايير البرامج."])}
       </p>
 
       {showStudy && (
@@ -1259,11 +1554,13 @@ function DestinationSpotlight(props: {
                         return (
                           <li key={`${u.name}-${u.domains[0] ?? ""}`} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
                             <p className="text-base font-extrabold leading-snug">{u.name}</p>
+                            <span className={`mt-1.5 inline-block ${eligibilityBadgeClass("check")}`}>{eligibilityBadge("check", t)}</span>
+                            <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{t(["Directory entry only — programme eligibility (marks/GPA, IELTS, subjects) is not stated here. Confirm your exact programme on the official website before applying or paying.", "Sirf directory entry hai — programme eligibility (marks/GPA, IELTS, subjects) yahan nahi likhi. Apply ya pay karne se pehle exact programme official website par confirm karein.", "صرف ڈائریکٹری اندراج ہے — پروگرام اہلیت یہاں نہیں لکھی۔", "إدخال دليل فقط — أهلية البرنامج غير مذكورة هنا."])}</p>
                             {u.stateProvince && <p className="text-sm font-semibold text-[var(--dim)]">{u.stateProvince} · {dest}</p>}
                             {site && (
                               <a href={site} target="_blank" rel="noreferrer"
                                 aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(site)}`}
-                                className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#0c3d4f] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
+                                className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#1d4ed8] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
                                 <span className="break-all" dir="ltr">{domainOf(site)}</span>
                                 <ExternalLink size={20} className="shrink-0" aria-hidden />
                               </a>
@@ -1292,7 +1589,7 @@ function DestinationSpotlight(props: {
           {props.onOpenUniversities && (
             <button type="button" onClick={props.onOpenUniversities}
               aria-label={t([`See all universities in ${dest}`, `${dest} ki saari universities dekhein`, `${dest} کی تمام یونیورسٹیاں دیکھیں`, `شاهد كل جامعات ${dest}`])}
-              className="mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[#0c3d4f] px-5 py-3 text-base font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+              className="mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-5 py-3 text-base font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               <Building2 size={22} aria-hidden />
               {t(["See all universities in this country", "Is mulk ki saari universities dekhein", "اس ملک کی تمام یونیورسٹیاں دیکھیں", "شاهد كل جامعات هذا البلد"])}
             </button>
@@ -1304,7 +1601,7 @@ function DestinationSpotlight(props: {
           </h4>
           {studyRoutes.length > 0 ? groupListingsByField(studyRoutes).filter(({ group }) => !fieldSelected || group.id === props.field).map(({ group, items }) => {
             const Icon = group.icon;
-            const colour = FIELD_COLOURS[group.id] ?? "#0c3d4f";
+            const colour = FIELD_COLOURS[group.id] ?? "#1d4ed8";
             return (
               <div key={group.id} className="mt-3">
                 <h5 className="flex items-center gap-2 text-base font-extrabold">
@@ -1316,14 +1613,25 @@ function DestinationSpotlight(props: {
                 <ul className="mt-2 space-y-2">
                   {items.slice(0, 3).map((s) => (
                     <li key={s.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
-                      <p className="text-base font-extrabold leading-snug">{s.title}</p>
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className="min-w-0 flex-1 text-base font-extrabold leading-snug">{s.title}</p>
+                        <span className="flex flex-wrap gap-1.5">
+                          <span className={eligibilityBadgeClass(studyRouteVerdicts.get(s.id)?.state ?? "check")}>{eligibilityBadge(studyRouteVerdicts.get(s.id)?.state ?? "check", t)}</span>
+                          <DaysLeftChip deadline={s.deadline} status={effectiveStatus(s)} labels={quadCompareLabels(t)} />
+                        </span>
+                      </div>
+                      {(studyRouteVerdicts.get(s.id)?.notes.length ?? 0) > 0 && (
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm leading-relaxed text-[var(--dim)]">
+                          {studyRouteVerdicts.get(s.id)!.notes.slice(0, 3).map((n) => <li key={n}>{n}</li>)}
+                        </ul>
+                      )}
                       <p className="mt-0.5 text-sm font-semibold text-[var(--dim)]">
                         {s.country} · {s.level}
                         {s.deadline ? <> · {t(["Last date", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"])}: {fmtDate(s.deadline, localeForLang(lang))}</> : <> · {t(["Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein", "آخری تاریخ تصدیق شدہ نہیں — سرکاری صفحہ دیکھیں", "الموعد غير مؤكد — تحقق من الصفحة الرسمية"])}</>}
                       </p>
                       <a href={s.url} target="_blank" rel="noreferrer"
                         aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(s.url)}`}
-                        className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#0c3d4f] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
+                        className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#1d4ed8] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
                         <span className="break-all" dir="ltr">{domainOf(s.url)}</span>
                         <ExternalLink size={20} className="shrink-0" aria-hidden />
                       </a>
@@ -1359,12 +1667,18 @@ function DestinationSpotlight(props: {
               {workChannels.map((j) => (
                 <li key={j.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
                   <p className="text-base font-extrabold leading-snug">{j.title}</p>
+                  <span className={`mt-1.5 inline-block ${eligibilityBadgeClass(workVerdicts.get(j.id)?.state ?? "check")}`}>{eligibilityBadge(workVerdicts.get(j.id)?.state ?? "check", t)}</span>
+                  {(workVerdicts.get(j.id)?.notes.length ?? 0) > 0 && (
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm leading-relaxed text-[var(--dim)]">
+                      {workVerdicts.get(j.id)!.notes.slice(0, 3).map((n) => <li key={n}>{n}</li>)}
+                    </ul>
+                  )}
                   <p className="mt-0.5 text-sm font-semibold text-[var(--dim)]">
                     {t(["Work", "Kaam", "کام", "العمل"])}: {j.trades.join(", ")}
                   </p>
                   <a href={j.url} target="_blank" rel="noreferrer"
                     aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(j.url)}`}
-                    className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#0c3d4f] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
+                    className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#1d4ed8] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
                     <span className="break-all" dir="ltr">{domainOf(j.url)}</span>
                     <ExternalLink size={20} className="shrink-0" aria-hidden />
                   </a>
@@ -1390,6 +1704,140 @@ function DestinationSpotlight(props: {
    roadmap, every suitable option with its full process, documents
    checklist and official links. Rendered by App as its own tab/page,
    never inline under the questions. */
+
+/* Open result (owner order 24 Dec 2026: "login wegara na ho... open
+   ho" + professional Google login only, optional, in My Data).
+   No login prompt at the result: the result saves directly on this
+   device. Email updates are not faked — nothing is sent. */
+function SaveResultCard(props: { t: (q: Quad) => string; door: EasyDoor; summary: string }) {
+  const { t } = props;
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const save = async () => {
+    setBusy(true); setNote("");
+    try {
+      const r = await api.toggleSaved({ token: getSessionToken() || undefined, kind: props.door, refId: `guide-${props.door}-${props.summary}`.slice(0, 80), title: props.summary.slice(0, 200), deadline: null });
+      setSaved(r.saved);
+    } catch (e) { setNote(e instanceof Error ? e.message : "Could not save. Please try again."); }
+    setBusy(false);
+  };
+  return (
+    <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["Save your result", "Apna result save karein", "اپنا نتیجہ محفوظ کریں", "احفظ نتيجتك"])}>
+      <h3 className="text-lg font-bold">{t(["Save your result — open, no login needed", "Apna result save karein — open hai, login nahi chahiye", "اپنا نتیجہ محفوظ کریں — کھلا ہے، لاگ ان نہیں چاہیے", "احفظ نتيجتك — مفتوح، لا حاجة لتسجيل الدخول"])}</h3>
+      <p className="mt-1 text-[15px] leading-relaxed text-[var(--dim)]">
+        {t(["Your result saves on this phone/browser, so you can come back to it anytime. No account, no login. Documents stay on your phone; Export/Delete My Data is in My Data & Privacy.",
+            "Aap ka result isi phone/browser mein save hota hai, taake aap kabhi bhi wapas aa saken. Koi account nahi, koi login nahi. Documents phone par rehte hain; Export/Delete My Data, My Data & Privacy mein hai.",
+            "آپ کا نتیجہ اسی فون/براؤزر میں محفوظ ہوتا ہے۔ کوئی اکاؤنٹ نہیں، کوئی لاگ ان نہیں۔ دستاویزات فون پر رہتی ہیں۔",
+            "تُحفظ نتيجتك على هذا الهاتف/المتصفح. لا حساب، لا تسجيل دخول. المستندات تبقى على هاتفك."])}
+      </p>
+      <button type="button" onClick={() => void save()} disabled={busy}
+        className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-5 py-3 font-semibold text-white dark:bg-[#7cc4de] dark:text-[#0b1116] sm:w-auto">
+        <CheckCircle2 size={20} aria-hidden /> {saved ? t(["Saved on this device ✓ — tap again to remove", "Is device par save ho gaya ✓ — hatane ke liye dobara dabayein", "اس ڈیوائس پر محفوظ ہو گیا ✓", "تم الحفظ على هذا الجهاز ✓"]) : busy ? t(["Saving…", "Save ho raha hai…", "محفوظ ہو رہا ہے…", "جارٍ الحفظ…"]) : t(["Save this result", "Ye result save karein", "یہ نتیجہ محفوظ کریں", "احفظ هذه النتيجة"])}
+      </button>
+      {note && <p role="alert" className="mt-2 text-[15px] font-semibold text-[var(--red)]">{note}</p>}
+    </section>
+  );
+}
+
+/* Route badge (E2B2-style, adapted): does this route need anyone in
+   the middle? Direct = you apply yourself on the official site.
+   Depends = an official centre / licensed operator / employer step
+   may be part of the official route — never a private agent selling
+   a guarantee. Derived only from the route's own stated text. */
+/* Required tests block (25 Dec 2026): every Guide option card and
+   the chosen-option requirements panel show which tests are
+   required, which to check officially, which are optional and
+   which are not required — nationality-aware, never invented. */
+export function RequiredTestsBlock(props: { tests?: RequiredTest[]; t: (q: Quad) => string }) {
+  const tests = props.tests ?? [];
+  if (!tests.length) return null;
+  const t = props.t;
+  return (
+    <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5" aria-label={t(["Required tests", "Required tests", "لازمی ٹیسٹ", "الاختبارات المطلوبة"])}>
+      <p className="text-base font-extrabold">{t(["Required tests — check before you apply", "Required tests — apply se pehle check karein", "لازمی ٹیسٹ — اپلائی سے پہلے چیک کریں", "الاختبارات المطلوبة — تحقق قبل التقديم"])}</p>
+      <ul className="mt-2 space-y-2">
+        {tests.map((x) => (
+          <li key={x.id} className="text-base leading-relaxed">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className={testStatusClass(x.status)}>{t(TEST_STATUS_LABEL[x.status])}</span>
+              <strong>{x.name}</strong>
+            </span>
+            <span className="mt-0.5 block text-sm leading-relaxed text-[var(--dim)]">{x.detail}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-sm font-semibold leading-relaxed text-[var(--dim)]">
+        {t(["Book a test only on the official test provider's website, and only the exact test/version your official programme or visa page names.",
+            "Test sirf official test provider ki website par book karein, aur sirf wohi exact test/version jo aap ka official programme ya visa page mangta hai.",
+            "ٹیسٹ صرف سرکاری ٹیسٹ فراہم کنندہ کی ویب سائٹ پر بک کریں، اور صرف وہی درست ٹیسٹ/ورژن جو آپ کا سرکاری پروگرام یا ویزا صفحہ مانگتا ہے۔",
+            "احجز الاختبار فقط في موقع مزوّد الاختبار الرسمي، وفقط الاختبار/الإصدار الدقيق الذي يسميه برنامجك أو صفحة تأشيرتك الرسمية."])}
+      </p>
+    </div>
+  );
+}
+
+function routeKind(door: EasyDoor, r: EasyResult): "direct" | "depends" {
+  if (door === "hajj") return "depends";
+  const text = `${r.title} ${r.canApply} ${r.nextStep}`.toLowerCase();
+  if (/beoe|promoter|licensed operator|authorised agent|authorized agent|moRA-attested|mora-attested|embassy\/consulate\/centre/.test(text)) return "depends";
+  if (!r.url) return "depends";
+  return "direct";
+}
+const ROUTE_LABEL: Record<"direct" | "depends", Quad> = {
+  direct: ["Direct — no agent needed", "Direct — agent nahi chahiye", "براہ راست — ایجنٹ نہیں چاہیے", "مباشر — لا حاجة لوكيل"],
+  depends: ["Depends — official centre/operator step", "Depends — official centre/operator step hai", "منحصر — سرکاری مرکز/آپریٹر قدم ہے", "يعتمد — خطوة مركز/مشغّل رسمي"],
+};
+/* Short fee for the card strip: only a figure the route itself
+   states; otherwise honest "Check official", never invented. */
+function shortFee(r: EasyResult, t: (q: Quad) => string): string {
+  const text = r.fee ?? r.cost;
+  if (/free to apply/i.test(text)) return t(["Free to apply*", "Apply free hai*", "اپلائی مفت ہے*", "التقديم مجاني*"]);
+  const m = text.match(/(?:€|US\$|\$|CAD|AUD|PKR|Rs\.?|£|S\$)\s?[\d,]+(?:\.\d+)?/);
+  return m ? `${m[0]}*` : t(["Check official", "Official check karein", "سرکاری چیک کریں", "تحقق رسمياً"]);
+}
+
+/* Verified timeline line (25 Dec 2026): only a real catalogue
+   deadline, or a processing range the route itself states in its
+   verified time note. Anything else honestly says check official —
+   processing times and decision dates are never invented. */
+function timelineLine(r: EasyResult, t: (q: Quad) => string, lang: Lang): string {
+  if (r.deadline && !isExpired(r.deadline)) {
+    const days = Math.round((new Date(`${r.deadline}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+    const left = days === 0
+      ? t(["last day today", "aaj aakhri din", "آج آخری دن", "اليوم آخر يوم"])
+      : `${days} ${t(["days left", "din baqi", "دن باقی", "يوم متبقٍ"])}`;
+    return `${t(["Timeline", "Timeline", "ٹائم لائن", "الجدول الزمني"])}: ${t(["Apply by", "Apply karein", "اپلائی کریں", "قدّم قبل"])} ${fmtDate(r.deadline, localeForLang(lang))} (${left})`;
+  }
+  const range = r.lastDate.match(/[^.]*\b\d+\s*(?:–|-|to|and)\s*\d+\s*(?:calendar\s*)?(?:days|weeks|months)\b[^.]*/i)
+    ?? r.lastDate.match(/[^.]*\bdecisions?\b[^.]*\b\d+\s*(?:calendar\s*)?(?:days|weeks|months)\b[^.]*/i);
+  if (range && !/check official|not confirmed|differ/i.test(range[0])) {
+    return `${t(["Timeline", "Timeline", "ٹائم لائن", "الجدول الزمني"])}: ${range[0].trim()}.`;
+  }
+  return t(["Timeline: check official page", "Timeline: official page check karein", "ٹائم لائن: سرکاری صفحہ چیک کریں", "الجدول الزمني: تحقق في الصفحة الرسمية"]);
+}
+
+/* Chip predicate over verified fields only. Text fallbacks read the
+   route's own stated fee/funding words (fee-exempt, fully funded);
+   anything unknown returns false so the chip hides it honestly. */
+function chipMatches(r: EasyResult, chip: ChipId): boolean {
+  if (chip === "deadline") {
+    if (!r.deadline || isExpired(r.deadline)) return false;
+    const days = (new Date(`${r.deadline}T00:00:00`).getTime() - Date.now()) / 86400000;
+    return days <= 90;
+  }
+  if (chip === "scholarship") {
+    if (r.scholarship !== undefined) return r.scholarship;
+    return !!r.fundingType && /scholarship/i.test(r.fundingType) && !/no scholarship/i.test(r.fundingType);
+  }
+  if (chip === "fully") {
+    if (r.fullyFunded !== undefined) return r.fullyFunded;
+    return !!r.fundingType && /^fully funded/i.test(r.fundingType);
+  }
+  if (r.noFee !== undefined) return r.noFee;
+  return /fee-exempt|free to apply|applying is free/i.test(`${r.fee ?? ""} ${r.cost}`);
+}
+
 export function EasyResultGuide(props: {
   lang: Lang;
   door: EasyDoor;
@@ -1411,18 +1859,53 @@ export function EasyResultGuide(props: {
      university/option — not at the start. Files stay on this device:
      only names are kept in page state, nothing is uploaded. */
   const [chosenKey, setChosenKey] = useState<string | null>(null);
+  /* Compare (23 Dec 2026): tick up to 3 Guide options, see country,
+     funding, deadline + days left, fee, English and level/field
+     side by side. Facts only — no ranking, no guarantee. */
+  const compare = useCompare();
+  /* One "Change answers" button (24 Dec 2026 simplification): the
+     three change routes live behind it, not as three rival buttons. */
+  const [showChange, setShowChange] = useState(false);
+  const [chip, setChip] = useState<ChipId | null>(null);
+  /* Keep these answers on this device (no login) so catalogue,
+     universities and category pages hide ineligible routes too. */
+  useEffect(() => { saveEligibilityAnswers(door, answers); }, [door, answers]);
+  const compareLabels = quadCompareLabels(t);
   const [attached, setAttached] = useState<Record<string, string>>({});
   const [attachedFiles, setAttachedFiles] = useState<Record<string, File>>({});
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfNote, setPdfNote] = useState("");
   const results = useMemo<EasyResult[]>(() => {
-    if (door === "study") return studyResults(answers, t, lang, gctx);
-    if (door === "work") return workResults(answers, t, gctx);
-    if (door === "visit") return visitResults(answers, t, gctx);
-    if (door === "hajj") return hajjResults(answers, t);
-    return categoryResults(door, answers, t, gctx);
+    const base = door === "study" ? studyResults(answers, t, lang, gctx)
+      : door === "work" ? workResults(answers, t, gctx)
+      : door === "visit" ? visitResults(answers, t, gctx)
+      : door === "hajj" ? hajjResults(answers, t)
+      : categoryResults(door, answers, t, gctx);
+    const notes = door === "study" ? [] : doorSuitabilityNotes(door, answers, t);
+    /* Hide routes whose own stated text clearly conflicts with the
+       eligibility answers (verified text only, never invented). */
+    const fits = (r: EasyResult) => {
+      const text = `${r.title} ${r.canApply}`.toLowerCase();
+      if (door === "work" && answers.experience === "none" && /(experienced|minimum [0-9]+ years|at least [0-9]+ years)/.test(text)) return false;
+      if (door === "work" && answers.jobLanguage === "none" && /(ielts|language test required|english test required)/.test(text)) return false;
+      if (door === "work" && answers.jobQual === "matric" && /(bachelor|degree required|graduate only)/.test(text)) return false;
+      if (door === "family" && answers.goal === "visit" && /(live with family|family immigration|reunification|long-term residence)/.test(text)) return false;
+      if (door === "family" && answers.goal !== "visit" && /standard visitor|visitor visa \(/.test(text)) return false;
+      if (door === "transit" && answers.type === "airside" && /(leave airport|land border)/.test(text)) return false;
+      return true;
+    };
+    const filtered = door === "study" ? base : base.filter(fits);
+    /* Never fall back to ineligible options to fill the screen:
+       an empty result shows the honest empty state below. */
+    const shown = filtered;
+    return notes.length ? shown.map((r) => ({ ...r, missing: [...notes, ...r.missing] })) : shown;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [door, answers, lang, gctx]);
+  const shownResults = chip
+    ? results.filter((r) => chipMatches(r, chip))
+        .sort((a, b) => chip === "deadline"
+          ? String(a.deadline).localeCompare(String(b.deadline)) : 0)
+    : results;
   const destRegion = REGIONS.find((r) => r.id === gctx.destinationRegion);
   const destLabel = gctx.destination !== "any"
     ? gctx.destination
@@ -1432,7 +1915,7 @@ export function EasyResultGuide(props: {
     gctx.nationality ? `${t(["Passport", "Passport", "پاسپورٹ", "جواز"])}: ${gctx.nationality}` : "",
     destRegion ? `${t(["Destination region", "Jane wala region", "جانے والا خطہ", "منطقة الوجهة"])}: ${t(destRegion.label)}` : "",
     `${t(["Destination country", "Jane wala mulk", "جانے والا ملک", "بلد الوجهة"])}: ${destLabel}`,
-    ...questionsFor(door, answers).flatMap((q) => {
+    ...questionsFor(door, answers, gctx.nationality).flatMap((q) => {
       const opt = q.options.find((o) => o.id === answers[q.id]);
       return opt ? [t(opt.label)] : [];
     }),
@@ -1466,42 +1949,58 @@ export function EasyResultGuide(props: {
   return (
         <div className="mt-5 space-y-4">
           {(() => { const th = gctx.destination !== "any" ? countryTheme(gctx.destination) : PURPOSE_THEMES[door]; return (
-          <div className="overflow-hidden rounded-3xl text-white shadow-lg" style={{ background: `linear-gradient(120deg, ${th.primary} 55%, ${th.accent} 160%)` }}>
-            <div className="flex items-center gap-4 p-5 sm:p-6">
-              <span aria-hidden className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-4xl sm:h-20 sm:w-20 sm:text-5xl">
-                {gctx.destination !== "any" ? countryTheme(gctx.destination).flag : "🌍"}
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-extrabold uppercase tracking-wide" style={{ color: th.accent === "#d9b45c" || th.accent === "#c9a227" ? "#f3d98b" : "#ffffff" }}>
-                  {t(["Your Guide page — everything in one place", "Aap ka Guide page — sab kuch ek jagah", "آپ کا گائیڈ پیج — سب کچھ ایک جگہ", "صفحة دليلك — كل شيء في مكان واحد"])}
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
+            <div className="flex items-center gap-3.5 p-4 sm:gap-4 sm:p-6">
+              {gctx.destination !== "any" ? (
+                <FlagCircle iso={countryIso(gctx.destination)} fallback={flagEmoji(gctx.destination)}
+                  size={56} className="ring-2 ring-[var(--border)]" />
+              ) : (
+                <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--surface2)] text-3xl sm:h-16 sm:w-16 sm:text-4xl">🌍</span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-bold uppercase tracking-wider" style={{ color: th.primary }}>
+                  {t(["Your Guide", "Aap ka Guide", "آپ کا گائیڈ", "دليلك"])}
                 </span>
-                <span className="mt-0.5 block text-3xl font-extrabold leading-tight">
+                <span className="mt-1 block break-words text-[22px] font-bold leading-tight tracking-tight sm:text-3xl">
                   {destLabel} — {t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)}
                 </span>
               </span>
             </div>
-            <div aria-hidden className="h-1.5" style={{ background: th.accent }} />
           </div> ); })()}
-          <div className="flex flex-wrap gap-2" aria-label={t(["Your choices", "Aap ki choices", "آپ کی چوائسز", "اختياراتك"])}>
-            {choiceChips.map((c) => (
-              <span key={c} className="rounded-full bg-[var(--surface2)] px-3.5 py-2 text-base font-bold">{c}</span>
-            ))}
+          <div>
+            <h2 className="text-lg font-bold">{t(["Check your answers", "Apne jawab check karein", "اپنے جواب چیک کریں", "تحقق من إجاباتك"])}</h2>
+            <p className="mt-0.5 text-[15px] leading-relaxed text-[var(--dim)]">{t(["Only options matching these answers are shown below. Wrong answer? Use Change below — nothing is lost.", "Neeche sirf wohi options hain jo in jawabon se match karte hain. Jawab ghalat hai? Neeche Change dabayein — kuch khatam nahi hoga.", "نیچے صرف وہی آپشنز ہیں جو ان جوابوں سے ملتے ہیں۔ جواب غلط ہے؟ نیچے تبدیلی دبائیں — کچھ ختم نہیں ہوگا۔", "تظهر أدناه الخيارات المطابقة لهذه الإجابات فقط. إجابة خاطئة؟ استخدم التغيير أدناه — لن يضيع شيء."])}</p>
           </div>
-          <div className="grid gap-2 sm:grid-cols-3">
-            <button type="button" onClick={props.onChangeDestination}
-              className="flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-[#177245] bg-[#177245]/8 px-4 py-3 text-base font-extrabold">
-              <Globe2 size={20} aria-hidden />
-              {t(["Change region / country", "Region / mulk badlein", "خطہ / ملک بدلیں", "غيّر المنطقة / البلد"])}
+          {/* One summary line, not seven chips (24 Dec 2026 spec). */}
+          <p className="rounded-2xl bg-[var(--surface2)] px-4 py-3 text-[15px] font-semibold leading-relaxed"
+            aria-label={t(["Your choices", "Aap ki choices", "آپ کی چوائسز", "اختياراتك"])}>
+            {choiceChips.join(" · ")}
+          </p>
+          <SaveResultCard t={t} door={door} summary={`${destLabel} — ${t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)}: ${choiceChips.join(" · ")}`} />
+          <div>
+            <button type="button" onClick={() => setShowChange((v) => !v)} aria-expanded={showChange}
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-3 text-base font-semibold shadow-sm">
+              {t(["Change answers", "Jawab badlein", "جواب بدلیں", "غيّر الإجابات"])}
+              <span aria-hidden>{showChange ? "−" : "+"}</span>
             </button>
-            <button type="button" onClick={props.onChangeAnswers}
-              className="flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-base font-extrabold">
-              {t(["Change my answers", "Mere jawab badlein", "میرے جواب بدلیں", "غيّر إجاباتي"])}
-            </button>
-            <button type="button" onClick={props.onRestart}
-              className="flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-base font-extrabold">
-              <RotateCcw size={20} aria-hidden />
-              {t(["Start again", "Dobara shuru karein", "دوبارہ شروع کریں", "ابدأ من جديد"])}
-            </button>
+            {showChange && (
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <button type="button" onClick={props.onChangeDestination}
+                className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[15px] font-semibold">
+                <Globe2 size={19} aria-hidden />
+                {t(["Change region / country", "Region / mulk badlein", "خطہ / ملک بدلیں", "غيّر المنطقة / البلد"])}
+              </button>
+              <button type="button" onClick={props.onChangeAnswers}
+                className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[15px] font-semibold">
+                {t(["Change my answers", "Mere jawab badlein", "میرے جواب بدلیں", "غيّر إجاباتي"])}
+              </button>
+              <button type="button" onClick={props.onRestart}
+                className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[15px] font-semibold">
+                <RotateCcw size={19} aria-hidden />
+                {t(["Start again", "Dobara shuru karein", "دوبارہ شروع کریں", "ابدأ من جديد"])}
+              </button>
+            </div>
+            )}
           </div>
           <section className="rounded-3xl border-2 border-[#a67c1f]/60 bg-[#a67c1f]/8 p-4 sm:p-5" aria-label={t(["Step by step — what to do now", "Step by step — ab kya karna hai", "قدم بہ قدم — اب کیا کرنا ہے", "خطوة بخطوة — ماذا تفعل الآن"])}>
             <h3 className="flex items-center gap-2 text-xl font-extrabold">
@@ -1520,7 +2019,7 @@ export function EasyResultGuide(props: {
               <ol className="mt-2 space-y-2.5">
                 {roadmap.map((stepText, i) => (
                   <li key={i} className="flex gap-3 text-base leading-relaxed">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#177245] text-sm font-extrabold text-white">{i + 1}</span>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#15803d] text-sm font-extrabold text-white">{i + 1}</span>
                     <span className="pt-0.5">{stepText}</span>
                   </li>
                 ))}
@@ -1528,19 +2027,30 @@ export function EasyResultGuide(props: {
             </details>
           </section>
           <h3 className="pt-2 text-2xl font-extrabold leading-tight">
-            {t(["Your best options", "Aap ke behtareen options", "آپ کے بہترین آپشنز", "أفضل خياراتك"])}
+            {t(["Options checked against your eligibility", "Aap ki eligibility se check kiye gaye options", "آپ کی اہلیت سے چیک کیے گئے آپشنز", "خيارات تم فحصها مقابل أهليتك"])}
           </h3>
+          <p className="rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed" role="status">
+            {t([`Eligible match: ${results.filter((r) => r.eligibility === "yes").length} · Check official page: ${results.filter((r) => r.eligibility === "check").length}. Options you are not eligible for are hidden — they are not shown at all. “Check official page” is not confirmed eligible.`,
+                `Eligible match: ${results.filter((r) => r.eligibility === "yes").length} · Official page check karein: ${results.filter((r) => r.eligibility === "check").length}. Jin options ke liye aap eligible nahi, woh chhupaye gaye hain — bilkul nahi dikhaye jatay. “Official page check karein” confirmed eligible nahi hai.`,
+                `اہل میل: ${results.filter((r) => r.eligibility === "yes").length} · سرکاری صفحہ چیک کریں: ${results.filter((r) => r.eligibility === "check").length}۔ جن آپشنز کے لیے آپ اہل نہیں وہ چھپائے گئے ہیں۔`,
+                `تطابق مؤهل: ${results.filter((r) => r.eligibility === "yes").length} · تحقق في الصفحة الرسمية: ${results.filter((r) => r.eligibility === "check").length}. الخيارات غير المؤهلة لك مخفية.`])}
+          </p>
           <p className="flex items-start gap-2.5 rounded-2xl border-2 border-[#b3261e]/50 bg-[#b3261e]/5 p-4 text-base font-bold leading-relaxed">
             <ShieldAlert className="mt-0.5 shrink-0 text-[var(--red)]" size={24} aria-hidden />
-            {t(["Apply and pay ONLY on the official website below. Never pay an agent. Nobody can guarantee a visa, scholarship or job.",
+            {results.some((r) => r.url)
+              ? t(["Apply and pay ONLY on the official website below. Never pay an agent. Nobody can guarantee a visa, scholarship or job.",
                 "Apply aur payment SIRF neeche di gayi official website par karein. Agent ko paisay kabhi na dein. Visa, scholarship ya job ki guarantee koi nahi de sakta.",
                 "اپلائی اور ادائیگی صرف نیچے دی گئی سرکاری ویب سائٹ پر کریں۔ ایجنٹ کو پیسے کبھی نہ دیں۔ ویزا، اسکالرشپ یا نوکری کی ضمانت کوئی نہیں دے سکتا۔",
-                "قدّم وادفع فقط في الموقع الرسمي أدناه. لا تدفع لوكيل أبداً. لا أحد يضمن تأشيرة أو منحة أو وظيفة."])}
+                "قدّم وادفع فقط في الموقع الرسمي أدناه. لا تدفع لوكيل أبداً. لا أحد يضمن تأشيرة أو منحة أو وظيفة."])
+              : t(["Apply and pay ONLY on the official university / government / embassy website — type its address yourself; no official link is loaded for this exact option yet. Never pay an agent. Nobody can guarantee a visa, scholarship or job.",
+                "Apply aur payment SIRF official university / government / embassy website par karein — us ka address khud type karein; is exact option ke liye abhi official link load nahi hai. Agent ko paisay kabhi na dein. Visa, scholarship ya job ki guarantee koi nahi de sakta.",
+                "اپلائی اور ادائیگی صرف سرکاری یونیورسٹی / حکومت / سفارت خانے کی ویب سائٹ پر کریں — اس کا پتہ خود لکھیں؛ اس درست آپشن کے لیے ابھی سرکاری لنک لوڈ نہیں ہے۔ ایجنٹ کو پیسے کبھی نہ دیں۔",
+                "قدّم وادفع فقط في موقع الجامعة/الحكومة/السفارة الرسمي — اكتب عنوانه بنفسك؛ لا رابط رسمي محمّل لهذا الخيار الدقيق بعد. لا تدفع لوكيل أبداً."])}
           </p>
 
           <VisaRatioCard lang={lang} ctx={gctx} door={door} />
           {gctx.destination !== "any" && (door === "study" || door === "work") && (
-            <DestinationSpotlight lang={lang} ctx={gctx} door={door} funding={door === "study" ? answers.funding : undefined} field={door === "study" ? answers.field : undefined} subfield={door === "study" ? answers.subfield : undefined} level={door === "study" ? answers.level : undefined} onOpenUniversities={props.onOpenUniversities} />
+            <DestinationSpotlight lang={lang} ctx={gctx} door={door} answers={answers} funding={door === "study" ? answers.funding : undefined} field={door === "study" ? answers.field : undefined} subfield={door === "study" ? answers.subfield : undefined} level={door === "study" ? answers.level : undefined} onOpenUniversities={props.onOpenUniversities} />
           )}
           <details className="rounded-2xl bg-[var(--surface2)] p-4">
             <summary className="text-base font-extrabold">{t(["How your passport & residence change this", "Aap ka passport aur residence isay kaisay badalte hain", "آپ کا پاسپورٹ اور رہائش اسے کیسے بدلتے ہیں", "كيف يغيّر جوازك وإقامتك هذا"])}</summary>
@@ -1554,16 +2064,104 @@ export function EasyResultGuide(props: {
           </details>
           {results.length === 0 && (
             <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base leading-relaxed">
-              {t(["We do not have a verified option for this exact choice yet. This is the truth — we will not invent one. Tap “See more options” below, or go Back and choose “Any country”.",
-                  "Is exact choice ke liye abhi hamaray paas verified option nahi hai. Yeh sach hai — hum jhoota option nahi banayenge. Neeche “Mazeed options dekhein” dabayein, ya Wapas ja kar “Koi bhi mulk” choose karein.",
-                  "اس درست انتخاب کے لیے ابھی ہمارے پاس تصدیق شدہ آپشن نہیں ہے۔ یہ سچ ہے — ہم جھوٹا آپشن نہیں بنائیں گے۔ نیچے ”مزید آپشنز دیکھیں“ دبائیں، یا واپس جا کر ”کوئی بھی ملک“ منتخب کریں۔",
-                  "ليس لدينا خيار موثّق لهذا الاختيار الدقيق بعد. هذه الحقيقة — لن نخترع خياراً. اضغط «عرض المزيد من الخيارات» أدناه، أو ارجع واختر «أي بلد»."])}
+              {t(["No eligible option found for your answers yet — ineligible options are hidden, never shown as if you could apply. Go Back and change one answer (country, funding, field or category detail), or improve the missing piece named in the notes above (IELTS, marks/GPA, qualification, funds, invitation, hospital letter or onward ticket), then check again. We will not invent an option or a guarantee.",
+                  "Aap ke jawabon ke liye abhi koi eligible option nahi mila — ineligible options chhupaye jatay hain, aise nahi dikhaye jatay jaise aap apply kar sakte hon. Wapas ja kar ek jawab badlein (mulk, funding, field ya category detail), ya oopar notes mein likhi kami puri karein (IELTS, marks/GPA, qualification, funds, invitation, hospital letter ya onward ticket), phir dobara check karein. Hum option ya guarantee invent nahi karenge.",
+                  "آپ کے جوابوں کے لیے ابھی کوئی اہل آپشن نہیں ملا — نااہل آپشنز چھپائے جاتے ہیں۔ واپس جا کر ایک جواب بدلیں یا کمی پوری کریں، پھر دوبارہ چیک کریں۔",
+                  "لا خيار مؤهل لإجاباتك بعد — الخيارات غير المؤهلة مخفية. ارجع وغيّر إجابة واحدة أو أكمل النقص، ثم تحقق مجدداً."])}
             </p>
           )}
 
-          {results.map((r) => (
+          {(results.length === 0 || results.every((r) => r.eligibility === "no")) && (() => {
+            /* Killer feature: never a dead end. Name the nearest
+               alternative and exactly what to improve — from the
+               user's own answers only, no invented option. */
+            const improve: Quad[] = door === "study" ? [
+              ...(answers.funding === "fully-funded" ? [["Nearest alternative: try Partially Funded or Tuition-Free — fully funded seats are the fewest. Change one answer below and check again.", "Qareebi alternative: Partially Funded ya Tuition-Free try karein — fully funded seats sab se kam hoti hain. Neeche ek jawab badal kar dobara check karein.", "قریبی متبادل: جزوی فنڈڈ یا ٹیوشن فری آزمائیں — مکمل فنڈڈ سیٹیں سب سے کم ہوتی ہیں۔ نیچے ایک جواب بدل کر دوبارہ چیک کریں۔", "البديل الأقرب: جرّب التمويل الجزئي أو الإعفاء من الرسوم — مقاعد التمويل الكامل هي الأقل. غيّر إجابة واحدة أدناه وتحقق مجدداً."] as Quad] : []),
+              ["Improve: IELTS/English score and marks/GPA open more routes next cycle. Keep certificates and transcripts ready.", "Behtar karein: IELTS/English score aur marks/GPA aglay cycle mein zyada routes kholte hain. Certificates aur transcripts tayyar rakhein.", "بہتر کریں: IELTS/انگریزی اسکور اور نمبر/GPA اگلے سائیکل میں زیادہ راستے کھولتے ہیں۔ سرٹیفکیٹس اور ٹرانسکرپٹس تیار رکھیں۔", "حسّن: درجة IELTS/الإنجليزية والعلامات/GPA تفتح مسارات أكثر في الدورة التالية. جهّز الشهادات وكشوف الدرجات."],
+              ["Or change the country — the same field may be open and funded in another country.", "Ya mulk badal lein — wahi field doosray mulk mein open aur funded ho sakti hai.", "یا ملک بدل لیں — وہی فیلڈ دوسرے ملک میں کھلی اور فنڈڈ ہو سکتی ہے۔", "أو غيّر البلد — قد يكون المجال نفسه مفتوحاً وممولاً في بلد آخر."],
+            ] : door === "work" ? [
+              ...(answers.experience === "none" ? [["Nearest alternative: get a skill certificate (NAVTTC/TEVTA) and 1–2 years experience first — most legal job routes ask for both.", "Qareebi alternative: pehle skill certificate (NAVTTC/TEVTA) aur 1–2 saal tajurba lein — zyada tar legal job routes dono mangte hain.", "قریبی متبادل: پہلے مہارت سرٹیفکیٹ (NAVTTC/TEVTA) اور 1–2 سال تجربہ لیں — زیادہ تر قانونی جاب راستے دونوں مانگتے ہیں۔", "البديل الأقرب: احصل أولاً على شهادة مهارة وخبرة 1–2 سنة — معظم مسارات العمل القانونية تطلب كليهما."] as Quad] : []),
+              ["Check only official BEOE/OEC lists. A real employer never asks you to pay for a job or permit.", "Sirf official BEOE/OEC lists check karein. Asal employer job ya permit ke paisay kabhi nahi mangta.", "صرف سرکاری BEOE/OEC فہرستیں چیک کریں۔ اصل آجر نوکری یا پرمٹ کے پیسے کبھی نہیں مانگتا۔", "تحقق فقط من قوائم BEOE/OEC الرسمية. صاحب العمل الحقيقي لا يطلب مالاً مقابل وظيفة أو تصريح أبداً."],
+              ["Or change the country/trade — demand changes every week.", "Ya mulk/trade badal lein — demand har haftay badalti hai.", "یا ملک/ہنر بدل لیں — مانگ ہر ہفتے بدلتی ہے۔", "أو غيّر البلد/الحرفة — الطلب يتغيّر كل أسبوع."],
+            ] : door === "visit" ? [
+              ["Nearest alternative: a nearer/easier country first builds travel history, then harder countries get easier.", "Qareebi alternative: pehle qareebi/asaan mulk se travel history banayein, phir mushkil mulk asaan ho jatay hain.", "قریبی متبادل: پہلے قریبی/آسان ملک سے سفری تاریخ بنائیں، پھر مشکل ممالک آسان ہو جاتے ہیں۔", "البديل الأقرب: بلد أقرب/أسهل أولاً يبني تاريخ سفر، ثم تصبح الدول الأصعب أسهل."],
+              ["Improve: real bank balance over time, job/business/study proof, and family/home ties. Never fake documents — refusal and bans follow.", "Behtar karein: waqt ke saath asal bank balance, job/business/study saboot, aur family/home ties. Jaali documents kabhi nahi — refusal aur ban hota hai.", "بہتر کریں: وقت کے ساتھ اصل بینک بیلنس، نوکری/کاروبار/تعلیم ثبوت، اور خاندان/گھر تعلق۔ جعلی دستاویزات کبھی نہیں — انکار اور پابندی ہوتی ہے۔", "حسّن: رصيد بنكي حقيقي مع الوقت، إثبات عمل/دراسة، وروابط عائلية. لا مستندات مزورة أبداً — الرفض والحظر يتبعان."],
+            ] : door === "hajj" ? [
+              ["Nearest alternative: Umrah in its official season, or prepare documents and money for the next Hajj cycle — quota seats are never sold by us or guaranteed by anyone.", "Qareebi alternative: official season mein Umrah, ya aglay Hajj cycle ke liye documents aur paisa tayyar karein — quota seats hum kabhi nahi bechte aur guarantee koi nahi de sakta.", "قریبی متبادل: سرکاری سیزن میں عمرہ، یا اگلے حج سائیکل کے لیے دستاویزات اور پیسہ تیار کریں — کوٹہ سیٹیں ہم کبھی نہیں بیچتے اور ضمانت کوئی نہیں دے سکتا۔", "البديل الأقرب: العمرة في موسمها الرسمي، أو جهّز المستندات والمال لدورة الحج التالية — مقاعد الحصة لا نبيعها ولا يضمنها أحد."],
+            ] : [
+              ["Nearest alternative: complete the one missing official paper for this category (invitation, hospital letter, onward ticket or relationship documents), then check again.", "Qareebi alternative: is category ka ek missing official paper mukammal karein (invitation, hospital letter, onward ticket ya rishtay ke documents), phir dobara check karein.", "قریبی متبادل: اس زمرے کا ایک غائب سرکاری کاغذ مکمل کریں (دعوت، ہسپتال خط، آگے کا ٹکٹ یا رشتے کی دستاویزات)، پھر دوبارہ چیک کریں۔", "البديل الأقرب: أكمل الورقة الرسمية الناقصة لهذه الفئة (دعوة، خطاب مستشفى، تذكرة متابعة أو مستندات علاقة)، ثم تحقق مجدداً."],
+              ["Or change the country — rules differ by destination.", "Ya mulk badal lein — rules har destination ke alag hotay hain.", "یا ملک بدل لیں — قواعد ہر منزل کے الگ ہوتے ہیں۔", "أو غيّر البلد — القواعد تختلف حسب الوجهة."],
+            ];
+            return (
+              <section className="rounded-2xl border border-[var(--accent)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["Nearest alternative — what to improve", "Qareebi alternative — kya behtar karein", "قریبی متبادل — کیا بہتر کریں", "البديل الأقرب — ما الذي تحسّنه"])}>
+                <h3 className="text-lg font-bold">{t(["Not eligible yet? Nearest alternative — what to improve", "Abhi eligible nahi? Qareebi alternative — kya behtar karein", "ابھی اہل نہیں؟ قریبی متبادل — کیا بہتر کریں", "غير مؤهل بعد؟ البديل الأقرب — ما الذي تحسّنه"])}</h3>
+                <ul className="mt-2 list-disc space-y-1.5 pl-5 text-base leading-relaxed">
+                  {improve.map((q) => <li key={q[0]}>{t(q)}</li>)}
+                </ul>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <button type="button" onClick={props.onChangeAnswers} className="flex min-h-[52px] items-center justify-center rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-semibold text-white">
+                    {t(["Change one answer & check again", "Ek jawab badal kar dobara check karein", "ایک جواب بدل کر دوبارہ چیک کریں", "غيّر إجابة واحدة وتحقق مجدداً"])}
+                  </button>
+                  <button type="button" onClick={props.onChangeDestination} className="flex min-h-[52px] items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2.5 font-semibold">
+                    {t(["Try another country", "Doosra mulk try karein", "دوسرا ملک آزمائیں", "جرّب بلداً آخر"])}
+                  </button>
+                </div>
+              </section>
+            );
+          })()}
+          {results.length > 0 && (
+            <p className="rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed">
+              {t(["Want to compare? Tap “Compare” on 2–3 options below — country, funding, deadline and days left, fee and English requirement will show side by side. The chip on each card shows how many days are left, so apply first where time is shortest.",
+                  "Compare karna hai? Neeche 2–3 options par “Compare” dabayein — mulk, funding, deadline aur baqi din, fee aur English requirement side by side dikhegi. Har card ki chip batati hai kitne din baqi hain, pehle wahan apply karein jahan waqt sab se kam hai.",
+                  "موازنہ کرنا ہے؟ نیچے 2–3 آپشنز پر ”موازنہ“ دبائیں — ملک، فنڈنگ، آخری تاریخ اور باقی دن، فیس اور انگریزی تقاضہ ساتھ ساتھ دکھے گا۔ ہر کارڈ کی چپ بتاتی ہے کتنے دن باقی ہیں، پہلے وہاں اپلائی کریں جہاں وقت سب سے کم ہے۔",
+                  "تريد المقارنة؟ اضغط «قارن» على خيارين أو ثلاثة أدناه — ستظهر الدولة والتمويل والموعد والأيام المتبقية والرسوم ومتطلب الإنجليزية جنباً إلى جنب. الشريحة على كل بطاقة توضح الأيام المتبقية، فقدّم أولاً حيث الوقت أقصر."])}
+            </p>
+          )}
+          {results.length > 0 && (
+            <FilterChips lang={lang} active={chip} onChange={setChip}
+              countText={`${t(["Showing", "Dikh rahay hain", "دکھ رہے ہیں", "عرض"])} ${shownResults.length} / ${results.length} ${t(["options", "options", "آپشنز", "خيارات"])}`} />
+          )}
+          {results.length > 0 && shownResults.length === 0 && (
+            <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-semibold leading-relaxed" role="status">
+              {t(["No options match this filter. Tap the filter again to clear it.",
+                  "Is filter se koi option match nahi karta. Saaf karne ke liye filter dobara dabayein.",
+                  "اس فلٹر سے کوئی آپشن میل نہیں کھاتا۔ صاف کرنے کے لیے فلٹر دوبارہ دبائیں۔",
+                  "لا خيارات تطابق هذه التصفية. اضغط التصفية مجدداً لمسحها."])}
+            </p>
+          )}
+          {shownResults.map((r) => (
             <article key={r.key} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
-              <h3 className="text-xl font-extrabold leading-tight">{r.title}</h3>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h3 className="min-w-0 flex-1 text-xl font-extrabold leading-tight">{r.title}</h3>
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {r.eligibility && <span className={eligibilityBadgeClass(r.eligibility)}>{eligibilityBadge(r.eligibility, t)}</span>}
+                  {r.deadline !== undefined && (
+                    <DaysLeftChip deadline={r.deadline} status={r.deadlineStatus} labels={compareLabels} />
+                  )}
+                </span>
+              </div>
+              <ListingWarning warning={r.warning} className="mt-3 text-base" />
+              {/* Atlys-style fact strip, our own way: fee, time and
+                  route on every card. * = figure stated by the route;
+                  exact fee/time/validity always confirmed official. */}
+              <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--surface2)] px-3 py-2.5 text-center" aria-label={t(["Fee, time and route", "Fee, time aur route", "فیس، وقت اور راستہ", "الرسوم والوقت والمسار"])}>
+                <span className="min-w-0">
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">{t(["Fee", "Fee", "فیس", "الرسوم"])}</span>
+                  <span className="mt-0.5 block break-words text-sm font-bold leading-tight">{shortFee(r, t)}</span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">{t(["Last date / time", "Aakhri tareekh / time", "آخری تاریخ / وقت", "آخر موعد / الوقت"])}</span>
+                  <span className="mt-0.5 block break-words text-sm font-bold leading-tight">{r.deadline ? fmtDate(r.deadline, localeForLang(lang)) : t(["Check official", "Official check karein", "سرکاری چیک کریں", "تحقق رسمياً"])}</span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">{t(["Route", "Route", "راستہ", "المسار"])}</span>
+                  <span className={`mt-0.5 block break-words text-sm font-bold leading-tight ${routeKind(door, r) === "direct" ? "text-[var(--teal)]" : "text-[var(--amber)]"}`}>{t(ROUTE_LABEL[routeKind(door, r)])}</span>
+                </span>
+              </div>
+              <p className="mt-2.5 flex items-start gap-2 text-[15px] font-semibold leading-relaxed">
+                <CalendarClock size={18} aria-hidden className="mt-0.5 shrink-0 text-[var(--accent)]" />
+                <span>{timelineLine(r, t, lang)}</span>
+              </p>
               <dl className="mt-3 space-y-3 text-base leading-relaxed">
                 {([
                   [CheckCircle2, t(["1. Can you apply?", "1. Kya aap apply kar sakte hain?", "1۔ کیا آپ اپلائی کر سکتے ہیں؟", "1. هل يمكنك التقديم؟"]), r.canApply],
@@ -1581,19 +2179,20 @@ export function EasyResultGuide(props: {
                   </div>
                 ))}
               </dl>
+              <RequiredTestsBlock tests={r.requiredTests} t={t} />
               <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4">
                 <p className="text-base font-extrabold">{t(["Full step-by-step process for this option", "Is option ka poora step-by-step process", "اس آپشن کا پورا قدم بہ قدم عمل", "العملية كاملة خطوة بخطوة لهذا الخيار"])}</p>
                 <ol className="mt-2 space-y-2.5">
                   {r.process.map((stepText, i) => (
                     <li key={i} className="flex gap-3 text-base leading-relaxed">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0c3d4f] text-sm font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">{i + 1}</span>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1d4ed8] text-sm font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">{i + 1}</span>
                       <span className="pt-0.5">{stepText}</span>
                     </li>
                   ))}
                 </ol>
               </div>
               {r.why.length > 0 && (
-                <div className="mt-4 rounded-2xl bg-[#177245]/10 p-3.5">
+                <div className="mt-4 rounded-2xl bg-[#15803d]/10 p-3.5">
                   <p className="font-extrabold text-[var(--teal)]">{t(["Why this matches you", "Yeh aap ke liye kyun sahi hai", "یہ آپ کے لیے کیوں درست ہے", "لماذا يناسبك هذا"])}</p>
                   <ul className="mt-1 list-disc space-y-1 pl-5 text-base leading-relaxed">
                     {r.why.map((w) => <li key={w}>{w}</li>)}
@@ -1611,16 +2210,25 @@ export function EasyResultGuide(props: {
               <button type="button"
                 onClick={() => { setChosenKey(r.key); window.setTimeout(() => document.getElementById("chosen-option-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
                 aria-pressed={chosenKey === r.key}
-                className={`mt-4 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-base font-extrabold ${chosenKey === r.key ? "bg-[#177245] text-white" : "border-2 border-[#177245] bg-[#177245]/8"}`}>
+                className={`mt-4 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-base font-extrabold ${chosenKey === r.key ? "bg-[#15803d] text-white" : "border-2 border-[#15803d] bg-[#15803d]/8"}`}>
                 <CheckCircle2 size={22} aria-hidden />
                 {chosenKey === r.key
                   ? t(["Chosen — requirements & my file below", "Choose ho gaya — requirements aur meri file neeche hai", "منتخب ہو گیا — تقاضے اور میری فائل نیچے ہے", "تم الاختيار — المتطلبات وملفي أدناه"])
                   : t(["I choose this — show requirements & make my file", "Main yeh choose karta hoon — requirements dikhayein aur meri file banayein", "میں یہ منتخب کرتا ہوں — تقاضے دکھائیں اور میری فائل بنائیں", "أختار هذا — أرني المتطلبات واصنع ملفي"])}
               </button>
+              {results.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <CompareButton active={compare.ids.includes(r.key)} title={r.title} labels={compareLabels}
+                    onToggle={() => compare.toggle(r.key, compareLabels.maxThree)} />
+                  <span className="text-sm font-semibold text-[var(--dim)]">
+                    {t(["Tick 2–3 options, then compare side by side below.", "2–3 options tick karein, phir neeche side by side compare karein.", "2–3 آپشن ٹک کریں، پھر نیچے ساتھ ساتھ موازنہ کریں۔", "ضع علامة على خيارين أو ثلاثة، ثم قارن جنباً إلى جنب أدناه."])}
+                  </span>
+                </div>
+              )}
               {r.url && (
                 <a href={r.url} target="_blank" rel="noreferrer"
                   aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(r.url)}`}
-                  className="mt-4 flex min-h-[64px] items-center justify-between gap-3 rounded-2xl bg-[#0c3d4f] px-5 py-4 text-lg font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+                  className="mt-4 flex min-h-[64px] items-center justify-between gap-3 rounded-2xl bg-[#1d4ed8] px-5 py-4 text-lg font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                   <span>
                     {t(["Open official website — apply yourself", "Official website kholein — khud apply karein", "سرکاری ویب سائٹ کھولیں — خود اپلائی کریں", "افتح الموقع الرسمي — قدّم بنفسك"])}
                     <span className="block text-sm font-bold opacity-80" dir="ltr">{domainOf(r.url)}</span>
@@ -1635,9 +2243,35 @@ export function EasyResultGuide(props: {
             </article>
           ))}
 
+          {results.length > 0 && (
+            <CompareTray
+              labels={compareLabels} message={compare.message}
+              onRemove={(id) => compare.toggle(id, compareLabels.maxThree)} onClear={compare.clear}
+              items={compare.ids.map((id) => results.find((r) => r.key === id)).filter(Boolean).map((x) => {
+                const r = x as EasyResult;
+                const check = compareLabels.checkOfficialPage ?? "Check official page";
+                return {
+                  id: r.key, title: r.title,
+                  subtitle: [r.country, r.levelField].filter(Boolean).join(" · ") || check,
+                  url: r.url, source: `${r.source} · ${t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])} ${r.checked}`,
+                  deadline: r.deadline ?? null, deadlineStatus: r.deadlineStatus, warning: r.warning,
+                  rows: [
+                    { label: t(["Country", "Mulk", "ملک", "الدولة"]), value: r.country ?? check },
+                    { label: t(["Funding type", "Funding type", "فنڈنگ قسم", "نوع التمويل"]), value: r.fundingType ?? check },
+                    { label: t(["Deadline", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"]), value: r.lastDate },
+                    { label: t(["Fee / cost", "Fee / kharcha", "فیس / خرچہ", "الرسوم / التكلفة"]), value: r.fee ?? r.cost },
+                    { label: t(["IELTS / English", "IELTS / English", "IELTS / انگریزی", "IELTS / الإنجليزية"]), value: r.english ?? check },
+                    { label: t(["Required tests", "Required tests", "لازمی ٹیسٹ", "الاختبارات المطلوبة"]), value: r.requiredTests?.length ? requiredTestsSummary(r.requiredTests) : check },
+                    { label: t(["Level / field", "Level / field", "لیول / فیلڈ", "المستوى / المجال"]), value: r.levelField ?? check },
+                  ],
+                } satisfies CompareItem;
+              })}
+            />
+          )}
+
           {/* Chosen option: requirements + add documents + missing
               items, shown only after choosing (owner order 22 Dec 2026). */}
-          <section id="chosen-option-panel" className="rounded-3xl border-2 border-[#177245]/60 bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["Your chosen option — requirements and file", "Aap ka chosen option — requirements aur file", "آپ کا منتخب آپشن — تقاضے اور فائل", "خيارك المختار — المتطلبات والملف"])}>
+          <section id="chosen-option-panel" className="rounded-3xl border-2 border-[#15803d]/60 bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["Your chosen option — requirements and file", "Aap ka chosen option — requirements aur file", "آپ کا منتخب آپشن — تقاضے اور فائل", "خيارك المختار — المتطلبات والملف"])}>
             {(() => {
               const chosen = results.find((r) => r.key === chosenKey) ?? null;
               if (!chosen) return (<>
@@ -1664,6 +2298,7 @@ export function EasyResultGuide(props: {
                   "", t(["Requirements", "Requirements", "تقاضے", "المتطلبات"]), chosen.canApply, chosen.documents,
                   "", t(["Cost", "Kharcha", "خرچہ", "التكلفة"]), chosen.cost,
                   "", t(["Last date", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"]), chosen.lastDate,
+                  ...(chosen.warning ? ["", chosen.warning] : []),
                   "", t(["Documents added / ready", "Documents dalay / tayyar", "دستاویزات ڈالیں / تیار", "المستندات المضافة / الجاهزة"]),
                   ...items.map((item, i) => `${ticked[`${door}-${i}`] || attached[`${door}-${i}`] ? "[x]" : "[ ]"} ${t(item)}${attached[`${door}-${i}`] ? ` — ${attached[`${door}-${i}`]}` : ""}`),
                   "", t(["Still missing", "Abhi kami hai", "ابھی کمی ہے", "ما زال ناقصاً"]),
@@ -1738,6 +2373,7 @@ export function EasyResultGuide(props: {
                   <div><dt className="font-extrabold">{t(["Total real cost", "Kul asal kharcha", "کل اصل خرچہ", "التكلفة الحقيقية الكاملة"])}</dt><dd className="text-[var(--dim)]">{chosen.cost}</dd></div>
                   <div><dt className="font-extrabold">{t(["Last date", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"])}</dt><dd className="text-[var(--dim)]">{chosen.lastDate}</dd></div>
                 </dl>
+                <RequiredTestsBlock tests={chosen.requiredTests} t={t} />
                 {chosen.missing.length > 0 && (
                   <div className="mt-3 rounded-2xl bg-[#a67c1f]/10 p-3.5">
                     <p className="font-extrabold text-[var(--amber)]">{t(["Be careful for this option", "Is option ke liye ehtiyaat", "اس آپشن کے لیے احتیاط", "انتبه لهذا الخيار"])}</p>
@@ -1750,21 +2386,21 @@ export function EasyResultGuide(props: {
                   {readyCount} / {items.length} {t(["documents ready", "documents tayyar", "دستاویزات تیار", "مستندات جاهزة"])}
                 </p>
                 <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-valuenow={readyCount} aria-valuemin={0} aria-valuemax={items.length} aria-label={t(["Documents ready", "Documents tayyar", "دستاویزات تیار", "المستندات الجاهزة"])}>
-                  <div className="h-full rounded-full bg-[#177245] transition-all" style={{ width: `${items.length ? (readyCount / items.length) * 100 : 0}%` }} />
+                  <div className="h-full rounded-full bg-[#15803d] transition-all" style={{ width: `${items.length ? (readyCount / items.length) * 100 : 0}%` }} />
                 </div>
                 <div className="mt-3 space-y-2">
                   {items.map((item, i) => {
                     const id = `${door}-${i}`;
                     const done = !!ticked[id] || !!attached[id];
                     return (
-                      <div key={id} className={`rounded-2xl border-2 p-3.5 ${done ? "border-[#177245] bg-[#177245]/10" : "border-[var(--border)] bg-[var(--surface)]"}`}>
+                      <div key={id} className={`rounded-2xl border-2 p-3.5 ${done ? "border-[#15803d] bg-[#15803d]/10" : "border-[var(--border)] bg-[var(--surface)]"}`}>
                         <label className="flex min-h-[44px] cursor-pointer items-center gap-3.5 text-base font-bold">
                           <input type="checkbox" checked={!!ticked[id]} onChange={(e) => setTicked((s) => ({ ...s, [id]: e.target.checked }))}
-                            aria-label={t(item)} className="h-7 w-7 shrink-0 accent-[#177245]" />
+                            aria-label={t(item)} className="h-7 w-7 shrink-0 accent-[#15803d]" />
                           <span className={done ? "line-through opacity-70" : ""}>{t(item)}</span>
                         </label>
                         <div className="mt-2 flex flex-wrap items-center gap-2 ps-10">
-                          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border-2 border-[#0c3d4f] px-3.5 py-2 text-sm font-extrabold dark:border-[#a67c1f]">
+                          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border-2 border-[#1d4ed8] px-3.5 py-2 text-sm font-extrabold dark:border-[#a67c1f]">
                             {attached[id]
                               ? t(["Change document", "Document badlein", "دستاویز بدلیں", "غيّر المستند"])
                               : t(["Add document from my phone", "Phone se document dalain", "فون سے دستاویز ڈالیں", "أضف مستنداً من هاتفي"])}
@@ -1797,18 +2433,18 @@ export function EasyResultGuide(props: {
                 </p>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <button type="button" onClick={downloadSummary}
-                    className="flex min-h-[60px] items-center justify-center gap-2 rounded-2xl border-2 border-[#0c3d4f] px-4 py-3 text-base font-extrabold dark:border-[#a67c1f]">
+                    className="flex min-h-[60px] items-center justify-center gap-2 rounded-2xl border-2 border-[#1d4ed8] px-4 py-3 text-base font-extrabold dark:border-[#a67c1f]">
                     {t(["Download my file summary", "Meri file summary download karein", "میری فائل خلاصہ ڈاؤن لوڈ کریں", "نزّل ملخص ملفي"])}
                   </button>
                   <button type="button" onClick={makePdf} disabled={pdfBusy}
-                    className="flex min-h-[60px] items-center justify-center gap-2 rounded-2xl bg-[#177245] px-4 py-3 text-base font-extrabold text-white disabled:opacity-60">
+                    className="flex min-h-[60px] items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-4 py-3 text-base font-extrabold text-white disabled:opacity-60">
                     <ShieldCheck size={22} aria-hidden />
                     {pdfBusy
                       ? t(["Making your PDF…", "Aap ki PDF ban rahi hai…", "آپ کی PDF بن رہی ہے…", "يُصنع ملف PDF…"])
                       : t(["Make my professional PDF file here", "Meri professional PDF file yahin banayein", "میری پیشہ ورانہ PDF فائل یہیں بنائیں", "اصنع ملف PDF الاحترافي هنا"])}
                   </button>
                 </div>
-                {pdfNote && <p role="status" aria-live="polite" className="mt-3 rounded-2xl bg-[#177245]/10 p-3.5 text-base font-bold leading-relaxed">{pdfNote}</p>}
+                {pdfNote && <p role="status" aria-live="polite" className="mt-3 rounded-2xl bg-[#15803d]/10 p-3.5 text-base font-bold leading-relaxed">{pdfNote}</p>}
                 <button type="button" onClick={props.onOpenFileBuilder}
                   className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[var(--border)] px-4 py-3 text-base font-extrabold">
                   {t(["Advanced: open File Builder (scan, rename, zip)", "Advanced: File Builder kholein (scan, rename, zip)", "ایڈوانسڈ: فائل بلڈر کھولیں (اسکین، نام بدلیں، زپ)", "متقدم: افتح منشئ الملف (مسح، إعادة تسمية، ضغط)"])}
@@ -1831,9 +2467,92 @@ export function EasyResultGuide(props: {
   );
 }
 
+/* Help-tab extras (24 Dec 2026 simplification spec): the "Not sure?"
+   suitability check and the "Free help here" list moved OFF the first
+   screen into Help — same content, same doors, nothing deleted. The
+   first screen now shows only the one question + 4 cards + More. */
+export function HelpExtras(props: { lang: Lang; onPickDoor: (door: EasyDoor) => void }) {
+  const { lang } = props;
+  const t = (q: Quad) => pick(lang, q);
+  const [have, setHave] = useState<Record<string, boolean>>({});
+  const [showSuit, setShowSuit] = useState(false);
+  return (
+    <div>
+<section className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["What can I do — suitability check", "Main kya kar sakta hoon — suitability check", "میں کیا کر سکتا ہوں — موزونیت چیک", "ماذا يمكنني أن أفعل — فحص الملاءمة"])}>
+  <h3 className="text-lg font-bold">{t(["Not sure? Tell us what you have — we show only what you can do.", "Samajh nahi aa raha? Batayein aap ke paas kya hai — hum sirf wohi dikhayenge jo aap kar sakte hain.", "سمجھ نہیں آ رہا؟ بتائیں آپ کے پاس کیا ہے — ہم صرف وہی دکھائیں گے جو آپ کر سکتے ہیں۔", "غير متأكد؟ أخبرنا بما لديك — سنعرض فقط ما يمكنك فعله."])}</h3>
+  <div className="mt-3 flex flex-wrap gap-2">
+    {([
+      ["passport", ["I have a passport", "Mere paas passport hai", "میرے پاس پاسپورٹ ہے", "لدي جواز سفر"]],
+      ["education", ["FSc / degree completed", "FSc / degree mukammal hai", "ایف ایس سی / ڈگری مکمل ہے", "أكملت FSc / درجة"]],
+      ["skill", ["I have a work skill / experience", "Mere paas kaam ki skill / tajurba hai", "میرے پاس کام کی مہارت / تجربہ ہے", "لدي مهارة عمل / خبرة"]],
+      ["funds", ["I can pay official fees + travel", "Main official fees + safar pay kar sakta hoon", "میں سرکاری فیس + سفر ادا کر سکتا ہوں", "أستطيع دفع الرسوم الرسمية + السفر"]],
+      ["family", ["Family / spouse abroad", "Family / spouse bahir hai", "خاندان / شریک حیات باہر ہے", "عائلة / زوج في الخارج"]],
+      ["hajj", ["I want Hajj / Umrah", "Main Hajj / Umrah chahta hoon", "میں حج / عمرہ چاہتا ہوں", "أريد الحج / العمرة"]],
+    ] as [string, Quad][]).map(([id, label]) => (
+      <button key={id} type="button" aria-pressed={!!have[id]}
+        onClick={() => { setHave((h) => ({ ...h, [id]: !h[id] })); setShowSuit(true); }}
+        className={`min-h-[48px] rounded-full border px-4 py-2 text-[15px] font-semibold ${have[id] ? "border-[var(--accent)] bg-[var(--surface2)]" : "border-[var(--border)] bg-[var(--surface)]"}`}>
+        {have[id] ? "✓ " : ""}{t(label)}
+      </button>
+    ))}
+  </div>
+  {showSuit && (() => {
+    const suitable: EasyDoor[] = [
+      ...(have.education ? ["study" as EasyDoor] : []),
+      ...(have.skill ? ["work" as EasyDoor] : []),
+      ...(have.funds ? ["visit" as EasyDoor, "medical" as EasyDoor] : []),
+      ...(have.family ? ["family" as EasyDoor] : []),
+      ...(have.funds && have.skill ? ["business" as EasyDoor] : []),
+      ...(have.passport ? ["transit" as EasyDoor] : []),
+      ...(have.hajj ? ["hajj" as EasyDoor] : []),
+    ];
+    return suitable.length ? (
+      <div className="mt-4">
+        <p className="font-bold">{t(["These are the things you can do — tap one:", "Ye cheezein aap kar sakte hain — ek dabayein:", "یہ چیزیں آپ کر سکتے ہیں — ایک دبائیں:", "هذه الأشياء يمكنك فعلها — اضغط واحداً:"])}</p>
+        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+          {suitable.map((d) => { const meta = ALL_DOORS.find((x) => x.id === d); if (!meta) return null; const Icon = meta.icon; return (
+            <button key={d} type="button" onClick={() => props.onPickDoor(d)} aria-label={t(meta.label)}
+              className="door-card flex min-h-[56px] items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-left font-semibold">
+              <Icon size={22} aria-hidden className="shrink-0 text-[var(--teal)]" /> {t(meta.label)}
+              <span aria-hidden className="door-arrow ms-auto flex h-8 w-8 items-center justify-center rounded-full bg-[var(--surface2)] text-[var(--dim)]">→</span>
+            </button> ); })}
+        </div>
+        {!have.passport && <p className="mt-3 text-[15px] font-medium text-[var(--dim)]">{t(["First step for every route: make your passport. Without it, no visa application can start.", "Har route ka pehla step: passport banwayein. Us ke baghair koi visa application shuru nahi hoti.", "ہر راستے کا پہلا قدم: پاسپورٹ بنوائیں۔ اس کے بغیر کوئی ویزا درخواست شروع نہیں ہوتی۔", "الخطوة الأولى لكل مسار: اصنع جواز سفرك. بدونه لا يبدأ أي طلب تأشيرة."])}</p>}
+      </div>
+    ) : <p className="mt-3 text-[15px] font-medium text-[var(--dim)]">{t(["Tap what you have above — your suitable options will appear here.", "Upar woh dabayein jo aap ke paas hai — suitable options yahan ayenge.", "اوپر وہ دبائیں جو آپ کے پاس ہے — موزوں آپشنز یہاں آئیں گے۔", "اضغط ما لديك أعلاه — ستظهر خياراتك المناسبة هنا."])}</p>;
+  })()}
+</section>
+<section className="mt-9 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["What you get here — free help", "Yahan aap ko kya milta hai — free madad", "یہاں آپ کو کیا ملتا ہے — مفت مدد", "ما تحصل عليه هنا — مساعدة مجانية"])}>
+  <h3 className="text-lg font-bold">{t(["You apply yourself — we make it easy. Free help here:", "Apply aap khud karte hain — hum asaan karte hain. Yahan free madad:", "اپلائی آپ خود کرتے ہیں — ہم آسان کرتے ہیں۔ یہاں مفت مدد:", "تقدّم بنفسك — ونحن نجعلها سهلة. مساعدة مجانية هنا:"])}</h3>
+  <ul className="mt-4 grid gap-x-8 gap-y-3.5 text-[15px] font-medium leading-relaxed sm:grid-cols-2">
+    {[
+      ["✓ Right university / job / visa route for you, by field, level and funding", "✓ Aap ke liye sahi university / job / visa route, field, level aur funding ke hisaab se", "✓ آپ کے لیے درست یونیورسٹی / نوکری / ویزا راستہ، فیلڈ، لیول اور فنڈنگ کے مطابق", "✓ الجامعة / الوظيفة / مسار التأشيرة المناسب لك حسب المجال والمستوى والتمويل"],
+      ["✓ Full process step by step, with official links at every step", "✓ Poora process step by step, har step par official links ke saath", "✓ مکمل عمل قدم بہ قدم، ہر قدم پر سرکاری لنکس کے ساتھ", "✓ العملية الكاملة خطوة بخطوة، مع روابط رسمية في كل خطوة"],
+      ["✓ Requirements + documents check — we tell you what is missing", "✓ Requirements + documents check — jo kami hai hum batate hain", "✓ تقاضے + دستاویزات چیک — جو کمی ہے ہم بتاتے ہیں", "✓ المتطلبات + فحص المستندات — نخبرك بما هو ناقص"],
+      ["✓ Professional PDF file + CV made on your phone, documents never uploaded", "✓ Professional PDF file + CV phone par banta hai, documents kabhi upload nahi hote", "✓ پیشہ ورانہ PDF فائل + CV فون پر بنتا ہے، دستاویزات کبھی اپلوڈ نہیں ہوتیں", "✓ ملف PDF احترافي + سيرة ذاتية على هاتفك، المستندات لا تُرفع أبداً"],
+      ["✓ Real fees and total cost — agent extra shown separately", "✓ Asal fees aur total kharcha — agent extra alag dikhta hai", "✓ اصل فیس اور کل خرچ — ایجنٹ اضافی الگ دکھتا ہے", "✓ الرسوم الحقيقية والتكلفة الكلية — زيادة الوكيل تظهر منفصلة"],
+      ["✓ Scam protection, deadline alerts and daily official updates", "✓ Scam se bachao, deadline alerts aur roz official updates", "✓ اسکیم سے بچاؤ، ڈیڈ لائن الرٹس اور روز سرکاری اپڈیٹس", "✓ حماية من الاحتيال، تنبيهات مواعيد وتحديثات رسمية يومية"],
+    ].map((b) => (
+      <li key={b[0]} className="flex items-start gap-2.5">
+        <CheckCircle2 size={19} aria-hidden className="mt-0.5 shrink-0 text-[#15803d]" />
+        <span>{t(b as [string, string, string, string]).replace(/^✓\s*/, "")}</span>
+      </li>
+    ))}
+  </ul>
+  <p className="mt-5 rounded-xl bg-[var(--surface2)] px-4 py-3 text-[15px] font-semibold leading-relaxed">
+    {t(["Agent takes money for this same information. Here it is free and official — you only pay the official fee on the official website.",
+        "Agent isi maloomat ke paisay leta hai. Yahan ye free aur official hai — aap sirf official fees official website par dete hain.",
+        "ایجنٹ اسی معلومات کے پیسے لیتا ہے۔ یہاں یہ مفت اور سرکاری ہے — آپ صرف سرکاری فیس سرکاری ویب سائٹ پر دیتے ہیں۔",
+        "الوكيل يأخذ مالاً مقابل هذه المعلومات نفسها. هنا مجانية ورسمية — تدفع فقط الرسوم الرسمية في الموقع الرسمي."])}
+  </p>
+</section>
+    </div>
+  );
+}
+
 export function EasyStart(props: {
   lang: Lang;
-  onSeeMore: (door: EasyDoor) => void;
+  onSeeMore: (door: EasyDoor, answers?: Record<string, string>) => void;
   onOpenFileBuilder: () => void;
   onScanFirst: (goal: "study" | "work", ctx: GlobalContext) => void;
   onContextChange?: (ctx: GlobalContext) => void;
@@ -1843,12 +2562,18 @@ export function EasyStart(props: {
   /* Resume points used by the Guide page buttons. */
   initialDoor?: EasyDoor | null;
   initialAnswers?: Record<string, string>;
+  /* Country tapped on the Updates tab cards: open that country's
+     page directly (destination already saved in global context). */
+  initialPickedCountry?: string;
   initialGStep?: number;
   initialQIndex?: number;
   /* App hides all top tabs/options once the process starts (owner
      order 21 Dec 2026): chrome only on the start page. */
   onPhaseChange?: (phase: string) => void;
   onHome?: () => void;
+  /* Official updates feed — home country cards rank themselves by
+     freshest jobs/scholarships from this + the verified catalogue. */
+  updates?: FeedUpdate[];
 }) {
   const { lang } = props;
   const t = (q: Quad) => pick(lang, q);
@@ -1856,24 +2581,34 @@ export function EasyStart(props: {
      PAGE 1 purpose (Study / Job / Visit / Hajj-Umrah, each its own theme)
      PAGE 2 destination region -> specific country (region theme)
      PAGE 3 country page (flag + flag-colour theme) with purpose options
-     STUDY: funding type page right after the country, then the
-     universities page arranged by field (no degree selection), then exact sub-field.
+     STUDY: funding type right after the country page, then field ->
+     exact sub-field -> level (BS/MS/PhD/Diploma…), and ONLY THEN the
+     Guide with universities/routes filtered to that field+level.
      FINAL separate Guide page (App tab) after the last field. */
-  type Phase = "purpose" | "region" | "country" | "home" | "questions" | "universities";
+  type Phase = "origin" | "purpose" | "countryPurpose" | "region" | "country" | "home" | "questions";
   const [door, setDoor] = useState<EasyDoor | null>(props.initialDoor ?? null);
   const [answers, setAnswers] = useState<Record<string, string>>(props.initialAnswers ?? {});
-  const [phase, setPhase] = useState<Phase>(() =>
-    props.initialGStep === 3 && props.initialDoor ? "region"
-    : props.initialDoor ? "questions"
-    : "purpose");
+  const [phase, setPhase] = useState<Phase>(() => {
+    if (props.initialPickedCountry) return "countryPurpose";
+    if (props.initialGStep === 3 && props.initialDoor) return "region";
+    if (props.initialGStep === 4 && props.initialDoor) return "home";
+    if (props.initialDoor) return "questions";
+    /* Start mein hi user bata de (25 Dec 2026): a new visitor first
+       tells where they live + their passport country, then purpose,
+       tests, options, fees and documents all follow that country.
+       No country is assumed — not Pakistan, not any other. */
+    const saved = loadGlobalContext();
+    return saved.residence && saved.nationality ? "purpose" : "origin";
+  });
   const [qIndex, setQIndex] = useState(() => {
     if (!props.initialDoor || props.initialQIndex === undefined) return 0;
-    const qs = questionsFor(props.initialDoor, props.initialAnswers ?? {});
+    const qs = questionsFor(props.initialDoor, props.initialAnswers ?? {}, loadGlobalContext().nationality);
     return Math.max(0, Math.min(props.initialQIndex, qs.length - 1));
   });
   const [editHome, setEditHome] = useState<"residence" | "passport" | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [showMoreDoors, setShowMoreDoors] = useState(false);
+  const [pickedCountry, setPickedCountry] = useState(props.initialPickedCountry ?? "");
   const [voiceNote, setVoiceNote] = useState("");
   const [gctx, setGctx] = useState<GlobalContext>(() => loadGlobalContext());
   const updateCtx = (patch: Partial<GlobalContext>) => {
@@ -1886,11 +2621,11 @@ export function EasyStart(props: {
   };
 
   const questions = door
-    ? questionsFor(door, answers).filter((q) =>
+    ? questionsFor(door, answers, gctx.nationality).filter((q) =>
         !(gctx.destination !== "any" && (q.id === "country" || q.id === "region")))
     : [];
   const question = phase === "questions" ? questions[qIndex] : undefined;
-  const purposeTheme = door ? PURPOSE_THEMES[door] : { primary: "#0c3d4f", accent: "#d9b45c", soft: "#e4eef0" };
+  const purposeTheme = door ? PURPOSE_THEMES[door] : { primary: "#1d4ed8", accent: "#d9b45c", soft: "#e4eef0" };
   const destRegion = REGIONS.find((r) => r.id === gctx.destinationRegion);
   const cTheme = gctx.destination !== "any"
     ? countryTheme(gctx.destination)
@@ -1924,12 +2659,34 @@ export function EasyStart(props: {
   const go = (next: Phase) => { setHelpOpen(false); setPhase(next); };
   const choosePurpose = (d: EasyDoor) => {
     trackUsage(`door:${d}`);
+    if (phase === "purpose") setPickedCountry("");
     if (d !== door) { setAnswers({}); setQIndex(0); } setDoor(d); setEditHome(null);
     if (d === "hajj") {
       // Hajj/Umrah destination is Saudi Arabia — straight to its page.
       updateCtx({ destinationRegion: "middle-east-gulf", destination: "Saudi Arabia" });
       go("home");
+    } else if (gctx.destination !== "any") {
+      go("home");
     } else {
+      go("region");
+    }
+  };
+  /* Plain-language search route (25 Dec 2026): pre-fill the typed
+     answers (they show selected ✓ on their question pages) and enter
+     the SAME flow — country page, then every eligibility question.
+     Search never jumps to results. */
+  const chooseSearch = (route: SearchRoute) => {
+    trackUsage(`search:${route.door}`);
+    setAnswers(route.answers); setQIndex(0); setDoor(route.door); setEditHome(null);
+    setPickedCountry(route.country);
+    if (route.door === "hajj") {
+      updateCtx({ destinationRegion: "middle-east-gulf", destination: "Saudi Arabia" });
+      go("home");
+    } else if (route.country) {
+      updateCtx({ destination: route.country, destinationRegion: regionOf(route.country)?.id ?? "" });
+      go("home");
+    } else {
+      updateCtx({ destination: "any", destinationRegion: "" });
       go("region");
     }
   };
@@ -1941,56 +2698,57 @@ export function EasyStart(props: {
     if (q.id === "trade" && answers.trade !== id) delete nextAnswers.subtrade;
     setAnswers(nextAnswers);
     setHelpOpen(false);
-    // Country -> funding type -> universities of that funding type.
-    if (door === "study" && q.id === "funding") { go("universities"); return; }
+    // Study order: funding -> field -> exact sub-field -> level -> Guide.
     const nextQuestions = door
-      ? questionsFor(door, nextAnswers).filter((x) =>
+      ? questionsFor(door, nextAnswers, gctx.nationality).filter((x) =>
           !(gctx.destination !== "any" && (x.id === "country" || x.id === "region")))
       : [];
     if (door && qIndex >= nextQuestions.length - 1) { props.onComplete(door, nextAnswers, gctx); return; }
     setQIndex((i) => i + 1);
   };
-  /* Choosing a field section on the universities page IS the field
-     selection: straight to the exact sub-field page, then the level
-     page (BS/MS/PhD…); All Fields goes straight to the level page. */
-  const chooseFieldFromUniversities = (fieldId: string) => {
-    const nextAnswers: Record<string, string> = { ...answers, field: fieldId };
-    delete nextAnswers.subfield;
-    delete nextAnswers.degree;
-    delete nextAnswers.education;
-    setAnswers(nextAnswers);
-    setHelpOpen(false);
-    const nextQuestions = questionsFor("study", nextAnswers).filter((x) =>
-      !(gctx.destination !== "any" && (x.id === "country" || x.id === "region")));
-    // All fields: still ask the level (BS/MS/PhD…) before the Guide.
-    const idx = nextQuestions.findIndex((x) => x.id === (fieldId === "all" ? "level" : "subfield"));
-    setQIndex(idx >= 0 ? idx : 1);
-    go("questions");
-  };
   const back = () => {
     setHelpOpen(false);
+    if (phase === "purpose") {
+      // Back from "What do you want?" returns to the country question
+      // itself, so a country picked by mistake can be re-selected at
+      // once (owner report 25 Dec 2026: no Back after selecting the
+      // country you live in).
+      setEditHome("residence"); go("origin"); return;
+    }
+    if (phase === "origin") {
+      // Passport screen (whether reached by picking residence or
+      // resumed with only residence saved): Back re-opens the
+      // residence question, never skips ahead to purpose.
+      const onPassport = editHome === "passport" || (!!gctx.residence && !gctx.nationality && editHome !== "residence");
+      if (onPassport) { setEditHome("residence"); return; }
+      // Residence re-pick before a passport is chosen: Back returns
+      // to the passport question it came from.
+      if (!gctx.nationality && gctx.residence) { setEditHome("passport"); return; }
+      go("purpose"); return;
+    }
+    if (phase === "countryPurpose") { go("purpose"); return; }
     if (phase === "region") { go("purpose"); return; }
     if (phase === "country") { go("region"); return; }
     if (phase === "home") {
-      if (editHome === "passport") { setEditHome("residence"); return; }
+      if (homeStep === "passport") { setEditHome("residence"); return; }
       if (editHome === "residence") { setEditHome(null); return; }
-      if (door === "hajj") { go("purpose"); return; }
+      if (door === "hajj") { go(pickedCountry ? "countryPurpose" : "purpose"); return; }
+      if (pickedCountry) { go("countryPurpose"); return; }
       go(gctx.destinationRegion ? "country" : "region"); return;
     }
-    if (phase === "universities") { setQIndex(0); go("questions"); return; }
     if (phase === "questions") {
-      if (door === "study" && answers.funding && (qIndex === 1 || question?.id === "subfield" || (question?.id === "level" && answers.field === "all"))) { go("universities"); return; }
       if (qIndex > 0) { setQIndex((i) => i - 1); return; }
       go("home"); return;
     }
   };
 
   const phaseTitle: Quad =
-    phase === "purpose" ? ["What do you want?", "Aap kya chahte hain?", "آپ کیا چاہتے ہیں؟", "ماذا تريد؟"]
+    phase === "origin" ? ["First tell us your country", "Pehle apna mulk batayein", "پہلے اپنا ملک بتائیں", "أخبرنا أولاً ببلدك"]
+    : phase === "purpose" ? ["What do you want?", "Aap kya chahte hain?", "آپ کیا چاہتے ہیں؟", "ماذا تريد؟"]
+    : phase === "countryPurpose" ? [`${destLabel} — what do you want?`, `${destLabel} — aap kya chahte hain?`, `${destLabel} — آپ کیا چاہتے ہیں؟`, `${destLabel} — ماذا تريد؟`]
     : phase === "region" ? ["Which region do you want to go to?", "Kis region mein jana hai?", "کس خطے میں جانا ہے؟", "إلى أي منطقة تريد الذهاب؟"]
     : phase === "country" ? ["Now choose the specific country", "Ab specific mulk choose karein", "اب مخصوص ملک منتخب کریں", "الآن اختر البلد المحدد"]
     : phase === "home" ? [`${destLabel} page`, `${destLabel} page`, `${destLabel} پیج`, `صفحة ${destLabel}`]
-    : phase === "universities" ? [`${fundingAnswerLabel(answers.funding, t)} universities in ${destLabel}`, `${fundingAnswerLabel(answers.funding, t)} — ${destLabel} ki universities`, `${destLabel} کی یونیورسٹیاں`, `جامعات ${destLabel}`]
     : question ? question.q : ["Questions", "Sawal", "سوال", "أسئلة"];
   const screenText = phase === "purpose"
     ? `${t(phaseTitle)} ${DOORS.map((d) => t(d.label)).join(". ")}`
@@ -2000,19 +2758,19 @@ export function EasyStart(props: {
     ? `${t(question.q)} ${question.options.map((o) => t(o.label)).join(". ")}`
     : t(phaseTitle);
 
-  /* Study always counts the exact sub-field + level pages, so the total
-     never jumps mid-flow (funding 5, universities 6, field 7, sub-field 8, level 9). */
-  const totalScreens = door === "study" ? 9 + (gctx.destination === "any" ? 1 : 0)
-    : door === "hajj" ? 2 + questions.length : 4 + (door ? questions.length : 3);
+  /* Progress shows only "Step N" (25 Dec 2026 fix): the number of
+     questions depends on earlier answers (eligibility questions are
+     added per category/answers), so any fixed total shown on screen 1
+     would be wrong later. No total is shown, visible or in aria. */
   const currentScreen =
-    phase === "purpose" ? 1
+    phase === "origin" ? (editHome === "passport" || (gctx.residence && !gctx.nationality) ? 2 : 1)
+    : phase === "purpose" ? 1
+    : phase === "countryPurpose" ? 2
     : phase === "region" ? 2
     : phase === "country" ? 3
     : phase === "home" ? (door === "hajj" ? 2 : 4)
-    : phase === "universities" ? 6
-    : (door === "hajj" ? 3 : 5) + qIndex + (door === "study" && qIndex > 0 ? 1 : 0);
-  const progressPct = Math.round((currentScreen / totalScreens) * 100);
-  const bigOption = "flex min-h-[68px] w-full items-center gap-4 rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] p-3.5 text-left shadow-sm after:ms-auto after:shrink-0 after:text-2xl after:font-extrabold after:text-[var(--teal)] after:content-['→'] active:border-[#a67c1f] active:bg-[#a67c1f]/10 sm:p-5";
+    : (door === "hajj" ? 3 : 5) + qIndex;
+    const bigOption = "door-card flex min-h-[72px] w-full items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left shadow-sm after:ms-auto after:shrink-0 after:text-xl after:font-semibold after:text-[var(--dim)] after:content-['→'] hover:border-[var(--border-strong)] active:border-[var(--accent)] active:bg-[var(--surface2)] sm:p-5";
 
   useEffect(() => { props.onPhaseChange?.(phase); }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -2022,15 +2780,25 @@ export function EasyStart(props: {
     sectionRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
   }, [phase, qIndex, homeStep]);
 
-  const headerPanel = (theme: { primary: string; accent: string }, eyebrow: string, title: string, _sub?: string, flag?: string) => (
-    <div className="overflow-hidden rounded-2xl text-white shadow-md" style={{ background: `linear-gradient(120deg, ${theme.primary} 55%, ${theme.accent} 170%)` }}>
-      <div className="flex items-center gap-3 p-4">
-        {flag && (
-          <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15 text-3xl">{flag}</span>
+  const headerPanel = (theme: { primary: string; accent: string }, eyebrow: string, title: string, _sub?: string, flagCountry?: string, photo?: string | null) => (
+    <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
+      {photo && (
+        <div className="relative h-40 bg-[#1e293b] sm:h-52">
+          <img src={photo} alt={`${title} — famous place`} decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+          <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/75 to-transparent" />
+          <span className="absolute bottom-3 left-4 flex items-center gap-2 text-white">
+            {flagCountry && <FlagCircle iso={countryIso(flagCountry)} fallback={flagEmoji(flagCountry)} size={40} className="shadow ring-2 ring-white/70" />}
+            <span className="text-2xl font-bold uppercase tracking-wide [text-shadow:0_1px_8px_rgb(0_0_0/0.65)]">{title}</span>
+          </span>
+        </div>
+      )}
+      <div className="flex items-center gap-3.5 px-4 py-4 sm:px-5">
+        {flagCountry && (
+          <FlagCircle iso={countryIso(flagCountry)} fallback={flagEmoji(flagCountry)} size={48} className="ring-2 ring-[var(--border)]" />
         )}
         <span className="min-w-0">
-          <span className="block text-xs font-extrabold uppercase tracking-wide text-[#f3d98b]">{eyebrow}</span>
-          <span className="block text-2xl font-extrabold leading-tight">{title}</span>
+          <span className="block text-xs font-bold uppercase tracking-wider" style={{ color: theme.primary }}>{eyebrow}</span>
+          <span className="mt-0.5 block text-2xl font-bold leading-tight">{title}</span>
         </span>
       </div>
     </div>
@@ -2038,41 +2806,52 @@ export function EasyStart(props: {
 
   return (
     <section ref={sectionRef} id="easy-start" tabIndex={-1} className="scroll-mt-4 outline-none" aria-label={t(["Step by step", "Step by step", "قدم بہ قدم", "خطوة بخطوة"])}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="rounded-full px-3.5 py-1.5 text-sm font-extrabold text-white" style={{ backgroundColor: purposeTheme.primary }} aria-live="polite">
-          {t(["Step", "Step", "قدم", "الخطوة"])} {currentScreen} / {totalScreens}
-        </p>
-        <span className="ms-auto flex gap-2">
-          <button type="button" onClick={() => speak(screenText)} aria-label={t(["Listen", "Sunein", "سنیں", "استمع"])}
-            className="flex min-h-[44px] w-11 items-center justify-center rounded-full bg-[#177245] py-2 text-white">
-            <Volume2 size={19} aria-hidden />
-          </button>
-          <button type="button" onClick={() => { if (!helpOpen) trackUsage("help"); setHelpOpen((v) => !v); }} aria-expanded={helpOpen}
-            aria-label={t(["I do not understand", "Mujhe samajh nahi aaya", "مجھے سمجھ نہیں آیا", "لا أفهم"])}
-            className="flex min-h-[44px] w-11 items-center justify-center rounded-full border-2 border-[var(--border)] bg-[var(--surface)] py-2">
-            <CircleHelp size={19} aria-hidden />
-          </button>
-        </span>
-      </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-valuenow={currentScreen} aria-valuemin={1} aria-valuemax={totalScreens} aria-label={t([`Progress: step ${currentScreen} of ${totalScreens}`, `Progress: step ${currentScreen} / ${totalScreens}`, `پیش رفت: قدم ${currentScreen} از ${totalScreens}`, `التقدم: الخطوة ${currentScreen} من ${totalScreens}`])}>
-        <div className="h-full rounded-full transition-all" style={{ width: `${progressPct}%`, backgroundColor: purposeTheme.primary }} />
-      </div>
-
-
-      {phase !== "purpose" && (
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={back}
-            className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-base font-extrabold">
-            <ArrowLeft size={20} aria-hidden /> {t(["Back", "Wapas", "واپس", "رجوع"])}
-          </button>
+      {!(phase === "origin" && editHome === null && !gctx.residence) && (
+      /* Back + Home at the TOP of every step screen, sticky while
+         scrolling (owner stuck on Saudi Arabia/Umrah 24 Dec 2026:
+         the bottom bar alone can hide under the phone tab bar, so
+         the way out must also be visible at the top, always).
+         Purpose included (25 Dec 2026): after selecting the country
+         you live in, Back must be there to re-select it. Only the
+         very first screen (nothing selected yet) has no Back. */
+      <div className="app-topbar mb-3 flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 shadow-sm">
+        <button type="button" onClick={back}
+          aria-label={t(["Back", "Wapas", "واپس", "رجوع"])}
+          className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-base font-semibold">
+          <ArrowLeft size={20} aria-hidden className={isRtl(lang) ? "rotate-180" : ""} /> {t(["Back", "Wapas", "واپس", "رجوع"])}
+        </button>
         {props.onHome && (
           <button type="button" onClick={props.onHome} aria-label={t(["Home — back to start page", "Home — start page par wapas", "ہوم — اسٹارٹ پیج پر واپس", "الرئيسية — رجوع لصفحة البداية"])}
-            className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-base font-extrabold">
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-base font-semibold">
             <Home size={20} aria-hidden /> {t(["Home", "Home", "ہوم", "الرئيسية"])}
           </button>
         )}
       </div>
       )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-[var(--dim)]" aria-live="polite">
+          {t([`Step ${currentScreen}`, `Step ${currentScreen}`, `قدم ${currentScreen}`, `الخطوة ${currentScreen}`])}
+        </p>
+        <span className="ms-auto flex gap-2">
+          <button type="button" onClick={() => speak(screenText)} aria-label={t(["Listen", "Sunein", "سنیں", "استمع"])}
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--accent)] shadow-sm">
+            <Volume2 size={19} aria-hidden /> {t(["Listen", "Sunein", "سنیں", "استمع"])}
+          </button>
+          <button type="button" onClick={() => { if (!helpOpen) trackUsage("help"); setHelpOpen((v) => !v); }} aria-expanded={helpOpen}
+            aria-label={t(["I do not understand", "Mujhe samajh nahi aaya", "مجھے سمجھ نہیں آیا", "لا أفهم"])}
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold shadow-sm">
+            <CircleHelp size={19} aria-hidden /> {t(["Help", "Madad", "مدد", "مساعدة"])}
+          </button>
+        </span>
+      </div>
+      <div className="mt-2 flex gap-1.5" aria-hidden>
+        {Array.from({ length: currentScreen }, (_, i) => (
+          <span key={i} className="h-1 w-8 max-w-[12%] rounded-full" style={{ backgroundColor: "#1d4ed8" }} />
+        ))}
+        <span className="h-1 flex-1 rounded-full bg-[var(--surface2)]" />
+      </div>
+
+
       {voiceNote && <p role="status" className="mt-3 rounded-2xl bg-[#a67c1f]/15 p-3.5 text-base font-semibold leading-relaxed">{voiceNote}</p>}
       {helpOpen && (
         <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 text-base leading-relaxed">
@@ -2084,28 +2863,85 @@ export function EasyStart(props: {
         </p>
       )}
 
+      {/* ---------- PAGE 0: your country first (25 Dec 2026) ---------- */}
+      {phase === "origin" && (
+        <div className="mt-3">
+          <h2 className="text-[24px] font-bold leading-tight tracking-tight sm:text-[32px]">{t(["First, tell us your country", "Pehle apna mulk batayein", "پہلے اپنا ملک بتائیں", "أولاً، أخبرنا ببلدك"])}</h2>
+          <p className="mt-2 text-base font-medium leading-relaxed text-[var(--dim)]">
+            {t(["Everything after this follows your country — your tests, options, fees and documents. We do not assume any country.",
+                "Is ke baad sab kuch aap ke mulk ke hisaab se hoga — aap ke tests, options, fees aur documents. Hum koi mulk assume nahi karte.",
+                "اس کے بعد سب کچھ آپ کے ملک کے مطابق ہوگا — آپ کے ٹیسٹ، آپشنز، فیس اور دستاویزات۔ ہم کوئی ملک فرض نہیں کرتے۔",
+                "كل ما بعد هذا يتبع بلدك — اختباراتك وخياراتك ورسومك ومستنداتك. لا نفترض أي بلد."])}
+          </p>
+          {(editHome === "passport" || (gctx.residence && !gctx.nationality && editHome !== "residence")) ? (
+            <div className="mt-5">
+              <h3 className="text-2xl font-extrabold leading-tight">{t(["Which country's passport do you have?", "Aap ke paas kis mulk ka passport hai?", "آپ کے پاس کس ملک کا پاسپورٹ ہے؟", "جواز أي بلد لديك؟"])}</h3>
+              {gctx.residence && (
+                <button type="button" aria-label={`${t(["Same as above", "Oopar wala hi hai", "اوپر والا ہی ہے", "نفس ما سبق"])} — ${gctx.residence}`}
+                  onClick={() => { updateCtx({ nationality: gctx.residence }); setEditHome(null); go("purpose"); }}
+                  className="mt-3 flex door-card min-h-[72px] w-full items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left shadow-sm sm:p-5">
+                  <FlagCircle iso={countryIso(gctx.residence)} fallback={flagEmoji(gctx.residence)} size={48} className="ring-2 ring-[var(--border)]" />
+                  <span>
+                    <span className="block text-xl font-extrabold leading-tight">{t(["Same as above", "Oopar wala hi hai", "اوپر والا ہی ہے", "نفس ما سبق"])} — {gctx.residence}</span>
+                    <span className="mt-0.5 block text-base text-[var(--dim)]">{t(["My passport is from the country I live in", "Mera passport usi mulk ka hai jahan mein rehta/rehti hoon", "میرا پاسپورٹ اسی ملک کا ہے جہاں میں رہتا/رہتی ہوں", "جوازي من البلد الذي أقيم فيه"])}</span>
+                  </span>
+                </button>
+              )}
+              <div className="mt-3">
+                <CountryPicker lang={lang} value={gctx.nationality} countries={ALL_COUNTRIES_SORTED}
+                  searchLabel={["Search passport country…", "Passport wala mulk search karein…", "پاسپورٹ والا ملک تلاش کریں…", "ابحث عن بلد الجواز…"]}
+                  onPick={(c) => { updateCtx({ nationality: c }); setEditHome(null); go("purpose"); }} />
+              </div>
+            </div>
+          ) : (
+            <div className="mt-5">
+              <h3 className="text-2xl font-extrabold leading-tight">{t(["Which country do you live in now?", "Aap abhi kis mulk mein rehte hain?", "آپ ابھی کس ملک میں رہتے ہیں؟", "في أي بلد تقيم الآن؟"])}</h3>
+              <div className="mt-3">
+                <CountryPicker lang={lang} value={gctx.residence} countries={ALL_COUNTRIES_SORTED}
+                  searchLabel={["Search your country…", "Apna mulk search karein…", "اپنا ملک تلاش کریں…", "ابحث عن بلدك…"]}
+                  onPick={(c) => { updateCtx({ residence: c, region: regionOf(c)?.id ?? gctx.region }); setEditHome("passport"); }} />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* ---------- PAGE 1: purpose ---------- */}
       {phase === "purpose" && (
-        <div className="mt-4">
-          <h2 className="text-[1.4rem] font-extrabold leading-tight sm:text-3xl">{t(["What do you want?", "Aap kya chahte hain?", "آپ کیا چاہتے ہیں؟", "ماذا تريد؟"])}</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3">
+          {(gctx.residence || gctx.nationality) && (
+            <p className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-extrabold">
+              {gctx.nationality && <FlagCircle iso={countryIso(gctx.nationality)} fallback={flagEmoji(gctx.nationality)} size={24} className="ring-1 ring-[var(--border)]" />}
+              {globalSummary(gctx, t)}
+              <button type="button" onClick={() => { setEditHome("residence"); go("origin"); }}
+                className="ms-auto min-h-[44px] rounded-xl border-2 border-[var(--accent)] bg-[var(--surface)] px-3 py-1.5 text-sm font-extrabold text-[var(--accent)]">
+                {t(["Change country", "Mulk badlein", "ملک بدلیں", "غيّر البلد"])}
+              </button>
+            </p>
+          )}
+          <h2 className="text-[24px] font-bold leading-tight tracking-tight sm:text-[32px]">{t(["What do you want?", "Aap kya chahte hain?", "آپ کیا چاہتے ہیں؟", "ماذا تريد؟"])}</h2>
+          <HomeSearch lang={lang} onRoute={chooseSearch}
+            onCountry={(c) => { updateCtx({ destination: c, destinationRegion: regionOf(c)?.id ?? "" }); setPickedCountry(c); go("countryPurpose"); }}
+            onDoor={(d) => choosePurpose(d)} />
+          {/* 2x2 selector (Atlys-style entry, our own way): all 4 main
+              choices + More fit a 390px phone without scrolling. */}
+          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3">
             {DOORS.map((d) => {
               const Icon = d.icon;
               const th = PURPOSE_THEMES[d.id];
               return (
                 <button key={d.id} type="button" onClick={() => choosePurpose(d.id)}
                   aria-label={`${t(d.label)} — ${t(["open next page", "agla page kholein", "اگلا صفحہ کھولیں", "افتح الصفحة التالية"])}`}
-                  className="overflow-hidden rounded-3xl text-left text-white shadow-md"
-                  style={{ background: `linear-gradient(120deg, ${th.primary} 55%, ${th.accent} 180%)` }}>
-                  <span className="flex min-h-[80px] items-center gap-3.5 p-4">
-                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15">
-                      <Icon size={32} aria-hidden />
+                  className="door-card group rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-left shadow-sm">
+                  <span className="flex min-h-[104px] flex-col items-start gap-2 p-3.5 sm:min-h-[88px] sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-12 sm:w-12" style={{ backgroundColor: th.soft, color: th.primary }}>
+                      <Icon size={24} aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-2xl font-extrabold leading-tight">{t(d.label)}</span>
-                      {d.hint && <span className="mt-1 block text-base leading-snug text-white/90">{t(d.hint)}</span>}
+                      <span className="block text-[17px] font-bold leading-tight sm:text-xl">{t(d.label)}</span>
+                      {d.hint && <span className="mt-0.5 block text-[13px] leading-snug text-[var(--dim)] sm:mt-1 sm:text-[15px]">{t(d.hint)}</span>}
                     </span>
-                    <span aria-hidden className="shrink-0 text-3xl font-extrabold">→</span>
+                    <span aria-hidden className="door-arrow hidden h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] text-lg font-semibold text-[var(--dim)] sm:flex">→</span>
                   </span>
                 </button>
               );
@@ -2113,12 +2949,24 @@ export function EasyStart(props: {
           </div>
           <button type="button" onClick={() => setShowMoreDoors((v) => !v)} aria-expanded={showMoreDoors}
             aria-label={t(["More visa types — Business, Family, Medical, Transit", "Mazeed visa types — Business, Family, Medical, Transit", "مزید ویزا اقسام — کاروبار، خاندان، طبی، ٹرانزٹ", "أنواع تأشيرات أخرى — أعمال، عائلة، علاج، عبور"])}
-            className="mt-3 flex min-h-[64px] w-full items-center justify-between gap-3 rounded-3xl border-2 border-[#a67c1f] bg-[#a67c1f]/10 px-5 py-4 text-left shadow-sm">
+            className="door-card mt-2.5 flex min-h-[60px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left shadow-sm sm:px-5">
             <span>
-              <span className="block text-xl font-extrabold leading-tight">{t(["More visa types", "Mazeed visa types", "مزید ویزا اقسام", "أنواع تأشيرات أخرى"])}</span>
-              <span className="mt-0.5 block text-base font-semibold leading-snug text-[var(--dim)]">{t(["Business · Family / Spouse · Medical · Transit", "Business · Family / Spouse · Medical · Transit", "کاروبار · خاندان / شریک حیات · طبی · ٹرانزٹ", "أعمال · عائلة / زوج · علاج · عبور"])}</span>
+              <span className="block text-lg font-bold leading-tight">{t(["More visa types", "Mazeed visa types", "مزید ویزا اقسام", "أنواع تأشيرات أخرى"])}</span>
+              <span className="mt-0.5 block text-[15px] leading-snug text-[var(--dim)]">{t(["Business · Family / Spouse · Medical · Transit", "Business · Family / Spouse · Medical · Transit", "کاروبار · خاندان / شریک حیات · طبی · ٹرانزٹ", "أعمال · عائلة / زوج · علاج · عبور"])}</span>
             </span>
-            <span aria-hidden className="shrink-0 text-3xl font-extrabold">{showMoreDoors ? "−" : "+"}</span>
+            <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] text-xl font-semibold text-[var(--dim)]">{showMoreDoors ? "−" : "+"}</span>
+          </button>
+          <button type="button" onClick={() => choosePurpose("transit")}
+            aria-label={t(["Transit / layover check", "Transit / layover check", "ٹرانزٹ / قیام چیک", "فحص العبور / التوقف"])}
+            className="door-card mt-2.5 flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-left shadow-sm sm:px-5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: PURPOSE_THEMES.transit.soft, color: PURPOSE_THEMES.transit.primary }}>
+              <Plane size={22} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[17px] font-bold leading-tight">{t(["Transit / layover check", "Transit / layover check", "ٹرانزٹ / قیام چیک", "فحص العبور / التوقف"])}</span>
+              <span className="mt-0.5 block text-[13px] leading-snug text-[var(--dim)]">{t(["Airside or leave the airport · layover length · onward ticket", "Airside ya airport se bahir · layover kitna lamba · onward ticket", "ایئر سائیڈ یا ایئرپورٹ سے باہر · قیام کتنا لمبا · آگے کا ٹکٹ", "البقاء في منطقة العبور أو مغادرة المطار · مدة التوقف · تذكرة المتابعة"])}</span>
+            </span>
+            <span aria-hidden className="door-arrow flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] text-lg font-semibold text-[var(--dim)]">→</span>
           </button>
           {showMoreDoors && (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -2128,42 +2976,105 @@ export function EasyStart(props: {
               return (
                 <button key={d.id} type="button" onClick={() => choosePurpose(d.id)}
                   aria-label={`${t(d.label)} — ${t(["open next page", "agla page kholein", "اگلا صفحہ کھولیں", "افتح الصفحة التالية"])}`}
-                  className="overflow-hidden rounded-3xl text-left text-white shadow-md"
-                  style={{ background: `linear-gradient(120deg, ${th.primary} 55%, ${th.accent} 180%)` }}>
-                  <span className="flex min-h-[80px] items-center gap-3.5 p-4">
-                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15">
-                      <Icon size={32} aria-hidden />
+                  className="door-card group rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-left shadow-sm">
+                  <span className="flex min-h-[88px] items-center gap-4 p-4 sm:p-5">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: th.soft, color: th.primary }}>
+                      <Icon size={26} aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-2xl font-extrabold leading-tight">{t(d.label)}</span>
-                      {d.hint && <span className="mt-1 block text-base leading-snug text-white/90">{t(d.hint)}</span>}
+                      <span className="block text-xl font-bold leading-tight">{t(d.label)}</span>
+                      {d.hint && <span className="mt-1 block text-[15px] leading-snug text-[var(--dim)]">{t(d.hint)}</span>}
                     </span>
-                    <span aria-hidden className="shrink-0 text-3xl font-extrabold">→</span>
+                    <span aria-hidden className="door-arrow flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] text-lg font-semibold text-[var(--dim)]">→</span>
                   </span>
                 </button>
               );
             })}
           </div>
           )}
-          <section className="mt-5 rounded-3xl border-2 border-[#177245]/50 bg-[#177245]/5 p-4 sm:p-5" aria-label={t(["What you get here — free help", "Yahan aap ko kya milta hai — free madad", "یہاں آپ کو کیا ملتا ہے — مفت مدد", "ما تحصل عليه هنا — مساعدة مجانية"])}>
-            <h3 className="text-xl font-extrabold">{t(["You apply yourself — we make it easy. Free help here:", "Apply aap khud karte hain — hum asaan karte hain. Yahan free madad:", "اپلائی آپ خود کرتے ہیں — ہم آسان کرتے ہیں۔ یہاں مفت مدد:", "تقدّم بنفسك — ونحن نجعلها سهلة. مساعدة مجانية هنا:"])}</h3>
-            <ul className="mt-3 grid gap-2.5 text-base font-semibold leading-relaxed sm:grid-cols-2">
-              {[
-                ["✓ Right university / job / visa route for you, by field, level and funding", "✓ Aap ke liye sahi university / job / visa route, field, level aur funding ke hisaab se", "✓ آپ کے لیے درست یونیورسٹی / نوکری / ویزا راستہ، فیلڈ، لیول اور فنڈنگ کے مطابق", "✓ الجامعة / الوظيفة / مسار التأشيرة المناسب لك حسب المجال والمستوى والتمويل"],
-                ["✓ Full process step by step, with official links at every step", "✓ Poora process step by step, har step par official links ke saath", "✓ مکمل عمل قدم بہ قدم، ہر قدم پر سرکاری لنکس کے ساتھ", "✓ العملية الكاملة خطوة بخطوة، مع روابط رسمية في كل خطوة"],
-                ["✓ Requirements + documents check — we tell you what is missing", "✓ Requirements + documents check — jo kami hai hum batate hain", "✓ تقاضے + دستاویزات چیک — جو کمی ہے ہم بتاتے ہیں", "✓ المتطلبات + فحص المستندات — نخبرك بما هو ناقص"],
-                ["✓ Professional PDF file + CV made on your phone, documents never uploaded", "✓ Professional PDF file + CV phone par banta hai, documents kabhi upload nahi hote", "✓ پیشہ ورانہ PDF فائل + CV فون پر بنتا ہے، دستاویزات کبھی اپلوڈ نہیں ہوتیں", "✓ ملف PDF احترافي + سيرة ذاتية على هاتفك، المستندات لا تُرفع أبداً"],
-                ["✓ Real fees and total cost — agent extra shown separately", "✓ Asal fees aur total kharcha — agent extra alag dikhta hai", "✓ اصل فیس اور کل خرچ — ایجنٹ اضافی الگ دکھتا ہے", "✓ الرسوم الحقيقية والتكلفة الكلية — زيادة الوكيل تظهر منفصلة"],
-                ["✓ Scam protection, deadline alerts and daily official updates", "✓ Scam se bachao, deadline alerts aur roz official updates", "✓ اسکیم سے بچاؤ، ڈیڈ لائن الرٹس اور روز سرکاری اپڈیٹس", "✓ حماية من الاحتيال، تنبيهات مواعيد وتحديثات رسمية يومية"],
-              ].map((b) => <li key={b[0]} className="rounded-2xl bg-[var(--surface)] px-3.5 py-3">{t(b as [string, string, string, string])}</li>)}
-            </ul>
-            <p className="mt-3 text-base font-bold leading-relaxed">
-              {t(["Agent takes money for this same information. Here it is free and official — you only pay the official fee on the official website.",
-                  "Agent isi maloomat ke paisay leta hai. Yahan ye free aur official hai — aap sirf official fees official website par dete hain.",
-                  "ایجنٹ اسی معلومات کے پیسے لیتا ہے۔ یہاں یہ مفت اور سرکاری ہے — آپ صرف سرکاری فیس سرکاری ویب سائٹ پر دیتے ہیں۔",
-                  "الوكيل يأخذ مالاً مقابل هذه المعلومات نفسها. هنا مجانية ورسمية — تدفع فقط الرسوم الرسمية في الموقع الرسمي."])}
+          {pickedCountry && (
+            <p role="status" className="mt-4 rounded-2xl border border-[var(--accent)] bg-[var(--surface2)] px-4 py-3 text-base font-bold leading-relaxed">
+              <FlagCircle iso={countryIso(pickedCountry)} fallback={flagEmoji(pickedCountry)} size={24} className="me-1.5 ring-1 ring-[var(--border)]" />{pickedCountry} — {t(["now choose Study, Job, Visit or Hajj & Umrah above. Then we check your eligibility and show only eligible options.", "ab oopar Study, Job, Visit ya Hajj & Umrah choose karein. Phir hum aap ki eligibility check karke sirf eligible options dikhayenge.", "اب اوپر اسٹڈی، جاب، وزٹ یا حج و عمرہ منتخب کریں۔ پھر ہم اہلیت چیک کر کے صرف اہل آپشنز دکھائیں گے۔", "الآن اختر الدراسة أو العمل أو الزيارة أو الحج والعمرة أعلاه. ثم نفحص أهليتك ونعرض الخيارات المؤهلة فقط."])}
             </p>
-          </section>
+          )}
+        </div>
+      )}
+
+      {/* ---------- COUNTRY PAGE (card tap): photo + what do you want there ---------- */}
+      {phase === "countryPurpose" && (
+        <div className="mt-5">
+          {headerPanel(cTheme,
+            t(["Check eligibility first", "Pehle eligibility check", "پہلے اہلیت چیک", "تحقق من الأهلية أولاً"]),
+            destLabel,
+            t([`You chose ${destLabel}. Now tell us what you want there — then we check your eligibility and show only eligible options.`,
+               `Aap ne ${destLabel} choose kiya. Ab batayein wahan kya chahte hain — phir hum eligibility check karke sirf eligible options dikhayenge.`,
+               `آپ نے ${destLabel} منتخب کیا۔ اب بتائیں وہاں کیا چاہتے ہیں — پھر ہم اہلیت چیک کر کے صرف اہل آپشنز دکھائیں گے۔`,
+               `اخترت ${destLabel}. الآن أخبرنا بما تريده هناك — ثم نفحص أهليتك ونعرض الخيارات المؤهلة فقط.`]),
+            gctx.destination !== "any" ? gctx.destination : undefined, gctx.destination !== "any" ? (countryPhoto(gctx.destination) ?? REGION_PHOTOS[regionOf(gctx.destination)?.id ?? ""] ?? null) : null)}
+          <h2 className="mt-5 text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">
+            {t([`What do you want in ${destLabel}?`, `${destLabel} mein aap kya chahte hain?`, `${destLabel} میں آپ کیا چاہتے ہیں؟`, `ماذا تريد في ${destLabel}؟`])}
+          </h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {DOORS.filter((d) => d.id !== "hajj" || gctx.destination === "Saudi Arabia").map((d) => {
+              const Icon = d.icon;
+              const th = PURPOSE_THEMES[d.id];
+              return (
+                <button key={d.id} type="button" onClick={() => choosePurpose(d.id)}
+                  aria-label={`${t(d.label)} — ${destLabel}`}
+                  className="door-card group rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-left shadow-sm">
+                  <span className="flex min-h-[88px] items-center gap-4 p-4 sm:p-5">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: th.soft, color: th.primary }}>
+                      <Icon size={26} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xl font-bold leading-tight">{t(d.label)}</span>
+                      {d.hint && <span className="mt-1 block text-[15px] leading-snug text-[var(--dim)]">{t(d.hint)}</span>}
+                    </span>
+                    <span aria-hidden className="door-arrow flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] text-lg font-semibold text-[var(--dim)]">→</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" onClick={() => setShowMoreDoors((v) => !v)} aria-expanded={showMoreDoors}
+            aria-label={t(["More visa types — Business, Family, Medical, Transit", "Mazeed visa types — Business, Family, Medical, Transit", "مزید ویزا اقسام — کاروبار، خاندان، طبی، ٹرانزٹ", "أنواع تأشيرات أخرى — أعمال، عائلة، علاج، عبور"])}
+            className="door-card mt-3 flex min-h-[72px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-4 text-left shadow-sm sm:px-5">
+            <span>
+              <span className="block text-lg font-bold leading-tight">{t(["More visa types", "Mazeed visa types", "مزید ویزا اقسام", "أنواع تأشيرات أخرى"])}</span>
+              <span className="mt-0.5 block text-[15px] leading-snug text-[var(--dim)]">{t(["Business · Family / Spouse · Medical · Transit", "Business · Family / Spouse · Medical · Transit", "کاروبار · خاندان / شریک حیات · طبی · ٹرانزٹ", "أعمال · عائلة / زوج · علاج · عبور"])}</span>
+            </span>
+            <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] text-xl font-semibold text-[var(--dim)]">{showMoreDoors ? "−" : "+"}</span>
+          </button>
+          {showMoreDoors && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {MORE_DOORS.map((d) => {
+              const Icon = d.icon;
+              const th = PURPOSE_THEMES[d.id];
+              return (
+                <button key={d.id} type="button" onClick={() => choosePurpose(d.id)}
+                  aria-label={`${t(d.label)} — ${destLabel}`}
+                  className="door-card group rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-left shadow-sm">
+                  <span className="flex min-h-[88px] items-center gap-4 p-4 sm:p-5">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: th.soft, color: th.primary }}>
+                      <Icon size={26} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xl font-bold leading-tight">{t(d.label)}</span>
+                      {d.hint && <span className="mt-1 block text-[15px] leading-snug text-[var(--dim)]">{t(d.hint)}</span>}
+                    </span>
+                    <span aria-hidden className="door-arrow flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] text-lg font-semibold text-[var(--dim)]">→</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          )}
+          <p className="mt-4 rounded-2xl bg-[var(--surface2)] px-4 py-3 text-[15px] font-semibold leading-relaxed">
+            {t(["Next: simple questions. We show only the options you are eligible for — nothing else.",
+                "Agla step: asaan sawal. Hum sirf wahi options dikhayenge jin ke liye aap eligible hain — aur kuch nahi.",
+                "اگلا قدم: آسان سوال۔ ہم صرف وہی آپشنز دکھائیں گے جن کے لیے آپ اہل ہیں — اور کچھ نہیں۔",
+                "التالي: أسئلة بسيطة. نعرض فقط الخيارات التي أنت مؤهل لها — لا شيء آخر."])}
+          </p>
         </div>
       )}
 
@@ -2187,9 +3098,13 @@ export function EasyStart(props: {
                     go("country");
                   }}
                   className={`${bigOption} ${gctx.destinationRegion === r.id ? "border-[#a67c1f] bg-[#a67c1f]/10" : ""}`}>
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white" style={{ backgroundColor: th.primary }}>
-                    <Globe2 size={30} aria-hidden />
-                  </span>
+                  {REGION_PHOTOS[r.id] ? (
+                    <img src={REGION_PHOTOS[r.id]} alt="" aria-hidden decoding="async" className="h-16 w-16 shrink-0 rounded-2xl bg-[var(--surface2)] object-cover" />
+                  ) : (
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white" style={{ backgroundColor: th.primary }}>
+                      <Globe2 size={30} aria-hidden />
+                    </span>
+                  )}
                   <span>
                     <span className="block text-xl font-extrabold leading-tight">{t(r.label)}</span>
                     <span className="mt-0.5 block text-sm font-semibold leading-snug text-[var(--dim)]">{r.examples}</span>
@@ -2200,8 +3115,8 @@ export function EasyStart(props: {
           </div>
           <button type="button" aria-label={t(["Any region — show me the most options", "Koi bhi region — sab se zyada options dikhayein", "کوئی بھی خطہ — سب سے زیادہ آپشنز دکھائیں", "أي منطقة — أرني أكثر الخيارات"])}
             onClick={() => { updateCtx({ destinationRegion: "", destination: "any" }); go("home"); }}
-            className="mt-3 flex min-h-[68px] w-full items-center gap-4 rounded-3xl border-2 border-[#177245] bg-[#177245]/8 p-4 text-left shadow-sm sm:p-5">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#177245] text-white"><Globe2 size={30} aria-hidden /></span>
+            className="mt-3 flex door-card min-h-[72px] w-full items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left shadow-sm sm:p-5">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#15803d]/10 text-[#15803d]"><Globe2 size={26} aria-hidden /></span>
             <span className="block text-xl font-extrabold leading-tight">{t(["Any region", "Koi bhi region", "کوئی بھی خطہ", "أي منطقة"])}</span>
           </button>
         </div>
@@ -2220,14 +3135,19 @@ export function EasyStart(props: {
           <div className="mt-4">
             <button type="button" aria-label={t(["Any country — show me the most options", "Koi bhi mulk — sab se zyada options dikhayein", "کوئی بھی ملک — سب سے زیادہ آپشنز دکھائیں", "أي بلد — أرني أكثر الخيارات"])}
               onClick={() => { updateCtx({ destination: "any" }); go("home"); }}
-              className="mb-3 flex min-h-[68px] w-full items-center gap-4 rounded-3xl border-2 border-[#177245] bg-[#177245]/8 p-4 text-left shadow-sm sm:p-5">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#177245] text-white"><Globe2 size={30} aria-hidden /></span>
+              className="mb-3 flex door-card min-h-[72px] w-full items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left shadow-sm sm:p-5">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#15803d]/10 text-[#15803d]"><Globe2 size={26} aria-hidden /></span>
               <span className="block text-xl font-extrabold leading-tight">{t(["Any country", "Koi bhi mulk", "کوئی بھی ملک", "أي بلد"])}</span>
             </button>
+            <PopularCountryCards lang={lang} selected={gctx.destination}
+              countries={destRegion?.countries ?? []}
+              onPick={(c) => { updateCtx({ destination: c, destinationRegion: regionOf(c)?.id ?? gctx.destinationRegion }); go("home"); }} />
+            <div className="mt-6">
             <CountryPicker lang={lang} value={gctx.destination === "any" ? "" : gctx.destination}
               countries={destRegion?.countries ?? ALL_COUNTRIES_SORTED}
-              searchLabel={["Search countries in this region…", "Is region ke mulk search karein…", "اس خطے کے ممالک تلاش کریں…", "ابحث عن دول هذه المنطقة…"]}
+              searchLabel={["Search country…", "Mulk search karein…", "ملک تلاش کریں…", "ابحث عن بلد…"]}
               onPick={(c) => { updateCtx({ destination: c, destinationRegion: regionOf(c)?.id ?? gctx.destinationRegion }); go("home"); }} />
+            </div>
           </div>
         </div>
       )}
@@ -2242,7 +3162,7 @@ export function EasyStart(props: {
                `Aap ab ${destLabel} page par hain. Neeche sab kuch ${destLabel} aur aap ke ${t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)} plan ke liye hai.`,
                `آپ اب ${destLabel} پیج پر ہیں۔ نیچے سب کچھ ${destLabel} اور آپ کے منصوبے کے لیے ہے۔`,
                `أنت الآن في صفحة ${destLabel}. كل ما يلي لبلد ${destLabel} وخطتك.`]),
-            cTheme.flag)}
+            gctx.destination !== "any" ? gctx.destination : undefined, gctx.destination !== "any" ? (countryPhoto(gctx.destination) ?? REGION_PHOTOS[regionOf(gctx.destination)?.id ?? ""] ?? null) : null)}
 
           {homeStep === "residence" && (
             <div className="mt-5">
@@ -2264,8 +3184,8 @@ export function EasyStart(props: {
               {gctx.residence && (
                 <button type="button" aria-label={`${t(["Same as above", "Oopar wala hi hai", "اوپر والا ہی ہے", "نفس ما سبق"])} — ${gctx.residence}`}
                   onClick={() => { updateCtx({ nationality: gctx.residence }); setEditHome(null); }}
-                  className="mt-3 flex min-h-[68px] w-full items-center gap-4 rounded-3xl border-2 border-[#177245] bg-[#177245]/8 p-4 text-left shadow-sm sm:p-5">
-                  <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#177245] text-3xl text-white">{flagEmoji(gctx.residence)}</span>
+                  className="mt-3 flex door-card min-h-[72px] w-full items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left shadow-sm sm:p-5">
+                  <FlagCircle iso={countryIso(gctx.residence)} fallback={flagEmoji(gctx.residence)} size={48} className="ring-2 ring-[var(--border)]" />
                   <span>
                     <span className="block text-xl font-extrabold leading-tight">{t(["Same as above", "Oopar wala hi hai", "اوپر والا ہی ہے", "نفس ما سبق"])} — {gctx.residence}</span>
                     <span className="mt-0.5 block text-base text-[var(--dim)]">{t(["My passport is from the country I live in", "Mera passport usi mulk ka hai jahan mein rehta/rehti hoon", "میرا پاسپورٹ اسی ملک کا ہے جہاں میں رہتا/رہتی ہوں", "جوازي من البلد الذي أقيم فيه"])}</span>
@@ -2283,7 +3203,7 @@ export function EasyStart(props: {
           {homeStep === "options" && (
             <div className="mt-5">
               <p className="flex flex-wrap items-center gap-2 rounded-2xl p-3.5 text-base font-extrabold" style={{ backgroundColor: cTheme.soft }}>
-                <span aria-hidden>{flagEmoji(gctx.nationality)}</span> {globalSummary(gctx, t)}
+                <FlagCircle iso={countryIso(gctx.nationality)} fallback={flagEmoji(gctx.nationality)} size={24} className="ring-1 ring-[var(--border)]" /> {globalSummary(gctx, t)}
                 <button type="button" onClick={() => setEditHome("residence")}
                   className="ms-auto min-h-[44px] rounded-xl border-2 bg-[var(--surface)] px-3 py-1.5 text-sm font-extrabold" style={{ borderColor: cTheme.primary, color: cTheme.primary }}>
                   {t(["Change", "Badlein", "بدلیں", "غيّر"])}
@@ -2297,7 +3217,7 @@ export function EasyStart(props: {
                       ? t(["Continue — choose funding type", "Agay barhein — funding type choose karein", "آگے بڑھیں — فنڈنگ قسم منتخب کریں", "تابع — اختر نوع التمويل"])
                       : t(["Continue — answer simple questions", "Agay barhein — asaan sawalon ke jawab dein", "آگے بڑھیں — آسان سوالوں کے جواب دیں", "تابع — أجب عن أسئلة بسيطة"])}
                     className="mt-4 flex min-h-[64px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 text-lg font-extrabold text-white shadow-md"
-                    style={{ backgroundColor: purposeTheme.primary }}>
+                    style={{ backgroundColor: "#1d4ed8" }}>
                     {door === "study"
                       ? t(["Continue — choose funding type →", "Agay barhein — funding type choose karein →", "آگے بڑھیں — فنڈنگ قسم منتخب کریں ←", "تابع — اختر نوع التمويل ←"])
                       : t(["Continue — first question →", "Agay barhein — pehla sawal →", "آگے بڑھیں — پہلا سوال ←", "تابع — السؤال الأول ←"])}
@@ -2309,9 +3229,8 @@ export function EasyStart(props: {
                     <ScanSearch size={22} aria-hidden />
                     {t(["Scan CV / documents", "CV / documents scan karein", "CV / دستاویزات اسکین کریں", "امسح السيرة / المستندات"])}
                   </button>
-                  {door === "work" && gctx.destination !== "any" && (
-                    <DestinationSpotlight lang={lang} ctx={gctx} door={door} onOpenUniversities={props.onOpenUniversities} />
-                  )}
+                  {/* No work channels before the eligibility questions:
+                      options show only after the check, in the Guide. */}
                 </>
               )}
 
@@ -2319,11 +3238,11 @@ export function EasyStart(props: {
                 <>
                   <button type="button" onClick={() => { setQIndex(0); go("questions"); }}
                     className="mt-3 flex min-h-[64px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 text-lg font-extrabold text-white shadow-md"
-                    style={{ backgroundColor: purposeTheme.primary }}>
+                    style={{ backgroundColor: "#1d4ed8" }}>
                     {t(["Start — first question →", "Shuru karein — pehla sawal →", "شروع کریں — پہلا سوال ←", "ابدأ — السؤال الأول ←"])}
                   </button>
                   {door === "hajj" && (
-                    <button type="button" onClick={() => props.onSeeMore("hajj")}
+                    <button type="button" onClick={() => props.onSeeMore("hajj", answers)}
                       className="mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl border-2 bg-[var(--surface)] px-5 py-3 text-base font-extrabold"
                       style={{ borderColor: purposeTheme.primary, color: purposeTheme.primary }}>
                       <MoonStar size={22} aria-hidden />
@@ -2337,43 +3256,25 @@ export function EasyStart(props: {
         </div>
       )}
 
-      {/* ---------- STUDY: funding type chosen -> universities page ---------- */}
-      {phase === "universities" && door === "study" && (
-        <>
-          <div className="mt-4 overflow-hidden rounded-2xl text-white shadow-md" style={{ background: `linear-gradient(120deg, ${cTheme.primary} 55%, ${cTheme.accent} 170%)` }}>
-            <div className="flex items-center gap-3 p-4">
-              <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15 text-3xl">{cTheme.flag}</span>
-              <span className="min-w-0">
-                <span className="block text-sm font-extrabold uppercase tracking-wide text-white/85">
-                  {destRegion ? `${t(destRegion.label)} · ` : ""}{t(["Study", "Parhai (Study)", "پڑھائی (اسٹڈی)", "الدراسة"])} · {fundingAnswerLabel(answers.funding, t)}
-                </span>
-                <span className="block text-2xl font-extrabold leading-tight sm:text-3xl">{destLabel}</span>
-              </span>
-            </div>
-          </div>
-          <FundingUniversities lang={lang} ctx={gctx} funding={answers.funding ?? "all"}
-            onChooseField={chooseFieldFromUniversities}
-            onContinue={() => { setQIndex(1); go("questions"); }}
-            onChangeFunding={() => { setQIndex(0); go("questions"); }}
-            onOpenUniversities={props.onOpenUniversities} />
-        </>
-      )}
-
       {/* ---------- Purpose questions, one per page, country theme ---------- */}
       {phase === "questions" && door && question && (
         <div className="mt-5">
-          <div className="overflow-hidden rounded-2xl text-white shadow-md" style={{ background: `linear-gradient(120deg, ${cTheme.primary} 55%, ${cTheme.accent} 170%)` }}>
-            <div className="flex items-center gap-3 p-4">
-              <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15 text-3xl">{cTheme.flag}</span>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
+            <div className="flex items-center gap-3.5 px-4 py-4 sm:px-5">
+              {gctx.destination !== "any" ? (
+                <FlagCircle iso={countryIso(gctx.destination)} fallback={flagEmoji(gctx.destination)} size={48} className="ring-2 ring-[var(--border)]" />
+              ) : (
+                <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--surface2)] text-3xl">🌍</span>
+              )}
               <span className="min-w-0">
-                <span className="block text-sm font-extrabold uppercase tracking-wide text-white/85">
+                <span className="block text-xs font-bold uppercase tracking-wider" style={{ color: cTheme.primary }}>
                   {destRegion ? `${t(destRegion.label)} · ` : ""}{t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)}
                 </span>
-                <span className="block text-2xl font-extrabold leading-tight sm:text-3xl">{destLabel}</span>
+                <span className="mt-0.5 block text-2xl font-bold leading-tight">{destLabel}</span>
               </span>
             </div>
           </div>
-          <h2 className="mt-4 text-2xl font-extrabold leading-tight sm:text-3xl">{t(question.q)}</h2>
+          <h2 className="mt-5 text-[28px] font-bold leading-tight tracking-tight sm:text-[32px]">{t(question.q)}</h2>
           <div className={`mt-4 grid gap-3 ${question.options.length > 4 ? "sm:grid-cols-2" : ""}`}>
             {question.options.map((o) => {
               const Icon = o.icon;
@@ -2385,10 +3286,13 @@ export function EasyStart(props: {
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: cTheme.soft, color: cTheme.primary }}>
                     <Icon size={30} aria-hidden />
                   </span>
-                  <span>
+                  <span className="min-w-0 flex-1">
                     <span className="block text-xl font-extrabold leading-tight">{t(o.label)}</span>
                     {o.hint && <span className="mt-0.5 block text-base leading-snug text-[var(--dim)]">{t(o.hint)}</span>}
                   </span>
+                  {selected && (
+                    <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#15803d] text-base font-bold text-white">✓</span>
+                  )}
                 </button>
               );
             })}

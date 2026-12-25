@@ -140,15 +140,15 @@ export const PROCESS: Record<string, ProcessStep[]> = {
       "Step 1 — Options se university + course choose karein; card se SIRF university ki official website kholein aur course, fees, deadline aur entry requirements wahin confirm karein.",
       "قدم 1 — یونیورسٹی و کورس منتخب کریں؛ کارڈ سے صرف یونیورسٹی کی سرکاری ویب سائٹ کھول کر تصدیق کریں۔",
       "الخطوة 1 — اختر الجامعة والدورة؛ افتح موقع الجامعة الرسمي فقط من البطاقة وأكّد التفاصيل هناك."] },
-    { text: ["Step 2 — Documents: transcripts/degrees (attested), passport, language test (IELTS etc. if required), SOP, recommendation letters, CV. Use the chosen-option panel above to add documents and see what is missing.",
-      "Step 2 — Documents: transcripts/degrees (attested), passport, language test (IELTS waghera agar lazmi ho), SOP, recommendation letters, CV. Upar chosen-option panel mein documents dal kar kami dekhein.",
+    { text: ["Step 2 — Documents: transcripts/degrees (attested), passport, language test (IELTS etc. if required), SOP, recommendation letters, CV. Use the chosen-option panel below to add documents and see what is missing.",
+      "Step 2 — Documents: transcripts/degrees (attested), passport, language test (IELTS waghera agar lazmi ho), SOP, recommendation letters, CV. Neeche chosen-option panel mein documents dal kar kami dekhein.",
       "قدم 2 — دستاویزات: ٹرانسکرپٹ/ڈگری، پاسپورٹ، زبان ٹیسٹ، SOP، سفارشی خطوط، CV۔",
       "الخطوة 2 — المستندات: كشوف/شهادات، جواز، اختبار لغة، خطاب غرض، خطابات توصية، سيرة ذاتية."] },
     { text: ["Step 3 — Apply on the university official portal yourself before the deadline; scholarship application is usually inside the same portal or the official scholarship page on your card.",
       "Step 3 — Deadline se pehle university ke official portal par khud apply karein; scholarship application aam tor par usi portal ya card par diye official scholarship page mein hoti hai.",
       "قدم 3 — آخری تاریخ سے پہلے یونیورسٹی کے سرکاری پورٹل پر خود اپلائی کریں۔",
       "الخطوة 3 — قدّم بنفسك في بوابة الجامعة الرسمية قبل الموعد النهائي."] },
-    { text: ["Step 4 — Offer letter aaye to accept officially, pay only official deposit/fees to the university account shown on its official site — never to an agent's personal account.",
+    { text: ["Step 4 — When the offer letter arrives, accept it officially, pay only official deposit/fees to the university account shown on its official site — never to an agent's personal account.",
       "Step 4 — Offer letter aaye to officially accept karein, deposit/fees sirf university ke official site par diye account mein dein — agent ke personal account mein kabhi nahi.",
       "قدم 4 — آفر لیٹر آئے تو سرکاری قبول کریں، فیس صرف یونیورسٹی کے سرکاری اکاؤنٹ میں دیں۔",
       "الخطوة 4 — عند وصول خطاب القبول اقبل رسمياً وادفع لحساب الجامعة الرسمي فقط."] },
@@ -224,18 +224,18 @@ export function ProcessSteps({ lang, door }: { lang: Lang; door: string }) {
     <ol className="mt-3 space-y-3">
       {steps.map((s, i) => (
         <li key={i} className="flex gap-3 text-base leading-relaxed">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#177245] text-sm font-extrabold text-white">{i + 1}</span>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#15803d] text-sm font-extrabold text-white">{i + 1}</span>
           <span className="min-w-0 pt-0.5">
             {pick(lang, s.text)}
             {(s.fee || s.time) && (
               <span className="mt-2 flex flex-wrap gap-2">
                 {s.fee && <span className="rounded-full bg-[#a67c1f]/15 px-3 py-1.5 text-sm font-extrabold">💷 {pick(lang, s.fee)}</span>}
-                {s.time && <span className="rounded-full bg-[#177245]/12 px-3 py-1.5 text-sm font-extrabold">⏱ {pick(lang, s.time)}</span>}
+                {s.time && <span className="rounded-full bg-[#15803d]/12 px-3 py-1.5 text-sm font-extrabold">⏱ {pick(lang, s.time)}</span>}
               </span>
             )}
             {s.links?.map((l) => (
               <a key={l.url} href={l.url} target="_blank" rel="noreferrer"
-                className="mt-1.5 flex min-h-[48px] items-center gap-2 rounded-xl border-2 border-[#177245]/50 bg-[#177245]/5 px-3 py-2 text-sm font-extrabold text-[#0f5a34] dark:text-emerald-300">
+                className="mt-1.5 flex min-h-[48px] items-center gap-2 rounded-xl border-2 border-[#15803d]/50 bg-[#15803d]/5 px-3 py-2 text-sm font-extrabold text-[#0f5a34] dark:text-emerald-300">
                 <ExternalLink size={18} aria-hidden className="shrink-0" />
                 <span className="break-all">{l.label}</span>
               </a>
@@ -244,8 +244,8 @@ export function ProcessSteps({ lang, door }: { lang: Lang; door: string }) {
         </li>
       ))}
       <li className="pt-1 text-sm font-semibold leading-relaxed text-[var(--dim)]">
-        {pick(lang, ["Fees above are official figures checked 22 Dec 2026 (sources: gov.uk, travel.state.gov, canada.ca, Schengen consulate pages). Fees and times change — always verify on the official link at that step before paying. Guidance only, no guarantee.",
-          "Upar fees official figures hain, 22 Dec 2026 check ki gayi (sources: gov.uk, travel.state.gov, canada.ca, Schengen consulate pages). Fees aur time badalte hain — pay karne se pehle us step ke official link par hamesha verify karein. Sirf guidance, guarantee nahi.",
+        {pick(lang, ["Any fees shown are official figures checked 22 Dec 2026 (sources: gov.uk, travel.state.gov, canada.ca, Schengen consulate pages). Fees and times change — always verify on the official link at that step before paying. Guidance only, no guarantee.",
+          "Jo fees dikhai gayi hain wo official figures hain, 22 Dec 2026 check ki gayi (sources: gov.uk, travel.state.gov, canada.ca, Schengen consulate pages). Fees aur time badalte hain — pay karne se pehle us step ke official link par hamesha verify karein. Sirf guidance, guarantee nahi.",
           "اوپر فیس سرکاری اعداد ہیں، 22 دسمبر 2026 جانچے گئے۔ فیس و وقت بدلتے ہیں — ادائیگی سے پہلے سرکاری لنک پر تصدیق کریں۔ صرف رہنمائی، ضمانت نہیں۔",
           "الرسوم أعلاه أرقام رسمية فُحصت في 22 ديسمبر 2026. الرسوم والأوقات تتغير — تحقق دائماً في الرابط الرسمي قبل الدفع. إرشاد فقط، لا ضمان."])}
       </li>

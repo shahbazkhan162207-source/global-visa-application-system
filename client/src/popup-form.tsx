@@ -49,7 +49,7 @@ export function PopupForm(props: {
         <p className="mt-1.5 text-base leading-relaxed text-[var(--dim)]">{props.summary}</p>
         <button type="button" ref={openBtnRef} onClick={() => setOpen(true)}
           aria-haspopup="dialog" aria-expanded={open} aria-label={`${props.openLabel} — ${props.title}`}
-          className="mt-4 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-[#0c3d4f] px-5 py-3.5 text-lg font-extrabold text-white shadow-md dark:bg-[#a67c1f] dark:text-[#0c3d4f] sm:w-auto sm:min-w-[18rem]">
+          className="mt-4 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-5 py-3.5 text-lg font-extrabold text-white shadow-md dark:bg-[#a67c1f] dark:text-[#0b1220] sm:w-auto sm:min-w-[18rem]">
           {props.openLabel} <span aria-hidden>→</span>
         </button>
       </section>

@@ -210,7 +210,7 @@ export function QualityPanel(props: {
   queue.push("Catalogue translation queue: long listing details remain verified English until professionally translated, language by language.");
 
   const statusIcon = (s: Check["status"]) =>
-    s === "pass" ? <CheckCircle2 size={19} aria-hidden className="shrink-0 text-[#177245]" />
+    s === "pass" ? <CheckCircle2 size={19} aria-hidden className="shrink-0 text-[#15803d]" />
     : s === "warn" ? <AlertTriangle size={19} aria-hidden className="shrink-0 text-[#a67c1f]" />
     : <XCircle size={19} aria-hidden className="shrink-0 text-[#b3261e]" />;
 
@@ -284,7 +284,7 @@ export function QualityPanel(props: {
         {L("What this device has learned (private, local only)", "Is device ne kya seekha (private, sirf local)")}
       </h3>
       <p className="mt-2 flex gap-2 text-sm leading-relaxed text-[var(--dim)]">
-        <ShieldCheck size={18} aria-hidden className="mt-0.5 shrink-0 text-[#177245]" />
+        <ShieldCheck size={18} aria-hidden className="mt-0.5 shrink-0 text-[#15803d]" />
         {L("Only simple counts: which doors, tabs and languages are used, Help opens, and searches with no result. No document content, no names, no numbers. Stored only in this browser, never sent, never sold or shared. You can erase it any time.",
            "Sirf simple counts: kon se darwazay, tabs aur languages use hue, Help kitni dafa khula, aur kon si search par result nahi mila. Document ka content nahi, naam nahi, number nahi. Sirf is browser mein, kabhi bheja ya becha nahi jata. Kabhi bhi mita sakte hain.")}
       </p>
@@ -314,11 +314,11 @@ export function QualityPanel(props: {
                 <li key={term} className="flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--bg)] p-3 text-sm">
                   <span className="font-extrabold">“{term}” × {count}</span>
                   {already ? (
-                    <span className="font-bold text-[#177245]">✓ {L("learned →", "seekh liya →")} {already}</span>
+                    <span className="font-bold text-[#15803d]">✓ {L("learned →", "seekh liya →")} {already}</span>
                   ) : suggestion ? (
                     <button type="button"
                       onClick={() => { learnSynonym(term, suggestion); setLearnedTick((n) => n + 1); }}
-                      className="min-h-11 rounded-xl bg-[#0c3d4f] px-4 py-2 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+                      className="min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                       {L(`Yes, “${term}” means ${suggestion}`, `Haan, “${term}” matlab ${suggestion}`)}
                     </button>
                   ) : (
@@ -333,7 +333,7 @@ export function QualityPanel(props: {
 
       <div className="mt-5 flex flex-wrap gap-2">
         <button type="button" onClick={() => props.onGoTab("easy")}
-          className="min-h-11 rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+          className="min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
           {L("Open Easy Start", "Easy Start kholo")}
         </button>
         <button type="button"

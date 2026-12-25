@@ -1,5 +1,5 @@
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
-import { and, desc, eq, lt, ne } from "drizzle-orm";
+import { and, desc, eq, lt, ne, sql } from "drizzle-orm";
 import * as schema from "./schema";
 
 // CNIC + password accounts (multi-account, per-user partitioned
@@ -18,6 +18,14 @@ const enc = new TextEncoder();
 const SESSION_MS = 12 * 60 * 60 * 1000; // 12 hours
 const LOCK_MS = 15 * 60 * 1000;
 const MAX_FAILS = 5;
+/* Delivery channels are NOT connected. Until a real SMS/email provider
+   is wired AND sending is verified, recovery codes must never be
+   generated or accepted: an undelivered 6-digit code is only a
+   guessable password-reset secret (collaborator security review,
+   24 Dec 2026). Recovery-key reset remains the working path. Flip
+   these only together with real delivery + cumulative attempt budget. */
+const SMS_CONFIGURED = false;
+const EMAIL_CONFIGURED = false;
 
 function b64(bytes: Uint8Array): string {
   let s = "";
@@ -115,18 +123,38 @@ async function requireSessionAccount(ctx: Ctx, token: string): Promise<Account> 
 }
 async function registerFailure(ctx: Ctx, account: Account) {
   const db = ctx.db<typeof schema>();
-  const fails = account.failedAttempts + 1;
-  await db.update(schema.userAccount).set({
-    failedAttempts: fails,
-    lockedUntil: fails >= MAX_FAILS ? new Date(Date.now() + LOCK_MS) : account.lockedUntil,
-    updatedAt: new Date(),
-  }).where(eq(schema.userAccount.id, account.id));
+  /* One atomic UPDATE: the counter is incremented in the database, not
+     from the (possibly stale) snapshot we read, so parallel wrong
+     attempts cannot each write the same value and dodge the lockout.
+     locked_until is set from the incremented count in the same row. */
+  await db.run(sql`UPDATE user_account
+    SET failed_attempts = failed_attempts + 1,
+        locked_until = CASE WHEN failed_attempts + 1 >= ${MAX_FAILS}
+                            THEN ${Date.now() + LOCK_MS} ELSE locked_until END,
+        updated_at = ${Date.now()}
+    WHERE id = ${account.id}`);
 }
-function assertNotLocked(account: Account) {
+async function assertNotLocked(ctx: Ctx, account: Account) {
   if (account.lockedUntil && account.lockedUntil.getTime() > Date.now()) {
     const mins = Math.ceil((account.lockedUntil.getTime() - Date.now()) / 60000);
     throw new Error(`Bohat zyada ghalat koshishain — account ${mins} minute ke liye lock hai. / Too many wrong attempts — locked for ${mins} minutes.`);
   }
+  /* Lock window has passed: clear the counter so one later mistake
+     does not instantly re-lock, and an attacker cannot keep the owner
+     locked out forever with a single attempt every 15 minutes. */
+  if (account.lockedUntil && account.failedAttempts >= MAX_FAILS) {
+    const db = ctx.db<typeof schema>();
+    await db.update(schema.userAccount).set({ failedAttempts: 0, lockedUntil: null, updatedAt: new Date() })
+      .where(eq(schema.userAccount.id, account.id));
+  }
+}
+/* Clear any recovery code minted before this fix, so an old undelivered
+   code can never be guessed after the path is disabled. */
+async function clearRecoveryCode(ctx: Ctx, accountId: number) {
+  const db = ctx.db<typeof schema>();
+  await db.update(schema.userAccount).set({
+    recoveryCodeHash: null, recoveryCodeExpires: null, updatedAt: new Date(),
+  }).where(eq(schema.userAccount.id, accountId));
 }
 
 const statusResponse = z.object({
@@ -151,7 +179,7 @@ export const AuthActions = {
         mobileMasked: account?.mobileMasked ?? "",
         gmailMasked: account?.gmailMasked ?? "",
         gmailVerified: account?.gmailVerified === 1,
-        smsConfigured: false,
+        smsConfigured: SMS_CONFIGURED,
         googleConfigured: false,
       };
     },
@@ -167,12 +195,17 @@ export const AuthActions = {
     response: z.object({ token: z.string(), recoveryKey: z.string(), cnicMasked: z.string(), mobileMasked: z.string() }),
     async handler(ctx, args) {
       const cnic = digitsOnly(args.cnic);
-      const existing = await getAccountByCnic(ctx, cnic);
-      if (existing) throw new Error("Is CNIC ka account pehle se bana hua hai — login karein. / An account with this CNIC already exists — please log in.");
       if (cnic.length !== 13) throw new Error("CNIC 13 digits ka hona chahiye (masalan 35202-1234567-1). / CNIC must be 13 digits.");
       const mobile = normalizeMobile(args.mobile);
       if (!/^03\d{9}$/.test(mobile)) throw new Error("Mobile number sahi likhein (masalan 0300-1234567). / Enter a valid Pakistani mobile number.");
       checkPassword(args.password);
+      const existing = await getAccountByCnic(ctx, cnic);
+      /* Generic on purpose: do not confirm to an unauthenticated caller
+         whether this CNIC is registered (enumeration). */
+      if (existing) {
+        await pbkdf2(args.password, randomB64(16)); // same work as creating: no timing tell
+        throw new Error("Account nahi ban saka. Agar aap ka account pehle se hai to login karein, warna details check karke dobara koshish karein. / Could not create the account. If you already have an account, please log in; otherwise check your details and try again.");
+      }
       const salt = randomB64(16);
       const recoveryKey = makeRecoveryKey();
       const db = ctx.db<typeof schema>();
@@ -198,8 +231,11 @@ export const AuthActions = {
     response: z.object({ token: z.string(), cnicMasked: z.string(), mobileMasked: z.string(), gmailMasked: z.string() }),
     async handler(ctx, args) {
       const account = await getAccountByCnic(ctx, digitsOnly(args.cnic));
-      if (!account) throw new Error("CNIC ya password ghalat hai. / CNIC or password is incorrect.");
-      assertNotLocked(account);
+      if (!account) {
+        await pbkdf2(args.password, randomB64(16)); // same work as a real check: no timing tell
+        throw new Error("CNIC ya password ghalat hai. / CNIC or password is incorrect.");
+      }
+      await assertNotLocked(ctx, account);
       const pwOk = (await pbkdf2(args.password, account.passwordSalt)) === account.passwordHash;
       if (!pwOk) {
         await registerFailure(ctx, account);
@@ -264,7 +300,7 @@ export const AuthActions = {
       const db0 = ctx.db<typeof schema>();
       const other = (await db0.select().from(schema.userAccount)
         .where(and(eq(schema.userAccount.gmailHash, hash), ne(schema.userAccount.id, account.id))))[0];
-      if (other) throw new Error("Yeh Gmail kisi aur account ke saath link hai. / This Gmail is linked to a different account.");
+      if (other) throw new Error("Yeh Gmail link nahi ho saka — doosra Gmail try karein. / This Gmail could not be linked — please try a different one.");
       if (account.gmailHash && account.gmailHash !== hash) {
         throw new Error("Is account ke saath pehle se ek aur Gmail link hai. Pehle woh hatayein, phir naya link karein. / A different Gmail is already linked to this account.");
       }
@@ -291,74 +327,39 @@ export const AuthActions = {
   }),
 
   requestMobileRecovery: defineAction({
-    description: "Starts mobile-code password recovery: verifies CNIC + registered mobile and prepares a one-time code server-side. Live SMS delivery is not wired yet (needs an SMS provider account), so it honestly reports smsConfigured=false and never claims a code was sent.",
+    description: "Mobile-code recovery is disabled until real SMS delivery is connected: it never generates or stores a code, clears any code minted earlier, and returns the same generic response whether or not the CNIC/mobile match, so nothing can be guessed or enumerated. Use the recovery key instead.",
     request: z.object({ cnic: z.string().trim().min(13).max(20), mobile: z.string().trim().min(10).max(20) }),
     response: z.object({ smsConfigured: z.boolean(), mobileMasked: z.string() }),
     async handler(ctx, args) {
-      const account = await getAccountByCnic(ctx, digitsOnly(args.cnic));
-      if (!account) throw new Error("CNIC ya registered mobile match nahi hua. / CNIC or registered mobile did not match.");
-      assertNotLocked(account);
-      const mobileOk = (await sha256Hex(`mobile:${normalizeMobile(args.mobile)}`)) === account.mobileHash;
-      if (!mobileOk) {
-        await registerFailure(ctx, account);
-        throw new Error("CNIC ya registered mobile match nahi hua. / CNIC or registered mobile did not match.");
+      if (!SMS_CONFIGURED) {
+        const account = await getAccountByCnic(ctx, digitsOnly(args.cnic));
+        if (account) await clearRecoveryCode(ctx, account.id);
+        return { smsConfigured: false, mobileMasked: "" };
       }
-      const code = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000).padStart(6, "0");
-      const db = ctx.db<typeof schema>();
-      await db.update(schema.userAccount).set({
-        recoveryCodeHash: await sha256Hex(`code:${code}`),
-        recoveryCodeExpires: new Date(Date.now() + 10 * 60 * 1000),
-        recoveryAttempts: 0, updatedAt: new Date(),
-      }).where(eq(schema.userAccount.id, account.id));
-      // NOTE: send `code` via SMS provider here once the owner connects one.
-      return { smsConfigured: false, mobileMasked: account.mobileMasked };
+      return { smsConfigured: false, mobileMasked: "" };
     },
   }),
 
   requestEmailRecovery: defineAction({
-    description: "Starts Gmail recovery-link flow for a linked Gmail address. Live email delivery is not wired yet (needs an email provider / Google app setup), so it honestly reports emailConfigured=false and never claims a link was sent.",
+    description: "Gmail recovery is disabled until real email delivery is connected: it sends nothing and returns the same generic response for every address, so it never reveals whether a Gmail is linked to an account. Use the recovery key instead.",
     request: z.object({ email: z.string().trim().email().max(160) }),
     response: z.object({ emailConfigured: z.boolean(), gmailMasked: z.string() }),
-    async handler(ctx, args) {
-      const db = ctx.db<typeof schema>();
-      const hash = await sha256Hex(`gmail:${args.email.toLowerCase()}`);
-      const account = (await db.select().from(schema.userAccount).where(eq(schema.userAccount.gmailHash, hash)))[0];
-      if (!account) throw new Error("Yeh Gmail kisi account se link nahi hai. / This Gmail is not linked to any account.");
-      return { emailConfigured: false, gmailMasked: account.gmailMasked ?? "" };
+    async handler() {
+      return { emailConfigured: EMAIL_CONFIGURED, gmailMasked: "" };
     },
   }),
 
   resetPasswordWithCode: defineAction({
-    description: "Resets the password using the one-time mobile code (works once live SMS delivery is connected), with attempt limits. All sessions are signed out.",
+    description: "Refuses every mobile code while SMS delivery is not connected (and clears any code minted earlier), so an undelivered code can never be guessed to take over an account. Password reset works with the recovery key.",
     request: z.object({ cnic: z.string().trim().min(13).max(20), code: z.string().trim().min(6).max(6), newPassword: z.string().min(8).max(128) }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
-      const account = await getAccountByCnic(ctx, digitsOnly(args.cnic));
-      if (!account) throw new Error("Code ghalat hai ya expire ho gaya hai. / Code is wrong or expired.");
-      assertNotLocked(account);
-      checkPassword(args.newPassword);
-      const codeOk = !!account.recoveryCodeHash
-        && (await sha256Hex(`code:${args.code}`)) === account.recoveryCodeHash
-        && !!account.recoveryCodeExpires && account.recoveryCodeExpires.getTime() > Date.now();
-      const db = ctx.db<typeof schema>();
-      if (!codeOk) {
-        const attempts = account.recoveryAttempts + 1;
-        await db.update(schema.userAccount).set({
-          recoveryAttempts: attempts,
-          recoveryCodeHash: attempts >= 5 ? null : account.recoveryCodeHash,
-          updatedAt: new Date(),
-        }).where(eq(schema.userAccount.id, account.id));
-        throw new Error("Code ghalat hai ya expire ho gaya hai. / Code is wrong or expired.");
+      if (!SMS_CONFIGURED) {
+        const account = await getAccountByCnic(ctx, digitsOnly(args.cnic));
+        if (account) await clearRecoveryCode(ctx, account.id);
+        throw new Error("Mobile code se password reset abhi available nahi hai — apni recovery key istemal karein. / Password reset by mobile code is not available yet — please use your recovery key.");
       }
-      const salt = randomB64(16);
-      await db.update(schema.userAccount).set({
-        passwordSalt: salt, passwordHash: await pbkdf2(args.newPassword, salt),
-        recoveryCodeHash: null, recoveryCodeExpires: null, recoveryAttempts: 0,
-        failedAttempts: 0, lockedUntil: null, updatedAt: new Date(),
-      }).where(eq(schema.userAccount.id, account.id));
-      await db.delete(schema.userSessions).where(eq(schema.userSessions.accountId, account.id));
-      ctx.invalidateQueries();
-      return { ok: true };
+      throw new Error("Mobile code se password reset abhi available nahi hai — apni recovery key istemal karein. / Password reset by mobile code is not available yet — please use your recovery key.");
     },
   }),
 
@@ -368,8 +369,16 @@ export const AuthActions = {
     response: z.object({ recoveryKey: z.string() }),
     async handler(ctx, args) {
       const account = await getAccountByCnic(ctx, digitsOnly(args.cnic));
-      if (!account) throw new Error("CNIC ya recovery key ghalat hai. / CNIC or recovery key is incorrect.");
-      assertNotLocked(account);
+      if (!account) {
+        await sha256Hex(`recovery:${args.recoveryKey}`);
+        throw new Error("CNIC ya recovery key ghalat hai. / CNIC or recovery key is incorrect.");
+      }
+      /* Deliberately no lockout check here: the recovery key is the
+         owner's escape hatch. Someone who knows only the CNIC can lock
+         password login for 15 minutes at a time, but must never be able
+         to lock the owner out of recovery-key reset too. The key is
+         16 random characters, so guessing is infeasible; wrong keys
+         still count toward the login lockout below. */
       checkPassword(args.newPassword);
       const keyOk = (await sha256Hex(`recovery:${args.recoveryKey.replace(/[^A-Za-z0-9]/g, "").toUpperCase()}`)) === account.recoveryKeyHash;
       if (!keyOk) {

@@ -15,7 +15,7 @@ export const ROUTES: { id: RouteId; en: string; ur: string; items: ChecklistItem
     id: "study", en: "Study", ur: "Study",
     items: [
       { id: "passport", slug: "Passport", en: "Passport (bio page + old visas)", ur: "Passport (bio page + puranay visas)", required: true, hintEn: "Valid for at least 6 months.", hintUr: "Kam az kam 6 mahinay valid ho." },
-      { id: "cnic", slug: "CNIC", en: "CNIC (front + back)", ur: "CNIC (front + back)", required: true, hintEn: "Scan both sides clearly.", hintUr: "Dono side saaf scan karein." },
+      { id: "cnic", slug: "National-ID", en: "National ID card (CNIC in Pakistan) (front + back)", ur: "National ID card (Pakistan mein CNIC) (front + back)", required: true, hintEn: "Scan both sides clearly.", hintUr: "Dono side saaf scan karein." },
       { id: "photo", slug: "Photo", en: "Passport-size photo", ur: "Passport-size photo", required: true, hintEn: "White background, recent photo.", hintUr: "White background, recent photo." },
       { id: "admission", slug: "Admission-Letter", en: "Admission / offer letter", ur: "Admission / offer letter", required: true, hintEn: "The university's official letter.", hintUr: "University ki official letter." },
       { id: "transcripts", slug: "Transcripts", en: "Transcripts + degrees (attested)", ur: "Transcripts + degrees (attested)", required: true, hintEn: "From matric to your last degree.", hintUr: "Matric se akhri degree tak." },
@@ -32,7 +32,7 @@ export const ROUTES: { id: RouteId; en: string; ur: string; items: ChecklistItem
     id: "work", en: "Work / Job", ur: "Work / Job",
     items: [
       { id: "passport", slug: "Passport", en: "Passport (bio page + old visas)", ur: "Passport (bio page + puranay visas)", required: true, hintEn: "Valid for at least 6 months.", hintUr: "Kam az kam 6 mahinay valid ho." },
-      { id: "cnic", slug: "CNIC", en: "CNIC (front + back)", ur: "CNIC (front + back)", required: true, hintEn: "Scan both sides clearly.", hintUr: "Dono side saaf scan karein." },
+      { id: "cnic", slug: "National-ID", en: "National ID card (CNIC in Pakistan) (front + back)", ur: "National ID card (Pakistan mein CNIC) (front + back)", required: true, hintEn: "Scan both sides clearly.", hintUr: "Dono side saaf scan karein." },
       { id: "photo", slug: "Photo", en: "Passport-size photo", ur: "Passport-size photo", required: true, hintEn: "White background, recent photo.", hintUr: "White background, recent photo." },
       { id: "offer", slug: "Job-Offer", en: "Job offer / contract", ur: "Job offer / contract", required: true, hintEn: "Verify the Permission Number.", hintUr: "Permission Number verify karein." },
       { id: "cv", slug: "CV", en: "CV", ur: "CV", required: true, hintEn: "Write your skills and experience clearly.", hintUr: "Skills aur experience saaf likhein." },
@@ -48,7 +48,7 @@ export const ROUTES: { id: RouteId; en: string; ur: string; items: ChecklistItem
     id: "visit", en: "Visit", ur: "Visit",
     items: [
       { id: "passport", slug: "Passport", en: "Passport (bio page + old visas)", ur: "Passport (bio page + puranay visas)", required: true, hintEn: "Usually valid at least 6 months.", hintUr: "Aam tor par kam az kam 6 mahinay valid ho." },
-      { id: "cnic", slug: "CNIC", en: "CNIC (front + back)", ur: "CNIC (front + back)", required: true, hintEn: "Scan both sides clearly.", hintUr: "Dono side saaf scan karein." },
+      { id: "cnic", slug: "National-ID", en: "National ID card (CNIC in Pakistan) (front + back)", ur: "National ID card (Pakistan mein CNIC) (front + back)", required: true, hintEn: "Scan both sides clearly.", hintUr: "Dono side saaf scan karein." },
       { id: "photo", slug: "Photo", en: "Passport-size photo", ur: "Passport-size photo", required: true, hintEn: "Use the exact official size/background.", hintUr: "Bilkul official size/background use karein." },
       { id: "funds", slug: "Bank-Statement", en: "Bank statement / funds proof", ur: "Bank statement / funds proof", required: true, hintEn: "Real history; no sudden deposits.", hintUr: "Asli history; achanak deposit na ho." },
       { id: "itinerary", slug: "Travel-Plan", en: "Travel plan / itinerary", ur: "Travel plan / itinerary", required: true, hintEn: "Dates, cities and return plan must match.", hintUr: "Dates, sheher aur wapsi plan match karein." },
@@ -62,7 +62,7 @@ export const ROUTES: { id: RouteId; en: string; ur: string; items: ChecklistItem
     id: "hajj", en: "Hajj & Umrah", ur: "Hajj & Umrah",
     items: [
       { id: "passport", slug: "Passport", en: "Passport (bio page)", ur: "Passport (bio page)", required: true, hintEn: "Check the official validity rule for your route.", hintUr: "Apne route ka official validity rule check karein." },
-      { id: "cnic", slug: "CNIC", en: "CNIC (front + back)", ur: "CNIC (front + back)", required: true, hintEn: "Scan both sides clearly.", hintUr: "Dono side saaf scan karein." },
+      { id: "cnic", slug: "National-ID", en: "National ID card (CNIC in Pakistan) (front + back)", ur: "National ID card (Pakistan mein CNIC) (front + back)", required: true, hintEn: "Scan both sides clearly.", hintUr: "Dono side saaf scan karein." },
       { id: "photo", slug: "Photo", en: "Passport-size photo", ur: "Passport-size photo", required: true, hintEn: "Recent photo, official size/background.", hintUr: "Recent photo, official size/background." },
       { id: "vaccination", slug: "Vaccination", en: "Vaccination / health certificate", ur: "Vaccination / health certificate", required: true, hintEn: "Only the vaccines the official rules ask for.", hintUr: "Sirf wohi vaccines jo official rules mangain." },
       { id: "booking", slug: "Official-Booking", en: "Official booking / package proof", ur: "Official booking / package proof", required: true, hintEn: "Must appear in Pak Hajj app / Nusuk where required.", hintUr: "Jahan lazmi ho, Pak Hajj app / Nusuk mein nazar aana chahiye." },

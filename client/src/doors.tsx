@@ -17,9 +17,18 @@ closestBroadRoutes, daysUntil, deadlineSortKey, displayTitle, effectiveStatus, f
 listingMatchesQuery, studySector, verifiedFields, type StudyListing
 } from "./catalogue";
 import { requirementFor } from "./requirements";
+import { jobRequiredTests, studyRequiredTests, TEST_STATUS_LABEL } from "./required-tests";
+import { loadGlobalContext } from "./global-flow";
+import { RequiredTestsBlock } from "./easy-start";
 import type { Lang as UiLang } from "./i18n";
-import { CompareButton, CompareTray, defaultCompareLabels, useCompare, type CompareItem } from "./compare";
+import { CompareButton, CompareTray, DaysLeftChip, ListingWarning, defaultCompareLabels, deadlineChipText, useCompare, type CompareItem } from "./compare";
 import { VoiceSearchButton, domainOf } from "./more-features";
+import {
+  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, loadEligibilityAnswers,
+  studyEligibility, visitEligibility, workEligibility,
+} from "./eligibility";
+import type { Quad } from "./i18n";
+const quadT = (L: LFn) => (q: Quad) => L(q[0], q[1]);
 import { designedCvPdf, downloadBlob, pdfPageCount } from "./file-tools";
 const FIELDS = actionFields<typeof Actions>();
 
@@ -56,7 +65,7 @@ export function parseCv(json: string | undefined): CvData {
 }
 
 const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-base outline-none focus:border-[#a67c1f]";
-const btnGold = "rounded-2xl bg-[#0c3d4f] px-5 py-3.5 font-bold text-white disabled:opacity-60 dark:bg-[#a67c1f] dark:text-[#0c3d4f]";
+const btnGold = "rounded-2xl bg-[#1d4ed8] px-5 py-3.5 font-bold text-white disabled:opacity-60 dark:bg-[#a67c1f] dark:text-[#0b1220]";
 const card = "rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6";
 
 function Field(props: { label: string; children: React.ReactNode }) {
@@ -91,8 +100,8 @@ export function ProfileForm(props: {
         {L("My profile — fill once, use everywhere", "Mera profile — ek dafa bharein, har jagah use ho")}
       </h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        {L("Matching uses this to show reasons and gaps — never a fake success percentage. Never write passport/CNIC numbers, passwords or bank details here.",
-           "Matching is se wajah aur kamiyan dikhati hai — jhooti success percentage kabhi nahi. Yahan passport/CNIC number, password ya bank details kabhi na likhein.")}
+        {L("Matching uses this to show reasons and gaps — never a fake success percentage. Never write passport/ID numbers, passwords or bank details here.",
+           "Matching is se wajah aur kamiyan dikhati hai — jhooti success percentage kabhi nahi. Yahan passport/ID number, password ya bank details kabhi na likhein.")}
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label={L("Your name (optional)", "Aap ka naam (optional)")}>
@@ -113,14 +122,14 @@ export function ProfileForm(props: {
         <Field label={L("Marks / CGPA % (approx.)", "Marks / CGPA % (takreeban)")}>
           <input aria-label="Marks percent" inputMode="numeric" className={inputCls} value={profile.marks} onChange={(e) => set("marks", e.target.value)} placeholder="e.g. 78" />
         </Field>
-        <Field label={L("Budget (PKR, total you can arrange)", "Budget (PKR, kul jo arrange kar sakte hain)")}>
+        <Field label={L("Budget (total you can arrange, in your own currency)", "Budget (kul jo arrange kar sakte hain, apni currency mein)")} >
           <select aria-label="Budget" className={inputCls} value={profile.budget} onChange={(e) => set("budget", e.target.value)}>
             <option value="">{L("Select…", "Choose karein…")}</option>
             <option value="scholarship-only">{L("Scholarship only / almost zero", "Sirf scholarship / taqreeban zero")}</option>
-            <option value="under-10lakh">Under Rs 10 lakh</option>
-            <option value="10-25lakh">Rs 10–25 lakh</option>
-            <option value="25-50lakh">Rs 25–50 lakh</option>
-            <option value="50lakh-plus">Rs 50 lakh+</option>
+            <option value="under-10lakh">{L("Low budget", "Kam budget")}</option>
+            <option value="10-25lakh">{L("Medium budget", "Darmiyana budget")}</option>
+            <option value="25-50lakh">{L("Higher budget", "Zyada budget")}</option>
+            <option value="50lakh-plus">{L("High budget", "Bohat zyada budget")}</option>
           </select>
         </Field>
         <Field label={L("IELTS / English test", "IELTS / English test")}>
@@ -230,10 +239,12 @@ function DeadlineBadge({ deadline, note, status, L }: { deadline: string | null;
             ? L("Upcoming — not open yet", "Upcoming — abhi open nahi")
       : cal === 0
         ? L("Deadline today — apply today!", "Deadline aaj hai — aaj hi apply karein!")
-        : L(`${cal} days left`, `${cal} din baqi`);
+        : cal <= 30
+          ? L(`Closing soon — ${cal} days left`, `Jald band ho raha hai — ${cal} din baqi`)
+          : L(`${cal} days left`, `${cal} din baqi`);
   return (
     <p className="text-sm">
-      <span className={`mr-2 inline-block rounded-full px-2.5 py-1 text-xs font-extrabold ${cal <= 30 || status === "closed" || status === "discontinued" || status === "not-open-pakistan" || status === "upcoming" ? "bg-[#b3261e]/10 text-[var(--red)]" : "bg-[#177245]/15 text-[var(--teal)]"}`}>
+      <span className={`mr-2 inline-block rounded-full px-2.5 py-1 text-xs font-extrabold ${cal <= 30 || status === "closed" || status === "discontinued" || status === "not-open-pakistan" || status === "upcoming" ? "bg-[#b3261e]/10 text-[var(--red)]" : "bg-[#15803d]/15 text-[var(--teal)]"}`}>
         {label}
       </span>
       <span><strong>{status === "not-open-pakistan" ? L("Eligible-country closing date:", "Eligible mulkon ki closing date:") : L("Deadline:", "Deadline:")} {new Date(`${deadline}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</strong> — {note}</span>
@@ -304,12 +315,20 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
   const [sort, setSort] = useState("deadline");
   const compare = useCompare();
   const compareLabels = defaultCompareLabels(L);
+  const savedAnswers = useMemo(() => loadEligibilityAnswers("study"), []);
+  const verdicts = useMemo(() => new Map(STUDY.map((x) => [x.id,
+    studyEligibility(x, savedAnswers ?? {}, quadT(L), { nationality: loadGlobalContext().nationality })])), [savedAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = STUDY.filter((s) => !isExpired(s.deadline));
   const queryField = fieldForQuery(query);
   const activeField = subject !== "All subjects" ? subject : queryField;
   const activeMedicalField = activeField;
   const list = useMemo(() => {
     const filtered = STUDY.filter((s) =>
+      /* Eligibility gate: with saved answers, open routes the person
+         is not eligible for are hidden. Closed/not-open warnings stay
+         visible (labelled not eligible) so no agent can sell them. */
+      !(savedAnswers && verdicts.get(s.id)?.state === "no"
+        && !["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))) &&
       listingMatchesQuery(s, query) &&
       // Specific fields match ONLY verified field tags — an
       // "All subjects"/broad tag never proves a specific branch exists.
@@ -342,15 +361,15 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
 
   return (
     <div className="mt-5 space-y-4">
-      <section className="rounded-3xl bg-[#0c3d4f] p-5 text-white shadow-lg sm:p-6">
+      <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold"><GraduationCap className="text-[#d9b45c]" aria-hidden /> {L("Study — universities & scholarships", "Study — universities aur scholarships")}</h2>
         <p className="mt-2 leading-relaxed text-white/85">
           {L(`${STUDY.length} verified Study routes worldwide (${STUDY.filter((x) => studySector(x) === "government").length} government/public, ${STUDY.filter((x) => studySector(x) === "private").length} private universities; ${STUDY.filter((x) => fundingKind(x) === "fully-funded").length} fully funded, ${STUDY.filter((x) => ["partial","tuition-only","discount","check-official"].includes(fundingKind(x))).length} partial/tuition/discount scholarships) — Europe, Gulf, Asia, UK, USA and Australia — each with its official link and last-checked date. OPEN NOW routes come first; CLOSED yearly scholarships (Chevening, Fulbright, Commonwealth, GKS, MEXT…) are labelled prepare-for-next, and routes NOT OPEN to Pakistan are labelled as warnings so no agent can sell them to you. We have no link with any university — you apply yourself on the official site.`,
              "Government/public aur private universities dono, fully funded aur partial/discount scholarships alag label ke saath — har route official link aur last-checked date ke saath. ABHI OPEN pehle; BAND par aglay cycle ki tayyari, NOT OPEN TO PAKISTAN par warning. Kisi university se hamara koi link nahi — apply khud official site par karein.")}
         </p>
         <p className="mt-2 rounded-2xl bg-white/10 p-3 text-sm leading-relaxed">
-          {L("Catalogue freshness: each listing below shows its own last-checked date (current listings verified 16–22 Dec 2026; Chinese Government Scholarship (HEC Type A + separate Type B note), Swedish Institute Global Professionals + Pioneering Women in STEM (both NOT OPEN to Pakistan) and Swiss Government Excellence (CLOSED for Pakistan, deadline was 31 Oct 2026), Australia Awards Pakistan (UPCOMING, reopens early 2027, exact dates not published), Gates Cambridge 2027 entry (OPEN only for 6 Jan 2027 funding-deadline courses) and Ireland GOI-IES (UPCOMING, 2027 call not yet announced), JJ/WBGSP 2027 (UPCOMING windows, Pakistan eligible, admission first), ADB-Japan Scholarship (OPEN via designated institutions, Pakistan eligible, APU remaining deadline 8 Jan 2027) and VLIR-UOS ICP Connect Belgium (NOT OPEN to Pakistan) re-verified 22 Dec 2026; Türkiye Scholarships, AUB Beirut, Chevening, Fulbright, DAAD, Stipendium Hungaricum, Commonwealth Shared Scholarships, Erasmus Mundus, KAUST, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada, Eiffel France and Manaaki New Zealand re-verified 21 Dec 2026; Slovakia NSP and Russian Government Quota channel re-verified 20 Dec 2026). A passed deadline always shows CLOSED, and a listing with no confirmed deadline says so — check the official page. This catalogue is NOT re-checked twice a day — the twice-daily check applies only to the Official Updates feed. Always confirm deadline and fee on the official site before applying.",
-             "Catalogue freshness: neeche har listing apni last-checked date dikhati hai (current listings 16–22 Dec 2026 verified; Chinese Government Scholarship (HEC Type A + alag Type B note), Swedish Institute Global Professionals + Pioneering Women in STEM (dono Pakistan ke liye NOT OPEN) aur Swiss Government Excellence (Pakistan ke liye CLOSED, deadline 31 Oct 2026 thi), Australia Awards Pakistan (UPCOMING, early 2027 reopen, exact dates publish nahi), Gates Cambridge 2027 entry (sirf 6 Jan 2027 funding-deadline courses ke liye OPEN) aur Ireland GOI-IES (UPCOMING, 2027 call abhi announce nahi), JJ/WBGSP 2027 (UPCOMING windows, Pakistan eligible, pehle admission), ADB-Japan Scholarship (designated institutions ke through OPEN, Pakistan eligible, APU ki remaining deadline 8 Jan 2027) aur VLIR-UOS ICP Connect Belgium (Pakistan ke liye NOT OPEN) 22 Dec 2026 dobara verify hue; Türkiye Scholarships, AUB Beirut, Chevening, Fulbright, DAAD, Stipendium Hungaricum, Commonwealth Shared Scholarships, Erasmus Mundus, KAUST, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada, Eiffel France aur Manaaki New Zealand 21 Dec 2026 dobara verify hue; Slovakia NSP aur Russian Government Quota channel 20 Dec 2026 dobara verify hue). Guzri hui deadline hamesha BAND dikhti hai, aur jis listing ki deadline confirm nahi woh saaf likha hota hai — official page check karein. Yeh catalogue roz 2 dafa re-check NAHI hota — roz 2 dafa wala check sirf Official Updates feed ke liye hai. Apply se pehle deadline aur fee official site par lazmi confirm karein.")}
+          {L("Catalogue freshness: each listing below shows its own last-checked date (current listings verified 16–24 Dec 2026; Fulbright via USEFP (CLOSED, 2027 deadline was 1 Apr 2026, next cycle not announced), Chevening Pakistan (CLOSED for 2027–2028, next round not announced) and DAAD EPOS Germany (per-course deadlines; DAAD sites offline after 17 Dec cyberattack, deadlines expiring by 10 Jan to be extended), Stipendium Hungaricum 2027/28 (OPEN, CHANGED: Hungarian deadline extended to 1 Feb 2027, official news 22 Dec 2026, no closing time stated; main website unavailable 23 Dec 2026–4 Jan 2027 but apply.stipendiumhungaricum.hu stays accessible; Pakistan must apply on BOTH Hungarian and HEC portals — HEC 2027/2028 deadline not yet confirmed on scholarship.hec.gov.pk, do not assume it moved to 1 February, it may close earlier) re-verified 24 Dec 2026; KAUST (OPEN, Fall 2027 Round 2 deadline 3 Jan 2027, dates tentative, references expected within 7 calendar days after the deadline), Chinese Government Scholarship via HEC (OPEN, 5 Jan 2027 4:00 PM Pakistan time, only SUBMITTED applications considered — saved ones are not), France Excellence Eiffel (OPEN, institution-only, safe deadline 6 Jan 2027 — a Campus France news line saying 8 Jan conflicts with the programme timeline), ADB-Japan Scholarship (OPEN via designated institutions, APU exact deadline 8 Jan 2027 confirmed in the official APU handbook, 23:59 Japan time, no extension), Brunei BDGS (CLOSED — 2026/2027 cycle closed 15 Feb 2026, next cycle not announced on official MFA page), JJ/WBGSP 2027 (UPCOMING windows 18 Jan–26 Feb / 29 Mar–21 May 2027, Pakistan eligible, admission first), Korea GKS Graduate 2027 (UPCOMING not yet open, official schedule Feb announcement / Feb–Mar submission / Apr–Jun screening / June results) and MEXT Teacher Training 2027 Pakistan (OPEN, postal only, last date 22 Jan 2027) also re-verified 24 Dec 2026 (KAUST, CSC via HEC and MEXT Teacher Training again 25 Dec 2026); Erasmus Mundus Joint Masters (no central deadline/form, apply direct per programme, €1,400/month scholarship; 16 Feb 2027 is an institutional grant date, NOT a student deadline) and Romania MFA Scholarship (UPCOMING, 2027/28 not announced, 2026/27 closed 31 Mar 2026) re-verified 23 Dec 2026; Swedish Institute Global Professionals + Pioneering Women in STEM (both NOT OPEN to Pakistan) and Swiss Government Excellence (CLOSED for Pakistan, deadline was 31 Oct 2026), Australia Awards Pakistan (UPCOMING, reopens early 2027, exact dates not published), Gates Cambridge 2027 entry (OPEN only for 6 Jan 2027 funding-deadline courses) and Ireland GOI-IES (UPCOMING, 2027 call not yet announced), VLIR-UOS ICP Connect Belgium (NOT OPEN to Pakistan), Malaysia MIS (2026/2027 CLOSED, checking to 31 Dec 2026, next round not announced) re-verified 22 Dec 2026; Türkiye Scholarships, AUB Beirut, Commonwealth Shared Scholarships, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada and Manaaki New Zealand re-verified 21 Dec 2026; Slovakia NSP and Russian Government Quota channel re-verified 20 Dec 2026). A passed deadline always shows CLOSED, and a listing with no confirmed deadline says so — check the official page. This catalogue is NOT re-checked twice a day — the twice-daily check applies only to the Official Updates feed. Always confirm deadline and fee on the official site before applying.",
+             "Catalogue freshness: neeche har listing apni last-checked date dikhati hai (current listings 16–24 Dec 2026 verified; Fulbright via USEFP (CLOSED, 2027 deadline 1 Apr 2026 thi, next cycle announce nahi), Chevening Pakistan (2027–2028 CLOSED, next round announce nahi) aur DAAD EPOS Germany (har course ki apni deadline; DAAD sites 17 Dec cyberattack ke baad offline, 10 Jan tak ki deadlines extend hongi), Stipendium Hungaricum 2027/28 (OPEN, CHANGED: Hungarian deadline 1 Feb 2027 tak extend, official news 22 Dec 2026, closing time nahi diya gaya; main website 23 Dec 2026–4 Jan 2027 unavailable lekin apply.stipendiumhungaricum.hu khula rahega; Pakistan ko Hungarian aur HEC dono portals par apply karna hai — HEC ki 2027/2028 deadline abhi scholarship.hec.gov.pk par confirm nahi, yeh na samjhein ke woh bhi 1 February ho gayi, pehle band ho sakti hai) 24 Dec 2026 dobara verify hua; KAUST (OPEN, Fall 2027 Round 2 deadline 3 Jan 2027, dates tentative, references deadline ke 7 calendar days ke andar), Chinese Government Scholarship via HEC (OPEN, 5 Jan 2027 4:00 PM Pakistan time, sirf SUBMITTED applications consider hongi — saved wali nahi), France Excellence Eiffel (OPEN, sirf institution submit karegi, safe deadline 6 Jan 2027 — Campus France news ki 8 Jan wali line programme timeline se takrati hai), ADB-Japan Scholarship (designated institutions ke through OPEN, APU ki exact deadline 8 Jan 2027 official APU handbook mein confirm, 23:59 Japan time, koi extension nahi), Brunei BDGS (BAND — 2026/2027 cycle 15 Feb 2026 band, next cycle official MFA page par announce nahi), JJ/WBGSP 2027 (UPCOMING windows 18 Jan–26 Feb / 29 Mar–21 May 2027, Pakistan eligible, pehle admission), Korea GKS Graduate 2027 (UPCOMING abhi open nahi, official schedule Feb announcement / Feb–Mar submission / Apr–Jun screening / June results) aur MEXT Teacher Training 2027 Pakistan (OPEN, sirf post se, last date 22 Jan 2027) bhi 24 Dec 2026 dobara verify hue (KAUST, CSC via HEC aur MEXT Teacher Training phir 25 Dec 2026); Erasmus Mundus Joint Masters (koi central deadline/form nahi, har programme ko direct apply, €1,400/month scholarship; 16 Feb 2027 institutions ki grant date hai, students ki deadline NAHI) aur Romania MFA Scholarship (UPCOMING, 2027/28 announce nahi, 2026/27 31 Mar 2026 band) 23 Dec 2026 dobara verify hue; Swedish Institute Global Professionals + Pioneering Women in STEM (dono Pakistan ke liye NOT OPEN) aur Swiss Government Excellence (Pakistan ke liye CLOSED, deadline 31 Oct 2026 thi), Australia Awards Pakistan (UPCOMING, early 2027 reopen, exact dates publish nahi), Gates Cambridge 2027 entry (sirf 6 Jan 2027 funding-deadline courses ke liye OPEN) aur Ireland GOI-IES (UPCOMING, 2027 call abhi announce nahi), VLIR-UOS ICP Connect Belgium (Pakistan ke liye NOT OPEN), Malaysia MIS (2026/2027 CLOSED, checking 31 Dec 2026 tak, next round announce nahi) 22 Dec 2026 dobara verify hue; Türkiye Scholarships, AUB Beirut, Commonwealth Shared Scholarships, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada aur Manaaki New Zealand 21 Dec 2026 dobara verify hue; Slovakia NSP aur Russian Government Quota channel 20 Dec 2026 dobara verify hue). Guzri hui deadline hamesha BAND dikhti hai, aur jis listing ki deadline confirm nahi woh saaf likha hota hai — official page check karein. Yeh catalogue roz 2 dafa re-check NAHI hota — roz 2 dafa wala check sirf Official Updates feed ke liye hai. Apply se pehle deadline aur fee official site par lazmi confirm karein.")}
         </p>
       </section>
 
@@ -487,7 +506,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
           </select>
         </div>
         <label className="mt-3 flex cursor-pointer items-center gap-2.5 font-semibold">
-          <input type="checkbox" checked={scholarshipOnly} onChange={(e) => setScholarshipOnly(e.target.checked)} className="h-5 w-5 accent-[#177245]" aria-label="Scholarships only" />
+          <input type="checkbox" checked={scholarshipOnly} onChange={(e) => setScholarshipOnly(e.target.checked)} className="h-5 w-5 accent-[#15803d]" aria-label="Scholarships only" />
           {L("Scholarships only (no tuition routes)", "Sirf scholarships (tuition wale routes nahi)")}
         </label>
         <FilterChips
@@ -508,8 +527,12 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
         />
       </section>
 
+      <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-bold leading-relaxed" role="status">
+        {eligibilityBanner(!!savedAnswers, quadT(L))}
+      </p>
       {list.map((s) => {
         const m = matchStudy(s, profile, L);
+        const verdict = verdicts.get(s.id);
         return (
           <article key={s.id} className={card}>
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -518,26 +541,30 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
                 <p className="text-sm text-[var(--dim)]">{s.institution} · {s.country} · {s.level}</p>
               </div>
               <span className="flex min-w-0 max-w-full flex-wrap gap-1.5">
-                {effectiveStatus(s) === "open" && <span className="rounded-full bg-[#177245] px-3 py-1 text-xs font-extrabold text-white">{L("OPEN NOW", "ABHI OPEN")}</span>}
+                {verdict && <span className={eligibilityBadgeClass(savedAnswers ? verdict.state : "check")}>{eligibilityBadge(savedAnswers ? verdict.state : "check", quadT(L))}</span>}
+                {effectiveStatus(s) === "open" && <span className="rounded-full bg-[#15803d] px-3 py-1 text-xs font-extrabold text-white">{L("OPEN NOW", "ABHI OPEN")}</span>}
                 {effectiveStatus(s) === "upcoming" && <span className="rounded-full bg-[#a67c1f]/20 px-3 py-1 text-xs font-extrabold text-[var(--amber)]">{L("UPCOMING — NOT OPEN YET", "UPCOMING — ABHI OPEN NAHI")}</span>}
                 {effectiveStatus(s) === "unconfirmed" && <span className="rounded-full bg-[#a67c1f]/20 px-3 py-1 text-xs font-extrabold text-[var(--amber)]">{L("DEADLINE NOT CONFIRMED", "DEADLINE CONFIRM NAHI")}</span>}
                 {effectiveStatus(s) === "closed" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{isExpired(s.deadline) ? L("CLOSED — DEADLINE PASSED", "BAND — DEADLINE GUZAR GAYI") : L("CLOSED — PREPARE FOR NEXT", "BAND — AGLAY KE LIYE TAYYARI")}</span>}
                 {effectiveStatus(s) === "not-open-pakistan" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{L("NOT OPEN TO PAKISTAN", "PAKISTAN KE LIYE OPEN NAHI")}</span>}
                 {effectiveStatus(s) === "discontinued" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{L("DISCONTINUED — CLOSED", "DISCONTINUED — BAND")}</span>}
-                {s.scholarship && s.status !== "not-open-pakistan" && s.status !== "discontinued" && <span className="rounded-full bg-[#177245]/15 px-3 py-1 text-xs font-extrabold text-[var(--teal)]">{L("SCHOLARSHIP", "SCHOLARSHIP")}</span>}
-                <button type="button" aria-label={`Filter by ${studySector(s)}`} onClick={() => setSector(studySector(s))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#0c3d4f] px-3 py-2 text-left text-xs font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">{studySector(s) === "private" ? L("PRIVATE UNIVERSITY", "PRIVATE UNIVERSITY") : L("GOVERNMENT / PUBLIC", "GOVERNMENT / PUBLIC")}</button>
+                {s.scholarship && s.status !== "not-open-pakistan" && s.status !== "discontinued" && <span className="rounded-full bg-[#15803d]/15 px-3 py-1 text-xs font-extrabold text-[var(--teal)]">{L("SCHOLARSHIP", "SCHOLARSHIP")}</span>}
+                <button type="button" aria-label={`Filter by ${studySector(s)}`} onClick={() => setSector(studySector(s))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#1d4ed8] px-3 py-2 text-left text-xs font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">{studySector(s) === "private" ? L("PRIVATE UNIVERSITY", "PRIVATE UNIVERSITY") : L("GOVERNMENT / PUBLIC", "GOVERNMENT / PUBLIC")}</button>
                 <button type="button" aria-label={`Filter by funding ${FUNDING_LABELS[fundingKind(s)]}`} onClick={() => setFunding(fundingKind(s))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#a67c1f]/20 px-3 py-2 text-left text-xs font-extrabold leading-snug text-[var(--amber)]">{FUNDING_LABELS[fundingKind(s)]}</button>
               </span>
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {s.subjects.slice(0, 7).map((x) => <span key={x} className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-xs font-semibold">{x}</span>)}
-              {(s.medicalFields ?? []).map((x) => <span key={x} className="rounded-full bg-[#177245]/15 px-2.5 py-1 text-xs font-bold text-[var(--teal)]">✓ {x}</span>)}
-              {(s.fieldTags ?? []).map((x) => <span key={x} className="rounded-full bg-[#177245]/15 px-2.5 py-1 text-xs font-bold text-[var(--teal)]">✓ {x}</span>)}
+              {(s.medicalFields ?? []).map((x) => <span key={x} className="rounded-full bg-[#15803d]/15 px-2.5 py-1 text-xs font-bold text-[var(--teal)]">✓ {x}</span>)}
+              {(s.fieldTags ?? []).map((x) => <span key={x} className="rounded-full bg-[#15803d]/15 px-2.5 py-1 text-xs font-bold text-[var(--teal)]">✓ {x}</span>)}
               <span className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-xs font-semibold">IELTS: {requirementFor(s).ieltsAnswer.split("—")[0]?.trim()}</span>
               <span className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-xs font-semibold">{L("Budget", "Budget")}: {s.budget}</span>
+              {studyRequiredTests(s, loadGlobalContext().nationality).filter((x) => x.status === "required" || x.status === "check").slice(0, 3).map((x) => (
+                <span key={x.id} className="rounded-full bg-[#a67c1f]/15 px-2.5 py-1 text-xs font-extrabold">{L("Test", "Test")}: {x.name} — {quadT(L)(TEST_STATUS_LABEL[x.status])}</span>
+              ))}
             </div>
             {s.medicalNote && (
-              <p className="mt-3 rounded-2xl bg-[#177245]/5 p-3.5 text-sm leading-relaxed">
+              <p className="mt-3 rounded-2xl bg-[#15803d]/5 p-3.5 text-sm leading-relaxed">
                 <strong>{L("Medical fields:", "Medical fields:")}</strong> {s.medicalNote}{" "}
                 {s.medicalSourceUrl && (
                   <a href={s.medicalSourceUrl} target="_blank" rel="noreferrer" className="font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
@@ -548,7 +575,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               </p>
             )}
             {s.fieldNote && (
-              <p className="mt-3 rounded-2xl bg-[#177245]/5 p-3.5 text-sm leading-relaxed">
+              <p className="mt-3 rounded-2xl bg-[#15803d]/5 p-3.5 text-sm leading-relaxed">
                 <strong>{L("Verified fields (✓):", "Verified fields (✓):")}</strong> {s.fieldNote}{" "}
                 {s.fieldSourceUrl && (
                   <a href={s.fieldSourceUrl} target="_blank" rel="noreferrer" className="font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
@@ -572,9 +599,15 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               {s.recognitionNote && <div><dt className="inline">{L("Recognition warning:", "Recognition warning:")} </dt><dd className="inline">{s.recognitionNote}</dd></div>}
             </dl>
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]"><strong className="text-[var(--text)]">{L("Who can apply:", "Kaun apply kar sakta hai:")}</strong> {s.eligibility}</p>
+            {savedAnswers && verdict && verdict.notes.length > 0 && (
+              <ul className="mt-2 list-disc space-y-1 rounded-2xl bg-[var(--surface2)] p-3.5 pl-8 text-sm leading-relaxed">
+                {verdict.notes.slice(0, 4).map((n) => <li key={n}>{n}</li>)}
+              </ul>
+            )}
             <div className="mt-2"><DeadlineBadge deadline={s.deadline} note={s.deadlineNote} status={effectiveStatus(s)} L={L} /></div>
+            <ListingWarning warning={s.warning} className="mt-3 text-base" />
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl bg-[#177245]/5 p-3.5">
+              <div className="rounded-2xl bg-[#15803d]/5 p-3.5">
                 <p className="text-sm font-bold text-[var(--teal)]">{L("Why this may fit you", "Yeh aap ke liye kyun theek ho sakta hai")}</p>
                 <ul className="mt-1 space-y-1 text-sm leading-relaxed">
                   {m.reasons.map((r) => <li key={r} className="flex gap-1.5"><CheckCircle2 size={15} className="mt-0.5 shrink-0 text-[var(--teal)]" aria-hidden />{r}</li>)}
@@ -590,7 +623,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             </div>
             <details className="mt-3 rounded-2xl border-2 border-[#a67c1f]/50 p-3.5">
               <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-extrabold">
-                {L("Documents + IELTS — each and every detail", "Documents + IELTS — har ek detail")}
+                {L("Documents + required tests — each and every detail", "Documents + required tests — har ek detail")}
                 <ChevronDown size={17} aria-hidden />
               </summary>
               {(() => { const r = requirementFor(s); return (
@@ -602,6 +635,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
                 <p><strong>{L("MOI letter (degree in English):", "MOI letter (degree English mein):")}</strong> {r.moi}</p>
                 <p><strong>{L("Score validity:", "Score kitni dair valid:")}</strong> {r.validity}</p>
                 <p><strong>{L("Other tests (GRE/GMAT/HSK…):", "Doosray tests (GRE/GMAT/HSK…):")}</strong> {r.otherTests}</p>
+                <RequiredTestsBlock tests={studyRequiredTests(s, loadGlobalContext().nationality)} t={quadT(L)} />
                 <p><strong>{L("Minimum marks/CGPA:", "Minimum marks/CGPA:")}</strong> {r.minMarks} <strong>{L("Experience:", "Experience:")}</strong> {r.experience} <strong>{L("Age:", "Umar:")}</strong> {r.age}</p>
                 <p className="font-extrabold">{L("Documents you need:", "Kon kon se documents chahiye:")}</p>
                 <ul className="list-disc space-y-1 pl-5">{r.documents.map((d) => <li key={d}>{d}</li>)}</ul>
@@ -619,7 +653,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             </details>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <a href={s.url} target="_blank" rel="noreferrer"
-                className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#0c3d4f] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+                className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                 {effectiveStatus(s) === "open"
                   ? L("Apply on official site", "Official site par apply karein")
                   : effectiveStatus(s) === "unconfirmed"
@@ -643,16 +677,20 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
           </p>
           <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]">
             {activeMedicalField
-              ? L("This does not mean the field does not exist abroad — it means we have not verified a route for it from an official source yet, so we will not guess. Check officially: the exact programme name and degree title, teaching language (and clinical language for health fields), entrance test, total fees, accreditation, and recognition/licence rules in Pakistan and in the destination country. New scholarships are watched in Daily Updates.", "Is ka matlab yeh nahi ke yeh field bahir maujood nahi — matlab sirf yeh hai ke hum ne abhi tak official source se is ka route verify nahi kiya, is liye andaza nahi lagayenge. Officially yeh check karein: exact programme naam aur degree title, teaching + clinical language, entrance test, kul fees, accreditation, aur Pakistan aur destination mulk mein recognition/licence rules. Nayi medical scholarships Daily Updates mein dekhi jati hain.")
+              ? L("This does not mean the field does not exist abroad — it means we have not verified a route for it from an official source yet, so we will not guess. Check officially: the exact programme name and degree title, teaching language (and clinical language for health fields), entrance test, total fees, accreditation, and recognition/licence rules in your home country and in the destination country. New scholarships are watched in Daily Updates.", "Is ka matlab yeh nahi ke yeh field bahir maujood nahi — matlab sirf yeh hai ke hum ne abhi tak official source se is ka route verify nahi kiya, is liye andaza nahi lagayenge. Officially yeh check karein: exact programme naam aur degree title, teaching + clinical language, entrance test, kul fees, accreditation, aur apnay mulk aur destination mulk mein recognition/licence rules. Nayi medical scholarships Daily Updates mein dekhi jati hain.")
               : L("Clear the search or choose All subjects.", "Search clear karein ya All subjects choose karein.")}
           </p>
-          {activeField && closestBroadRoutes(activeField, live).length > 0 && (
+          {activeField && closestBroadRoutes(activeField, live)
+            .filter((x) => !(savedAnswers && verdicts.get(x.id)?.state === "no")).length > 0 && (
             <div className="mx-auto mt-4 max-w-xl text-left">
               <p className="font-bold">{L("Closest routes to check officially (broad routes — NOT verified for this exact field):", "Qareebi routes jo officially check karein (broad routes — is exact field ke liye verified NAHI):")}</p>
               <ul className="mt-2 space-y-2">
-                {closestBroadRoutes(activeField, live).map((x) => (
+                {closestBroadRoutes(activeField, live)
+                  .filter((x) => !(savedAnswers && verdicts.get(x.id)?.state === "no"))
+                  .map((x) => (
                   <li key={x.id} className="rounded-2xl border border-[var(--border)] p-3.5 text-sm">
                     <span className="font-bold">{x.title}</span>
+                    <span className={`mt-1.5 inline-block ${eligibilityBadgeClass(savedAnswers ? (verdicts.get(x.id)?.state ?? "check") : "check")}`}>{eligibilityBadge(savedAnswers ? (verdicts.get(x.id)?.state ?? "check") : "check", quadT(L))}</span>
                     <span className="block text-[var(--dim)]">{x.country} · {x.level} · {L("Broad subjects", "Broad subjects")}: {x.subjects.join(", ")}</span>
                     <a href={x.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
                       {L("Check exact programme on official site", "Exact programme official site par check karein")} <ExternalLink size={13} aria-hidden />
@@ -664,7 +702,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
           )}
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             <button type="button" aria-label="Clear search and filters" onClick={() => { setQuery(""); setSubject("All subjects"); setRegion("All"); setLevel("All"); setSector("All"); setFunding("All"); setFundingTag("All"); setScholarshipOnly(false); }}
-              className="rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+              className="rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               {L("Show all routes", "Saaray routes dikhayein")}
             </button>
             <a href="https://studyfinder.tpf.hu?level=one-tier-master&scholarship%5B0%5D=sh" target="_blank" rel="noreferrer"
@@ -680,16 +718,20 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
         items={compare.ids.map((id) => STUDY.find((x) => x.id === id)).filter(Boolean).map((x) => {
           const s = x as StudyListing;
           return {
-            id: s.id, title: s.title, subtitle: `${s.institution} · ${s.country} · ${s.level}`,
+            id: s.id, title: displayTitle(s), subtitle: `${s.institution} · ${s.country} · ${s.level}`,
             url: s.url, source: `${s.source} · ${L("checked", "check")} ${s.lastChecked}`,
+            deadline: s.deadline, deadlineStatus: effectiveStatus(s), warning: s.warning,
             rows: [
-              { label: L("Cost / budget", "Cost / budget"), value: `${s.budget}. ${s.funding}` },
-              { label: L("Deadline", "Deadline"), value: isExpired(s.deadline) ? `CLOSED — deadline passed (${s.deadline}). ${s.deadlineNote}` : s.deadline ? `${s.deadline} — ${s.deadlineNote}` : `Deadline not confirmed — check official page. ${s.deadlineNote}` },
+              { label: L("Country", "Mulk"), value: s.country },
+              { label: L("Funding type", "Funding type"), value: `${FUNDING_LABELS[fundingKind(s)]}${fundingTags(s).length ? ` · ${fundingTags(s).join(", ")}` : ""}. ${s.funding}` },
+              { label: L("Deadline", "Deadline"), value: `${deadlineChipText(s.deadline, effectiveStatus(s), compareLabels)}${s.deadline ? ` (${s.deadline})` : ""} — ${s.deadlineNote}` },
+              { label: L("Fee / cost", "Fee / kharcha"), value: s.tuitionNote ?? (s.budget === "Free to apply" ? L("Free to apply — confirm any programme fee on the official page.", "Apply free hai — programme fee official page par confirm karein.") : `${L("Budget level", "Budget level")}: ${s.budget}. ${L("Exact fee — check official page.", "Exact fee — official page check karein.")}`) },
+              { label: L("IELTS / English", "IELTS / English"), value: `${requirementFor(s).ieltsAnswer} ${L("Minimum:", "Minimum:")} ${requirementFor(s).ieltsOverall}; ${L("each module:", "har module:")} ${requirementFor(s).ieltsEachModule}` },
+              { label: L("Level / field", "Level / field"), value: `${s.level} · ${verifiedFields(s).length ? verifiedFields(s).join(", ") : `${s.subjects.join(", ")} (${L("broad subjects — check the official programme finder for your exact field", "broad subjects — exact field official programme finder par check karein")})`}` },
               { label: L("Eligibility", "Eligibility"), value: s.eligibility },
-              { label: L("IELTS + documents", "IELTS + documents"), value: `${requirementFor(s).ieltsAnswer} Minimum: ${requirementFor(s).ieltsOverall}; each module: ${requirementFor(s).ieltsEachModule}. Documents: ${requirementFor(s).documents.join("; ")}` },
+              { label: L("Your eligibility", "Aap ki eligibility"), value: `${eligibilityBadge(savedAnswers ? (verdicts.get(s.id)?.state ?? "check") : "check", quadT(L))}${savedAnswers && verdicts.get(s.id)?.notes.length ? ` — ${verdicts.get(s.id)!.notes.join(" ")}` : ""}` },
               { label: L("Government / Private", "Government / Private"), value: studySector(s) === "private" ? L("Private university", "Private university") : L("Government / public route", "Government / public route") },
-              { label: L("Funding level + type", "Funding level + type"), value: `${FUNDING_LABELS[fundingKind(s)]}${fundingTags(s).length ? ` · ${fundingTags(s).join(", ")}` : ""}. ${s.funding}${s.tuitionNote ? ` ${s.tuitionNote}` : ""}` },
-              { label: L("Verified fields", "Verified fields"), value: verifiedFields(s).length ? verifiedFields(s).join(", ") : L("No specific field verified yet — broad subjects only, check the official programme finder.", "Abhi koi specific field verified nahi — sirf broad subjects, official programme finder check karein.") },
+              { label: L("Documents", "Documents"), value: requirementFor(s).documents.join("; ") },
             ],
           } satisfies CompareItem;
         })}
@@ -709,7 +751,11 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
   const [sponsorship, setSponsorship] = useState("All");
   const compare = useCompare();
   const compareLabels = defaultCompareLabels(L);
+  const savedAnswers = useMemo(() => loadEligibilityAnswers("work"), []);
+  const verdicts = useMemo(() => new Map(JOB_CHANNELS.map((j) => [j.id,
+    workEligibility(j, savedAnswers ?? {}, quadT(L), { nationality: loadGlobalContext().nationality })])), [savedAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = JOB_CHANNELS.filter((j) => {
+    if (savedAnswers && verdicts.get(j.id)?.state === "no") return false;
     const q = query.trim().toLowerCase();
     return (!q || q.split(/\s+/).every((w) => `${j.title} ${j.countries.join(" ")} ${j.trades.join(" ")} ${j.employer ?? ""} ${j.skillLevel ?? ""}`.toLowerCase().includes(w))) &&
       (trade === "All trades" || j.trades.includes(trade) || j.trades.includes("All trades")) &&
@@ -719,10 +765,10 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
   });
   return (
     <div className="mt-5 space-y-4">
-      <section className="rounded-3xl bg-[#0c3d4f] p-5 text-white shadow-lg sm:p-6">
+      <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold"><Briefcase className="text-[#d9b45c]" aria-hidden /> {L("Work — government + private jobs, verified sources only", "Work — government + private jobs, sirf verified sources")}</h2>
         <p className="mt-2 leading-relaxed text-white/85">
-          {L(`${JOB_CHANNELS.length} verified job routes (${JOB_CHANNELS.filter((j) => jobSector(j) === "government").length} government/official, ${JOB_CHANNELS.filter((j) => jobSector(j) === "private").length} private employer routes). Live demands change daily, so we link you to the live official/employer list instead of copying stale jobs. Never pay anyone for a job. Verify BEOE licence and Permission Number where relevant. We have no link with any employer or agency, we place nobody, and we never charge workers.`,
+          {L(`${JOB_CHANNELS.length} verified job routes (${JOB_CHANNELS.filter((j) => jobSector(j) === "government").length} government/official, ${JOB_CHANNELS.filter((j) => jobSector(j) === "private").length} private employer routes). Live demands change daily, so we link you to the live official/employer list instead of copying stale jobs. Never pay anyone for a job. For Pakistan foreign jobs verify the BEOE licence and Permission Number; for other countries verify your own official labour/emigration authority. We have no link with any employer or agency, we place nobody, and we never charge workers.`,
              "Live demands neeche official BEOE/OEC/EURES lists par hain — roz badalti hain, is liye purani jobs copy karne ke bajaye live official list ka link diya hai. Work channels roz re-check hotay hain aur 7 din unchecked hon to chhup jatay hain. Kisi employer ya agency se hamara koi link nahi, hum kisi ko job par nahi lagwatay, aur hum kisi se kabhi koi paisa nahi lete.")}
         </p>
         {profile.trade && <p className="mt-2 rounded-xl bg-white/10 p-3 text-sm">{L("Your trade", "Aap ka hunar")}: <strong>{profile.trade}</strong>{profile.experience ? ` · ${profile.experience} ${L("years experience", "saal tajurba")}` : ""}</p>}
@@ -771,12 +817,21 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
         />
       </section>
 
+      <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-bold leading-relaxed" role="status">
+        {eligibilityBanner(!!savedAnswers, quadT(L))}
+      </p>
       {list.map((j) => (
         <article key={j.id} className={card}>
           <h3 className="text-lg font-extrabold leading-snug">{j.title}</h3>
+          <span className={`mt-2 inline-block ${eligibilityBadgeClass(savedAnswers ? (verdicts.get(j.id)?.state ?? "check") : "check")}`}>{eligibilityBadge(savedAnswers ? (verdicts.get(j.id)?.state ?? "check") : "check", quadT(L))}</span>
+          {savedAnswers && (verdicts.get(j.id)?.notes.length ?? 0) > 0 && (
+            <ul className="mt-2 list-disc space-y-1 rounded-2xl bg-[var(--surface2)] p-3.5 pl-8 text-sm leading-relaxed">
+              {verdicts.get(j.id)!.notes.slice(0, 4).map((n) => <li key={n}>{n}</li>)}
+            </ul>
+          )}
           <p className="text-sm text-[var(--dim)]">{j.source} · {j.countries.join(", ")}{j.employer ? ` · ${L("Employer", "Employer")}: ${j.employer}` : ""}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <button type="button" aria-label={`Filter by ${jobSector(j)} job`} onClick={() => setSector(jobSector(j))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#0c3d4f] px-3 py-2 text-left text-xs font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">{jobSector(j) === "private" ? L("PRIVATE JOB", "PRIVATE JOB") : L("GOVERNMENT / OFFICIAL ROUTE", "GOVERNMENT / OFFICIAL ROUTE")}</button>
+            <button type="button" aria-label={`Filter by ${jobSector(j)} job`} onClick={() => setSector(jobSector(j))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#1d4ed8] px-3 py-2 text-left text-xs font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">{jobSector(j) === "private" ? L("PRIVATE JOB", "PRIVATE JOB") : L("GOVERNMENT / OFFICIAL ROUTE", "GOVERNMENT / OFFICIAL ROUTE")}</button>
             {j.skillLevel && <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{j.skillLevel}</span>}
             {j.countries.slice(0, 3).map((c) => <button key={c} type="button" aria-label={`Search jobs in ${c}`} onClick={() => setQuery(c)} className="min-h-11 rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{c}</button>)}
             {j.trades.slice(0, 8).map((t) => <button key={t} type="button" aria-label={`Filter by trade ${t}`} onClick={() => setTrade(TRADES.includes(t) ? t : "All trades")} className="min-h-11 rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{t}</button>)}
@@ -791,6 +846,7 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
             <div><dt className="inline">{L("Deadline:", "Deadline:")} </dt><dd className="inline"><strong>{j.deadlineNote ?? L("Check official list — live demands change daily.", "Official list check karein — live demands roz badalti hain.")}</strong></dd></div>
             <div><dt className="inline">{L("Next step:", "Agla qadam:")} </dt><dd className="inline">{j.how[0] ?? ""}</dd></div>
           </dl>
+          <RequiredTestsBlock tests={jobRequiredTests(j, loadGlobalContext().nationality)} t={quadT(L)} />
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
             {j.how.map((h) => <li key={h}>{h}</li>)}
           </ol>
@@ -798,7 +854,7 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
             <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[var(--red)]" aria-hidden /><span><strong>{L("Scam check:", "Scam check:")}</strong> {j.scamCheck}</span>
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <a href={j.url} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#0c3d4f] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+            <a href={j.url} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               {jobSector(j) === "private" ? L("Apply on employer site", "Employer site par apply karein") : L("Open official job list", "Official job list kholein")} · <bdi dir="ltr">{domainOf(j.url)}</bdi> <ExternalLink size={16} aria-hidden />
             </a>
             <SaveButton data={props.data} kind="work" refId={j.id} title={j.title} deadline={null} L={L} invalidate={props.invalidate} />
@@ -812,11 +868,11 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
         <section className={`${card} text-center`} aria-label="No job channel found">
           <p className="font-bold">{L("No official channel matches these filters.", "In filters par koi official channel nahi mila.")}</p>
           <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]">
-            {L("This does not mean no jobs exist — live demands change daily on the official BEOE/OEC/EURES lists. Clear the filters, or check the closest official channels below. Never pay anyone for a job.", "Is ka matlab yeh nahi ke jobs nahi hain — live demands official BEOE/OEC/EURES lists par roz badalti hain. Filters clear karein, ya neeche qareebi official channels check karein. Job ke liye kisi ko kabhi paisa na dein.")}
+            {L("This does not mean no jobs exist — live demands change daily on the official lists (Pakistan: BEOE/OEC, Europe: EURES). Clear the filters, or check the closest official channels below. Never pay anyone for a job.", "Is ka matlab yeh nahi ke jobs nahi hain — live demands official lists par roz badalti hain (Pakistan: BEOE/OEC, Europe: EURES). Filters clear karein, ya neeche qareebi official channels check karein. Job ke liye kisi ko kabhi paisa na dein.")}
           </p>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             <button type="button" aria-label="Clear job filters" onClick={() => { setQuery(""); setTrade("All trades"); setRegion("All"); setSector("All"); setSponsorship("All"); }}
-              className="min-h-11 rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+              className="min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               {L("Show all channels", "Saaray channels dikhayein")}
             </button>
             {JOB_CHANNELS.slice(0, 2).map((j) => (
@@ -835,7 +891,9 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
           return {
             id: j.id, title: j.title, subtitle: `${j.source} · ${j.countries.join(", ")}`,
             url: j.url, source: `${j.source} · ${L("checked", "check")} ${j.lastChecked}`,
+            deadline: null,
             rows: [
+              { label: L("Country", "Mulk"), value: j.countries.join(", ") },
               { label: L("Government / Private", "Government / Private"), value: jobSector(j) === "private" ? `${L("Private job", "Private job")}${j.employer ? ` — ${j.employer}` : ""}` : L("Government / official route", "Government / official route") },
               { label: L("Cost / salary", "Cost / salary"), value: `${j.salaryNote}${j.costNote ? ` ${j.costNote}` : ""}` },
               { label: L("Deadline", "Deadline"), value: j.deadlineNote ?? L("Live official list — demands change daily; the listing's permission/validity dates are final.", "Live official list — demands roz badalti hain; listing ki permission/validity dates hi final hain.") },
@@ -860,7 +918,7 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
           ))}
         </ol>
         <a href="https://beoe.gov.pk/how-to-get-emigrants-protection" target="_blank" rel="noreferrer"
-          className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[#0c3d4f] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+          className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
           {L("BEOE: How to get Emigrant's Protection (official)", "BEOE: Protector kaisay lein (official)")} <ExternalLink size={16} aria-hidden />
         </a>
       </section>
@@ -878,7 +936,9 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
   const [type, setType] = useState("All");
   const compare = useCompare();
   const compareLabels = defaultCompareLabels(L);
-  const list = GUIDES.filter((g) => {
+  const savedAnswers = useMemo(() => loadEligibilityAnswers("visit"), []);
+  const verdict = visitEligibility(savedAnswers ?? {}, quadT(L));
+  const list = verdict.state === "no" && savedAnswers ? [] : GUIDES.filter((g) => {
     const q = query.trim().toLowerCase();
     const hay = `${g.destination} ${g.authority} ${g.formName} ${g.whereApply} ${g.feeNote} ${g.timeNote} ${g.special.join(" ")}`.toLowerCase();
     const matchesType = type === "All" || (type === "Schengen" ? g.schengen : !g.schengen);
@@ -886,7 +946,7 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
   });
   return (
     <div className="mt-5 space-y-4">
-      <section className="rounded-3xl bg-[#0c3d4f] p-5 text-white shadow-lg sm:p-6">
+      <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold"><Plane className="text-[#d9b45c]" aria-hidden /> {L("Visit — official routes, fees and documents", "Visit — official routes, fees aur documents")}</h2>
         <p className="mt-2 leading-relaxed text-white/85">
           {L(`${GUIDES.length} visit country guides with the official authority, form, where to apply, fee note, processing-time note and official apply links with full domains. A visit visa never allows work. Nobody can guarantee a visa — the embassy/authority decides. Apply and pay only on the official site; never pay an agent for a guaranteed visa.`,
@@ -904,7 +964,7 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={L("Filter visit type", "Visit type filter karein")}>
           {([["All", L("All visit routes", "Sab visit routes")], ["Schengen", "Schengen"], ["Other", L("Other countries", "Doosray mulk")]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={type === id} onClick={() => setType(id)}
-              className={`min-h-11 rounded-full px-4 py-2.5 font-extrabold ${type === id ? "bg-[#d9b45c] text-[#0c3d4f]" : "border border-[var(--border)]"}`}>{label}</button>
+              className={`min-h-11 rounded-full px-4 py-2.5 font-extrabold ${type === id ? "bg-[#d9b45c] text-[#1d4ed8]" : "border border-[var(--border)]"}`}>{label}</button>
           ))}
         </div>
         <FilterChips count={list.length} countLabel={L("visit guides shown", "visit guides dikh rahe hain")}
@@ -915,14 +975,25 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             ...(type !== "All" ? [{ label: type, onRemove: () => setType("All") }] : []),
           ]} />
       </section>
+      <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-bold leading-relaxed" role="status">
+        {eligibilityBanner(!!savedAnswers, quadT(L))}
+        {savedAnswers && verdict.notes.length > 0 && <span className="mt-1 block font-semibold">{verdict.notes.join(" ")}</span>}
+      </p>
+      {savedAnswers && verdict.state === "no" && (
+        <section className={`${card} text-center`} role="alert">
+          <p className="font-bold">{L("No eligible visit option to show yet — funds + home ties first.", "Abhi dikhane ke liye koi eligible visit option nahi — pehle funds + home ties.")}</p>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]">{verdict.notes.join(" ")}</p>
+        </section>
+      )}
       {list.map((g) => {
         const first = g.links[0];
         return (
           <article key={g.destination} className={card}>
             <h3 className="text-lg font-extrabold leading-snug">{g.destination} — {L("Visit visa guide", "Visit visa guide")}</h3>
+            <span className={`mt-2 inline-block ${eligibilityBadgeClass(savedAnswers ? verdict.state : "check")}`}>{eligibilityBadge(savedAnswers ? verdict.state : "check", quadT(L))}</span>
             <p className="text-sm text-[var(--dim)]">{g.authority}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              <button type="button" aria-label={`Search visit ${g.destination}`} onClick={() => setQuery(g.destination)} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#0c3d4f] px-3 py-2 text-left text-xs font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">{g.destination}</button>
+              <button type="button" aria-label={`Search visit ${g.destination}`} onClick={() => setQuery(g.destination)} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#1d4ed8] px-3 py-2 text-left text-xs font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">{g.destination}</button>
               <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{g.schengen ? "Schengen short-stay" : L("Visit visa", "Visit visa")}</span>
               <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{L("No work allowed", "Kaam allowed nahi")}</span>
             </div>
@@ -941,7 +1012,7 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               <span><strong>{L("Scam check:", "Scam check:")}</strong> {L("Never pay for a guaranteed visa, fake hotel booking, fake bank statement or appointment. Working on a visit visa can lead to refusal, deportation and bans.", "Guaranteed visa, jaali hotel booking, jaali bank statement ya appointment ke paisay kabhi na dein. Visit visa par kaam se refusal, deportation aur ban ho sakta hai.")}</span>
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              {first && <a href={first.url} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#0c3d4f] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+              {first && <a href={first.url} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                 {L("Apply on official site", "Official site par apply karein")} · <bdi dir="ltr">{domainOf(first.url)}</bdi> <ExternalLink size={16} aria-hidden />
               </a>}
               <SaveButton data={props.data} kind="visit" refId={g.destination} title={`${g.destination} visit visa`} deadline={null} L={L} invalidate={props.invalidate} />
@@ -959,7 +1030,7 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
         <section className={`${card} text-center`}>
           <p className="font-bold">{L("No visit guide matches that search yet.", "Us search par abhi koi visit guide nahi mili.")}</p>
           <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]">{L("Try Thailand, United Kingdom, Canada, Germany or Schengen. We never guess a government link.", "Thailand, United Kingdom, Canada, Germany ya Schengen try karein. Hum government link ka andaza kabhi nahi lagatay.")}</p>
-          <button type="button" onClick={() => { setQuery(""); setType("All"); }} className="mt-3 min-h-11 rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">{L("Show all visit guides", "Saaray visit guides dikhayein")}</button>
+          <button type="button" onClick={() => { setQuery(""); setType("All"); }} className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">{L("Show all visit guides", "Saaray visit guides dikhayein")}</button>
         </section>
       )}
       <CompareTray labels={compareLabels} message={compare.message}
@@ -970,7 +1041,9 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
           return {
             id: guide.destination, title: `${guide.destination} visit visa`, subtitle: guide.authority,
             url: first?.url ?? "", source: `${guide.authority} · ${L("checked", "check")} ${guide.lastChecked}`,
+            deadline: null,
             rows: [
+              { label: L("Country", "Mulk"), value: guide.destination },
               { label: L("Visa type / validity", "Visa type / validity"), value: guide.schengen ? "Schengen short-stay — up to 90 days in any 180 days." : guide.formName },
               { label: L("Official fee", "Official fee"), value: guide.feeNote },
               { label: L("Processing time", "Processing time"), value: guide.timeNote },
@@ -987,7 +1060,7 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
    Employer/university instructions always win. Europass + Canada Job Bank
    guidance checked 17 Dec 2026 (see DATA-PLAN.md). */
 const CV_COUNTRIES: { country: string; style: string; photo: "common" | "optional" | "avoid"; dateFormat: string; pages: string; language: string; note: string; source?: string }[] = [
-  { country: "Germany", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD.MM.YYYY or Month YYYY", pages: "1–2 pages; academic CV may be longer", language: "List German/English level honestly (A1–C2)", note: "Reverse chronological. Tailor About Me. Professional photo is common but optional; never add passport/CNIC numbers.", source: "https://europass.europa.eu/en/create-europass-cv" },
+  { country: "Germany", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD.MM.YYYY or Month YYYY", pages: "1–2 pages; academic CV may be longer", language: "List German/English level honestly (A1–C2)", note: "Reverse chronological. Tailor About Me. Professional photo is common but optional; never add passport/ID numbers.", source: "https://europass.europa.eu/en/create-europass-cv" },
   { country: "Hungary", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD/MM/YYYY or Month YYYY", pages: "1–2 pages", language: "English/Hungarian level (A1–C2)", note: "Europass sections: About Me, Education and Training, Work Experience, Language Skills.", source: "https://europass.europa.eu/en/create-europass-cv" },
   { country: "Italy", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD/MM/YYYY", pages: "1–2 pages", language: "Italian/English level (A1–C2)", note: "Europass format is familiar to Italian employers/universities.", source: "https://europass.europa.eu/en/create-europass-cv" },
   { country: "France", style: "Europass-style (Europe)", photo: "optional", dateFormat: "DD/MM/YYYY", pages: "1 page preferred, 2 maximum", language: "French/English level (A1–C2)", note: "Short and tailored. Photo optional.", source: "https://europass.europa.eu/en/create-europass-cv" },
@@ -1272,7 +1345,7 @@ function CvBuilder(props: { data: Dashboard | undefined; L: LFn; invalidate: () 
         </button>
         <button type="button" onClick={saveLocal} className="min-h-11 rounded-2xl border border-[var(--border)] px-5 py-3.5 font-bold">{L("Save on this device", "Is device par save karein")}</button>
       </div>
-      <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{L("Send only to a verified employer/university. Never put passport/CNIC/bank numbers on a CV.", "Sirf verified employer/university ko bhejein. CV par passport/CNIC/bank number kabhi na likhein.")}</p>
+      <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{L("Send only to a verified employer/university. Never put passport/ID/bank numbers on a CV.", "Sirf verified employer/university ko bhejein. CV par passport/ID/bank number kabhi na likhein.")}</p>
     </section>
   );
 }
@@ -1280,7 +1353,7 @@ function CvBuilder(props: { data: Dashboard | undefined; L: LFn; invalidate: () 
 /* ---------------- Real Fees Calculator ---------------- */
 export function FeesCalculator(props: { L: LFn; currency?: string }) {
   const { L } = props;
-  const CUR = props.currency ?? "PKR";
+  const CUR = props.currency ?? "USD";
   const [routeId, setRouteId] = useState(FEE_ROUTES[0]?.id ?? "");
   const [agentQuote, setAgentQuote] = useState("");
   const [otherCosts, setOtherCosts] = useState("");
@@ -1329,7 +1402,7 @@ export function FeesCalculator(props: { L: LFn; currency?: string }) {
       </div>
 
       {/* Total first */}
-      <div className="mt-4 rounded-3xl bg-[#0c3d4f] p-5 text-white" aria-live="polite">
+      <div className="mt-4 rounded-3xl bg-[#1d4ed8] p-5 text-white" aria-live="polite">
         <p className="text-sm font-bold uppercase tracking-wide text-[#d9b45c]">{L("Your total cost (estimate range)", "Aap ka kul kharcha (estimate range)")}</p>
         {officialConverted > 0 || other > 0 ? (
           <>
@@ -1358,7 +1431,7 @@ export function FeesCalculator(props: { L: LFn; currency?: string }) {
       </div>
 
       <div className="mt-4 grid gap-3 md:grid-cols-3">
-        <div className="rounded-2xl bg-[#177245]/5 p-4">
+        <div className="rounded-2xl bg-[#15803d]/5 p-4">
           <p className="font-extrabold text-[var(--teal)]">1 · {L("Official fees (stated)", "Official fees (likhi hui)")}</p>
           <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
             {fixedItems.map((i) => <li key={i.item}><strong>{i.amount}</strong> — {i.item}</li>)}
@@ -1432,8 +1505,8 @@ export function FileBuilder(props: { data: Dashboard | undefined; L: LFn; invali
     <section className={card}>
       <h2 className="flex items-center gap-2 text-xl font-bold"><FileStack className="text-[var(--gold)]" aria-hidden /> {L("File checklist — correct order, documents stay with you", "File checklist — sahi tartib, documents aap ke paas rehte hain")}</h2>
       <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        {L("This is only a checklist and file-order guide. Your documents are never uploaded to or stored with us — only the document names/status you type are saved as your checklist. Keep your actual documents, scans and bank statements on your own phone/computer, and upload them yourself directly on the official portal. Never share passport/CNIC/bank details in chat.",
-           "Yeh sirf ek checklist aur file ki tartib ki guide hai. Aap ke documents hamaray paas kabhi upload ya store NAHI hotay — sirf jo document naam/status aap likhte hain woh aap ki checklist ke tor par save hota hai. Asli documents, scans aur bank statements apne phone/computer par rakhein, aur official portal par khud direct upload karein. Passport/CNIC/bank details chat mein kabhi share na karein.")}
+        {L("This is only a checklist and file-order guide. Your documents are never uploaded to or stored with us — only the document names/status you type are saved as your checklist. Keep your actual documents, scans and bank statements on your own phone/computer, and upload them yourself directly on the official portal. Never share passport/ID/bank details in chat.",
+           "Yeh sirf ek checklist aur file ki tartib ki guide hai. Aap ke documents hamaray paas kabhi upload ya store NAHI hotay — sirf jo document naam/status aap likhte hain woh aap ki checklist ke tor par save hota hai. Asli documents, scans aur bank statements apne phone/computer par rakhein, aur official portal par khud direct upload karein. Passport/ID/bank details chat mein kabhi share na karein.")}
       </p>
       <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-[var(--dim)]">
         <li>{L("Form + appointment/receipts on top", "Form + appointment/receipts sab se oopar")}</li>
@@ -1462,7 +1535,7 @@ export function FileBuilder(props: { data: Dashboard | undefined; L: LFn; invali
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--surface2)] p-3.5" role="status">
           <p className="font-semibold">{L("Checklist item removed. Changed your mind?", "Checklist item hat gaya. Irada badal gaya?")}</p>
           <button type="button" disabled={undoDel.isPending} onClick={() => undoDel.mutate(undoItem)}
-            className="min-h-[48px] rounded-2xl bg-[#0c3d4f] px-4 py-2.5 font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
+            className="min-h-[48px] rounded-2xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white dark:bg-[#d9b45c] dark:text-[#10222b]">
             {L("Undo", "Wapas layein")}
           </button>
         </div>
@@ -1525,7 +1598,7 @@ export function FileBuilder(props: { data: Dashboard | undefined; L: LFn; invali
                   </label>
                   <span className="flex flex-wrap gap-2 sm:col-span-2">
                     <button type="button" disabled={update.isPending || !editName.trim()}
-                      className="min-h-[48px] rounded-xl bg-[#0c3d4f] px-4 py-2.5 font-extrabold text-white disabled:opacity-50 dark:bg-[#d9b45c] dark:text-[#10222b]"
+                      className="min-h-[48px] rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white disabled:opacity-50 dark:bg-[#d9b45c] dark:text-[#10222b]"
                       onClick={() => { update.mutate({ id: it.id, status: it.status, expiryDate: it.expiryDate, name: editName.trim(), note: editNote }); setEditId(null); }}>
                       {L("Save edit", "Edit save karein")}
                     </button>
@@ -1568,6 +1641,16 @@ export function ScamChecker(props: { data: Dashboard | undefined; L: LFn; lang: 
   return (
     <section className={card}>
       <h2 className="flex items-center gap-2 text-xl font-bold"><ShieldAlert className="text-[var(--red)]" aria-hidden /> {L("Scam Checker — check the agent before you pay", "Scam Checker — agent ko check karein, paisa baad mein")}</h2>
+      <div role="alert" className="mt-3 rounded-2xl border-2 border-[#b3261e]/50 bg-[#b3261e]/5 p-4 text-base font-bold leading-relaxed">
+        <p>{L("DAAD scam warning: fake emails in DAAD's name can arrive. Never give your bank details or password to anyone, and do not click links in suspicious emails. Only use the official DAAD website/portal — type daad.de yourself. DAAD portals are currently offline after a 17 Dec 2026 cyberattack (official interim page status 21 Dec 2026, checked 23 Dec 2026); no applications can be submitted through the DAAD system right now, and application deadlines falling before 10 January will be extended.",
+              "DAAD scam warning: DAAD ke naam par fake emails aa sakti hain. Apni bank details ya password kabhi kisi ko na dein, aur mashkook emails ke links par click na karein. Sirf official DAAD website/portal use karein — daad.de khud type karein. 17 Dec 2026 cyberattack ke baad DAAD portals abhi offline hain (official interim page status 21 Dec 2026, checked 23 Dec 2026); abhi DAAD system se koi application submit nahi ho sakti, aur jo deadlines 10 January se pehle hain woh extend hongi.")}</p>
+        <a href="https://www.daad-interim.de/en/" target="_blank" rel="noreferrer"
+          aria-label={L("Open official DAAD interim page: daad-interim.de", "Official DAAD interim page kholein: daad-interim.de")}
+          className="mt-2 inline-flex min-h-[48px] items-center rounded-xl bg-[#1d4ed8] px-4 py-2.5 text-sm font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
+          {L("Official DAAD interim page — daad-interim.de", "Official DAAD interim page — daad-interim.de")}
+        </a>
+        <p className="mt-2 text-sm font-semibold text-[var(--dim)]">{L("Source: DAAD official interim page · Last checked 23 Dec 2026", "Source: DAAD official interim page · Last checked 23 Dec 2026")}</p>
+      </div>
       <div className="mt-3">
         <Field label={L("Who are you checking? (name/company)", "Kis ko check kar rahe hain? (naam/company)")}>
           <input aria-label="Who are you checking" {...FIELDS.saveScamCheck.title} className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L("e.g. ABC Travels, Lahore", "masalan ABC Travels, Lahore")} />
@@ -1582,7 +1665,7 @@ export function ScamChecker(props: { data: Dashboard | undefined; L: LFn; lang: 
                 <button key={String(v)} type="button" aria-pressed={answers[q.key] === v}
                   aria-label={`${L(q.en, q.ur)} — ${v ? L("Yes", "Haan") : L("No", "Nahi")}`}
                   onClick={() => setAnswers({ ...answers, [q.key]: v })}
-                  className={`rounded-full border px-5 py-2.5 font-bold ${answers[q.key] === v ? "border-[#0c3d4f] bg-[#0c3d4f] text-white dark:border-[#a67c1f] dark:bg-[#a67c1f] dark:text-[#0c3d4f]" : "border-[var(--border)]"}`}>
+                  className={`rounded-full border px-5 py-2.5 font-bold ${answers[q.key] === v ? "border-[#1d4ed8] bg-[#1d4ed8] text-white dark:border-[#a67c1f] dark:bg-[#a67c1f] dark:text-[#0b1220]" : "border-[var(--border)]"}`}>
                   {v ? L("Yes", "Haan") : L("No", "Nahi")}
                 </button>
               ))}
@@ -1591,7 +1674,7 @@ export function ScamChecker(props: { data: Dashboard | undefined; L: LFn; lang: 
         ))}
       </div>
       {answered && (
-        <div role="status" className={`mt-4 rounded-2xl p-4 ${danger.length >= 2 ? "bg-[#b3261e]/10" : danger.length === 1 ? "bg-[#9a6206]/10" : "bg-[#177245]/10"}`}>
+        <div role="status" className={`mt-4 rounded-2xl p-4 ${danger.length >= 2 ? "bg-[#b3261e]/10" : danger.length === 1 ? "bg-[#9a6206]/10" : "bg-[#15803d]/10"}`}>
           <p className="text-lg font-extrabold">{L(verdict, verdict.startsWith("HIGH") ? "HIGH RISK — paisa bilkul na dein" : verdict.startsWith("CAUTION") ? "CAUTION — pehle official verify karein" : "Jawabaat mein red flags nahi — phir bhi official verify karein")}</p>
           {danger.length > 0 && (
             <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-relaxed">
@@ -1603,7 +1686,7 @@ export function ScamChecker(props: { data: Dashboard | undefined; L: LFn; lang: 
                "Koi payment se pehle verify karein: job ke liye BEOE licence + Permission Number; visa/scholarship ke liye official portal. Yeh sirf information hai — kisi agent ya agency se hamara koi link nahi, aur yeh system fees, documents, passwords ya OTP kabhi collect nahi karta.")}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <a href="https://beoe.gov.pk/list-of-oeps?amp%3Border=asc&%3Bpage=7&pe=all&show=active&sort=licence_valid.licence_num&direction=desc&page=12" target="_blank" rel="noreferrer" className="rounded-xl bg-[#0c3d4f] px-4 py-2.5 text-sm font-bold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+            <a href="https://beoe.gov.pk/list-of-oeps?amp%3Border=asc&%3Bpage=7&pe=all&show=active&sort=licence_valid.licence_num&direction=desc&page=12" target="_blank" rel="noreferrer" className="rounded-xl bg-[#1d4ed8] px-4 py-2.5 text-sm font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               {L("Verify OEP licence (BEOE)", "OEP licence verify karein (BEOE)")}
             </a>
             <button type="button" className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-bold" disabled={save.isPending} onClick={() => save.mutate()}>
@@ -1630,7 +1713,85 @@ export function ScamChecker(props: { data: Dashboard | undefined; L: LFn; lang: 
 export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
   const { L } = props;
   const saved = props.data?.saved ?? [];
-  const alerts = [...saved].sort((a, b) => deadlineSortKey(a) - deadlineSortKey(b));
+  /* Saved/shortlist compare (23 Dec 2026): tick up to 3 saved
+     options and compare them side by side from the catalogue.
+     Saved rows themselves are never changed by comparing. */
+  const compare = useCompare();
+  const compareLabels = defaultCompareLabels(L);
+  const savedCompareItem = (a: (typeof saved)[number]): CompareItem => {
+    const check = compareLabels.checkOfficialPage ?? "Check official page";
+    const yourEligibility = (door: string, state: "yes" | "check" | "no", notes: string[]) =>
+      `${eligibilityBadge(loadEligibilityAnswers(door) ? state : "check", quadT(L))}${loadEligibilityAnswers(door) && notes.length ? ` — ${notes.join(" ")}` : ""}`;
+    if (a.kind === "study") {
+      const s = STUDY.find((x) => x.id === a.refId);
+      if (s) return {
+        id: `saved-${a.id}`, title: displayTitle(s), subtitle: `${s.institution} · ${s.country} · ${s.level}`,
+        url: s.url, source: `${s.source} · ${L("checked", "check")} ${s.lastChecked}`,
+        deadline: s.deadline, deadlineStatus: effectiveStatus(s), warning: s.warning,
+        rows: [
+          { label: L("Country", "Mulk"), value: s.country },
+          { label: L("Funding type", "Funding type"), value: `${FUNDING_LABELS[fundingKind(s)]}${fundingTags(s).length ? ` · ${fundingTags(s).join(", ")}` : ""}. ${s.funding}` },
+          { label: L("Deadline", "Deadline"), value: `${deadlineChipText(s.deadline, effectiveStatus(s), compareLabels)}${s.deadline ? ` (${s.deadline})` : ""} — ${s.deadlineNote}` },
+          { label: L("Fee / cost", "Fee / kharcha"), value: s.tuitionNote ?? (s.budget === "Free to apply" ? L("Free to apply — confirm any programme fee on the official page.", "Apply free hai — programme fee official page par confirm karein.") : `${L("Budget level", "Budget level")}: ${s.budget}. ${L("Exact fee — check official page.", "Exact fee — official page check karein.")}`) },
+          { label: L("IELTS / English", "IELTS / English"), value: `${requirementFor(s).ieltsAnswer} ${L("Minimum:", "Minimum:")} ${requirementFor(s).ieltsOverall}; ${L("each module:", "har module:")} ${requirementFor(s).ieltsEachModule}` },
+          { label: L("Level / field", "Level / field"), value: `${s.level} · ${verifiedFields(s).length ? verifiedFields(s).join(", ") : s.subjects.join(", ")}` },
+          { label: L("Your eligibility", "Aap ki eligibility"), value: (() => { const v = studyEligibility(s, loadEligibilityAnswers("study") ?? {}, quadT(L), { nationality: loadGlobalContext().nationality }); return yourEligibility("study", v.state, v.notes); })() },
+        ],
+      };
+    }
+    if (a.kind === "work") {
+      const j = JOB_CHANNELS.find((x) => x.id === a.refId);
+      if (j) return {
+        id: `saved-${a.id}`, title: j.title, subtitle: `${j.source} · ${j.countries.join(", ")}`,
+        url: j.url, source: `${j.source} · ${L("checked", "check")} ${j.lastChecked}`, deadline: null,
+        rows: [
+          { label: L("Country", "Mulk"), value: j.countries.join(", ") },
+          { label: L("Funding type", "Funding type"), value: L("No scholarship — a job. Nobody may charge you for a job.", "Scholarship nahi — job hai. Job ke liye koi paisa nahi le sakta.") },
+          { label: L("Deadline", "Deadline"), value: j.deadlineNote ?? L("Live official list — demands change daily; check official page.", "Live official list — demands roz badalti hain; official page check karein.") },
+          { label: L("Fee / cost", "Fee / kharcha"), value: j.costNote ?? check },
+          { label: L("IELTS / English", "IELTS / English"), value: check },
+          { label: L("Level / field", "Level / field"), value: j.trades.join(", ") },
+          { label: L("Your eligibility", "Aap ki eligibility"), value: (() => { const v = workEligibility(j, loadEligibilityAnswers("work") ?? {}, quadT(L), { nationality: loadGlobalContext().nationality }); return yourEligibility("work", v.state, v.notes); })() },
+        ],
+      };
+    }
+    if (a.kind === "visit") {
+      const g = GUIDES.find((x) => x.destination === a.refId);
+      if (g) return {
+        id: `saved-${a.id}`, title: `${g.destination} visit visa`, subtitle: g.authority,
+        url: g.links[0]?.url ?? "", source: `${g.authority} · ${L("checked", "check")} ${g.lastChecked}`, deadline: null,
+        rows: [
+          { label: L("Country", "Mulk"), value: g.destination },
+          { label: L("Funding type", "Funding type"), value: check },
+          { label: L("Deadline", "Deadline"), value: g.timeNote },
+          { label: L("Fee / cost", "Fee / kharcha"), value: g.feeNote },
+          { label: L("IELTS / English", "IELTS / English"), value: check },
+          { label: L("Level / field", "Level / field"), value: g.formName },
+          { label: L("Your eligibility", "Aap ki eligibility"), value: (() => { const v = visitEligibility(loadEligibilityAnswers("visit") ?? {}, quadT(L)); return yourEligibility("visit", v.state, v.notes); })() },
+        ],
+      };
+    }
+    return {
+      id: `saved-${a.id}`, title: a.title, subtitle: a.kind,
+      url: "", source: check, deadline: a.deadline,
+      rows: [
+        { label: L("Country", "Mulk"), value: check },
+        { label: L("Funding type", "Funding type"), value: check },
+        { label: L("Deadline", "Deadline"), value: a.deadline ?? check },
+        { label: L("Fee / cost", "Fee / kharcha"), value: check },
+        { label: L("IELTS / English", "IELTS / English"), value: check },
+        { label: L("Level / field", "Level / field"), value: check },
+      ],
+    };
+  };
+  /* Saved study rows always show the catalogue's CURRENT deadline,
+     so a deadline extension (e.g. Stipendium Hungaricum to
+     1 Feb 2027) updates old saved alerts too — never the stale
+     date stored when the user tapped Save. */
+  const liveDeadline = (a: (typeof saved)[number]): string | null =>
+    a.kind === "study" ? (STUDY.find((x) => x.id === a.refId)?.deadline ?? a.deadline) : a.deadline;
+  const alerts = [...saved].sort((a, b) =>
+    deadlineSortKey({ deadline: liveDeadline(a) }) - deadlineSortKey({ deadline: liveDeadline(b) }));
   const expiryAlerts = (props.data?.fileItems ?? []).filter((f) => f.expiryDate)
     .sort((a, b) => (daysUntil(a.expiryDate) ?? 9999) - (daysUntil(b.expiryDate) ?? 9999));
   const trackerAlerts = (props.data?.applications ?? []).flatMap((a) => [
@@ -1638,8 +1799,8 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
     ...(a.targetDate ? [{ key: `tgt-${a.id}`, label: `${a.destination} — ${L("target travel date", "target travel date")}`, date: a.targetDate }] : []),
   ]).sort((a, b) => (daysUntil(a.date) ?? 9999) - (daysUntil(b.date) ?? 9999));
   const downloadCalendar = () => {
-    const events = [
-      ...alerts.filter((a) => a.deadline && !isExpired(a.deadline)).map((a) => ({ date: a.deadline as string, title: `Deadline: ${a.title}` })),
+    const events: { date: string; title: string; description?: string }[] = [
+      ...alerts.flatMap((a) => { const d = liveDeadline(a); const w = a.kind === "study" ? STUDY.find((x) => x.id === a.refId)?.warning : undefined; return d && !isExpired(d) ? [{ date: d, title: `Deadline: ${a.title}`, description: w }] : []; }),
       ...expiryAlerts.map((f) => ({ date: f.expiryDate as string, title: `Document expiry: ${f.name}` })),
       ...trackerAlerts.map((t) => ({ date: t.date, title: t.label })),
     ];
@@ -1647,6 +1808,7 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
     const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Global Visa Application System//EN",
       ...events.flatMap((e, i) => ["BEGIN:VEVENT", `UID:alert-${i}-${e.date}@visa-system`, `DTSTAMP:${stamp}`,
         `DTSTART;VALUE=DATE:${e.date.replace(/-/g, "")}`, `SUMMARY:${e.title.replace(/[,;]/g, " ")}`,
+        ...(e.description ? [`DESCRIPTION:${e.description.replace(/[,;\n]/g, " ")}`] : []),
         "BEGIN:VALARM", "TRIGGER:-P7D", "ACTION:DISPLAY", "DESCRIPTION:One week left", "END:VALARM", "END:VEVENT"]),
       "END:VCALENDAR"].join("\r\n");
     const url = URL.createObjectURL(new Blob([body], { type: "text/calendar;charset=utf-8" }));
@@ -1664,13 +1826,20 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
         </p>
         <ul className="mt-3 space-y-2">
           {alerts.map((a) => {
-            const d = daysUntil(a.deadline);
+            const study = a.kind === "study" ? STUDY.find((x) => x.id === a.refId) : undefined;
             return (
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] p-3.5">
-                <span className="font-semibold">{a.title}</span>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${d !== null && d <= 30 ? "bg-[#b3261e]/10 text-[var(--red)]" : "bg-[var(--surface2)]"}`}>
-                  {a.deadline ? (d !== null && d < 0 ? L("Expired", "Expire ho gaya") : L(`${d} days left`, `${d} din baqi`)) : L("Check official date", "Official date check karein")}
+                <span className="min-w-0 flex-1 font-semibold">
+                  {a.title}
+                  {liveDeadline(a) && <span className="block text-sm font-semibold text-[var(--dim)]">{L("Deadline", "Deadline")}: {liveDeadline(a)}</span>}
+                  {study?.warning && <span role="alert" className="mt-1 block font-extrabold leading-relaxed text-[var(--red)]">{study.warning}</span>}
                 </span>
+                <DaysLeftChip deadline={study ? study.deadline : a.deadline}
+                  status={study ? effectiveStatus(study) : undefined} labels={compareLabels} />
+                {alerts.length > 0 && (
+                  <CompareButton active={compare.ids.includes(`saved-${a.id}`)} title={a.title} labels={compareLabels}
+                    onToggle={() => compare.toggle(`saved-${a.id}`, compareLabels.maxThree)} />
+                )}
               </li>
             );
           })}
@@ -1698,8 +1867,22 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
           })}
           {alerts.length === 0 && expiryAlerts.length === 0 && trackerAlerts.length === 0 && <li className="rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">{L("Nothing saved yet — tap “Save + alert” on any scholarship or job channel and it will appear here with its deadline.", "Abhi kuch save nahi — kisi scholarship ya job channel par “Save + alert” dabayein, woh deadline ke saath yahan aa jayega.")}</li>}
         </ul>
+        {alerts.length > 0 && (
+          <>
+            <p className="mt-3 text-sm font-semibold text-[var(--dim)]">
+              {L("Tick “Compare” on 2–3 saved options to see country, funding, deadline and days left, fee and English side by side. Comparing never changes your saved list.",
+                 "2–3 saved options par “Compare” tick karein — mulk, funding, deadline aur baqi din, fee aur English side by side dikhegi. Compare karne se saved list kabhi change nahi hoti.")}
+            </p>
+            <CompareTray
+              labels={compareLabels} message={compare.message}
+              onRemove={(id) => compare.toggle(id, compareLabels.maxThree)} onClear={compare.clear}
+              items={compare.ids.map((id) => alerts.find((a) => `saved-${a.id}` === id)).filter(Boolean)
+                .map((a) => savedCompareItem(a as (typeof saved)[number]))}
+            />
+          </>
+        )}
         <button type="button" onClick={downloadCalendar}
-          className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#0c3d4f] px-5 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0c3d4f]">
+          className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-5 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
           <Download size={20} aria-hidden /> {L("Add all alerts to my phone calendar", "Sab alerts phone calendar mein dalen")}
         </button>
         <p className="mt-2 text-sm text-[var(--dim)]">{L("The calendar file reminds you 7 days before each date. Email/SMS alerts will come with the public launch — we never ask for your password or OTP.", "Calendar file har date se 7 din pehle yaad dilati hai. Email/SMS alerts public launch ke saath ayenge — hum kabhi password ya OTP nahi mangtay.")}</p>
@@ -1720,6 +1903,7 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
                 <strong>{L("Last checked", "Last check")}:</strong> {s.lastChecked} ·{" "}
                 {isExpired(s.deadline) ? <span className="font-bold text-[var(--red)]">{L("CLOSED — deadline passed", "BAND — deadline guzar gayi")}</span> : <span className="font-bold text-[var(--teal)]">{effectiveStatus(s)}</span>}
               </p>
+              {s.warning && <p role="alert" className="mt-1 font-extrabold leading-relaxed text-[var(--red)]">{s.warning}</p>}
             </li>
           ))}
           {JOB_CHANNELS.map((j) => (
