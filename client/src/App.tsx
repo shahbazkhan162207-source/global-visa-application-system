@@ -17,10 +17,11 @@ StudyDoor, VisitDoor, WorkDoor,
 import { LocalFileBuilder } from "./file-builder";
 import { EasyResultGuide, EasyStart, HelpExtras, type EasyDoor } from "./easy-start";
 import { RecentlyViewedSection, type RecentlyViewedItem } from "./recently-viewed";
-import { ALL_COUNTRIES_SORTED, loadGlobalContext, regionOf, saveGlobalContext, type GlobalContext } from "./global-flow";
+import { ALL_COUNTRIES_SORTED, countryIso, flagEmoji, loadGlobalContext, regionOf, saveGlobalContext, type GlobalContext } from "./global-flow";
 import { countryPhoto } from "./country-photos";
 import { PopularCountryCards } from "./country-cards";
-import { opportunityCountries } from "./opportunity-countries";
+import { opportunityCountries, updateCountry } from "./opportunity-countries";
+import { FlagCircle } from "./flag-circle";
 import { ToolsHub } from "./tools";
 import { OfficialWebsites, domainOf } from "./more-features";
 import { GlobalUniversities, UserGuide } from "./universities-guide";
@@ -261,7 +262,7 @@ export function App() {
         <header className="flex items-center gap-2 sm:gap-3">
           <button type="button" onClick={goHome} aria-label={pick(lang, ["Home", "Home", "ہوم", "الرئيسية"])}
             className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-1 py-1 text-left">
-            <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1d4ed8] text-white ring-2 ring-[#c39a3b]/70">
+            <span aria-hidden className="brand-mark flex h-11 w-11 items-center justify-center rounded-xl text-white ring-2 ring-[#c39a3b]/70">
               <Plane size={24} aria-hidden />
             </span>
             <span className="text-[19px] font-extrabold leading-none tracking-tight">Viyora
@@ -314,9 +315,12 @@ export function App() {
             </p>
             <div className="viyora-glass mt-5">
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label={pick(lang, ["Your purpose", "Aap ka purpose", "آپ کا مقصد", "هدفك"])}>
-                {([["study", GraduationCap, ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", Briefcase, ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", Plane, ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", MoonStar, ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]]] as [Tab, typeof Plane, Quad][]).map(([id, Icon, label]) => (
+                {([["study", GraduationCap, "#4338ca", ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", Briefcase, "#0f766e", ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", Plane, "#0369a1", ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", MoonStar, "#15803d", ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]]] as [Tab, typeof Plane, string, Quad][]).map(([id, Icon, color, label]) => (
                   <button key={id} type="button" aria-pressed={heroTab === id} onClick={() => setHeroTab(id)}
-                    className={`flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-[14px] font-bold leading-tight sm:text-[15px] ${heroTab === id ? "bg-[#1d4ed8] text-white shadow-sm" : "bg-white/70 text-[#0f2a5c]"}`}>
+                    style={heroTab === id
+                      ? { backgroundColor: color, color: "#ffffff", boxShadow: `0 8px 20px ${color}55` }
+                      : { backgroundColor: `${color}14`, color }}
+                    className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-[14px] font-bold leading-tight sm:text-[15px]">
                     <Icon size={17} aria-hidden />{pick(lang, label)}
                   </button>
                 ))}
@@ -335,7 +339,7 @@ export function App() {
                     placeholder={pick(lang, ["e.g. Germany", "maslan Germany", "مثلاً Germany", "مثل Germany"])}
                     className="country-search-input w-full min-w-0 text-[16px] text-[#0f172a]" autoComplete="off" />
                 </label>
-                <button type="submit" className="min-h-12 shrink-0 rounded-xl bg-[#1d4ed8] px-4 py-2 text-[15px] font-bold text-white shadow-sm sm:px-6">
+                <button type="submit" className="hero-search-btn min-h-12 shrink-0 rounded-xl px-4 py-2 text-[15px] font-extrabold sm:px-6">
                   {pick(lang, ["Search", "Search", "تلاش", "بحث"])}
                 </button>
               </form>
@@ -358,12 +362,12 @@ export function App() {
             </div>
             <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 lg:grid-cols-4">
               {([[BadgeCheck, ["Free guidance", "Free guidance", "مفت رہنمائی", "إرشاد مجاني"]], [Landmark, ["Official links only", "Sirf official links", "صرف سرکاری لنکس", "روابط رسمية فقط"]], [ShieldCheck, ["No agent fee", "Agent fee nahi", "ایجنٹ فیس نہیں", "لا رسوم وكيل"]], [ListChecks, ["No login needed", "Login nahi chahiye", "لاگ ان نہیں چاہیے", "لا حاجة لتسجيل الدخول"]]] as [typeof BadgeCheck, Quad][]).map(([Icon, label]) => (
-                <span key={label[0]} className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-bold leading-snug text-white">
+                <span key={label[0]} className="trust-pill flex min-w-0 items-center gap-1.5 text-[13.5px] font-bold leading-snug text-white">
                   <Icon size={16} aria-hidden className="shrink-0 text-[#f5c95c]" /><span className="min-w-0">{pick(lang, label)}</span>
                 </span>
               ))}
             </div>
-            <p className="mt-3 text-[14px] font-semibold leading-relaxed text-white sm:text-[15px]">
+            <p className="mt-3 rounded-xl border border-[#f5c95c]/60 bg-[#071c3a]/60 px-3.5 py-2.5 text-[14px] font-semibold leading-relaxed text-white backdrop-blur-sm sm:text-[15px]">
               {pick(lang, ["No service fee. No agent fee. You pay only the official government fee, yourself, on the official portal.",
                            "Service fee nahi. Agent fee nahi. Aap sirf official government fee, khud, official portal par pay karte hain.",
                            "سروس فیس نہیں۔ ایجنٹ فیس نہیں۔ آپ صرف سرکاری فیس، خود، سرکاری پورٹل پر ادا کرتے ہیں۔",
@@ -1561,10 +1565,41 @@ function Updates(props: {
     // Same honest days-left chip as the Study cards, from the matched
     // catalogue listing's verified deadline/status (official URL match).
     const matchedStudy = STUDY.find((x) => x.url === u.url && x.deadline);
+    /* Country this update belongs to (owner order 27 Dec 2026): flag +
+       country name first on every card, so a university/scholarship/job
+       update always says which country it is for. Multi-country
+       programmes say so; unresolved says "not stated" — never guessed. */
+    const uc = updateCountry(u);
+    /* Each category keeps its own colour (same family as the tabs), so
+       the eye sorts scholarships / jobs / visa / Hajj / universities at
+       a glance. Tints stay readable in dark mode. */
+    const catChip = ({
+      scholarship: "bg-[#1d4ed8]/10 text-[#1e40af] dark:bg-[#1d4ed8]/25 dark:text-[#93c5fd]",
+      job: "bg-[#0f766e]/10 text-[#0f766e] dark:bg-[#0f766e]/25 dark:text-[#5eead4]",
+      visa: "bg-[#0369a1]/10 text-[#075985] dark:bg-[#0369a1]/25 dark:text-[#7dd3fc]",
+      "hajj-umrah": "bg-[#166534]/10 text-[#166534] dark:bg-[#166534]/25 dark:text-[#86efac]",
+      university: "bg-[#6d28d9]/10 text-[#5b21b6] dark:bg-[#6d28d9]/25 dark:text-[#c4b5fd]",
+    } as Record<string, string>)[u.category] ?? "bg-[var(--surface2)]";
     return (
-          <article key={u.id} className={`rounded-2xl border border-[var(--border)] p-4 ${eff === "archived" || eff === "closed" ? "opacity-80" : ""}`}>
+          <article key={u.id} className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5 ${eff === "archived" || eff === "closed" ? "opacity-80" : ""}`}>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{catLabel(u.category)}</span>
+              {uc.country ? (
+                <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#c9a227]/70 bg-gradient-to-r from-[#0b2a5b] to-[#1d4ed8] py-1.5 pe-4 ps-1.5 text-sm font-extrabold text-white shadow-sm">
+                  <FlagCircle iso={countryIso(uc.country)} fallback={flagEmoji(uc.country)} size={28} className="ring-2 ring-white/80" />
+                  <span><span className="font-bold text-[#f3d27a]">{L("Country:", "Mulk:")}</span> {uc.country}</span>
+                </span>
+              ) : uc.label ? (
+                <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#c9a227]/70 bg-gradient-to-r from-[#0b2a5b] to-[#1d4ed8] px-4 py-1.5 text-sm font-extrabold text-white shadow-sm">
+                  <Globe2 size={19} aria-hidden className="shrink-0 text-[#f3d27a]" />
+                  <span><span className="font-bold text-[#f3d27a]">{L("Country:", "Mulk:")}</span> {uc.label}</span>
+                </span>
+              ) : (
+                <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface2)] px-3.5 py-1.5 text-sm font-extrabold">
+                  <Globe2 size={18} aria-hidden className="shrink-0" />
+                  <span>{L("Country not stated — check official page", "Mulk nahi likha — official page check karein")}</span>
+                </span>
+              )}
+              <span className={`inline-flex min-h-11 items-center rounded-full px-3 py-2 text-xs font-extrabold ${catChip}`}>{catLabel(u.category)}</span>
               {eff === "new" && <span className="inline-flex min-h-11 items-center rounded-full bg-[#15803d]/15 px-3 py-2 text-xs font-extrabold text-[var(--teal)]">{L("NEW", "NAYA")}</span>}
               {eff === "first-seen" && <span className="inline-flex min-h-11 items-center rounded-full bg-[#15803d]/10 px-3 py-2 text-xs font-extrabold text-[var(--teal)]">{L("First seen here", "Pehli dafa yahan dekha")}</span>}
               {eff === "changed" && <span className="inline-flex min-h-11 items-center rounded-full bg-[#a67c1f]/20 px-3 py-2 text-xs font-extrabold text-[var(--amber)]">{L("CHANGED", "TABDEEL SHUDA")}</span>}
@@ -1577,7 +1612,7 @@ function Updates(props: {
                 </span>
               )}
             </div>
-            <a href={u.url} target="_blank" rel="noreferrer" className="mt-2 block font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
+            <a href={u.url} target="_blank" rel="noreferrer" className="mt-2.5 block text-[17px] font-bold leading-snug underline decoration-[#a67c1f] decoration-2 underline-offset-2">
               {displayTitle(u)}
             </a>
             {u.snippet && <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{u.snippet}</p>}
@@ -1613,8 +1648,8 @@ function Updates(props: {
         </button>
       </div>
       <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        {L("Checked automatically twice a day (about 9:35am and 10:20pm Pakistan time) and again when you open this page if the last check is over 12 hours old. A fixed watchlist of official pages is checked directly, plus official-domain search: scholarships, jobs, study/job/visit visa fees, deadlines and rules, Hajj/Umrah announcements (mora.gov.pk, nusuk.sa, ksavisa.sa, haj.gov.sa) and university coverage. Only official government/university domains are shown — anything unverified is dropped, never guessed. NEW means a recent official announcement; “First seen here” means we only just found it and the official page may be older (the date stated in the official text and the first-seen-here date are shown separately). CHANGED is marked only when official fees, dates or rules really differ, with a note saying what changed. CLOSED is marked only when the official page itself says applications/registration are closed or the deadline has passed. An item that simply disappears from search results is archived as “Not in latest check” — that does NOT mean closed. Always confirm on the official site before paying or applying.",
-           "Rozana 2 dafa khud check hota hai (lag bhag 9:35am aur 10:20pm Pakistan time), aur page kholne par bhi agar aakhri check 12 ghantay se purana ho. Official pages ki fixed watchlist seedha check hoti hai, is ke ilawa official-domain search: scholarships, jobs, visa fees, deadlines aur rules, Hajj/Umrah announcements (mora.gov.pk, nusuk.sa, ksavisa.sa, haj.gov.sa) aur university coverage. Sirf official government/university domains dikhte hain. NEW ka matlab hai recent official announcement; “Pehli dafa yahan dekha” ka matlab hai hum ne abhi dhoondha hai, official page purana ho sakta hai (official text mein di gayi tareekh aur first-seen date alag alag dikhti hain). CHANGED sirf tab lagta hai jab official fees, dates ya rules sach mein badlein, note ke saath ke kya badla. CLOSED sirf tab jab official page khud kahe ke applications/registration band hain ya deadline guzar gayi. Jo item sirf search results se ghayab ho jaye woh “Aakhri check mein nahi” archive hota hai — is ka matlab band hona NAHI hai. Pay ya apply se pehle official site par lazmi confirm karein.")}
+        {L("Every card below starts with its country — flag and country name first, then the category and status — so you can see at a glance which country each university, scholarship, job or visa update belongs to. Multi-country programmes say “Multiple countries”, and if an official page does not state a country the card says so instead of guessing. Checked automatically twice a day (about 9:35am and 10:20pm Pakistan time) and again when you open this page if the last check is over 12 hours old. A fixed watchlist of official pages is checked directly, plus official-domain search: scholarships, jobs, study/job/visit visa fees, deadlines and rules, Hajj/Umrah announcements (mora.gov.pk, nusuk.sa, ksavisa.sa, haj.gov.sa) and university coverage. Only official government/university domains are shown — anything unverified is dropped, never guessed. NEW means a recent official announcement; “First seen here” means we only just found it and the official page may be older (the date stated in the official text and the first-seen-here date are shown separately). CHANGED is marked only when official fees, dates or rules really differ, with a note saying what changed. CLOSED is marked only when the official page itself says applications/registration are closed or the deadline has passed. An item that simply disappears from search results is archived as “Not in latest check” — that does NOT mean closed. Always confirm on the official site before paying or applying.",
+           "Neeche har card apne mulk se shuru hota hai — pehle flag aur mulk ka naam, phir category aur status — taake ek nazar mein pata chal jaye ke har university, scholarship, job ya visa update kis mulk ki hai. Jo programme kai mulkon ka hai wahan “Multiple countries” likha hota hai, aur agar official page par mulk nahi likha to card saaf yehi kehta hai, andaza nahi lagata. Rozana 2 dafa khud check hota hai (lag bhag 9:35am aur 10:20pm Pakistan time), aur page kholne par bhi agar aakhri check 12 ghantay se purana ho. Official pages ki fixed watchlist seedha check hoti hai, is ke ilawa official-domain search: scholarships, jobs, visa fees, deadlines aur rules, Hajj/Umrah announcements (mora.gov.pk, nusuk.sa, ksavisa.sa, haj.gov.sa) aur university coverage. Sirf official government/university domains dikhte hain. NEW ka matlab hai recent official announcement; “Pehli dafa yahan dekha” ka matlab hai hum ne abhi dhoondha hai, official page purana ho sakta hai (official text mein di gayi tareekh aur first-seen date alag alag dikhti hain). CHANGED sirf tab lagta hai jab official fees, dates ya rules sach mein badlein, note ke saath ke kya badla. CLOSED sirf tab jab official page khud kahe ke applications/registration band hain ya deadline guzar gayi. Jo item sirf search results se ghayab ho jaye woh “Aakhri check mein nahi” archive hota hai — is ka matlab band hona NAHI hai. Pay ya apply se pehle official site par lazmi confirm karein.")}
       </p>
       <RefreshStatusLine status={data?.status} mutation={props.refresh} className="mt-2 text-sm text-[var(--dim)]" />
       {stale && (

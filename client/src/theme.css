@@ -1114,3 +1114,233 @@ main article {
 }
 /* Anchors never hide under the sticky bar when gliding to a section. */
 main [id] { scroll-margin-top: 5.5rem; }
+
+/* =====================================================================
+   Attractive professional colouring v8 (26 Dec 2026, owner: "colouring
+   best kro, log attract hon, UI/UX behtar professional").
+   One rich, trustworthy identity everywhere: deep navy ink, vivid
+   royal blue primary, teal + gold accents, soft blue-tinted page.
+   Colour still means something: blue = main action, green = go/eligible,
+   gold = highlight/fee-free promise, red = warning only. Text contrast
+   kept AA on every surface, light and dark.
+   ===================================================================== */
+:root {
+  --bg: #edf2fa;
+  --surface: #ffffff;
+  --surface2: #e7eef9;
+  --text: #0a1f3d;
+  --dim: #43597c;
+  --border: #d7e1f0;
+  --border-strong: #aec2de;
+  --accent: #155eef;
+  --on-accent: #ffffff;
+  --primary: #155eef;
+  --on-primary: #ffffff;
+  --gold: #96690a;
+  --gold-bright: #e3a008;
+  --teal: #0b7a55;
+  --amber: #a85a06;
+  --red: #b3261e;
+  --info-bg: #e8f0fe;
+  --hero-navy: #071c3a;
+  --door-study: #4338ca;
+  --door-work: #0f766e;
+  --door-visit: #0369a1;
+  --door-hajj: #15803d;
+  --door-business: #6d28d9;
+  --door-family: #be185d;
+  --door-medical: #0e7490;
+  --door-transit: #b45309;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #060f22;
+    --surface: #0d1c34;
+    --surface2: #152a4a;
+    --text: #eef4ff;
+    --dim: #a9bddd;
+    --border: #21385c;
+    --border-strong: #37598a;
+    --accent: #84b4ff;
+    --on-accent: #060f22;
+    --gold: #f0c35c;
+    --teal: #4ade80;
+    --amber: #fbbf24;
+    --red: #fca5a5;
+    --info-bg: #12294d;
+  }
+}
+@layer base {
+  body {
+    background:
+      radial-gradient(900px 380px at 12% -140px, rgb(21 94 239 / 0.14), transparent 65%),
+      radial-gradient(820px 360px at 92% -120px, rgb(14 165 164 / 0.12), transparent 65%),
+      radial-gradient(700px 300px at 55% -180px, rgb(227 160 8 / 0.10), transparent 65%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  @media (prefers-color-scheme: dark) {
+    body {
+      background:
+        radial-gradient(900px 380px at 12% -140px, rgb(21 94 239 / 0.22), transparent 65%),
+        radial-gradient(820px 360px at 92% -120px, rgb(14 165 164 / 0.14), transparent 65%),
+        radial-gradient(700px 300px at 55% -180px, rgb(227 160 8 / 0.08), transparent 65%),
+        var(--bg);
+      background-attachment: fixed;
+    }
+  }
+  h1, h2, h3, h4 { color: var(--text); }
+  ::selection { background: #f5c95c; color: #0a1f3d; }
+}
+/* Section headings carry a short gold rule — one brand signature. */
+main h2:not(.flex)::after {
+  content: "";
+  display: block;
+  width: 2.75rem;
+  height: 4px;
+  margin-top: 0.45rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold-bright), #f5c95c);
+}
+main h2[class*="text-center"]::after { margin-inline: auto; }
+/* Cards: navy-tinted depth, accent edge on hover, calm radius. */
+main article,
+main section[class*="rounded-3xl"],
+main section[class*="rounded-2xl"] {
+  border-color: var(--border);
+  border-radius: 1.125rem;
+  box-shadow: 0 1px 2px rgb(10 31 61 / 0.05), 0 10px 28px rgb(10 31 61 / 0.07);
+}
+@media (hover: hover) {
+  main article:hover {
+    border-color: #9db9e8;
+    box-shadow: 0 2px 4px rgb(10 31 61 / 0.06), 0 16px 36px rgb(21 94 239 / 0.14);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  main article,
+  main section[class*="rounded-3xl"],
+  main section[class*="rounded-2xl"] {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.35);
+  }
+  @media (hover: hover) {
+    main article:hover { border-color: #37598a; }
+  }
+}
+/* Primary actions get rich, tactile colour (same meaning, more life). */
+main button[class*="bg-[#1d4ed8]"],
+main a[class*="bg-[#1d4ed8]"] {
+  background-image: linear-gradient(135deg, #2b74f5 0%, #155eef 55%, #0f47c4 100%);
+  box-shadow: 0 8px 20px rgb(21 94 239 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+main button[class*="bg-[#15803d]"],
+main a[class*="bg-[#15803d]"] {
+  background-image: linear-gradient(135deg, #1a9e4b 0%, #15803d 60%, #116b32 100%);
+  box-shadow: 0 8px 20px rgb(21 128 61 / 0.30), inset 0 1px 0 rgb(255 255 255 / 0.22);
+}
+main button[class*="bg-[#a67c1f]"],
+main a[class*="bg-[#a67c1f]"] {
+  background-image: linear-gradient(135deg, #c9971f 0%, #a67c1f 60%, #8a6414 100%);
+  box-shadow: 0 8px 20px rgb(166 124 31 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+main button[class*="bg-[#b3261e]"],
+main a[class*="bg-[#b3261e]"] {
+  background-image: linear-gradient(135deg, #cf3a30 0%, #b3261e 60%, #931b15 100%);
+  box-shadow: 0 8px 20px rgb(179 38 30 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.22);
+}
+main button[class*="bg-[#0b1220]"],
+main a[class*="bg-[#0b1220]"] {
+  background-image: linear-gradient(135deg, #1b3357 0%, #0d2142 60%, #071c3a 100%);
+  box-shadow: 0 8px 20px rgb(7 28 58 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+/* Selected chips/cards: unmistakable ring + soft blue glow. */
+main [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent), 0 6px 18px rgb(21 94 239 / 0.18);
+}
+/* Progress fills glide in brand blue-to-teal. */
+main [role="progressbar"] {
+  background-color: var(--surface2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+main [role="progressbar"] > * {
+  background-image: linear-gradient(90deg, #155eef, #0ea5a4);
+  border-radius: 999px;
+}
+/* Tables: tinted header row, gentle row hover. */
+main th { background-color: var(--surface2); color: var(--text); }
+@media (hover: hover) {
+  main tbody tr:hover { background-color: var(--info-bg); }
+}
+/* Expandables invite the tap; open ones take the accent edge. */
+main details { border-radius: 1rem; }
+@media (hover: hover) {
+  main details > summary:hover { color: var(--accent); }
+}
+main details[open] { border-color: var(--border-strong); }
+/* Header/nav: brand mark, pill hovers, tinted mobile chips. */
+.brand-mark {
+  background-image: linear-gradient(140deg, #2b74f5 0%, #155eef 55%, #0a2a63 100%);
+  box-shadow: 0 8px 20px rgb(21 94 239 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+.nav-link { border-radius: 999px; }
+@media (hover: hover) {
+  .nav-link:hover { background-color: var(--info-bg); color: var(--accent); }
+}
+main nav button[class*="border"] {
+  background-image: linear-gradient(180deg, var(--surface), var(--info-bg));
+  border-color: var(--border);
+  color: var(--text);
+  box-shadow: 0 2px 10px rgb(10 31 61 / 0.07);
+}
+.app-topbar {
+  border-color: var(--border);
+  box-shadow: 0 8px 24px rgb(10 31 61 / 0.10), inset 0 -3px 0 var(--gold-bright);
+}
+.action-bar { border-top: 3px solid var(--gold-bright); }
+/* Hero: photos shine through more, gold edge, glass card pops. */
+.viyora-hero {
+  border: 1px solid rgb(245 201 92 / 0.45);
+  box-shadow: 0 20px 48px rgb(7 28 58 / 0.38), inset 0 -4px 0 var(--gold-bright);
+}
+.viyora-hero-photos img { filter: saturate(1.18) contrast(1.06); }
+.viyora-hero-shade {
+  background:
+    linear-gradient(180deg, rgb(6 28 66 / 0.62) 0%, rgb(8 44 110 / 0.38) 45%, rgb(6 28 66 / 0.78) 100%),
+    linear-gradient(90deg, rgb(6 28 66 / 0.62) 0%, rgb(6 28 66 / 0.18) 55%, transparent 78%);
+}
+.viyora-hero h1 { text-shadow: 0 2px 18px rgb(3 16 40 / 0.55); }
+.viyora-glass {
+  border: 1px solid rgb(255 255 255 / 0.75);
+  background-color: rgb(255 255 255 / 0.94);
+  box-shadow: 0 20px 44px rgb(4 24 64 / 0.38);
+}
+.hero-search-btn {
+  background-image: linear-gradient(135deg, #f5c95c 0%, #e3a008 60%, #c78d06 100%);
+  color: #231a02;
+  box-shadow: 0 10px 24px rgb(227 160 8 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+.trust-pill {
+  border: 1px solid rgb(255 255 255 / 0.28);
+  background-color: rgb(7 28 58 / 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border-radius: 999px;
+  padding: 0.45rem 0.8rem;
+}
+/* Footer becomes a calm tinted panel, clearly the end of the page. */
+main footer {
+  background-image: linear-gradient(180deg, var(--surface), var(--info-bg));
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  padding: 1.75rem 1.5rem;
+  box-shadow: 0 10px 28px rgb(10 31 61 / 0.07);
+}
+/* Quiet brand scrollbar on desktop. */
+@media (hover: hover) {
+  ::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #7ea6e8, #155eef);
+    border-radius: 8px;
+    border: 2px solid var(--bg);
+  }
+}

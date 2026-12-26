@@ -58,29 +58,38 @@ const ALIASES: Record<string, string> = {
 };
 
 /* Official source domain -> destination country, for feed items whose
-   title does not name the country (DAAD = Germany, HBKU/QU = Qatar…). */
+   title does not name the country (DAAD = Germany, HBKU/QU = Qatar…).
+   A value starting "Multiple"/"Global"/"Schengen" is a multi-country
+   programme: the Updates card shows it as-is, and the home country
+   cards skip it (no single country to rank). */
 const SOURCE_COUNTRY: [RegExp, string][] = [
-  [/daad\.de|make-it-in-germany\.com/, "Germany"],
-  [/gov\.uk|nhs\.uk/, "United Kingdom"],
-  [/stipendiumhungaricum\.hu/, "Hungary"],
+  [/daad\.de|make-it-in-germany\.com|auswaertiges-amt\.de/, "Germany"],
+  [/gov\.uk|nhs\.uk|homeoffice\.gov\.uk|gatescambridge\.org/, "United Kingdom"],
+  [/stipendiumhungaricum\.hu|tpf\.hu/, "Hungary"],
   [/turkiyeburslari\.gov\.tr/, "Turkey (Türkiye)"],
   [/kaust\.edu\.sa|ksavisa\.sa|nusuk\.sa|haj\.gov\.sa/, "Saudi Arabia"],
   [/hbku\.edu\.qa|qu\.edu\.qa|hukoomi\.gov\.qa/, "Qatar"],
   [/campusfrance\.org|france-visas\.gouv\.fr/, "France"],
   [/studyinkorea\.go\.kr/, "South Korea"],
-  [/eures\.europa\.eu/, ""], // pan-Europe, no single country
+  [/eures\.europa\.eu/, "Multiple countries (Europe)"],
   [/immi\.homeaffairs\.gov\.au/, "Australia"],
   [/canada\.ca/, "Canada"],
   [/travel\.state\.gov/, "United States"],
   [/thaievisa\.go\.th/, "Thailand"],
   [/ica\.gov\.sg/, "Singapore"],
   [/ssw\.go\.jp|emb-japan\.go\.jp/, "Japan"],
-  [/mohre\.gov\.ae|u\.ae/, "United Arab Emirates"],
+  [/mohre\.gov\.ae|(^|[^a-z])u\.ae/, "United Arab Emirates"],
   [/enterprise\.gov\.ie/, "Ireland"],
   [/immigration\.govt\.nz/, "New Zealand"],
   [/mfa\.gov\.bn/, "Brunei"],
   [/studyinitaly\.esteri\.it|universitaly\.it/, "Italy"],
-  [/erasmus-plus\.ec\.europa\.eu/, ""], // multi-country programme
+  [/erasmus-plus\.ec\.europa\.eu/, "Multiple countries (Erasmus+)"],
+  [/home-affairs\.ec\.europa\.eu/, "Schengen / European Union (multiple countries)"],
+  [/worldbank\.org/, "Multiple countries (World Bank)"],
+  [/adb\.org/, "Multiple countries (Japan + Asia-Pacific)"],
+  [/whed\.net|iau\.global/, "Global (multiple countries)"],
+  [/mne\.gov\.pt/, "Portugal"],
+  [/beoe\.gov\.pk|oec\.gov\.pk|pmdc\.pk/, "Pakistan"],
   [/aus\.edu/, "United Arab Emirates"],
   [/aub\.edu\.lb/, "Lebanon"],
 ];
@@ -110,9 +119,155 @@ function countryFromFeed(u: FeedUpdate): string | null {
   }
   const host = `${u.source} ${u.url}`.toLowerCase();
   for (const [re, country] of SOURCE_COUNTRY) {
-    if (re.test(host)) return country || null;
+    if (re.test(host)) return normalizeCountry(country);
   }
   return null;
+}
+
+/* ---------- Which country does an update belong to? ----------
+   Owner order 27 Dec 2026: every Updates card (university, scholarship,
+   job, visa, Hajj/Umrah) must show its country professionally, next to
+   the title. Resolved only from evidence in the item itself, in this
+   order — never guessed:
+   1. the "(Country)" / "(Japan + Asia-Pacific)" our watchlist titles end with
+   2. Hajj/Umrah category = Saudi Arabia (the destination, always)
+   3. a verified catalogue listing with the same official URL
+   4. the official source domain (DAAD = Germany, GOV.UK = United Kingdom…)
+   5. a well-known programme name (Fulbright = United States, MEXT = Japan…)
+   6. a country named in the title (Pakistan alone = Pakistan; Pakistan
+      next to another country is the eligibility side, so the other
+      country is the destination — e.g. UK fees for applying in Pakistan)
+   7. the country-code domain ending (.ac.uk, .edu.sa, .gov.qa…)
+   Anything still unresolved is honestly "not stated", never invented. */
+export interface UpdateCountry {
+  /** Single destination country (flag shown), or null for multi/unknown. */
+  country: string | null;
+  /** Display label: country name, multi-country label, or "" if unknown. */
+  label: string;
+}
+
+const PROGRAMME_COUNTRY: [RegExp, string][] = [
+  [/\bfulbright\b/i, "United States"],
+  [/\bchevening\b|gates cambridge|commonwealth scholarship/i, "United Kingdom"],
+  [/\bmext\b/i, "Japan"],
+  [/global korea scholarship|\bgks\b/i, "South Korea"],
+  [/chinese government scholarship|\bcsc\b.*china|china.*\bcsc\b/i, "China"],
+  [/\bdaad\b|chancenkarte|opportunity card.*germany/i, "Germany"],
+  [/eiffel/i, "France"],
+  [/\bkaust\b/i, "Saudi Arabia"],
+  [/stipendium hungaricum/i, "Hungary"],
+  [/t[üu]rkiye burslar|turkiye scholarships/i, "Turkey (Türkiye)"],
+  [/erasmus/i, "Multiple countries (Erasmus+)"],
+  [/adb-japan|adb-jsp|jj\/wbgsp|world bank.*scholarship/i, "Multiple countries (Japan + Asia-Pacific)"],
+  [/\bnusuk\b|\bumrah\b|\bhajj\b/i, "Saudi Arabia"],
+];
+
+const DEMONYM_COUNTRY: [RegExp, string][] = [
+  [/\bsaudi\b/i, "Saudi Arabia"],
+  [/\bkorean\b/i, "South Korea"],
+  [/\bjapanese\b/i, "Japan"],
+  [/\bgerman\b/i, "Germany"],
+  [/\bfrench\b/i, "France"],
+  [/\bhungarian\b/i, "Hungary"],
+  [/\bturkish\b/i, "Turkey (Türkiye)"],
+  [/\bbritish\b/i, "United Kingdom"],
+  [/\baustralian\b/i, "Australia"],
+  [/\bcanadian\b/i, "Canada"],
+  [/\bchinese\b/i, "China"],
+  [/\bitalian\b/i, "Italy"],
+  [/\bportuguese\b/i, "Portugal"],
+  [/\bdutch\b/i, "Netherlands"],
+  [/\bspanish\b/i, "Spain"],
+  [/\bswedish\b/i, "Sweden"],
+  [/\bswiss\b/i, "Switzerland"],
+  [/\bromanian\b/i, "Romania"],
+  [/\bmalaysian\b/i, "Malaysia"],
+  [/\bindonesian\b/i, "Indonesia"],
+  [/\bqatari\b/i, "Qatar"],
+  // "American University of Beirut/Sharjah" is not the United States.
+  [/\bamerican\b(?! university)/i, "United States"],
+];
+
+/* Country-code domain ending -> country. hec.gov.pk is excluded on
+   purpose: HEC announces other countries' scholarships for Pakistan
+   students, so its domain alone never proves the destination. */
+const CCTLD_COUNTRY: Record<string, string> = {
+  uk: "United Kingdom", us: "United States", ca: "Canada", au: "Australia",
+  nz: "New Zealand", ie: "Ireland", de: "Germany", fr: "France", it: "Italy",
+  es: "Spain", pt: "Portugal", nl: "Netherlands", be: "Belgium", ch: "Switzerland",
+  at: "Austria", se: "Sweden", no: "Norway", dk: "Denmark", fi: "Finland",
+  is: "Iceland", pl: "Poland", cz: "Czechia", sk: "Slovakia", hu: "Hungary",
+  ro: "Romania", bg: "Bulgaria", hr: "Croatia", rs: "Serbia", gr: "Greece",
+  mt: "Malta", cy: "Cyprus", ee: "Estonia", lv: "Latvia", lt: "Lithuania",
+  lu: "Luxembourg", tr: "Turkey (Türkiye)", ru: "Russia", ua: "Ukraine",
+  sa: "Saudi Arabia", qa: "Qatar", ae: "United Arab Emirates", kw: "Kuwait",
+  om: "Oman", bh: "Bahrain", jo: "Jordan", lb: "Lebanon", il: "Israel",
+  iq: "Iraq", ir: "Iran", eg: "Egypt", ma: "Morocco", za: "South Africa",
+  ng: "Nigeria", ke: "Kenya", gh: "Ghana", pk: "Pakistan", in: "India",
+  bd: "Bangladesh", lk: "Sri Lanka", np: "Nepal", cn: "China", jp: "Japan",
+  kr: "South Korea", sg: "Singapore", my: "Malaysia", id: "Indonesia",
+  th: "Thailand", vn: "Vietnam", ph: "Philippines", bn: "Brunei",
+  kz: "Kazakhstan", uz: "Uzbekistan", az: "Azerbaijan", ge: "Georgia",
+  am: "Armenia", br: "Brazil", mx: "Mexico", ar: "Argentina", cl: "Chile",
+  co: "Colombia", pe: "Peru",
+};
+
+const asUpdateCountry = (label: string): UpdateCountry => {
+  const country = normalizeCountry(label);
+  return country ? { country, label: country } : { country: null, label };
+};
+
+export function updateCountry(u: FeedUpdate): UpdateCountry {
+  // 1) Trailing "(…)" in our own watchlist titles.
+  const paren = u.title.match(/\(([^)]+)\)\s*$/)?.[1]?.trim();
+  if (paren) {
+    const cleaned = paren.replace(/\s*\/\s*Pakistan$/i, "").trim();
+    if (normalizeCountry(cleaned)) return asUpdateCountry(cleaned);
+    if (/\+|multiple|world bank|asia-pacific|global|europe|schengen/i.test(cleaned)) {
+      return { country: null, label: cleaned === "World Bank" ? "Multiple countries (World Bank)" : cleaned };
+    }
+  }
+  // 2) Hajj/Umrah always belongs to Saudi Arabia.
+  if (u.category === "hajj-umrah") return asUpdateCountry("Saudi Arabia");
+  // 3) Verified catalogue listing on the same official URL.
+  const study = STUDY.find((x) => x.url === u.url);
+  if (study) return asUpdateCountry(study.country);
+  const job = JOB_CHANNELS.find((x) => x.url === u.url && x.countries.length === 1);
+  if (job?.countries[0]) return asUpdateCountry(job.countries[0]);
+  // 4) Official source domain.
+  const host = `${u.source} ${u.url}`.toLowerCase();
+  for (const [re, label] of SOURCE_COUNTRY) {
+    if (re.test(host)) return asUpdateCountry(label);
+  }
+  // 5) Well-known programme names, then demonyms in the title.
+  for (const [re, label] of PROGRAMME_COUNTRY) {
+    if (re.test(u.title)) return asUpdateCountry(label);
+  }
+  // 6) Countries named in the title; a non-Pakistan destination wins
+  //    over Pakistan (the eligibility side), longest name first.
+  const named: string[] = [];
+  const names = [...ALL_COUNTRIES_SORTED, ...Object.keys(ALIASES)]
+    .sort((a, b) => b.length - a.length);
+  for (const name of names) {
+    const re = new RegExp(`(^|[^A-Za-z])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z]|$)`);
+    if (re.test(u.title)) {
+      const c = normalizeCountry(name);
+      if (c && !named.includes(c)) named.push(c);
+    }
+  }
+  const destination = named.find((c) => c !== "Pakistan") ?? named[0];
+  if (destination) return asUpdateCountry(destination);
+  for (const [re, label] of DEMONYM_COUNTRY) {
+    if (re.test(u.title)) return asUpdateCountry(label);
+  }
+  // 7) Country-code domain ending (never hec.gov.pk — see above).
+  const domain = host.match(/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/)?.[1] ?? "";
+  if (domain !== "hec.gov.pk" && !domain.endsWith(".hec.gov.pk")) {
+    const tld = domain.split(".").pop() ?? "";
+    const byTld = CCTLD_COUNTRY[tld];
+    if (byTld) return asUpdateCountry(byTld);
+  }
+  return { country: null, label: "" };
 }
 
 const BADGE_RANK: Record<OppBadge, number> = { new: 0, changed: 1, open: 2, upcoming: 3 };
