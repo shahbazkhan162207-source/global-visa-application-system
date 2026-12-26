@@ -18,7 +18,7 @@ import {
   type JobChannel, type StudyListing,
 } from "./catalogue";
 import { requirementFor } from "./requirements";
-import { listingMatchesFieldSelection, listingMatchesLevel } from "./field-groups";
+import { listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield } from "./field-groups";
 
 export type EligibilityState = "yes" | "check" | "no";
 export interface EligibilityVerdict { state: EligibilityState; notes: string[] }
@@ -100,7 +100,8 @@ export function studyEligibility(
     notes.push(t(q("Upcoming — not open yet. Prepare documents; apply only when the official call opens.", "Upcoming hai — abhi open nahi. Documents tayyar karein; official call khulne par hi apply karein.")));
   }
 
-  /* Preference criteria (Guide only): field, exact sub-field, level,
+  /* Preference criteria (Guide only): field family (exact course or
+     a related course in the same field, 27 Dec 2026), level and
      funding type must match what the person chose. */
   if (opts?.preferences) {
     if (answers.field && answers.field !== "all" && !listingMatchesFieldSelection(s, answers.field, answers.subfield)) {
@@ -149,7 +150,12 @@ export function studyEligibility(
   if (subjects && level === "bachelor") {
     const clinical = ["doctor", "dentist", "pharmacy"].includes(subfield) || (s.medicalFields?.length ?? 0) > 0;
     if (clinical && subjects !== "pre-medical") {
-      if (opts?.preferences && ["doctor", "dentist", "pharmacy"].includes(subfield)) {
+      // Exact clinical course chosen: a route verified for that exact
+      // course needs Pre-Medical. A related same-field route (27 Dec
+      // 2026 expansion) is judged on its own criteria, not hidden
+      // just because the exact course would need Pre-Medical.
+      if (opts?.preferences && ["doctor", "dentist", "pharmacy"].includes(subfield)
+        && listingMatchesSubfield(s, subfield)) {
         return fail(q("MBBS/BDS/PharmD normally requires Pre-Medical (Biology, Chemistry, Physics) in FSc — your subjects do not match. Confirm any exception on the official programme page before spending money.", "MBBS/BDS/PharmD ke liye aam tor par FSc mein Pre-Medical (Biology, Chemistry, Physics) chahiye — aap ke subjects match nahi karte. Paisay lagane se pehle koi exception official programme page par confirm karein."));
       }
       downgrade("check");

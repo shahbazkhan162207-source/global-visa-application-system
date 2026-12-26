@@ -26,7 +26,7 @@ type GlobalContext,
 import { downloadBlob, mergeToPdf, type MergeEntry } from "./file-tools";
 import { ProcessSteps } from "./process-steps";
 import { CATEGORY_CHECKLISTS, CATEGORY_DOORS, CATEGORY_META, CATEGORY_QUESTIONS, categoryResults, type CategoryDoor } from "./visa-categories";
-import { LEVEL_LABELS, directoryMatchesFieldSelection, fieldGroup, groupDirectoryByField, groupListingsByField, isExactSubfield, listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield } from "./field-groups";
+import { LEVEL_LABELS, directoryMatchTier, directoryMatchesFieldSelection, fieldGroup, groupDirectoryByField, groupListingsByField, isExactSubfield, listingMatchTier, listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield } from "./field-groups";
 import {
   eligibilityBadge, eligibilityBadgeClass, hajjEligibility,
   saveEligibilityAnswers, studyEligibility, visitEligibility, workEligibility,
@@ -417,10 +417,10 @@ function subQuestionFor(door: EasyDoor, answers: Record<string, string>): Questi
     q: door === "study"
       ? [`${parentLabel} — which exact field?`, `${parentLabel} — exact konsi field?`, `${parentLabelUr} — درست کونسی فیلڈ؟`, `${parentLabel} — أي مجال بالضبط؟`]
       : [`${parentLabel} — which exact work?`, `${parentLabel} — exact konsa kaam?`, `${parentLabelUr} — درست کونسا کام؟`, `${parentLabel} — أي عمل بالضبط؟`],
-    help: ["Choose your exact field. We match only options where this exact field is really available or listed — a broad field name alone is never proof.",
-           "Apni exact field choose karein. Hum sirf woh options match karte hain jahan yeh exact field asal mein mojood ya listed hai — sirf broad field ka naam saboot nahi hota.",
-           "اپنی درست فیلڈ منتخب کریں۔ ہم صرف وہ آپشنز ملاتے ہیں جہاں یہ درست فیلڈ اصل میں موجود یا درج ہے — صرف بڑی فیلڈ کا نام ثبوت نہیں ہوتا۔",
-           "اختر مجالك الدقيق. نطابق فقط الخيارات التي يتوفر فيها هذا المجال الدقيق فعلاً أو يُدرج — اسم المجال الواسع وحده ليس دليلاً أبداً."],
+    help: ["Choose your exact course. Exact-course options show first; if that exact course is not available, every related course in the same field still shows, labelled related — so you can still go abroad in your own field. A broad field name alone is never proof of the exact course.",
+           "Apna exact course choose karein. Exact course walay options pehle dikhte hain; exact course na ho to usi field ke saaray related courses phir bhi dikhte hain, related label ke saath — taake aap apni field mein bahir ja sakain. Sirf broad field ka naam exact course ka saboot nahi hota.",
+           "اپنا درست کورس منتخب کریں۔ درست کورس والے آپشنز پہلے دکھتے ہیں؛ درست کورس نہ ہو تو اسی فیلڈ کے سارے متعلقہ کورسز پھر بھی دکھتے ہیں، متعلقہ لیبل کے ساتھ — تاکہ آپ اپنی فیلڈ میں بیرون ملک جا سکیں۔ صرف بڑی فیلڈ کا نام درست کورس کا ثبوت نہیں ہوتا۔",
+           "اختر برنامجك الدقيق. خيارات البرنامج الدقيق تظهر أولاً؛ وإن لم يتوفر، تظهر كل البرامج المرتبطة في المجال نفسه موسومة بأنها مرتبطة — لتسافر في مجالك نفسه. اسم المجال الواسع وحده ليس دليلاً على البرنامج الدقيق أبداً."],
     options: subs.map((o) => ({
       id: o.id,
       icon: door === "study" ? GraduationCap : Briefcase,
@@ -1002,9 +1002,13 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
     // Funding type chosen right after the country decides what shows:
     // Fully Funded never shows a discount/self-funded route, and so on.
     .filter((s) => fundingMatches(answers.funding, s))
-    // Owner order 22 Dec 2026: a selected field shows ONLY that field's
-    // routes (Medical -> only medical, IT/CS -> only IT/CS), and an exact
-    // sub-field shows only routes verified for that exact sub-field.
+    // Owner orders 22 + 27 Dec 2026: a selected field shows ONLY that
+    // field family's routes (Medical -> only medical, IT/CS -> only
+    // IT/CS); an exact sub-field (e.g. Computer Science) shows exact
+    // routes first, then every related course in the same field
+    // (Software, AI, Data, Cyber…) labelled related — never another
+    // field, and never an empty list just because the exact course
+    // is not verified here.
     .filter((s) => fieldMatch(s))
     // Owner order 22 Dec 2026: the chosen level (BS/MS/PhD/Diploma…)
     // also hard-filters — only routes stating that level show.
@@ -1014,9 +1018,11 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
       const why: string[] = [];
       const missing: string[] = [];
       why.push(t([`Level match: you chose ${LEVEL_LABELS[answers.level ?? "all"] ?? "All levels"}; this route states: ${s.level}. Choose the exact programme on the official site.`, `Level match: aap ne ${LEVEL_LABELS[answers.level ?? "all"] ?? "All levels"} choose kiya; is route mein likha hai: ${s.level}. Exact programme official site par choose karein.`, `لیول میل: آپ نے ${LEVEL_LABELS[answers.level ?? "all"] ?? "All levels"} منتخب کیا؛ اس راستے میں لکھا ہے: ${s.level}۔ درست پروگرام سرکاری ویب سائٹ پر منتخب کریں۔`, `تطابق المستوى: اخترت ${LEVEL_LABELS[answers.level ?? "all"] ?? "All levels"}؛ هذا المسار يذكر: ${s.level}. اختر البرنامج الدقيق في الموقع الرسمي.`]));
-      if (field !== "all" && fieldMatch(s)) { score += 4; why.push(t(["Your field is available here (checked on the official site).", "Aap ki field yahan mojood hai (official site par check kiya gaya).", "آپ کی فیلڈ یہاں موجود ہے (سرکاری ویب سائٹ پر چیک کیا گیا)۔", "مجالك متوفر هنا (تم التحقق في الموقع الرسمي)."])); }
-      if (subLabel && exactSub(s)) { score += 3; why.push(t([`Your exact field — ${subLabel} — is named in the official programme list for this option.`, `Aap ki exact field — ${subLabel} — is option ki official programme list mein naam ke saath hai.`, `آپ کی درست فیلڈ — ${subLabel} — اس آپشن کی سرکاری پروگرام فہرست میں نام کے ساتھ ہے۔`, `مجالك الدقيق — ${subLabel} — مذكور بالاسم في قائمة البرامج الرسمية لهذا الخيار.`])); }
-      else if (subLabel) { missing.push(t([`Confirm the exact ${subLabel} programme on the official programme finder before applying — a broad field name alone does not prove ${subLabel} is offered or funded here.`, `Apply karne se pehle official programme finder par exact ${subLabel} programme confirm karein — sirf broad field ka naam yeh saboot nahi ke ${subLabel} yahan offered ya funded hai.`, `اپلائی کرنے سے پہلے سرکاری پروگرام فائنڈر پر درست ${subLabel} پروگرام تصدیق کریں — صرف بڑی فیلڈ کا نام یہ ثبوت نہیں کہ ${subLabel} یہاں پیش یا فنڈ ہوتا ہے۔`, `أكّد برنامج ${subLabel} الدقيق في مكتشف البرامج الرسمي قبل التقديم — اسم المجال الواسع وحده لا يثبت أن ${subLabel} يُقدَّم أو يُموَّل هنا.`])); }
+      const tier = listingMatchTier(s, field, subfield);
+      if (field !== "all" && fieldMatch(s) && tier === "exact") { score += 4; why.push(t(["Your field is available here (checked on the official site).", "Aap ki field yahan mojood hai (official site par check kiya gaya).", "آپ کی فیلڈ یہاں موجود ہے (سرکاری ویب سائٹ پر چیک کیا گیا)۔", "مجالك متوفر هنا (تم التحقق في الموقع الرسمي)."])); }
+      if (subLabel && exactSub(s)) { score += 3; why.push(t([`Your exact course — ${subLabel} — is named in the official programme list for this option. Exact course options are shown first.`, `Aap ka exact course — ${subLabel} — is option ki official programme list mein naam ke saath hai. Exact course walay options sab se pehle dikhaye jatay hain.`, `آپ کا درست کورس — ${subLabel} — اس آپشن کی سرکاری پروگرام فہرست میں نام کے ساتھ ہے۔ درست کورس والے آپشنز سب سے پہلے دکھائے جاتے ہیں۔`, `برنامجك الدقيق — ${subLabel} — مذكور بالاسم في قائمة البرامج الرسمية لهذا الخيار. خيارات البرنامج الدقيق تظهر أولاً.`])); }
+      else if (subLabel) { score += 1; why.push(t([`Related course in your same field: the exact ${subLabel} course is not verified for this option, but a related course from the same field family is (see Level / field on this card). If going abroad in your own field matters most, this is a real same-field option — choose the exact programme on the official site.`, `Aap ki usi field ka related course: exact ${subLabel} course is option ke liye verified nahi hai, lekin usi field family ka related course verified hai (is card par Level / field dekhein). Agar apni field mein bahir jana sab se ahem hai to yeh asal same-field option hai — exact programme official site par choose karein.`, `آپ کی اسی فیلڈ کا متعلقہ کورس: درست ${subLabel} کورس اس آپشن کے لیے تصدیق شدہ نہیں، لیکن اسی فیلڈ خاندان کا متعلقہ کورس تصدیق شدہ ہے۔ اگر اپنی فیلڈ میں بیرون ملک جانا سب سے اہم ہے تو یہ اصل ہم فیلڈ آپشن ہے — درست پروگرام سرکاری ویب سائٹ پر منتخب کریں۔`, `برنامج مرتبط في مجالك نفسه: برنامج ${subLabel} الدقيق غير موثّق لهذا الخيار، لكن برنامجاً مرتبطاً من عائلة المجال نفسها موثّق. إن كان السفر في مجالك هو الأهم فهذا خيار حقيقي في المجال نفسه — اختر البرنامج الدقيق في الموقع الرسمي.`]));
+        missing.push(t([`This is a related same-field option, not proof that the exact ${subLabel} programme is offered or funded here — confirm the exact programme on the official programme finder before applying.`, `Yeh related same-field option hai, yeh saboot nahi ke exact ${subLabel} programme yahan offered ya funded hai — apply karne se pehle official programme finder par exact programme confirm karein.`, `یہ متعلقہ ہم فیلڈ آپشن ہے، یہ ثبوت نہیں کہ درست ${subLabel} پروگرام یہاں پیش یا فنڈ ہوتا ہے — اپلائی سے پہلے سرکاری پروگرام فائنڈر پر درست پروگرام تصدیق کریں۔`, `هذا خيار مرتبط في المجال نفسه، وليس دليلاً على أن برنامج ${subLabel} الدقيق يُقدَّم أو يُموَّل هنا — أكّد البرنامج الدقيق في مكتشف البرامج الرسمي قبل التقديم.`])); }
       if (answers.funding && answers.funding !== "all") { score += 3; why.push(t([`Funding matches your choice: ${fundingAnswerLabel(answers.funding, t)} (${FUNDING_LABELS[fundingKind(s)]}). Confirm exact coverage on the official call — no scholarship is guaranteed.`, `Funding aap ki choice se match hai: ${fundingAnswerLabel(answers.funding, t)} (${FUNDING_LABELS[fundingKind(s)]}). Exact coverage official call par confirm karein — kisi scholarship ki guarantee nahi.`, `فنڈنگ آپ کی چوائس سے ملتی ہے: ${fundingAnswerLabel(answers.funding, t)} (${FUNDING_LABELS[fundingKind(s)]})۔ درست کوریج سرکاری کال پر تصدیق کریں — کسی اسکالرشپ کی ضمانت نہیں۔`, `التمويل يطابق اختيارك: ${fundingAnswerLabel(answers.funding, t)} (${FUNDING_LABELS[fundingKind(s)]}). أكّد التغطية الدقيقة في الإعلان الرسمي — لا منحة مضمونة.`])); }
       else if (s.scholarship) { score += 1; why.push(t([`Funding: ${FUNDING_LABELS[fundingKind(s)]}.`, `Funding: ${FUNDING_LABELS[fundingKind(s)]}.`, `فنڈنگ: ${FUNDING_LABELS[fundingKind(s)]}۔`, `التمويل: ${FUNDING_LABELS[fundingKind(s)]}.`])); }
       if (dest && s.country === dest) { score += 4; why.push(t([`It is in ${s.country} — the country you chose.`, `Yeh ${s.country} mein hai — aap ka choose kiya mulk.`, `یہ ${s.country} میں ہے — آپ کا منتخب ملک۔`, `هذا في ${s.country} — البلد الذي اخترته.`])); }
@@ -1072,8 +1078,8 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
       key: `study-generic-${dest}-${field}-${subfield}-${answers.level ?? ""}`, eligibility: "check" as const,
       title: `${dest} — ${t(["Study", "Parhai (Study)", "پڑھائی (اسٹڈی)", "الدراسة"])}`,
       canApply: t([
-        `We do not have a verified ${fundingAnswerLabel(answers.funding, t)}${fieldLabel ? ` ${fieldLabel}` : ""} study route loaded for ${dest} yet — only ${fieldLabel || "your chosen field"} routes are shown for your field, never other fields, so this list is honestly empty rather than filled with unrelated options, and we will not invent fees, deadlines or links. Go Back and choose another funding type to see other routes in ${dest}. Use the universities in ${dest} shown on this page: open the official university website, find Admissions / Apply, and check your exact programme, teaching language, fees and deadline there.`,
-        `Hamary paas abhi ${dest} ke liye verified ${fundingAnswerLabel(answers.funding, t)}${fieldLabel ? ` ${fieldLabel}` : ""} study route load nahi hai — aap ki field ke liye sirf ${fieldLabel || "usi field"} ke routes dikhaye jatay hain, doosri fields kabhi nahi, is liye yeh list ghair-related options se bharne ke bajaye sach mein khaali hai, aur fees, deadlines ya links invent nahi karenge. Wapas ja kar doosri funding type choose karein taake ${dest} ke doosray routes dikhein. Is page par dikhai gayi ${dest} ki universities use karein: official university website kholein, Admissions / Apply dhoondhein, aur apna exact programme, teaching language, fees aur deadline wahan check karein.`,
+        `We do not have a verified ${fundingAnswerLabel(answers.funding, t)}${fieldLabel ? ` ${fieldLabel}` : ""} study route loaded for ${dest} yet — neither the exact course nor any related course from the same field family is verified here, and other fields are never shown for your field, so this list is honestly empty rather than filled with unrelated options. We will not invent fees, deadlines or links. Go Back and choose another funding type or a related course in your field to see other routes in ${dest}. Use the universities in ${dest} shown on this page: open the official university website, find Admissions / Apply, and check your exact programme, teaching language, fees and deadline there.`,
+        `Hamary paas abhi ${dest} ke liye verified ${fundingAnswerLabel(answers.funding, t)}${fieldLabel ? ` ${fieldLabel}` : ""} study route load nahi hai — na exact course verified hai, na usi field family ka koi related course, aur doosri fields aap ki field ke liye kabhi nahi dikhayi jatin, is liye yeh list ghair-related options se bharne ke bajaye sach mein khaali hai. Fees, deadlines ya links invent nahi karenge. Wapas ja kar doosri funding type ya apni field ka related course choose karein taake ${dest} ke doosray routes dikhein. Is page par dikhai gayi ${dest} ki universities use karein: official university website kholein, Admissions / Apply dhoondhein, aur apna exact programme, teaching language, fees aur deadline wahan check karein.`,
         `ہمارے پاس ابھی ${dest} کے لیے تصدیق شدہ اسٹڈی راستہ لوڈ نہیں ہے، اس لیے فیس، تاریخیں یا لنکس ایجاد نہیں کریں گے۔ اس صفحے پر دکھائی گئی ${dest} کی یونیورسٹیاں استعمال کریں: سرکاری یونیورسٹی ویب سائٹ کھولیں، داخلہ/اپلائی تلاش کریں، اور اپنا درست پروگرام، تدریسی زبان، فیس اور آخری تاریخ وہاں چیک کریں۔`,
         `ليس لدينا مسار دراسة موثّق محمّل لـ${dest} بعد، فلن نخترع رسوماً أو مواعيد أو روابط. استخدم جامعات ${dest} المعروضة في هذه الصفحة: افتح موقع الجامعة الرسمي، وابحث عن القبول/التقديم، وتحقق من برنامجك الدقيق ولغة التدريس والرسوم والموعد هناك.`]),
       cost: t(["Pay only the fee shown inside the official university/government portal. Admission is never guaranteed and nobody can sell it to you.",
@@ -1480,8 +1486,14 @@ function DestinationSpotlight(props: {
     .filter((s) => listingMatchesFieldSelection(s, props.field, props.subfield))
     .filter((s) => listingMatchesLevel(s, props.level))
     .filter((s) => studyRouteVerdicts.get(s.id)?.state !== "no")
-    .sort((a, b) => (studyRouteVerdicts.get(a.id)?.state === studyRouteVerdicts.get(b.id)?.state ? 0
-      : studyRouteVerdicts.get(a.id)?.state === "yes" ? -1 : 1));
+    // Exact course first, related same-field courses after (27 Dec
+    // 2026); eligibility "yes" before "check" inside each tier.
+    .sort((a, b) => {
+      const tier = (x: StudyListing) => listingMatchTier(x, props.field, props.subfield) === "exact" ? 0 : 1;
+      if (tier(a) !== tier(b)) return tier(a) - tier(b);
+      return studyRouteVerdicts.get(a.id)?.state === studyRouteVerdicts.get(b.id)?.state ? 0
+        : studyRouteVerdicts.get(a.id)?.state === "yes" ? -1 : 1;
+    });
   const workVerdicts = new Map(JOB_CHANNELS.map((j) => [j.id, workEligibility(j, props.answers ?? {}, t)]));
   const workChannels = JOB_CHANNELS
     .filter((j) => ctx.nationality === "Pakistan" || !/beoe|oec|pakistan/i.test(`${j.id} ${j.title} ${j.source}`))
@@ -1492,8 +1504,15 @@ function DestinationSpotlight(props: {
     .slice(0, 4);
   const uniLoading = showStudy && (countriesQ.isPending || (!!dirCountry && uniQ.isPending));
   const allUniversities = uniQ.data?.merged ?? [];
-  const universities = allUniversities.filter((u) =>
-    directoryMatchesFieldSelection(u.name, props.field, props.subfield));
+  const universities = allUniversities
+    .filter((u) => directoryMatchesFieldSelection(u.name, props.field, props.subfield))
+    // Exact-course-named universities first, related same-field after.
+    .sort((a, b) => (directoryMatchTier(a.name, props.field, props.subfield) === "exact" ? 0 : 1)
+      - (directoryMatchTier(b.name, props.field, props.subfield) === "exact" ? 0 : 1));
+  const exactUniCount = universities.filter((u) =>
+    directoryMatchTier(u.name, props.field, props.subfield) === "exact").length;
+  const exactRouteCount = studyRoutes.filter((s) =>
+    listingMatchTier(s, props.field, props.subfield) === "exact").length;
   const uniTotal = uniQ.data?.totalMatches ?? 0;
   const fieldSelected = !!props.field && props.field !== "all";
   const subOpt = isExactSubfield(props.subfield)
@@ -1520,7 +1539,7 @@ function DestinationSpotlight(props: {
         <div className="mt-4">
           <h4 className="flex items-center gap-2 text-lg font-extrabold">
             <GraduationCap className="shrink-0 text-[var(--gold)]" aria-hidden />
-            {fieldLabel ? t([`${fieldLabel} universities in ${dest} — only your field`, `${dest} mein ${fieldLabel} universities — sirf aap ki field`, `${dest} میں ${fieldLabel} یونیورسٹیاں — صرف آپ کی فیلڈ`, `جامعات ${fieldLabel} في ${dest} — مجالك فقط`]) : t([`Universities in ${dest}`, `${dest} ki universities`, `${dest} کی یونیورسٹیاں`, `جامعات ${dest}`])}
+            {fieldLabel ? t([`${fieldLabel} universities in ${dest} — exact course first, then related same-field`, `${dest} mein ${fieldLabel} universities — exact course pehle, phir related same-field`, `${dest} میں ${fieldLabel} یونیورسٹیاں — درست کورس پہلے، پھر متعلقہ ہم فیلڈ`, `جامعات ${fieldLabel} في ${dest} — البرنامج الدقيق أولاً، ثم المرتبط في المجال نفسه`]) : t([`Universities in ${dest}`, `${dest} ki universities`, `${dest} کی یونیورسٹیاں`, `جامعات ${dest}`])}
           </h4>
           {uniLoading ? (
             <p role="status" className="mt-2 text-base font-semibold text-[var(--dim)]">
@@ -1530,8 +1549,8 @@ function DestinationSpotlight(props: {
             <>
               <p className="mt-1.5 text-base leading-relaxed">
                 {fieldLabel
-                  ? t([`Showing only ${fieldLabel} universities (${universities.length} found by field words in the university name) out of ${uniTotal} in our directory for ${dest}. Other fields and general universities are hidden because you selected ${fieldLabel}. Open the official university website and confirm the exact ${fieldLabel} programme there yourself — the directory does not state levels, so only the official programme page proves your level is offered.`,
-                       `Sirf ${fieldLabel} universities dikh rahi hain (${universities.length} mili, university ke naam ke field alfaz se) — ${dest} ki directory ki kul ${uniTotal} mein se. Doosri fields aur general universities chhupayi gayi hain kyunke aap ne ${fieldLabel} select kiya. Official university website khol kar exact ${fieldLabel} programme khud confirm karein — directory level nahi batati, sirf official programme page hi saboot hai ke aap ka level wahan hai.`,
+                  ? t([`Showing ${universities.length} universities in your field family for ${dest} (${exactUniCount} named for your exact course, ${universities.length - exactUniCount} related same-field), found by field words in the university name, out of ${uniTotal} in our directory. Exact-course universities come first; if the exact course is not there, every related course university in the same field still shows — other fields and general universities stay hidden. A related university is not proof your exact programme is offered: open the official university website and confirm the exact ${fieldLabel} programme and level there yourself.`,
+                       `${dest} ke liye aap ki field family ki ${universities.length} universities dikh rahi hain (${exactUniCount} exact course ke naam wali, ${universities.length - exactUniCount} related same-field), university ke naam ke field alfaz se mili, directory ki kul ${uniTotal} mein se. Exact course wali universities pehle aati hain; exact course na ho to usi field ki related course universities sab dikhti hain — doosri fields aur general universities chhupi rehti hain. Related university yeh saboot nahi ke exact programme wahan hai: official university website khol kar exact ${fieldLabel} programme aur level khud confirm karein.`,
                        `صرف ${fieldLabel} یونیورسٹیاں دکھائی جا رہی ہیں (${universities.length} ملیں، یونیورسٹی کے نام کے فیلڈ الفاظ سے) — ${dest} کی ڈائریکٹری کی کل ${uniTotal} میں سے۔ دوسری فیلڈز اور عمومی یونیورسٹیاں چھپائی گئی ہیں کیونکہ آپ نے ${fieldLabel} منتخب کیا۔ سرکاری یونیورسٹی ویب سائٹ کھول کر درست ${fieldLabel} پروگرام خود تصدیق کریں۔`,
                        `تظهر جامعات ${fieldLabel} فقط (${universities.length} وُجدت بكلمات المجال في اسم الجامعة) من أصل ${uniTotal} في دليلنا لـ${dest}. المجالات الأخرى والجامعات العامة مخفية لأنك اخترت ${fieldLabel}. افتح موقع الجامعة الرسمي وأكّد برنامج ${fieldLabel} الدقيق بنفسك.`])
                   : t([`${uniTotal} universities in our directory for ${dest}. Open the official university website and find Admissions / Apply there yourself.`,
@@ -1556,7 +1575,7 @@ function DestinationSpotlight(props: {
                       <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white" style={{ backgroundColor: colour }}>
                         <Icon size={19} />
                       </span>
-                      {fieldLabel ? `${fieldLabel} — ${t(["only your field", "sirf aap ki field", "صرف آپ کی فیلڈ", "مجالك فقط"])}` : t(group.label)} ({items.length})
+                      {fieldLabel ? `${fieldLabel} — ${t(["exact first, related same-field after", "exact pehle, related same-field baad mein", "درست پہلے، متعلقہ ہم فیلڈ بعد میں", "الدقيق أولاً، والمرتبط في المجال نفسه بعده"])}` : t(group.label)} ({items.length})
                     </h5>
                     <ul className="mt-2 space-y-2">
                       {items.map((u) => {
@@ -1565,6 +1584,13 @@ function DestinationSpotlight(props: {
                           <li key={`${u.name}-${u.domains[0] ?? ""}`} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
                             <p className="text-base font-extrabold leading-snug">{u.name}</p>
                             <span className={`mt-1.5 inline-block ${eligibilityBadgeClass("check")}`}>{eligibilityBadge("check", t)}</span>
+                            {fieldLabel && (
+                              <span className="ml-1.5 mt-1.5 inline-block rounded-full bg-[#1d4ed8]/10 px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">
+                                {directoryMatchTier(u.name, props.field, props.subfield) === "exact"
+                                  ? t(["Exact course field in the name", "Exact course field naam mein hai", "درست کورس فیلڈ نام میں ہے", "مجال البرنامج الدقيق في الاسم"])
+                                  : t(["Related same-field university — exact course not proven", "Related same-field university — exact course proven nahi", "متعلقہ ہم فیلڈ یونیورسٹی — درست کورس ثابت نہیں", "جامعة مرتبطة في المجال نفسه — البرنامج الدقيق غير مثبت"])}
+                              </span>
+                            )}
                             <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{t(["Directory entry only — programme eligibility (marks/GPA, IELTS, subjects) is not stated here. Confirm your exact programme on the official website before applying or paying.", "Sirf directory entry hai — programme eligibility (marks/GPA, IELTS, subjects) yahan nahi likhi. Apply ya pay karne se pehle exact programme official website par confirm karein.", "صرف ڈائریکٹری اندراج ہے — پروگرام اہلیت یہاں نہیں لکھی۔", "إدخال دليل فقط — أهلية البرنامج غير مذكورة هنا."])}</p>
                             {u.stateProvince && <p className="text-sm font-semibold text-[var(--dim)]">{u.stateProvince} · {dest}</p>}
                             {site && (
@@ -1586,8 +1612,8 @@ function DestinationSpotlight(props: {
           ) : (
             <p className="mt-2 rounded-2xl bg-[var(--surface2)] p-3.5 text-base leading-relaxed">
               {fieldLabel
-                ? t([`No ${fieldLabel}-named university was found for ${dest} in the directory list shown here, so this section is honestly empty — we will not fill it with other fields or general universities. Search the full directory below by name, or change your field.`,
-                     `${dest} ke liye yahan dikhayi directory list mein ${fieldLabel} naam wali university nahi mili, is liye yeh section sach mein khaali hai — hum ise doosri fields ya general universities se nahi bharenge. Neeche poori directory naam se search karein, ya field badlein.`,
+                ? t([`No university named for your exact course or any related course in the same field was found for ${dest} in the directory list shown here, so this section is honestly empty — we will not fill it with other fields or general universities. Search the full directory below by name, or change your field.`,
+                     `${dest} ke liye yahan dikhayi directory list mein na exact course ke naam wali university mili, na usi field ke related course wali, is liye yeh section sach mein khaali hai — hum ise doosri fields ya general universities se nahi bharenge. Neeche poori directory naam se search karein, ya field badlein.`,
                      `${dest} کے لیے یہاں دکھائی ڈائریکٹری فہرست میں ${fieldLabel} نام والی یونیورسٹی نہیں ملی، اس لیے یہ سیکشن سچ میں خالی ہے — ہم اسے دوسری فیلڈز یا عمومی یونیورسٹیوں سے نہیں بھریں گے۔ نیچے پوری ڈائریکٹری نام سے تلاش کریں، یا فیلڈ بدلیں۔`,
                      `لم تُوجد جامعة باسم ${fieldLabel} لـ${dest} في قائمة الدليل المعروضة هنا، فهذا القسم فارغ بصدق — لن نملأه بمجالات أخرى أو جامعات عامة. ابحث في الدليل الكامل أدناه بالاسم، أو غيّر مجالك.`])
                 : t([`No universities loaded for ${dest} in our directory yet. This is the truth — we will not invent one. Search the full directory below.`,
@@ -1599,19 +1625,19 @@ function DestinationSpotlight(props: {
           {props.onOpenUniversities && (
             <button type="button" onClick={props.onOpenUniversities}
               aria-label={fieldLabel
-                ? t([`See only ${fieldLabel} universities in ${dest}`, `${dest} mein sirf ${fieldLabel} universities dekhein`, `${dest} میں صرف ${fieldLabel} یونیورسٹیاں دیکھیں`, `شاهد جامعات ${fieldLabel} فقط في ${dest}`])
+                ? t([`See ${fieldLabel} and related same-field universities in ${dest}`, `${dest} mein ${fieldLabel} aur related same-field universities dekhein`, `${dest} میں ${fieldLabel} اور متعلقہ ہم فیلڈ یونیورسٹیاں دیکھیں`, `شاهد جامعات ${fieldLabel} والمرتبطة في المجال نفسه في ${dest}`])
                 : t([`See all universities in ${dest}`, `${dest} ki saari universities dekhein`, `${dest} کی تمام یونیورسٹیاں دیکھیں`, `شاهد كل جامعات ${dest}`])}
               className="mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-5 py-3 text-base font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               <Building2 size={22} aria-hidden />
               {fieldLabel
-                ? t([`See only ${fieldLabel} universities in this country`, `Is mulk mein sirf ${fieldLabel} universities dekhein`, `اس ملک میں صرف ${fieldLabel} یونیورسٹیاں دیکھیں`, `شاهد جامعات ${fieldLabel} فقط في هذا البلد`])
+                ? t([`See ${fieldLabel} + related same-field universities in this country`, `Is mulk mein ${fieldLabel} + related same-field universities dekhein`, `اس ملک میں ${fieldLabel} + متعلقہ ہم فیلڈ یونیورسٹیاں دیکھیں`, `شاهد جامعات ${fieldLabel} والمرتبطة في المجال نفسه في هذا البلد`])
                 : t(["See all universities in this country", "Is mulk ki saari universities dekhein", "اس ملک کی تمام یونیورسٹیاں دیکھیں", "شاهد كل جامعات هذا البلد"])}
             </button>
           )}
 
           <h4 className="mt-5 flex items-center gap-2 text-lg font-extrabold">
             <Sparkles className="shrink-0 text-[var(--gold)]" aria-hidden />
-            {fieldLabel ? t([`${fieldLabel} study routes & scholarships in ${dest} — only your field`, `${dest} mein ${fieldLabel} study routes aur scholarships — sirf aap ki field`, `${dest} میں ${fieldLabel} اسٹڈی راستے اور اسکالرشپس — صرف آپ کی فیلڈ`, `مسارات ومنح ${fieldLabel} في ${dest} — مجالك فقط`]) : t([`Study routes & scholarships in ${dest}, arranged by field`, `${dest} mein study routes aur scholarships, field ke hisab se arrange`, `${dest} میں اسٹڈی راستے اور اسکالرشپس، فیلڈ کے حساب سے ترتیب`, `مسارات الدراسة والمنح في ${dest}، مرتبة حسب المجال`])}
+            {fieldLabel ? t([`${fieldLabel} study routes & scholarships in ${dest} — exact course first (${exactRouteCount}), then related same-field (${studyRoutes.length - exactRouteCount})`, `${dest} mein ${fieldLabel} study routes aur scholarships — exact course pehle (${exactRouteCount}), phir related same-field (${studyRoutes.length - exactRouteCount})`, `${dest} میں ${fieldLabel} اسٹڈی راستے اور اسکالرشپس — درست کورس پہلے (${exactRouteCount})، پھر متعلقہ ہم فیلڈ (${studyRoutes.length - exactRouteCount})`, `مسارات ومنح ${fieldLabel} في ${dest} — البرنامج الدقيق أولاً (${exactRouteCount})، ثم المرتبط في المجال نفسه (${studyRoutes.length - exactRouteCount})`]) : t([`Study routes & scholarships in ${dest}, arranged by field`, `${dest} mein study routes aur scholarships, field ke hisab se arrange`, `${dest} میں اسٹڈی راستے اور اسکالرشپس، فیلڈ کے حساب سے ترتیب`, `مسارات الدراسة والمنح في ${dest}، مرتبة حسب المجال`])}
           </h4>
           {studyRoutes.length > 0 ? (fieldSelected
             ? [{ group: fieldGroup(props.field!), items: studyRoutes }]
@@ -1624,15 +1650,22 @@ function DestinationSpotlight(props: {
                   <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white" style={{ backgroundColor: colour }}>
                     <Icon size={19} />
                   </span>
-                  {fieldLabel ? `${fieldLabel} — ${t(["only your field", "sirf aap ki field", "صرف آپ کی فیلڈ", "مجالك فقط"])}` : t(group.label)} ({items.length})
+                  {fieldLabel ? `${fieldLabel} — ${t(["exact first, related same-field after", "exact pehle, related same-field baad mein", "درست پہلے، متعلقہ ہم فیلڈ بعد میں", "الدقيق أولاً، والمرتبط في المجال نفسه بعده"])}` : t(group.label)} ({items.length})
                 </h5>
                 <ul className="mt-2 space-y-2">
-                  {items.slice(0, 3).map((s) => (
+                  {(fieldSelected ? items : items.slice(0, 3)).map((s) => (
                     <li key={s.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <p className="min-w-0 flex-1 text-base font-extrabold leading-snug">{s.title}</p>
                         <span className="flex flex-wrap gap-1.5">
                           <span className={eligibilityBadgeClass(studyRouteVerdicts.get(s.id)?.state ?? "check")}>{eligibilityBadge(studyRouteVerdicts.get(s.id)?.state ?? "check", t)}</span>
+                          {fieldLabel && (
+                            <span className="rounded-full bg-[#1d4ed8]/10 px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">
+                              {listingMatchTier(s, props.field, props.subfield) === "exact"
+                                ? t(["Exact course", "Exact course", "درست کورس", "البرنامج الدقيق"])
+                                : t(["Related same-field course", "Related same-field course", "متعلقہ ہم فیلڈ کورس", "برنامج مرتبط في المجال نفسه"])}
+                            </span>
+                          )}
                           <DaysLeftChip deadline={s.deadline} status={effectiveStatus(s)} labels={quadCompareLabels(t)} />
                         </span>
                       </div>
@@ -1659,8 +1692,8 @@ function DestinationSpotlight(props: {
           }) : (
             <p className="mt-2 rounded-2xl bg-[var(--surface2)] p-3.5 text-base leading-relaxed">
               {fieldLabel
-                ? t([`We have no verified ${fieldLabel} study route loaded for ${dest} yet, so this section is honestly empty — other fields are not shown. Check the ${fieldLabel} universities above and the official embassy website — never pay an agent for admission.`,
-                     `${dest} ke liye hamary paas abhi verified ${fieldLabel} study route load nahi hai, is liye yeh section sach mein khaali hai — doosri fields nahi dikhayi jatin. Oopar ${fieldLabel} universities aur official embassy website check karein — admission ke liye agent ko paisay kabhi na dein.`,
+                ? t([`We have no verified ${fieldLabel} study route loaded for ${dest} yet — neither the exact course nor any related course in the same field — so this section is honestly empty and other fields are not shown. Check the ${fieldLabel} and related same-field universities above and the official embassy website — never pay an agent for admission.`,
+                     `${dest} ke liye hamary paas abhi verified ${fieldLabel} study route load nahi hai — na exact course, na usi field ka koi related course — is liye yeh section sach mein khaali hai aur doosri fields nahi dikhayi jatin. Oopar ${fieldLabel} aur related same-field universities aur official embassy website check karein — admission ke liye agent ko paisay kabhi na dein.`,
                      `${dest} کے لیے ہمارے پاس ابھی تصدیق شدہ ${fieldLabel} اسٹڈی راستہ لوڈ نہیں ہے، اس لیے یہ سیکشن سچ میں خالی ہے — دوسری فیلڈز نہیں دکھائی جاتیں۔ اوپر ${fieldLabel} یونیورسٹیاں اور سرکاری سفارت خانہ ویب سائٹ چیک کریں — داخلے کے لیے ایجنٹ کو پیسے کبھی نہ دیں۔`,
                      `ليس لدينا مسار دراسة موثّق لـ${fieldLabel} محمّل لـ${dest} بعد، فهذا القسم فارغ بصدق — لا تظهر مجالات أخرى. تحقق من جامعات ${fieldLabel} أعلاه وموقع السفارة الرسمي — لا تدفع لوكيل مقابل القبول أبداً.`])
                 : t([`We have no verified study route loaded for ${dest} yet. Check the universities above and the official embassy website — never pay an agent for admission.`,

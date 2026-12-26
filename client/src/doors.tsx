@@ -14,7 +14,7 @@ import {
 FEE_ROUTES, FUNDING_LABELS, FUNDING_TAGS, JOB_CHANNELS, MEDICAL_CHECKED, MEDICAL_FIELDS,
 PROTECTOR_STEPS, STUDY, SUBJECT_FIELDS, TRADES,
 closestBroadRoutes, daysUntil, deadlineSortKey, displayTitle, effectiveStatus, fieldForQuery, fundingKind, fundingTags, isExpired, jobSector,
-listingMatchesQuery, studySector, verifiedFields, type StudyListing
+listingFieldTier, listingMatchesQuery, studySector, verifiedFields, type StudyListing
 } from "./catalogue";
 import { requirementFor } from "./requirements";
 import { jobRequiredTests, studyRequiredTests, TEST_STATUS_LABEL } from "./required-tests";
@@ -28,7 +28,7 @@ import {
   eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, loadEligibilityAnswers,
   studyEligibility, visitEligibility, workEligibility,
 } from "./eligibility";
-import { listingMatchesFieldSelection, selectedFieldTitle } from "./field-groups";
+import { listingMatchTier, listingMatchesFieldSelection, selectedFieldTitle } from "./field-groups";
 import type { Quad } from "./i18n";
 const quadT = (L: LFn) => (q: Quad) => L(q[0], q[1]);
 import { designedCvPdf, downloadBlob, pdfPageCount } from "./file-tools";
@@ -352,9 +352,11 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
         && !["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))) &&
       (!fieldLock || listingMatchesFieldSelection(s, fieldLock.field, fieldLock.subfield)) &&
       listingMatchesQuery(s, query) &&
-      // Specific fields match ONLY verified field tags — an
-      // "All subjects"/broad tag never proves a specific branch exists.
-      (subject === "All subjects" || verifiedFields(s).includes(subject)) &&
+      // Specific course: exact verified tag first, then every related
+      // course in the same field family (27 Dec 2026) — an
+      // "All subjects"/broad tag never proves a specific branch, and
+      // another field family never shows.
+      (subject === "All subjects" || listingFieldTier(s, subject) !== "none") &&
       (region === "All" || s.region === region || s.region === "Europe + Gulf" || s.region === "Global") &&
       (!scholarshipOnly || (s.scholarship && s.status !== "not-open-pakistan" && s.status !== "discontinued")) &&
       (sector === "All" || studySector(s) === sector) &&
@@ -368,6 +370,13 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
       return e === "open" ? 0 : e === "unconfirmed" ? 1 : e === "upcoming" ? 2 : e === "closed" ? 3 : 4; // discontinued + not-open warnings last
     };
     return [...filtered].sort((a, b) => {
+      // Exact course before related same-field courses.
+      const tierOf = (s: StudyListing) => fieldLock
+        ? listingMatchTier(s, fieldLock.field, fieldLock.subfield)
+        : activeField ? listingFieldTier(s, activeField) : "exact";
+      const ta = tierOf(a) === "exact" ? 0 : 1;
+      const tb = tierOf(b) === "exact" ? 0 : 1;
+      if (ta !== tb) return ta - tb;
       if (rank(a) !== rank(b)) return rank(a) - rank(b);
       if (sort === "deadline") return deadlineSortKey(a) - deadlineSortKey(b);
       if (sort === "match") {
@@ -404,8 +413,8 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
         <section className="rounded-3xl border-2 border-[#15803d]/50 bg-[#15803d]/5 p-4 sm:p-5" role="status" aria-label={L(`Your selected field: ${lockTitle}`, `Aap ki selected field: ${lockTitle}`)}>
           <h3 className="text-lg font-extrabold">{L(`Your selected field: ${lockTitle}`, `Aap ki selected field: ${lockTitle}`)}</h3>
           <p className="mt-1 leading-relaxed text-[var(--dim)]">
-            {L(`Only ${lockTitle} universities and routes are shown below — no other field. To see a different field, go Back in the step-by-step flow and choose it, or show all fields here.`,
-               `Neeche sirf ${lockTitle} universities aur routes dikh rahe hain — koi doosri field nahi. Doosri field dekhni hai to step-by-step flow mein Back ja kar woh choose karein, ya yahan saari fields dikhayein.`)}
+            {L(`${lockTitle} exact-course routes are shown first below, then every related course in the same field family — no other field. If the exact course is not available, the related same-field options still show, labelled related. To see a different field, go Back in the step-by-step flow and choose it, or show all fields here.`,
+               `Neeche ${lockTitle} exact course walay routes pehle dikhte hain, phir usi field family ke saaray related courses — koi doosri field nahi. Exact course na ho to related same-field options phir bhi dikhte hain, related label ke saath. Doosri field dekhni hai to step-by-step flow mein Back ja kar woh choose karein, ya yahan saari fields dikhayein.`)}
           </p>
           <button type="button" onClick={() => { setFieldLock(null); setSubject("All subjects"); setQuery(""); }}
             aria-label={L("Show all fields", "Saari fields dikhayein")}
@@ -572,6 +581,19 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
       <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-bold leading-relaxed" role="status">
         {eligibilityBanner(!!savedAnswers, quadT(L))}
       </p>
+      {(fieldLock || activeField) && list.length > 0 && (
+        <p className="rounded-2xl border-2 border-[#15803d]/50 bg-[#15803d]/5 p-4 text-base font-bold leading-relaxed" role="status">
+          {(() => {
+            const title = lockTitle || activeField || "";
+            const tierOf = (s: StudyListing) => fieldLock
+              ? listingMatchTier(s, fieldLock.field, fieldLock.subfield)
+              : listingFieldTier(s, activeField!);
+            const exact = list.filter((s) => tierOf(s) === "exact").length;
+            return L(`${title}: ${exact} exact-course route(s) first, then ${list.length - exact} related course(s) from the same field family — so if the exact course is not available, every related same-field option still shows. Related routes are labelled and are not claimed to offer the exact course; confirm the exact programme on the official site.`,
+              `${title}: ${exact} exact course route(s) pehle, phir usi field family ke ${list.length - exact} related course(s) — exact course na ho to related same-field options sab dikhte hain. Related routes par label hai aur unhein exact course wala nahi kaha jata; exact programme official site par confirm karein.`);
+          })()}
+        </p>
+      )}
       {list.map((s) => {
         const m = matchStudy(s, profile, L);
         const verdict = verdicts.get(s.id);
@@ -591,6 +613,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
                 {effectiveStatus(s) === "not-open-pakistan" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{L("NOT OPEN TO PAKISTAN", "PAKISTAN KE LIYE OPEN NAHI")}</span>}
                 {effectiveStatus(s) === "discontinued" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{L("DISCONTINUED — CLOSED", "DISCONTINUED — BAND")}</span>}
                 {s.scholarship && s.status !== "not-open-pakistan" && s.status !== "discontinued" && <span className="rounded-full bg-[#15803d]/15 px-3 py-1 text-xs font-extrabold text-[var(--teal)]">{L("SCHOLARSHIP", "SCHOLARSHIP")}</span>}
+                {(fieldLock || activeField) && <span className="rounded-full bg-[#1d4ed8]/10 px-3 py-1 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">{(fieldLock ? listingMatchTier(s, fieldLock.field, fieldLock.subfield) : listingFieldTier(s, activeField!)) === "exact" ? L("EXACT COURSE", "EXACT COURSE") : L("RELATED SAME-FIELD COURSE", "RELATED SAME-FIELD COURSE")}</span>}
                 <button type="button" aria-label={`Filter by ${studySector(s)}`} onClick={() => setSector(studySector(s))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#1d4ed8] px-3 py-2 text-left text-xs font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">{studySector(s) === "private" ? L("PRIVATE UNIVERSITY", "PRIVATE UNIVERSITY") : L("GOVERNMENT / PUBLIC", "GOVERNMENT / PUBLIC")}</button>
                 <button type="button" aria-label={`Filter by funding ${FUNDING_LABELS[fundingKind(s)]}`} onClick={() => setFunding(fundingKind(s))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#a67c1f]/20 px-3 py-2 text-left text-xs font-extrabold leading-snug text-[var(--amber)]">{FUNDING_LABELS[fundingKind(s)]}</button>
               </span>
@@ -717,7 +740,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
         <section className={`${card} text-center`} aria-label="No verified route yet">
           <p className="font-bold">
             {activeMedicalField
-              ? L(`No verified route for ${activeMedicalField} has been added yet.`, `${activeMedicalField} ke liye abhi koi verified route add nahi hua.`)
+              ? L(`No verified route for ${activeMedicalField} — or any related course in the same field — matches yet.`, `${activeMedicalField} ke liye — ya usi field ke kisi related course ke liye — abhi koi verified route match nahi hua.`)
               : L("No route matches these filters.", "In filters par koi route nahi mila.")}
           </p>
           <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]">

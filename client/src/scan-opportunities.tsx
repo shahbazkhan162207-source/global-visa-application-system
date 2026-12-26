@@ -8,7 +8,7 @@ Search, Trash2, TriangleAlert, Undo2, Volume2, Wallet
 import { pick, fmtDate, localeForLang, type Lang, type Quad, speechLangFor } from "./i18n";
 import {
 ALL_FIELD_LABELS, JOB_CHANNELS, STUDY, TRADES,
-daysUntil, isExpired, verifiedFields,
+daysUntil, isExpired, listingFieldTier, verifiedFields,
 } from "./catalogue";
 import { ROUTES, type RouteId } from "./file-tools";
 import { ageFromDob, type ScanFields } from "./document-scan";
@@ -940,7 +940,7 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
     .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isExpired(s.deadline))
     .filter((s) => nationality === "Pakistan" || !isPakistanOnlyText(`${s.title} ${s.eligibility}`))
     .filter((s) => p.country === "any" || s.country === p.country || s.country.includes("Multiple"))
-    .filter((s) => !p.field || verifiedFields(s).includes(p.field) || s.subjects.includes("All subjects"))
+    .filter((s) => !p.field || listingFieldTier(s, p.field) !== "none" || s.subjects.includes("All subjects"))
     .filter((s) => p.budget !== "scholarship" || s.scholarship)
     .filter((s) => !desiredLevel || listingMatchesLevel(s, desiredLevel) || /\ball\b/i.test(s.level))
     .map((s) => {
@@ -950,6 +950,9 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
       if (p.field && verifiedFields(s).includes(p.field)) {
         score += 5;
         why.push(t([`Your field (${p.field}) is verified available here on the official programme finder.`, `Aap ki field (${p.field}) yahan official programme finder par verified mojood hai.`, `آپ کی فیلڈ (${p.field}) یہاں سرکاری پروگرام فائنڈر پر تصدیق شدہ موجود ہے۔`, `مجالك (${p.field}) متوفر هنا وموثق في مكتشف البرامج الرسمي.`]));
+      } else if (p.field && listingFieldTier(s, p.field) === "related") {
+        score += 3;
+        why.push(t([`Related course in your same field: your exact field (${p.field}) is not verified here, but a related course from the same field family is — a real same-field option if going abroad in your field matters most. Confirm the exact programme officially.`, `Aap ki usi field ka related course: exact field (${p.field}) yahan verified nahi, lekin usi field family ka related course verified hai — apni field mein bahir jana ahem ho to yeh asal same-field option hai. Exact programme officially confirm karein.`, "آپ کی اسی فیلڈ کا متعلقہ کورس: درست فیلڈ یہاں تصدیق شدہ نہیں، لیکن اسی فیلڈ خاندان کا متعلقہ کورس تصدیق شدہ ہے۔ درست پروگرام سرکاری طور پر تصدیق کریں۔", "برنامج مرتبط في مجالك نفسه: مجالك الدقيق غير موثق هنا، لكن برنامجاً مرتبطاً من عائلة المجال نفسها موثق. أكّد البرنامج الدقيق رسمياً."]));
       } else if (p.field && s.subjects.includes("All subjects")) {
         score += 1;
       }
@@ -987,7 +990,10 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
       if (d !== null && d >= 0 && d <= 45) missing.push(t([`Only ${d} days left. Start today.`, `Sirf ${d} din baqi hain. Aaj hi shuru karein.`, `صرف ${d} دن باقی ہیں۔ آج ہی شروع کریں۔`, `تبقّى ${d} يوماً فقط. ابدأ اليوم.`]));
       let verdict = studyEligibility(s, studyAnswers, t, { preferences: true });
       if (p.field && !verifiedFields(s).includes(p.field)) {
-        verdict = capCheck(verdict, t([`Your exact field (${p.field}) is not verified on this route — it is an all-subjects route, so confirm your programme on the official page.`, `Aap ki exact field (${p.field}) is route par verified nahi — yeh all-subjects route hai, official page par apna programme confirm karein.`, "آپ کی درست فیلڈ اس راستے پر تصدیق شدہ نہیں — سرکاری صفحے پر پروگرام تصدیق کریں۔", "مجالك الدقيق غير موثق في هذا المسار — أكّد برنامجك في الصفحة الرسمية."]));
+        const related = listingFieldTier(s, p.field) === "related";
+        verdict = capCheck(verdict, related
+          ? t([`Related same-field route: your exact field (${p.field}) is not verified on this route, a related course in the same field family is — confirm your exact programme on the official page.`, `Related same-field route: aap ki exact field (${p.field}) is route par verified nahi, usi field family ka related course verified hai — official page par apna exact programme confirm karein.`, "متعلقہ ہم فیلڈ راستہ: آپ کی درست فیلڈ اس راستے پر تصدیق شدہ نہیں، اسی فیلڈ خاندان کا متعلقہ کورس تصدیق شدہ ہے — سرکاری صفحے پر درست پروگرام تصدیق کریں۔", "مسار مرتبط في المجال نفسه: مجالك الدقيق غير موثق في هذا المسار، وبرنامج مرتبط من عائلة المجال نفسها موثق — أكّد برنامجك الدقيق في الصفحة الرسمية."])
+          : t([`Your exact field (${p.field}) is not verified on this route — it is an all-subjects route, so confirm your programme on the official page.`, `Aap ki exact field (${p.field}) is route par verified nahi — yeh all-subjects route hai, official page par apna programme confirm karein.`, "آپ کی درست فیلڈ اس راستے پر تصدیق شدہ نہیں — سرکاری صفحے پر پروگرام تصدیق کریں۔", "مجالك الدقيق غير موثق في هذا المسار — أكّد برنامجك في الصفحة الرسمية."]));
       }
       if (desiredLevel === "bachelor" && (studyAnswers.qual === "fsc" || studyAnswers.qual === "diploma")) {
         verdict = capCheck(verdict, t(["Your FSc subjects are not in the scanned details — medical/engineering/computer programmes check subjects, so confirm yours on the official programme page.", "Aap ke FSc subjects scanned details mein nahi hain — medical/engineering/computer programmes subjects check karte hain, official programme page par apne subjects confirm karein.", "آپ کے ایف ایس سی مضامین اسکین تفصیلات میں نہیں — سرکاری پروگرام صفحے پر تصدیق کریں۔", "مواد FSc ليست في البيانات الممسوحة — أكّدها في صفحة البرنامج الرسمية."]));

@@ -176,15 +176,54 @@ export function medicalFieldForQuery(query: string): string | null {
   }
   return best?.label ?? null;
 }
+/* Related-field expansion (owner order 27 Dec 2026): "Ek specific
+   course agr nhi ha to us field ke show honi chahiye" — e.g. searching
+   Computer Science must also show every related Computer/IT course
+   (Software, AI, Data, Cyber, Information Systems…), and the same for
+   every study field in the world. Exact course first, then related
+   courses from the SAME field family (taxonomy group), clearly
+   labelled related — a related course is never claimed to be the
+   exact course, and another field family never shows. */
+export function relatedFieldLabels(label: string): string[] {
+  const def = fieldDef(label);
+  if (!def) return [];
+  const all = [...SUBJECT_FIELDS, ...MEDICAL_FIELDS];
+  const sameGroup = all
+    .filter((f) => f.group === def.group && f.label !== label)
+    .map((f) => f.label);
+  // Medicine is one family: Dentist <-> Doctor/Nursing/Pharmacy/
+  // Physio/Lab/Public Health/Vet… are all related same-field courses.
+  const medicalFamily = MEDICAL_FIELDS.some((f) => f.label === label)
+    ? MEDICAL_FIELD_LABELS.filter((l) => l !== label) : [];
+  // Cross-listed neighbours in the taxonomy's broad lists, both ways
+  // (e.g. Computer Engineering <-> Computer Science) count as related.
+  const broad = "broad" in def ? def.broad : [];
+  const reverseBroad = SUBJECT_FIELDS
+    .filter((f) => f.label !== label && f.broad.includes(label))
+    .map((f) => f.label);
+  return [...new Set([...sameGroup, ...medicalFamily, ...reverseBroad,
+    ...broad.filter((b) => b !== label && ALL_FIELD_LABELS.includes(b))])];
+}
+
+/** "exact" = verified for this exact course/field; "related" =
+ *  verified for a related course in the same field family only. */
+export function listingFieldTier(s: StudyListing, label: string): "exact" | "related" | "none" {
+  const verified = verifiedFields(s);
+  if (verified.includes(label)) return "exact";
+  return relatedFieldLabels(label).some((l) => verified.includes(l)) ? "related" : "none";
+}
+
 export function listingMatchesQuery(s: StudyListing, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   const hay = `${s.title} ${s.institution} ${s.country} ${s.subjects.join(" ")} ${(s.medicalFields ?? []).join(" ")} ${(s.fieldTags ?? []).join(" ")}`.toLowerCase();
   const field = fieldForQuery(q);
   if (field) {
-    // Specific field search matches ONLY verified field tags. Extra words
-    // (e.g. a country) must still match the listing text.
-    if (!verifiedFields(s).includes(field)) return false;
+    // Specific field search: exact course first, then every related
+    // course in the same field family (verified field tags only —
+    // "All subjects"/broad tags never count). Extra words (e.g. a
+    // country) must still match the listing text.
+    if (listingFieldTier(s, field) === "none") return false;
     const def = fieldDef(field);
     const synWords = new Set([field.toLowerCase(), ...(def?.synonyms ?? [])].join(" ").split(/\s+/));
     const extra = q.split(/\s+/).filter((w) => !synWords.has(w) && w.length > 2);

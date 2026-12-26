@@ -3,7 +3,7 @@ import {
   Leaf, Palette, Plane, Scale, Stethoscope, type LucideIcon,
 } from "lucide-react";
 import type { Quad } from "./i18n";
-import { verifiedFields, type StudyListing } from "./catalogue";
+import { listingFieldTier, verifiedFields, type StudyListing } from "./catalogue";
 
 /* Field arrangement (owner order 21 Dec 2026): no degree-select step.
    Universities / study routes are arranged field by field — Computer/IT
@@ -169,13 +169,17 @@ export function groupDirectoryByField<T extends { name: string }>(items: T[]): {
     .filter((x) => x.items.length > 0);
 }
 
-/* ---- Exact field / sub-field filtering (owner order 22 Dec 2026) ----
+/* ---- Field / sub-field filtering (owner orders 22 + 27 Dec 2026) ----
    "Jab hum field select karte hain to sirf usi field ki related
-   universities show honi chahiye, saari nahi."
-   Once a field is selected, ONLY that field shows: Medical -> only
-   medical, Computer/IT -> only computer/IT, and an exact sub-field
-   (Dentist, AI, Civil…) -> only routes/universities related to that
-   exact sub-field. Verified routes match on their verified field
+   universities show honi chahiye, saari nahi" (22 Dec) and "Ek
+   specific course agr nhi ha to us field ke show honi chahiye"
+   (27 Dec): once a field is selected, ONLY that field family shows
+   — Medical -> only medical, Computer/IT -> only computer/IT — and
+   an exact sub-field (Computer Science, Dentist, Civil…) shows the
+   exact course FIRST, then every related course in the same field
+   family (CS -> Software, AI, Data, Cyber, IT…), clearly labelled
+   related, never claimed as the exact course. This applies to
+   every study field. Verified routes match on their verified field
    labels only ("All subjects" never counts). Directory universities
    carry no field data, so they match on field words in their own
    name only and are labelled as such; general universities are NOT
@@ -280,22 +284,55 @@ export function selectedFieldTitle(field?: string, subfield?: string): string {
   return fieldGroup(field).label[0];
 }
 
-/** Verified route belongs to the selected field — STRICT (owner
- *  25 Dec 2026: "jo field select ho us hisab sa university bataya
- *  kro, dosri koi na hoya kra"). An exact sub-field matches only
- *  routes verified for that exact label. A broad field matches only
- *  routes whose own subjects/verified labels classify into that one
- *  group — "All subjects", a neighbouring field's name inside a
- *  label (Software Engineering is Computer, not Engineering;
- *  Business Law is Law, not Business), or a generic tag never
- *  counts. "all"/empty = the user explicitly asked for all fields. */
+/** Broad field family a sub-field belongs to (cs -> computer,
+ *  dentist -> medical, civil -> engineering…), from its verified
+ *  labels; the flow's own field choice wins when given. */
+export function parentFieldForSubfield(field?: string, subfield?: string): string {
+  if (field && field !== "all") return field;
+  if (!isExactSubfield(subfield)) return "";
+  for (const label of SUBFIELD_LABELS[subfield!] ?? []) {
+    const g = groupIdForFieldLabel(label);
+    if (g) return g;
+  }
+  return "";
+}
+
+/** Match tier for the user's selection: "exact" = verified for the
+ *  exact course chosen; "related" = verified for a related course
+ *  in the same field family (shown after exact, labelled related);
+ *  "none" = another field family, never shown. Without an exact
+ *  sub-field, a broad-field match is "exact" for that field. */
+export function listingMatchTier(
+  s: StudyListing, field?: string, subfield?: string,
+): "exact" | "related" | "none" {
+  if (isExactSubfield(subfield)) {
+    if (listingMatchesSubfield(s, subfield)) return "exact";
+    const parent = parentFieldForSubfield(field, subfield);
+    const labels = [...s.subjects, ...verifiedFields(s)];
+    if (parent && labels.some((label) => groupIdForFieldLabel(label) === parent)) return "related";
+    // Same taxonomy family even when the broad group differs
+    // (e.g. Computer Engineering <-> Computer Science).
+    return (SUBFIELD_LABELS[subfield!] ?? []).some(
+      (label) => listingFieldTier(s, label) === "related") ? "related" : "none";
+  }
+  if (!field || field === "all") return "exact";
+  const labels = [...s.subjects, ...verifiedFields(s)];
+  return labels.some((label) => groupIdForFieldLabel(label) === field) ? "exact" : "none";
+}
+
+/** Verified route belongs to the selected field family — STRICT
+ *  about the family (owner 25 Dec 2026: "jo field select ho us
+ *  hisab sa university bataya kro, dosri koi na hoya kra"), with
+ *  related-course expansion inside that family (27 Dec 2026: a
+ *  specific course that is not available still shows every related
+ *  course of the same field). "All subjects", a neighbouring
+ *  field's name inside a label (Software Engineering is Computer,
+ *  not Engineering; Business Law is Law, not Business), or a
+ *  generic tag never counts. "all"/empty = all fields asked for. */
 export function listingMatchesFieldSelection(
   s: StudyListing, field?: string, subfield?: string,
 ): boolean {
-  if (isExactSubfield(subfield)) return listingMatchesSubfield(s, subfield);
-  if (!field || field === "all") return true;
-  const labels = [...s.subjects, ...verifiedFields(s)];
-  return labels.some((label) => groupIdForFieldLabel(label) === field);
+  return listingMatchTier(s, field, subfield) !== "none";
 }
 
 /** Directory-university name words for each exact sub-field. Only a
@@ -351,19 +388,41 @@ const SUBFIELD_NAME_WORDS: Record<string, RegExp> = {
   culinary: /culinary/i,
 };
 
-/** Directory university belongs to the selected field selection,
- *  judged only by field words in its own name. With a field selected,
- *  general universities (no field word) are excluded; with an exact
- *  sub-field, only names naming that sub-field are included. */
+/** Directory match tier, judged only by field words in the
+ *  university's own name: "exact" names the exact sub-field
+ *  (e.g. "Dental" for Dentist, "Computer" for CS); "related" names
+ *  the same field family (e.g. a Technology/Software university
+ *  for CS, a Medical university for Dentist) — shown after exact
+ *  and labelled related, never claimed to offer the exact course.
+ *  General universities (no field word) are always "none" under a
+ *  selected field, because nothing proves they offer it. */
+export function directoryMatchTier(
+  name: string, field?: string, subfield?: string,
+): "exact" | "related" | "none" {
+  if (isExactSubfield(subfield)) {
+    const words = SUBFIELD_NAME_WORDS[subfield!];
+    if (words?.test(name)) return "exact";
+    const parent = parentFieldForSubfield(field, subfield);
+    if (!parent) return "none";
+    if (directoryFieldId(name) === parent) return "related";
+    // Technology/technical/polytechnic universities are the related
+    // home of Computer/IT courses even though their name classifies
+    // as Engineering; likewise any same-family name word counts.
+    const familyWords = parent === "computer"
+      ? /computer|informatics|information|software|data|cyber|technolog|technical|polytechnic/i
+      : fieldGroup(parent).nameWords;
+    return familyWords?.test(name) ? "related" : "none";
+  }
+  if (!field || field === "all") return "exact";
+  return directoryFieldId(name) === field ? "exact" : "none";
+}
+
+/** Directory university belongs to the selected field family
+ *  (exact course name first, related same-field names after). */
 export function directoryMatchesFieldSelection(
   name: string, field?: string, subfield?: string,
 ): boolean {
-  if (isExactSubfield(subfield)) {
-    const words = SUBFIELD_NAME_WORDS[subfield!];
-    return words ? words.test(name) : false;
-  }
-  if (!field || field === "all") return true;
-  return directoryFieldId(name) === field;
+  return directoryMatchTier(name, field, subfield) !== "none";
 }
 
 /** Broad field-group id for a specific verified field label (used to

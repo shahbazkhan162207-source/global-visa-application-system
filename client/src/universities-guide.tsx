@@ -4,14 +4,14 @@ import { Bookmark, BookmarkCheck, BookOpen, Building2, Download, ExternalLink, G
 import { api, getSessionToken } from "./api";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
-import { FUNDING_LABELS, FUNDING_TAGS, JOB_CHANNELS, STUDY, displayTitle, effectiveStatus, fundingKind, fundingTags, isExpired, jobSector, studySector, verifiedFields } from "./catalogue";
+import { FUNDING_LABELS, FUNDING_TAGS, JOB_CHANNELS, STUDY, displayTitle, effectiveStatus, fundingKind, fundingTags, isExpired, jobSector, listingFieldTier, studySector, verifiedFields } from "./catalogue";
 import { VoiceSearchButton, domainOf } from "./more-features";
 import { pick, type LFn, type Lang, type Quad } from "./i18n";
 import { downloadBlob, textDocumentPdf } from "./file-tools";
 import { GUIDES } from "./visa-data";
 import { directoryCountryFor } from "./global-flow";
 import { ListingWarning } from "./compare";
-import { SUBFIELD_LABELS, directoryMatchesFieldSelection, fieldGroup, groupDirectoryByField, groupIdForFieldLabel, groupListingsByField, listingMatchesFieldSelection, listingMatchesLevel, selectedFieldTitle } from "./field-groups";
+import { SUBFIELD_LABELS, directoryMatchTier, directoryMatchesFieldSelection, fieldGroup, groupDirectoryByField, groupIdForFieldLabel, groupListingsByField, listingMatchTier, listingMatchesFieldSelection, listingMatchesLevel, selectedFieldTitle } from "./field-groups";
 import {
   eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, hajjEligibility,
   loadEligibilityAnswers, studyEligibility, visitEligibility, workEligibility,
@@ -92,31 +92,38 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
       && !["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))) &&
     (sector === "All" || studySector(s) === sector) &&
     (level === "All" || listingMatchesLevel(s, level)) &&
-    // A selected field shows ONLY that field: the flow's field lock
-    // first, then this page's exact field — exact verified label
-    // match only; "All subjects"/broad tags never count.
+    // A selected field shows ONLY that field family (27 Dec 2026):
+    // the exact course first, then every related course in the same
+    // field — verified labels only; "All subjects"/broad tags and
+    // other field families never count.
     (!fieldLock || listingMatchesFieldSelection(s, fieldLock.field, fieldLock.subfield)) &&
-    (fieldLock || field === "All" || verifiedFields(s).includes(field)) &&
+    (fieldLock || field === "All" || listingFieldTier(s, field) !== "none") &&
     (funding === "All" || fundingKind(s) === funding) &&
     (english === "All" || s.ielts === english) &&
     (!tuitionKnown || Boolean(s.tuitionNote)),
   );
-  // Directory universities follow the same selected field: only
-  // universities whose name names that field (exact sub-field names
-  // for exact labels like Dentistry) — never all universities.
+  // Directory universities follow the same selected field family:
+  // exact-course-named universities first, related same-field names
+  // after — never all universities, never another field.
   const fieldSubfield = field === "All" ? undefined
     : Object.entries(SUBFIELD_LABELS).find(([, labels]) => labels.includes(field))?.[0];
   const fieldGroupId = field === "All" ? undefined : groupIdForFieldLabel(field) ?? undefined;
-  const directoryResults = (uni.data?.results ?? []).filter((u) =>
-    fieldLock
-      ? directoryMatchesFieldSelection(u.name, fieldLock.field, fieldLock.subfield)
-      : field === "All"
-        ? true
-        // An exact field with no name mapping shows NO directory
-        // universities — never all of them by default.
-        : (fieldSubfield || fieldGroupId)
-          ? directoryMatchesFieldSelection(u.name, fieldGroupId, fieldSubfield)
-          : false);
+  const directoryTierOf = (name: string) => fieldLock
+    ? directoryMatchTier(name, fieldLock.field, fieldLock.subfield)
+    : field === "All" ? "exact" as const
+      : (fieldSubfield || fieldGroupId)
+        ? directoryMatchTier(name, fieldGroupId, fieldSubfield)
+        : "none" as const;
+  const directoryResults = (uni.data?.results ?? [])
+    .filter((u) => directoryTierOf(u.name) !== "none")
+    .sort((a, b) => (directoryTierOf(a.name) === "exact" ? 0 : 1)
+      - (directoryTierOf(b.name) === "exact" ? 0 : 1));
+  // Exact course first in the verified list too.
+  const verifiedTierOf = (s: (typeof STUDY)[number]) => fieldLock
+    ? listingMatchTier(s, fieldLock.field, fieldLock.subfield)
+    : field === "All" ? "exact" as const : listingFieldTier(s, field);
+  verified.sort((a, b) => (verifiedTierOf(a) === "exact" ? 0 : 1)
+    - (verifiedTierOf(b) === "exact" ? 0 : 1));
   const activeFieldTitle = lockTitle || (field !== "All" ? field : "");
   const submit = (q: string) => { setSubmitted(q.trim()); setOffset(0); };
 
@@ -148,8 +155,8 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
         <section className="rounded-3xl border-2 border-[#15803d]/50 bg-[#15803d]/5 p-4 sm:p-5" role="status" aria-label={L(`Your selected field: ${lockTitle}`, `Aap ki selected field: ${lockTitle}`)}>
           <h3 className="text-lg font-extrabold">{L(`Your selected field: ${lockTitle}`, `Aap ki selected field: ${lockTitle}`)}</h3>
           <p className="mt-1 leading-relaxed text-[var(--dim)]">
-            {L(`Only ${lockTitle} universities and routes are shown on this page — no other field. To see a different field, go Back in the step-by-step flow and choose it, or show all fields here.`,
-               `Is page par sirf ${lockTitle} universities aur routes dikh rahe hain — koi doosri field nahi. Doosri field dekhni hai to step-by-step flow mein Back ja kar woh choose karein, ya yahan saari fields dikhayein.`)}
+            {L(`${lockTitle} exact-course universities and routes are shown first on this page, then every related course in the same field family — no other field. If the exact course is not available, the related same-field options still show, labelled related. To see a different field, go Back in the step-by-step flow and choose it, or show all fields here.`,
+               `Is page par ${lockTitle} exact course wali universities aur routes pehle dikhte hain, phir usi field family ke saaray related courses — koi doosri field nahi. Exact course na ho to related same-field options phir bhi dikhte hain, related label ke saath. Doosri field dekhni hai to step-by-step flow mein Back ja kar woh choose karein, ya yahan saari fields dikhayein.`)}
           </p>
           <button type="button" onClick={() => { setFieldLock(null); setField("All"); setOffset(0); }}
             aria-label={L("Show all fields", "Saari fields dikhayein")}
@@ -202,7 +209,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
           <>
             <p role="status" className="mt-4 font-bold">
               {activeFieldTitle
-                ? <><strong>{directoryResults.length}</strong> {L(`universities shown — only ${activeFieldTitle} (field words in the name), out of ${uni.data.totalMatches.toLocaleString()} in the directory`, `universities dikh rahi hain — sirf ${activeFieldTitle} (naam ke field alfaz se), directory ki kul ${uni.data.totalMatches.toLocaleString()} mein se`)}</>
+                ? <><strong>{directoryResults.length}</strong> {L(`universities shown — ${activeFieldTitle} exact course first, then related same-field (field words in the name), out of ${uni.data.totalMatches.toLocaleString()} in the directory`, `universities dikh rahi hain — ${activeFieldTitle} exact course pehle, phir related same-field (naam ke field alfaz se), directory ki kul ${uni.data.totalMatches.toLocaleString()} mein se`)}</>
                 : <><strong>{uni.data.totalMatches.toLocaleString()}</strong> {L("universities found", "universities mili")}</>}
               {submitted ? <> · {L("Search:", "Search:")} <strong>{submitted}</strong></> : null}
               {country ? <> · <strong>{country}</strong></> : null}
@@ -216,7 +223,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
             </p>
             {directoryResults.length === 0 ? (
               <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 text-center">
-                <p className="font-bold">{activeFieldTitle ? L(`No ${activeFieldTitle}-named university on this page — only ${activeFieldTitle} universities are shown for your field, never all. Try the next page, another country, or show all fields.`, `Is page par ${activeFieldTitle} naam wali university nahi mili — aap ki field ke liye sirf ${activeFieldTitle} universities dikhti hain, saari kabhi nahi. Agla page, doosra mulk, ya saari fields dikha kar dekhein.`) : L("No university matches that search.", "Us search par koi university nahi mili.")}</p>
+                <p className="font-bold">{activeFieldTitle ? L(`No ${activeFieldTitle} exact-course or related same-field university on this page — other fields are never shown for your field. Try the next page, another country, or show all fields.`, `Is page par ${activeFieldTitle} exact course ya related same-field university nahi mili — aap ki field ke liye doosri fields kabhi nahi dikhtin. Agla page, doosra mulk, ya saari fields dikha kar dekhein.`) : L("No university matches that search.", "Us search par koi university nahi mili.")}</p>
                 <p className="mx-auto mt-1 max-w-xl text-sm leading-relaxed text-[var(--dim)]">
                   {L("Try a shorter name, the country only, or clear the country filter. If it is still missing, check recognition on WHED and search the university's own official name — never pay an agent who promises admission.",
                      "Chota naam, sirf mulk, ya country filter clear karke dekhein. Phir bhi na mile to WHED par recognition check karein aur university ka asal official naam search karein — admission guarantee dene wale agent ko paisay kabhi na dein.")}
@@ -230,8 +237,8 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
               <>
               <p className="mt-3 text-base leading-relaxed text-[var(--dim)]">
                 {activeFieldTitle
-                  ? L(`Only ${activeFieldTitle} universities are shown below — matched by field words in the university name. Other fields and general universities are hidden. The directory states no field or funding, so confirm your exact programme on the official website.`,
-                      `Neeche sirf ${activeFieldTitle} universities dikh rahi hain — university ke naam ke field alfaz se match. Doosri fields aur general universities chhupayi gayi hain. Directory field ya funding nahi batati, is liye exact programme official website par confirm karein.`)
+                  ? L(`${activeFieldTitle} exact-course universities are shown first below, then every related same-field university — matched by field words in the university name and labelled exact or related. Other fields and general universities are hidden. A related university is not proof your exact programme is offered: the directory states no field or funding, so confirm your exact programme on the official website.`,
+                      `Neeche ${activeFieldTitle} exact course wali universities pehle dikh rahi hain, phir usi field ki saari related universities — university ke naam ke field alfaz se match, exact ya related label ke saath. Doosri fields aur general universities chhupayi gayi hain. Related university yeh saboot nahi ke exact programme wahan hai: directory field ya funding nahi batati, is liye exact programme official website par confirm karein.`)
                   : P(["Arranged by field from words in each university's name — Computer/IT separate, Medical separate, Engineering, Business and every other field separate; general universities in their own section. The directory states no field or funding, so confirm your exact programme on the official website.",
                     "Har university ke naam ke alfaz se field ke hisab se arrange — Computer/IT alag, Medical alag, Engineering, Business aur har doosri field alag; general universities apne section mein. Directory field ya funding nahi batati, is liye exact programme official website par confirm karein.",
                     "ہر یونیورسٹی کے نام کے الفاظ سے فیلڈ کے حساب سے ترتیب — کمپیوٹر/آئی ٹی الگ، طبی الگ، انجینئرنگ، کاروبار اور ہر دوسری فیلڈ الگ؛ عمومی یونیورسٹیاں اپنے سیکشن میں۔ ڈائریکٹری فیلڈ یا فنڈنگ نہیں بتاتی، اس لیے درست پروگرام سرکاری ویب سائٹ پر تصدیق کریں۔",
@@ -246,9 +253,9 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                   <section key={group.id} aria-label={`${P(group.label)} — ${items.length}`}>
                     <h4 className="flex items-center gap-2 text-xl font-extrabold">
                       <Icon size={24} aria-hidden className="shrink-0 text-[var(--gold)]" />
-                      {activeFieldTitle ? `${activeFieldTitle} — ${L("only your field", "sirf aap ki field")}` : P(group.label)} ({items.length})
+                      {activeFieldTitle ? `${activeFieldTitle} — ${L("exact first, related same-field after", "exact pehle, related same-field baad mein")}` : P(group.label)} ({items.length})
                     </h4>
-                    <p className="mt-0.5 text-base font-semibold text-[var(--dim)]">{activeFieldTitle ? L("Matched by field words in the university name. Confirm the exact programme on the official website.", "University ke naam ke field alfaz se match. Exact programme official website par confirm karein.") : P(group.hint)}</p>
+                    <p className="mt-0.5 text-base font-semibold text-[var(--dim)]">{activeFieldTitle ? L("Matched by field words in the university name, exact course first. Confirm the exact programme on the official website.", "University ke naam ke field alfaz se match, exact course pehle. Exact programme official website par confirm karein.") : P(group.hint)}</p>
                     <div className="mt-2.5 space-y-3">
                 {items.map((u) => {
                   const url = u.webPages[0] ?? (u.domains[0] ? `https://${u.domains[0]}` : "");
@@ -261,6 +268,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         <span className={eligibilityBadgeClass("check")}>{eligibilityBadge("check", P)}</span>
+                        {activeFieldTitle && <span className={`${chip} bg-[#1d4ed8]/10 text-[#1d4ed8] dark:text-[#93c5fd]`}>{directoryTierOf(u.name) === "exact" ? L("Exact course field in the name", "Exact course field naam mein hai") : L("Related same-field university — exact course not proven", "Related same-field university — exact course proven nahi")}</span>}
                         <span className={`${chip} bg-[#1d4ed8] text-white dark:bg-[#a67c1f] dark:text-[#0b1220]`}>{u.country}</span>
                         {u.stateProvince && <span className={chip}>{u.stateProvince}</span>}
                         {u.domains.map((d) => <span key={d} className={chip}><bdi dir="ltr">{d}</bdi></span>)}
@@ -361,10 +369,10 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
           </label>
         </div>
         <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed" role="status">{eligibilityBanner(!!savedAnswers, P)}</p>
-        <p role="status" className="mt-3 font-bold"><strong>{verified.length}</strong> {L("verified routes shown for the selected field and level only, arranged by field — Computer/IT separate, Medical separate, and every other field separate.", "verified routes sirf selected field aur level ke dikh rahe hain, field ke hisab se arrange — Computer/IT alag, Medical alag, aur har doosri field alag.")}</p>
+        <p role="status" className="mt-3 font-bold"><strong>{verified.length}</strong> {L("verified routes shown for the selected field family and level — exact course first, then related same-field courses; Computer/IT separate, Medical separate, and every other field separate.", "verified routes selected field family aur level ke dikh rahe hain — exact course pehle, phir related same-field courses; Computer/IT alag, Medical alag, aur har doosri field alag.")}</p>
         {verified.length === 0 ? (
           <div className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 text-center">
-            <p className="font-bold">{L("No verified route matches those filters.", "Un filters par koi verified route nahi mila.")}</p>
+            <p className="font-bold">{L("No verified route matches those filters — neither the exact course nor any related course in the same field. Clear one filter (for example funding or level) to see same-field options.", "Un filters par koi verified route nahi mila — na exact course, na usi field ka related course. Same-field options dekhne ke liye ek filter clear karein (maslan funding ya level).")}</p>
             <button type="button" aria-label="Clear verified route filters"
               onClick={() => { setSector("All"); setLevel("All"); setField("All"); setFieldLock(null); setFunding("All"); setEnglish("All"); setTuitionKnown(false); }}
               className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
@@ -381,9 +389,9 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
               <section key={group.id} aria-label={`${P(group.label)} — ${items.length}`}>
                 <h4 className="flex items-center gap-2 text-xl font-extrabold">
                   <Icon size={24} aria-hidden className="shrink-0 text-[var(--gold)]" />
-                  {activeFieldTitle ? `${activeFieldTitle} — ${L("only your field", "sirf aap ki field")}` : P(group.label)} ({items.length})
+                  {activeFieldTitle ? `${activeFieldTitle} — ${L("exact first, related same-field after", "exact pehle, related same-field baad mein")}` : P(group.label)} ({items.length})
                 </h4>
-                <p className="mt-0.5 text-base font-semibold text-[var(--dim)]">{activeFieldTitle ? L("Only routes verified for your selected field.", "Sirf aap ki selected field ke verified routes.") : P(group.hint)}</p>
+                <p className="mt-0.5 text-base font-semibold text-[var(--dim)]">{activeFieldTitle ? L("Routes verified for your exact course first, then related courses in the same field family, labelled related.", "Aap ke exact course ke verified routes pehle, phir usi field family ke related courses, related label ke saath.") : P(group.hint)}</p>
                 <div className="mt-2.5 space-y-3">
             {items.map((s) => (
               <article key={s.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
@@ -394,6 +402,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <span className={eligibilityBadgeClass(savedAnswers ? (verdicts.get(s.id)?.state ?? "check") : "check")}>{eligibilityBadge(savedAnswers ? (verdicts.get(s.id)?.state ?? "check") : "check", P)}</span>
                   <span className={`${chip} bg-[#1d4ed8] text-white dark:bg-[#a67c1f] dark:text-[#0b1220]`}>{studySector(s) === "private" ? L("Private university", "Private university") : L("Government / public", "Government / public")}</span>
+                  {activeFieldTitle && <span className={`${chip} bg-[#1d4ed8]/10 text-[#1d4ed8] dark:text-[#93c5fd]`}>{verifiedTierOf(s) === "exact" ? L("Exact course", "Exact course") : L("Related same-field course", "Related same-field course")}</span>}
                   <span className={chip}>{s.country}</span><span className={chip}>{s.level}</span>
                   <span className={`${chip} bg-[#a67c1f]/20 text-[var(--amber)]`}>{FUNDING_LABELS[fundingKind(s)]}</span>
                   {fundingTags(s).map((t) => <span key={t} className={chip}>{t}</span>)}
