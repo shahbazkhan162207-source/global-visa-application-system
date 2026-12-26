@@ -326,11 +326,8 @@ export function EmailAlertsCard(props: { L: LFn }) {
       setDone(res.status === "saved_on_device"
         ? L("Saved on this device only. This copy of the site has no server, so you are not in a follow-up group yet — save again on the live website at launch to join your group. Nothing was sent.",
             "Sirf isi device par save hua. Is copy ke paas server nahi, is liye aap abhi follow-up group mein nahi — launch par live website par dobara save karein taake group join ho. Kuch bheja nahi gaya.")
-        : res.status === "already_saved_verification_needed"
-        ? L("This email is already saved. For your safety, changes need email verification, which starts at public launch — nothing was changed.",
-            "Yeh email pehle se save hai. Aap ki hifazat ke liye tabdeeli email verification se hogi, jo public launch par shuru hogi — kuch tabdeel nahi hua.")
-        : L(`Saved. Your group is ${res.groupKey}. A verification email will confirm this address when the email system goes live at public launch — until then nothing is sent and follow-ups stay safely queued.`,
-            `Save ho gaya. Aap ka group ${res.groupKey} hai. Public launch par email system live hone par verification email se yeh address confirm hoga — tab tak kuch bheja nahi jata aur follow-ups mehfooz queue mein rahenge.`));
+        : L(`Request saved for group ${res.groupKey}. A verification email will confirm this address when the email system goes live at public launch — until then nothing is sent and follow-ups stay safely queued. If this email was saved before, verification at launch is what confirms any change.`,
+            `Group ${res.groupKey} ke liye request save ho gayi. Public launch par email system live hone par verification email se yeh address confirm hoga — tab tak kuch bheja nahi jata aur follow-ups mehfooz queue mein rahenge. Agar yeh email pehle save tha, to koi bhi tabdeeli launch par verification se hi confirm hogi.`));
     },
     onError: (e) => setError(e instanceof Error ? e.message : L("Could not save. Please check the email and try again.", "Save nahi hua. Email check karke dobara koshish karein.")),
   });

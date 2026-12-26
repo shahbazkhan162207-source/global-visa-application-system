@@ -37,6 +37,7 @@ import type { FeedUpdate } from "./opportunity-countries";
 import { countryPhoto, REGION_PHOTOS } from "./country-photos";
 import { FlagCircle } from "./flag-circle";
 import { FilterChips, HomeSearch, type ChipId, type SearchRoute } from "./compare-shift";
+import { recordRecentlyViewed } from "./recently-viewed";
 
 // Easy Start — the main entry for a simple applicant.
 // One question per screen, very large tap targets, plain words, Listen
@@ -1864,6 +1865,10 @@ export function EasyResultGuide(props: {
   onChangeAnswers: () => void;
   onChangeDestination: () => void;
   onRestart: () => void;
+  /* Reopened from "Recently viewed" on the home page: the option key
+     to mark chosen and scroll to, so the same option is in front of
+     the user again. Absent on a normal Guide open. */
+  initialChosenKey?: string;
 }) {
   const { lang, door, answers } = props;
   const gctx = props.ctx;
@@ -1873,7 +1878,43 @@ export function EasyResultGuide(props: {
      adding and missing-item warnings appear AFTER the user chooses a
      university/option — not at the start. Files stay on this device:
      only names are kept in page state, nothing is uploaded. */
-  const [chosenKey, setChosenKey] = useState<string | null>(null);
+  const [chosenKey, setChosenKey] = useState<string | null>(props.initialChosenKey ?? null);
+  /* Recently viewed reopen: bring the same option card into view
+     once. If it is no longer in the results (answers changed), the
+     Guide simply opens at the top — nothing is invented. */
+  const scrolledToChosen = useRef(false);
+  useEffect(() => {
+    if (scrolledToChosen.current || !props.initialChosenKey) return;
+    scrolledToChosen.current = true;
+    const timer = window.setTimeout(() => {
+      document.getElementById(`guide-option-${props.initialChosenKey}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [props.initialChosenKey]);
+  /* Recently viewed (26 Dec 2026): choosing an option, or opening
+     its official website, remembers it on this device only (title,
+     country, purpose, verified deadline, route id — never personal
+     data) so it can be reopened from the home page. Hajj/Umrah is
+     its own page and is never recorded. */
+  const rememberViewed = (r: EasyResult) => {
+    if (door === "hajj") return;
+    /* One destination country only: a work channel's country can be
+       a list ("Germany, Italy, …"), and reopening with that whole
+       list as the destination loses the option. Prefer the country
+       the user actually chose; else the option's first country. */
+    const country = gctx.destination !== "any" && gctx.destination
+      ? gctx.destination
+      : (r.country ?? "").split(",")[0]?.trim() ?? "";
+    recordRecentlyViewed({
+      routeId: `${door}:${r.key}`,
+      title: r.title,
+      country,
+      purpose: door,
+      deadline: r.deadline ?? null,
+      deadlineStatus: r.deadlineStatus,
+    });
+  };
   /* Compare (23 Dec 2026): tick up to 3 Guide options, see country,
      funding, deadline + days left, fee, English and level/field
      side by side. Facts only — no ranking, no guarantee. */
@@ -2145,7 +2186,7 @@ export function EasyResultGuide(props: {
             </p>
           )}
           {shownResults.map((r) => (
-            <article key={r.key} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
+            <article key={r.key} id={`guide-option-${r.key}`} className="scroll-mt-24 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <h3 className="min-w-0 flex-1 text-xl font-extrabold leading-tight">{r.title}</h3>
                 <span className="flex flex-wrap items-center gap-1.5">
@@ -2223,7 +2264,7 @@ export function EasyResultGuide(props: {
                 </div>
               )}
               <button type="button"
-                onClick={() => { setChosenKey(r.key); window.setTimeout(() => document.getElementById("chosen-option-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
+                onClick={() => { rememberViewed(r); setChosenKey(r.key); window.setTimeout(() => document.getElementById("chosen-option-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
                 aria-pressed={chosenKey === r.key}
                 className={`mt-4 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-base font-extrabold ${chosenKey === r.key ? "bg-[#15803d] text-white" : "border-2 border-[#15803d] bg-[#15803d]/8"}`}>
                 <CheckCircle2 size={22} aria-hidden />
@@ -2241,7 +2282,7 @@ export function EasyResultGuide(props: {
                 </div>
               )}
               {r.url && (
-                <a href={r.url} target="_blank" rel="noreferrer"
+                <a href={r.url} target="_blank" rel="noreferrer" onClick={() => rememberViewed(r)}
                   aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(r.url)}`}
                   className="mt-4 flex min-h-[64px] items-center justify-between gap-3 rounded-2xl bg-[#1d4ed8] px-5 py-4 text-lg font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                   <span>

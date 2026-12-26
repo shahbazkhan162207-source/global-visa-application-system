@@ -16,6 +16,7 @@ StudyDoor, VisitDoor, WorkDoor,
 } from "./doors";
 import { LocalFileBuilder } from "./file-builder";
 import { EasyResultGuide, EasyStart, HelpExtras, type EasyDoor } from "./easy-start";
+import { RecentlyViewedSection, type RecentlyViewedItem } from "./recently-viewed";
 import { ALL_COUNTRIES_SORTED, loadGlobalContext, regionOf, saveGlobalContext, type GlobalContext } from "./global-flow";
 import { countryPhoto } from "./country-photos";
 import { PopularCountryCards } from "./country-cards";
@@ -74,7 +75,7 @@ export function App() {
   const [scanEntry, setScanEntry] = useState<{ goal: "study" | "work"; nonce: number; ctx: GlobalContext } | null>(null);
   // Separate Guide page (owner order 21 Dec 2026): after all fields are
   // filled, the response/guide opens as its own page, not inline.
-  const [guideEntry, setGuideEntry] = useState<{ door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext } | null>(null);
+  const [guideEntry, setGuideEntry] = useState<{ door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext; chosenKey?: string } | null>(null);
   const [easyResume, setEasyResume] = useState<{ door: EasyDoor | null; answers: Record<string, string>; gStep?: number; qIndex?: number; pickedCountry?: string; nonce: number }>({ door: null, answers: {}, nonce: 0 });
   const [easyPhase, setEasyPhase] = useState("purpose");
   const [globalCtx, setGlobalCtx] = useState<GlobalContext>(() => loadGlobalContext());
@@ -153,6 +154,38 @@ export function App() {
     saveGlobalContext(ctx); setGlobalCtx(ctx);
     setEasyResume((prev) => ({ door: door ?? null, answers: {}, pickedCountry: c, nonce: prev.nonce + 1 }));
     setEasyPhase("countryPurpose"); goTab("start");
+  };
+  /* Recently viewed (26 Dec 2026): tapping a remembered option
+     reopens the same Guide — same purpose, its country, the user's
+     own saved eligibility answers on this device, and that option
+     marked + scrolled into view. Only title/country/purpose/
+     deadline/route id were stored (device only, guests included);
+     no personal data is read or sent. If no saved answers exist on
+     this device, eligibility questions come first as always. */
+  const openRecentlyViewed = (item: RecentlyViewedItem) => {
+    const door = item.purpose as EasyDoor;
+    /* Work channels can span several countries ("Germany, Italy, …"):
+       the Guide needs ONE destination country, so reopen with the
+       first listed country that is a real destination. This also
+       heals items stored before recording kept a single country. */
+    const country = item.country.split(",").map((c) => c.trim())
+      .find((c) => regionOf(c)) ?? "";
+    const answers = loadEligibilityAnswers(door);
+    if (!answers) {
+      if (country) { pickCountry(country, door); return; }
+      setEasyResume((prev) => ({ door, answers: {}, gStep: 3, nonce: prev.nonce + 1 }));
+      setEasyPhase("region"); goTab("start");
+      return;
+    }
+    const ctx: GlobalContext = country
+      ? { ...globalCtx, destination: country, destinationRegion: regionOf(country)?.id ?? globalCtx.destinationRegion }
+      : globalCtx;
+    saveGlobalContext(ctx); setGlobalCtx(ctx);
+    const chosenKey = item.routeId.startsWith(`${door}:`)
+      ? item.routeId.slice(door.length + 1) : undefined;
+    setGuideEntry({ door, answers, ctx, chosenKey });
+    setEasyResume((prev) => ({ door, answers, qIndex: 99, nonce: prev.nonce + 1 }));
+    goTab("result");
   };
   const apps = dashboard.data?.applications ?? [];
   const openApp = apps.find((a) => a.id === openId) ?? null;
@@ -404,6 +437,13 @@ export function App() {
                   onHome={() => { setEasyResume((prev) => ({ door: null, answers: {}, nonce: prev.nonce + 1 })); setEasyPhase("purpose"); setShowMore(false); window.scrollTo({ top: 0, behavior: "auto" }); }}
                   onComplete={(door, answers, ctx) => { setGlobalCtx(ctx); setGuideEntry({ door, answers, ctx }); setEasyResume((prev) => ({  door, answers, qIndex: 99, nonce: prev.nonce + 1 })); goTab("result"); }}
                   onScanFirst={(goal, ctx) => { setGlobalCtx(ctx); setScanEntry((prev) => ({ goal, nonce: (prev?.nonce ?? 0) + 1, ctx })); goTab("file"); }} />
+                {/* Recently viewed (26 Dec 2026): small section under
+                    the purpose doors, only when this device has
+                    viewed Guide options — otherwise it renders
+                    nothing and the home page stays simple. */}
+                {easyPhase === "purpose" && (
+                  <RecentlyViewedSection lang={lang} onOpen={openRecentlyViewed} />
+                )}
                 {easyPhase === "purpose" && (
                 <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore}
                   className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3 text-base font-semibold shadow-sm">
@@ -480,7 +520,7 @@ export function App() {
               </div>
             )}
             {tab === "result" && (guideEntry ? (
-              <EasyResultGuide lang={lang} door={guideEntry.door} answers={guideEntry.answers} ctx={guideEntry.ctx}
+              <EasyResultGuide lang={lang} door={guideEntry.door} answers={guideEntry.answers} ctx={guideEntry.ctx} initialChosenKey={guideEntry.chosenKey}
                 onSeeMore={(door: EasyDoor) => goTab(door)}
                 onOpenFileBuilder={() => goTab("file")}
                 onOpenUniversities={() => goTab("universities")}
@@ -1484,15 +1524,19 @@ function Updates(props: {
   }).length;
   const expiredRoutes = STUDY.filter((s) => isExpired(s.deadline));
   const savedAlerts = (data?.saved ?? []).flatMap((s) => {
-    const d = daysUntil(s.deadline);
+    /* Heal stale saved dates/titles from the current catalogue
+       (e.g. ADB-JSP now institution-dependent, deadline null). */
+    const study = s.kind === "study" ? STUDY.find((x) => x.id === s.refId) : undefined;
+    const liveTitle = study?.title ?? s.title;
+    const d = daysUntil(study ? study.deadline : s.deadline);
     const matched = all.filter((u) => ["new", "changed", "closed", "first-seen"].includes(effective(u)) &&
       s.title.toLowerCase().split(/\W+/).filter((w) => w.length > 4).some((w) => u.title.toLowerCase().includes(w)));
     const out: string[] = [];
-    if (d !== null && d < 0) out.push(`${s.title} — ${L("deadline passed (CLOSED). Apply button removed; prepare for the next cycle.", "deadline guzar gayi (CLOSED). Apply button hata diya; agli dafa ki tayari karein.")}`);
-    else if (d !== null && d <= 30) out.push(`${s.title} — ${L(`deadline in ${d} day(s).`, `deadline ${d} din mein hai.`)}`);
-    const savedWarning = s.kind === "study" ? STUDY.find((x) => x.id === s.refId)?.warning : undefined;
-    if (savedWarning) out.push(`${s.title} — ${savedWarning}`);
-    for (const m of matched.slice(0, 2)) out.push(`${s.title} — ${effective(m).toUpperCase()}: ${m.title}`);
+    if (d !== null && d < 0) out.push(`${liveTitle} — ${L("deadline passed (CLOSED). Apply button removed; prepare for the next cycle.", "deadline guzar gayi (CLOSED). Apply button hata diya; agli dafa ki tayari karein.")}`);
+    else if (d !== null && d <= 30) out.push(`${liveTitle} — ${L(`deadline in ${d} day(s).`, `deadline ${d} din mein hai.`)}`);
+    const savedWarning = study?.warning;
+    if (savedWarning) out.push(`${liveTitle} — ${savedWarning}`);
+    for (const m of matched.slice(0, 2)) out.push(`${liveTitle} — ${effective(m).toUpperCase()}: ${m.title}`);
     return out;
   });
   const cats: [string, string, string][] = [
