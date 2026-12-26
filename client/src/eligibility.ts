@@ -184,7 +184,13 @@ export function studyEligibility(
     else if (pcts.length > 1) {
       /* Level-dependent stated minima (e.g. 70/75/90): pick the one
          the text ties to this level/field; otherwise stay "check". */
-      if (/medicine|dentistry|pharmacy/i.test(req.minMarks) && (answers.field === "medical" || (s.medicalFields?.length ?? 0) > 0) && level === "bachelor") statedMarks = Math.max(...pcts);
+      // The high medical minimum (e.g. 90% for Medicine/Dentistry)
+      // applies only when the person actually chose a medical
+      // field — a multi-field route must not hide itself from a
+      // Computer/Business/etc. applicant because it also lists
+      // medical programmes (found 27 Dec 2026: Türkiye IsDB route
+      // hidden from a CS applicant by the 90% medical minimum).
+      if (/medicine|dentistry|pharmacy/i.test(req.minMarks) && answers.field === "medical" && level === "bachelor") statedMarks = Math.max(...pcts);
       else if ((level === "master" || level === "phd") && /master|phd/i.test(req.minMarks)) statedMarks = pcts.find((p) => p >= 70 && p <= 80) ?? null;
       else if (level === "bachelor") statedMarks = Math.min(...pcts);
     }

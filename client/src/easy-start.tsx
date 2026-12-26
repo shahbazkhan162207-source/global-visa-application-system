@@ -1471,7 +1471,7 @@ function DestinationSpotlight(props: {
         seen.add(key);
         return true;
       });
-      return { merged, totalMatches: pages[0]?.totalMatches ?? 0 };
+      return { merged, totalMatches: Math.max(0, ...pages.map((pg) => pg.totalMatches ?? 0)) };
     },
     enabled: showStudy && !!dirCountry,
   });
