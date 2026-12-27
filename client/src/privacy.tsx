@@ -462,8 +462,11 @@ export function EmailAlertsCard(props: { L: LFn }) {
         </label>
         <label className="block">
           <span className="mb-1.5 block text-sm font-semibold">{L("Destination country (optional)", "Destination mulk (optional)")}</span>
-          <input {...FIELDS.subscribeEmailAlerts.destination} value={destination} onChange={(e) => setDestination(e.target.value)}
+          <input {...FIELDS.subscribeEmailAlerts.destination} value={destination} onChange={(e) => setDestination(e.target.value)} list="viyora-country-list"
             aria-label={L("Destination country (optional)", "Destination mulk (optional)")} placeholder="Germany" className={inputCls} />
+          <datalist id="viyora-country-list">
+            {["Germany","United Kingdom","Canada","Australia","United States","Saudi Arabia","United Arab Emirates","Qatar","Hungary","Italy","France","Netherlands","Sweden","Norway","Finland","Ireland","New Zealand","Japan","South Korea","China","Malaysia","Turkey"].map((c) => <option key={c} value={c} />)}
+          </datalist>
         </label>
       </div>
       <label className="mt-3 flex items-start gap-2.5 text-[15px] leading-relaxed">

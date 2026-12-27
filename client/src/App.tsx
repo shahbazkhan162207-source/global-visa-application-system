@@ -326,6 +326,7 @@ export function App() {
           alertConsent,
         });
         interestSaved = saved.ok === true;
+        try { localStorage.setItem("viyora-selected-fields-v1", JSON.stringify((pending.answers.field ?? "").split(",").filter(Boolean))); } catch { /* private mode */ }
         setLoginNotice({
           ok: interestSaved,
           text: interestSaved
@@ -1502,13 +1503,13 @@ function ApplicationDetail(props: {
             </select>
           </div>
           <div>
-            <label htmlFor="target" className="mb-1.5 block text-sm font-semibold">{L("Target travel date", "Target travel date")}</label>
+            <label htmlFor="target" className="mb-1.5 block text-sm font-semibold">{L("Target travel date (kab jana chahte hain — aap ki apni date)", "Target travel date (kab jana chahte hain — aap ki apni date)")}</label>
             <input id="target" aria-label="Target travel date" type="date" value={targetDate}
               onChange={(e) => setTargetDate(e.target.value)}
               className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3" />
           </div>
           <div>
-            <label htmlFor="appt" className="mb-1.5 block text-sm font-semibold">{L("Appointment date", "Appointment date")}</label>
+            <label htmlFor="appt" className="mb-1.5 block text-sm font-semibold">{L("Appointment date (embassy/centre ne jo date di — nahi mili to khali)", "Appointment date (embassy/centre ne jo date di — nahi mili to khali)")}</label>
             <input id="appt" aria-label="Appointment date" type="date" value={appointmentDate}
               onChange={(e) => setAppointmentDate(e.target.value)}
               className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3" />

@@ -326,8 +326,8 @@ export function PopularCountryCards(props: {
         ))}
       </div>
       <p className="mt-3 text-[13px] leading-relaxed text-[var(--dim)]">
-        {t(["* Fee/time from our verified guides (checked 16–17 Dec 2026). PKR amount depends on your bank rate on payment day — convert with your own rate in the Fees Calculator; we never invent a live rate. Always verify the exact fee on the official website before paying — we never take visa fees.",
-            "* Fee/time hamari verified guides se hai (16–17 Dec 2026 check). PKR raqam payment wale din ke bank rate par hai — Fees Calculator mein apne rate se convert karein; hum live rate invent nahi karte. Pay karne se pehle exact fee hamesha official website par verify karein — hum visa fees kabhi nahi lete.",
+        {t(["* Fee/time from our verified guides (checked 16–17 Dec 2026). PKR amount software Fees Calculator mein dated rate par khud batata hai (SBP 24 Dec 2026, checked 27 Dec 2026) — aap ko rate likhna nahi. Always verify the exact fee on the official website before paying — we never take visa fees.",
+            "* Fee/time hamari verified guides se hai (16–17 Dec 2026 check). PKR raqam software Fees Calculator mein dated rate par khud batata hai (SBP 24 Dec 2026, checked 27 Dec 2026) — aap ko rate likhna nahi. Pay karne se pehle exact fee hamesha official website par verify karein — hum visa fees kabhi nahi lete.",
             "* فیس/وقت ہماری تصدیق شدہ گائیڈز سے ہے۔ ادائیگی سے پہلے درست فیس ہمیشہ سرکاری ویب سائٹ پر تصدیق کریں — ہم ویزا فیس کبھی نہیں لیتے۔",
             "* الرسوم/الوقت من أدلتنا الموثقة. تحقق دائماً من الرسوم الدقيقة في الموقع الرسمي قبل الدفع — لا نأخذ رسوم تأشيرة أبداً."])}
       </p>

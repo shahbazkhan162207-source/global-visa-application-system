@@ -37,7 +37,7 @@ const STEPS: { title: Quad; help: Quad }[] = [
            "صرف جو معلوم ہے وہ لکھیں۔ خالی خانہ ٹھیک ہے۔ IELTS انگریزی کا ٹیسٹ ہے۔ نہیں دیا تو ”Not taken yet“ دبائیں۔",
            "اكتب فقط ما تعرفه. الخانات الفارغة مقبولة. IELTS اختبار إنجليزية. إن لم تأخذه اضغط «Not taken yet»."] },
   { title: ["Step 3 of 4 — Money and countries", "Step 3 of 4 — Paisa aur mulk", "قدم 3 از 4 — رقم اور ممالک", "الخطوة 3 من 4 — المال والدول"],
-    help: ["Fully funded means scholarship pays tuition and living help. If you do not know your monthly cost, leave it empty — we will not invent a number.",
+    help: ["Fully funded means scholarship pays tuition and living help. Monthly/one-time kharcha software ne andaza bhar diya hai (masalan Rs 1,80,000 mahina, Rs 4,50,000 one-time) — apne mulk ke hisab se badal dein, khali bhi theek hai.",
            "Fully funded matlab scholarship tuition aur rehne ka kharcha deti hai. Mahina kharcha nahi pata to khali chhor dein — hum number invent nahi karenge.",
            "Fully funded مطلب اسکالرشپ فیس اور رہائش دیتی ہے۔ ماہانہ خرچ معلوم نہ ہو تو خالی چھوڑ دیں۔",
            "Fully funded تعني أن المنحة تدفع الرسوم ومساعدة المعيشة. إن لم تعرف التكلفة الشهرية اتركها فارغة."] },
@@ -61,7 +61,7 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
     budgetPkr: saved.budget, fundingPref: "fully-funded", countries: saved.countries,
     trade: saved.trade, experience: saved.experience,
     documentsReady: saved.passport ? ["passport"] : [],
-    monthlyLivingPkr: "", oneTimePkr: "",
+    monthlyLivingPkr: "180000", oneTimePkr: "450000", // software ka andaza (masalan) — badal sakte hain, khali bhi theek
   });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -202,10 +202,10 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
           <Field label={L("Your trade / profession (for jobs)", "Aap ka hunar / profession (jobs ke liye)")} hint={L("Example: Plumber, Nurse, Software developer", "Masalan: Plumber, Nurse, Software developer")}>
             <input aria-label={L("Trade / profession", "Trade / profession")} className={inputCls} value={input.trade} onChange={(e) => set({ trade: e.target.value })} placeholder="Plumber" />
           </Field>
-          <Field label={L("Monthly living cost guess (Rs, optional)", "Mahina rehne ka kharcha andaza (Rs, optional)")} hint={L("Example: 180000. Empty is OK.", "Masalan: 180000. Khali theek hai.")}>
+          <Field label={L("Mahina rehne ka kharcha (Rs) — software ka andaza", "Mahina rehne ka kharcha (Rs) — software ka andaza")} hint={L("Masalan Rs 1,80,000 — mulk/sheher se badalta hai, badal dein ya khali kar dein.", "Masalan Rs 1,80,000 — mulk/sheher se badalta hai, badal dein ya khali kar dein.")}>
             <input aria-label={L("Monthly living estimate in rupees", "Mahina living estimate rupees mein")} inputMode="numeric" className={inputCls} value={input.monthlyLivingPkr} onChange={(e) => set({ monthlyLivingPkr: e.target.value })} placeholder="180000" />
           </Field>
-          <Field label={L("One-time cost guess: visa + ticket + medical (Rs, optional)", "One-time kharcha andaza: visa + ticket + medical (Rs, optional)")} hint={L("Example: 450000. Empty is OK.", "Masalan: 450000. Khali theek hai.")}>
+          <Field label={L("One-time kharcha: visa + ticket + medical (Rs) — software ka andaza", "One-time kharcha: visa + ticket + medical (Rs) — software ka andaza")} hint={L("Masalan Rs 4,50,000 — badal dein ya khali kar dein.", "Masalan Rs 4,50,000 — badal dein ya khali kar dein.")}>
             <input aria-label={L("One-time estimate in rupees", "One-time estimate rupees mein")} inputMode="numeric" className={inputCls} value={input.oneTimePkr} onChange={(e) => set({ oneTimePkr: e.target.value })} placeholder="450000" />
           </Field>
         </div>

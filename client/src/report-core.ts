@@ -342,9 +342,9 @@ export function buildReportText(input: ReportInput, generatedOn: string, testMar
   L.push(`- Application fees: shown per opportunity above ("Free to apply" only where official). Visa, medical, ticket and first-month costs are [Check official] unless you entered your own estimate below.`);
   if (monthly || oneTime) {
     L.push(`- Your personal expense estimate [Estimate — your figures]:${oneTime ? ` one-time ${pkr(oneTime)}` : ""}${monthly ? `; living ${pkr(monthly)}/month = ${pkr(monthly * 12)}/year` : ""}${monthly && oneTime ? `; first-year personal total about ${pkr(oneTime + monthly * 12)}` : ""}.`);
-    L.push("- If your scholarship pays a monthly stipend, subtract it from the living figure above to see your real personal expense. Never borrow against expected part-time work income.");
+    L.push("- Monthly/one-time figures software ke andaza (masalan) se shuru hue thay — apne mulk ke asal kharchay se badal kar dobara banayein. If your scholarship pays a monthly stipend, subtract it from the living figure above. Never borrow against expected part-time work income.");
   } else {
-    L.push("- You did not enter living/one-time estimates, so no personal total is invented here. Add your monthly living estimate in the builder to see your first-year personal expense.");
+    L.push("- Living/one-time khali hai, is liye personal total nahi banaya. Builder mein software ka andaza (Rs 1,80,000 mahina, Rs 4,50,000 one-time) wapas likhein ya apna kharcha likhein.");
   }
   L.push("");
   L.push("## 6. Document checklist + CV suitability");
