@@ -15,9 +15,15 @@ documents kabhi nahi lete.
 - Country-first flow: pehle apna mulk, phir purpose, destination,
   eligibility sawal; sirf eligible options, wajah ke saath.
 - Login process ke darmiyan aata hai (start par nahi): steps ke
-  baad, Guide/result se pehle Google login lazmi hai; login par
-  details + interest (masalan `study:germany`) database mein save
-  hote hain, jawab login ke baad bhi wahi rehte hain.
+  baad, Guide/result se pehle login lazmi hai. Aaj asal working
+  login email + password account hai (account, session, details
+  aur interest masalan `study:germany` database mein save hote
+  hain; reload par login rehta hai, sign out bhi kaam karta hai,
+  har account ko sirf apna data dikhta hai — TEST accounts se
+  test karke saaf kiya gaya). Google login ka code bhi tayyar hai
+  aur owner ki Google setting ke baad public launch par live
+  hoga; jawab login ke baad bhi wahi rehte hain aur wahi Guide
+  khulta hai.
 - Backend: typed server actions, SQLite/Drizzle database with
   migrations, per-user data partition, owner-only admin panel
   (counts, interest groups, email queue — personal data nahi),
@@ -32,9 +38,12 @@ documents kabhi nahi lete.
 
 1. Apna domain + HTTPS production hosting.
 2. Google developer app (OAuth client ID) — code tayyar hai,
-   client ID lagte hi Google login live ho jayega. Tab tak static
-   copy par login screen saaf kehti hai ke Google login launch par
-   shuru hoga; fake login kabhi nahi dikhaya jata.
+   client ID lagte hi Google login live ho jayega. Tab tak email
+   account asal login hai aur Google button ke saath saaf likha
+   hai "at public launch"; fake login kabhi nahi dikhaya jata.
+   GitHub Pages wali static copy par account sirf usi device par
+   rehta hai (screen par saaf likha hai), kyun ke wahan server
+   database nahi hai.
 3. Email provider + sending domain verification (SPF/DKIM/DMARC) —
    tab tak alert emails queue mein `pending_provider` rehte hain,
    bheje nahi jate.

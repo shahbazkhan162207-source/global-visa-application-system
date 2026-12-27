@@ -183,6 +183,9 @@ export function App() {
     } catch { return null; }
   });
   const [pendingTab, setPendingTab] = useState<Tab | null>(null);
+  /* Visible proof after login: interest saved (with its group) or an
+     honest warning if saving failed — never a silent failure. */
+  const [loginNotice, setLoginNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const loginState = useLoginState();
   const signedIn = loginState.data?.authenticated === true;
   const [easyResume, setEasyResume] = useState<{ door: EasyDoor | null; answers: Record<string, string>; gStep?: number; qIndex?: number; pickedCountry?: string; nonce: number }>({ door: null, answers: {}, nonce: 0 });
@@ -303,15 +306,43 @@ export function App() {
   const handleLoggedIn = async (alertConsent: boolean) => {
     const token = getSessionToken() || undefined;
     const pending = pendingGuide;
+    let interestSaved = !pending;
     try {
       if (pending) {
-        await api.saveInterest({
+        const saved = await api.saveInterest({
           token,
           purpose: pending.door,
           destination: pending.ctx.destination === "any" ? "" : pending.ctx.destination,
           homeCountry: pending.ctx.nationality || pending.ctx.residence || "",
           detailsJson: JSON.stringify({ answers: pending.answers, context: pending.ctx }),
           alertConsent,
+        });
+        interestSaved = saved.ok === true;
+        setLoginNotice({
+          ok: interestSaved,
+          text: interestSaved
+            ? pick(lang, [
+                `Signed in ✓ Your details and interest (${saved.groupKey}) are saved in your account.`,
+                `Signed in ✓ Aap ki details aur interest (${saved.groupKey}) aap ke account mein save ho gaye.`,
+                `سائن ان ✓ آپ کی تفصیلات اور دلچسپی (${saved.groupKey}) آپ کے اکاؤنٹ میں محفوظ ہو گئیں۔`,
+                `تم تسجيل الدخول ✓ حُفظت تفاصيلك واهتمامك (${saved.groupKey}) في حسابك.`,
+              ])
+            : pick(lang, [
+                "Signed in, but your interest could not be saved just now. Your answers are kept on this device — sign in again from My Data to retry.",
+                "Signed in ho gaya, lekin interest abhi save nahi ho saka. Aap ke jawab is device par mehfooz hain — My Data se dobara sign in karke koshish karein.",
+                "سائن ان ہو گیا، لیکن دلچسپی ابھی محفوظ نہیں ہو سکی۔ آپ کے جواب اس ڈیوائس پر محفوظ ہیں — My Data سے دوبارہ سائن ان کر کے کوشش کریں۔",
+                "تم تسجيل الدخول، لكن تعذر حفظ اهتمامك الآن. إجاباتك محفوظة على هذا الجهاز — سجّل الدخول مجدداً من بياناتي للمحاولة.",
+              ]),
+        });
+      } else {
+        setLoginNotice({
+          ok: true,
+          text: pick(lang, [
+            "Signed in ✓ Your account is saved — reload any time, you will stay signed in until you sign out.",
+            "Signed in ✓ Aap ka account save hai — kabhi bhi reload karein, sign out tak signed in rahenge.",
+            "سائن ان ✓ آپ کا اکاؤنٹ محفوظ ہے — کبھی بھی ری لوڈ کریں، سائن آؤٹ تک سائن ان رہیں گے۔",
+            "تم تسجيل الدخول ✓ حسابك محفوظ — أعد التحميل في أي وقت، وستبقى مسجلاً حتى تسجل الخروج.",
+          ]),
         });
       }
       const local = await runLocalAction("getDashboard", {}) as {
@@ -351,11 +382,30 @@ export function App() {
         cvJson: local.cvJson ?? "{}",
         vaultCiphertext: local.vaultCiphertext ?? "",
       });
-    } catch { /* login itself succeeded; Guide still opens, merge retries next login */ }
+    } catch {
+      /* Login itself succeeded; Guide still opens. If the interest
+         save failed, say so plainly and keep the pending Guide on
+         this device so the next sign-in retries the save. */
+      if (pending && !interestSaved) {
+        setLoginNotice({
+          ok: false,
+          text: pick(lang, [
+            "Signed in, but your interest could not be saved just now. Your answers are kept on this device — sign in again from My Data to retry.",
+            "Signed in ho gaya, lekin interest abhi save nahi ho saka. Aap ke jawab is device par mehfooz hain — My Data se dobara sign in karke koshish karein.",
+            "سائن ان ہو گیا، لیکن دلچسپی ابھی محفوظ نہیں ہو سکی۔ آپ کے جواب اس ڈیوائس پر محفوظ ہیں — My Data سے دوبارہ سائن ان کر کے کوشش کریں۔",
+            "تم تسجيل الدخول، لكن تعذر حفظ اهتمامك الآن. إجاباتك محفوظة على هذا الجهاز — سجّل الدخول مجدداً من بياناتي للمحاولة.",
+          ]),
+        });
+      }
+    }
     invalidate();
+    void queryClient.invalidateQueries({ queryKey: ["login-state"] });
+    void queryClient.invalidateQueries({ queryKey: ["my-interests"] });
     if (pending) {
-      setPendingGuide(null);
-      try { localStorage.removeItem("viyora-pending-guide-v1"); } catch { /* private mode */ }
+      if (interestSaved) {
+        setPendingGuide(null);
+        try { localStorage.removeItem("viyora-pending-guide-v1"); } catch { /* private mode */ }
+      }
       setGuideEntry(pending);
       setEasyResume((prev) => ({ door: pending.door, answers: pending.answers, qIndex: 99, nonce: prev.nonce + 1 }));
       setTab("result"); setOpenId(null);
@@ -574,6 +624,16 @@ export function App() {
         </section>
         ) : null}
 
+        {loginNotice && (
+          <div role="status" className={`mt-4 flex items-start gap-3 rounded-2xl p-4 text-[15px] font-bold leading-relaxed ${loginNotice.ok ? "bg-[#15803d]/10 text-[var(--teal)]" : "bg-[#b91c1c]/10 text-[var(--red)]"}`}>
+            <span className="min-w-0 flex-1">{loginNotice.text}</span>
+            <button type="button" onClick={() => setLoginNotice(null)}
+              aria-label={pick(lang, ["Dismiss", "Band karein", "بند کریں", "إغلاق"])}
+              className="flex min-h-11 shrink-0 items-center rounded-xl border border-current px-3 py-1.5 text-sm font-extrabold">
+              {pick(lang, ["OK", "OK", "ٹھیک ہے", "حسناً"])}
+            </button>
+          </div>
+        )}
         {dashboard.isPending && tab !== "start" && (
           /* Slim status only: the page itself renders instantly from
              built-in data; a big skeleton used to push content down
@@ -768,7 +828,7 @@ export function App() {
             {tab === "privacy" && (
               <div className="mt-5 space-y-5">
                 <SystemStatusCard L={L} />
-                <GoogleLoginCard L={L} onLogin={() => void handleLoggedIn(false)} />
+                <GoogleLoginCard L={L} lang={lang} onLogin={() => void handleLoggedIn(false)} />
                 <ProfileForm data={dashboard.data} L={L} invalidate={invalidate} />
                 <EmailAlertsCard L={L} />
                 <AdminPanel L={L} />
@@ -858,10 +918,10 @@ export function App() {
             <div>
               <h2 className="text-[13px] font-bold uppercase tracking-wide text-[var(--text)]">{pick(lang, ["Stay safe", "Mehfooz rahein", "محفوظ رہیں", "ابقَ آمناً"])}</h2>
               <p className="mt-3 max-w-xs">
-                {pick(lang, ["Never share passport, bank details, password or OTP with anyone. We never ask for them and never take visa fees.",
-                             "Passport, bank details, password ya OTP kisi ko kabhi na dein. Hum ye kabhi nahi mangte aur visa fees kabhi nahi lete.",
-                             "پاسپورٹ، بینک تفصیلات، پاس ورڈ یا او ٹی پی کسی کو کبھی نہ دیں۔ ہم یہ کبھی نہیں مانگتے اور ویزا فیس کبھی نہیں لیتے۔",
-                             "لا تشارك الجواز أو تفاصيل البنك أو كلمة المرور أو رمز التحقق مع أحد أبداً. لا نطلبها أبداً ولا نأخذ رسوم تأشيرة أبداً."])}
+                {pick(lang, ["Only enter your Viyora password on Viyora's own sign-in form. Never share your password, OTP, passport or bank details with any person or agent. We never take visa fees.",
+                             "Apna Viyora password sirf Viyora ke apne sign-in form par likhein. Password, OTP, passport ya bank details kisi shakhs ya agent ko kabhi na dein. Hum visa fees kabhi nahi lete.",
+                             "اپنا ویورا پاس ورڈ صرف ویورا کے اپنے سائن ان فارم پر لکھیں۔ پاس ورڈ، او ٹی پی، پاسپورٹ یا بینک تفصیلات کسی شخص یا ایجنٹ کو کبھی نہ دیں۔ ہم ویزا فیس کبھی نہیں لیتے۔",
+                             "أدخل كلمة مرور Viyora فقط في نموذج تسجيل دخول Viyora نفسه. لا تشارك كلمة المرور أو رمز التحقق أو الجواز أو تفاصيل البنك مع أي شخص أو وكيل أبداً. لا نأخذ رسوم تأشيرة أبداً."])}
               </p>
             </div>
           </div>

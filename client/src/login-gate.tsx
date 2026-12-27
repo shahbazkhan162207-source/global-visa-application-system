@@ -20,6 +20,8 @@ import { api, getSessionToken } from "./api";
 import { googleLoginConfigured, GOOGLE_CLIENT_ID } from "./auth-config";
 import { pick, type Lang } from "./i18n";
 import { GoogleMark, setToken, useLoginState } from "./privacy";
+import { EmailAuthForm } from "./email-auth";
+import { isStaticHost } from "./local-api";
 
 declare global {
   interface Window {
@@ -147,7 +149,7 @@ export function LoginGate(props: {
         </li>
         <li className="flex items-start gap-2.5">
           <ShieldCheck size={19} aria-hidden className="mt-0.5 shrink-0 text-[var(--teal)]" />
-          {pick(lang, ["Only you see your data. We never ask for passport, bank details, password or OTP.", "Aap ka data sirf aap dekhte hain. Hum passport, bank details, password ya OTP kabhi nahi mangte.", "آپ کا ڈیٹا صرف آپ دیکھتے ہیں۔ ہم پاسپورٹ، بینک تفصیلات، پاس ورڈ یا او ٹی پی کبھی نہیں مانگتے۔", "بياناتك تراها أنت فقط. لا نطلب الجواز أو تفاصيل البنك أو كلمة المرور أو رمز التحقق أبداً."])}
+          {pick(lang, ["Only you see your data. Your Viyora password is only for this sign-in form — we never ask for passport, bank details, Gmail password or OTP.", "Aap ka data sirf aap dekhte hain. Aap ka Viyora password sirf is sign-in form ke liye hai — hum passport, bank details, Gmail password ya OTP kabhi nahi mangte.", "آپ کا ڈیٹا صرف آپ دیکھتے ہیں۔ آپ کا ویورا پاس ورڈ صرف اس سائن ان فارم کے لیے ہے — ہم پاسپورٹ، بینک تفصیلات، جی میل پاس ورڈ یا او ٹی پی کبھی نہیں مانگتے۔", "بياناتك تراها أنت فقط. كلمة مرور Viyora لهذا النموذج فقط — لا نطلب الجواز أو تفاصيل البنك أو كلمة مرور Gmail أو رمز التحقق أبداً."])}
         </li>
       </ul>
 
@@ -182,25 +184,11 @@ export function LoginGate(props: {
           </button>
         </div>
       ) : (
-        <div className="mt-5 space-y-2.5">
-          {googleLoginConfigured() ? (
-            <div ref={googleBtnRef} className="flex min-h-[52px] items-center justify-center" aria-label="Continue with Google" />
-          ) : (
-            <button type="button" onClick={() => setShowGoogleNote(true)} aria-expanded={showGoogleNote}
-              className="flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-2xl border border-[var(--border-strong)] bg-white px-5 py-3 text-[16px] font-bold text-[#1f1f1f] shadow-sm">
-              <GoogleMark /> Continue with Google
-            </button>
-          )}
-          {showGoogleNote && !googleLoginConfigured() && (
-            <p role="status" className="rounded-2xl bg-[var(--surface2)] p-3.5 text-[14px] leading-relaxed">
-              {pick(lang, [
-                "Google login goes live at public launch, after the owner's Google setup on this website's domain. Sign-in will happen only on Google's own page — we will never ask for your Gmail password, and we never show a fake login.",
-                "Google login public launch par live hoga, owner ki Google setting ke baad is website ki domain par. Sign-in sirf Google ki apni page par hoga — hum aap ka Gmail password kabhi nahi mangenge, aur fake login kabhi nahi dikhayenge.",
-                "گوگل لاگ ان عوامی لانچ پر لائیو ہوگا، مالک کی گوگل سیٹنگ کے بعد اس ویب سائٹ کی ڈومین پر۔ سائن ان صرف گوگل کے اپنے صفحے پر ہوگا — ہم آپ کا جی میل پاس ورڈ کبھی نہیں مانگیں گے، اور جعلی لاگ ان کبھی نہیں دکھائیں گے۔",
-                "يبدأ تسجيل الدخول عبر Google عند الإطلاق العام، بعد إعداد المالك على نطاق هذا الموقع. سيكون تسجيل الدخول في صفحة Google نفسها فقط — لن نطلب كلمة مرور Gmail أبداً، ولا نعرض تسجيل دخول مزيفاً أبداً.",
-              ])}
-            </p>
-          )}
+        <div className="mt-5 space-y-4">
+          {/* Working sign-in first: the hosting account when one is
+              signed in, otherwise the email account below. Google is
+              last until it goes live at public launch — never a dead
+              primary button. */}
           {data?.platformAvailable && (
             <button type="button" disabled={busy} onClick={() => { setError(""); platformLogin.mutate(); }}
               className="flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-[#1d4ed8] px-5 py-3 text-[16px] font-extrabold text-white disabled:opacity-50">
@@ -208,6 +196,29 @@ export function LoginGate(props: {
                 ? pick(lang, ["Logging in…", "Login ho raha hai…", "لاگ ان ہو رہا ہے…", "جارٍ تسجيل الدخول…"])
                 : pick(lang, ["Continue with your signed-in account", "Apne signed-in account se continue karein", "اپنے سائن ان اکاؤنٹ سے جاری رکھیں", "المتابعة بحسابك المسجل"])}
             </button>
+          )}
+          {googleLoginConfigured() && (
+            <div ref={googleBtnRef} className="flex min-h-[52px] items-center justify-center" aria-label="Continue with Google" />
+          )}
+          <EmailAuthForm lang={lang} deviceOnly={isStaticHost()} onLoggedIn={finishLogin} />
+          {!googleLoginConfigured() && (
+            <div className="border-t border-[var(--border)] pt-4">
+              <button type="button" onClick={() => setShowGoogleNote((v) => !v)} aria-expanded={showGoogleNote}
+                className="flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl border border-[var(--border-strong)] bg-white px-5 py-3 text-[15px] font-bold text-[#1f1f1f] shadow-sm">
+                <GoogleMark /> Continue with Google
+                <span className="rounded-full bg-[var(--surface2)] px-2 py-0.5 text-[12px] font-extrabold text-[var(--dim)]">
+                  {pick(lang, ["at public launch", "public launch par", "عوامی لانچ پر", "عند الإطلاق العام"])}
+                </span>
+              </button>
+              <p role="status" className="mt-2.5 text-center text-[13.5px] leading-relaxed text-[var(--dim)]">
+                {pick(lang, [
+                  "Google login goes live at public launch, after the owner's Google setup on this website's domain. Until then, the email account above is your real login — we never show a fake Google login.",
+                  "Google login public launch par live hoga, owner ki Google setting ke baad is website ki domain par. Tab tak upar wala email account hi aap ka asal login hai — hum fake Google login kabhi nahi dikhate.",
+                  "گوگل لاگ ان عوامی لانچ پر لائیو ہوگا، مالک کی گوگل سیٹنگ کے بعد اس ویب سائٹ کی ڈومین پر۔ تب تک اوپر والا ای میل اکاؤنٹ ہی آپ کا اصل لاگ ان ہے — ہم جعلی گوگل لاگ ان کبھی نہیں دکھاتے۔",
+                  "يبدأ تسجيل الدخول عبر Google عند الإطلاق العام، بعد إعداد المالك على نطاق هذا الموقع. حتى ذلك الحين، حساب البريد أعلاه هو تسجيل دخولك الحقيقي — لا نعرض تسجيل دخول Google مزيفاً أبداً.",
+                ])}
+              </p>
+            </div>
           )}
           {status.isPending && (
             <p role="status" className="text-center text-sm font-semibold text-[var(--dim)]">

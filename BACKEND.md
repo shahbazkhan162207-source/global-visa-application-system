@@ -30,10 +30,23 @@ deduplicated, nothing deleted).
 | Server actions | `server/src/actions.ts`, `server/src/auth.ts` | Typed RPC; every action has request/response schemas and validation |
 | Shared guards | `server/src/guards.ts` | Real dates, secret-key refusal in saved JSON, per-account caps, constant-time compare, burst rate limits |
 | Database | `server/src/schema.ts`, `drizzle/*.sql` | SQLite, forward-only migrations (0001–0013), composite indexes per account/group |
-| Static fallback | `client/src/local-api.ts` | Same action contract locally on GitHub Pages; honest launch note instead of fake login |
+| Static fallback | `client/src/local-api.ts` | Same action contract locally on GitHub Pages; device-only email account (labelled) + honest Google launch note, never a fake login |
 | Official updates | `refreshVisaUpdates` action | Official feeds, verified entries with first-seen/changed/published dates |
 
-## Identity model (one `user_account` table, three providers)
+## Identity model (one `user_account` table, four providers)
+
+- **`email`** — the working sign-in TODAY, in every environment
+  (no hosting identity and no Google app needed): email +
+  password account created at the mid-flow gate
+  (`createEmailAccount` / `loginWithEmail` in `server/src/auth.ts`,
+  form in `client/src/email-auth.tsx`). Email stored hashed +
+  masked only, password PBKDF2-hashed, lockout after repeated
+  failures, one-time recovery key shown at signup
+  (`resetEmailPasswordWithRecoveryKey`). Account, session and
+  interest rows are created in the database on login; reload
+  persists; sign-out revokes the session. On the static GitHub
+  Pages copy the same form makes a device-only account (labelled
+  in the UI) because that copy has no server database.
 
 - **`google`** — public-launch login. The browser obtains a Google
   ID token (Google Identity Services); the server verifies the

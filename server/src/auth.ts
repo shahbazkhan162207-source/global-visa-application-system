@@ -6,7 +6,12 @@ import { ACCOUNT_LIMITS, assertBurst, maskEmail, timingSafeEqual } from "./guard
 // Login (owner rule 27 Dec 2026: steps first, then compulsory login
 // in the middle of the process, before the Guide/result — never a
 // login wall on the first screen, and no "no login needed" anywhere).
-// Three identity providers share one users table and one session type:
+// Four identity providers share one users table and one session type:
+// - Email + password: the working sign-in TODAY, in every
+//   environment (no viewer identity and no Google app needed).
+//   Email stored hashed + masked only; password PBKDF2-hashed;
+//   one-time recovery key shown at signup; lockout after failures.
+//   This is what the mid-flow gate offers first until Google is live.
 // - Google (public launch): the browser gets an ID token from
 //   Google's own sign-in; this server verifies its signature against
 //   Google's published keys and checks issuer/audience/expiry before
@@ -91,6 +96,12 @@ async function getAccountByCnic(ctx: Ctx, cnicDigits: string): Promise<Account |
   const db = ctx.db<typeof schema>();
   const hash = await sha256Hex(`cnic:${cnicDigits}`);
   return (await db.select().from(schema.userAccount).where(eq(schema.userAccount.cnicHash, hash)))[0];
+}
+async function getAccountByEmail(ctx: Ctx, email: string): Promise<Account | undefined> {
+  const db = ctx.db<typeof schema>();
+  const hash = await sha256Hex(`email:${email.trim().toLowerCase()}`);
+  return (await db.select().from(schema.userAccount)
+    .where(and(eq(schema.userAccount.emailHash, hash), eq(schema.userAccount.authProvider, "email"))))[0];
 }
 async function startSession(ctx: Ctx, accountId: number): Promise<string> {
   const db = ctx.db<typeof schema>();
@@ -416,6 +427,112 @@ export const AuthActions = {
         displayName: verified.name,
       });
       return loginResponse(account, token);
+    },
+  }),
+
+  createEmailAccount: defineAction({
+    description: "Creates an email + password account (the working sign-in today, before Google login goes live at public launch): email stored hashed + masked only, password PBKDF2-hashed, returns a session token plus a one-time recovery key to save. Details and interest are then saved to this account by saveInterest.",
+    request: z.object({
+      email: z.string().trim().email().max(254),
+      password: z.string().min(8).max(128),
+      displayName: z.string().trim().max(80).default(""),
+    }),
+    response: loginResponseSchema.extend({ recoveryKey: z.string() }),
+    async handler(ctx, args) {
+      assertBurst(ctx, "create-account", 10, 10 * 60 * 1000,
+        "Bohat zyada koshishain — kuch minute ruk kar dobara koshish karein. / Too many attempts — please wait a few minutes and try again.");
+      const email = args.email.trim().toLowerCase();
+      checkPassword(args.password);
+      const existing = await getAccountByEmail(ctx, email);
+      if (existing) {
+        await pbkdf2(args.password, randomB64(16)); // same work as creating: no timing tell
+        throw new Error("Account nahi ban saka. Agar aap ka account pehle se hai to Sign in karein, warna email check karke dobara koshish karein. / Could not create the account. If you already have an account, please sign in; otherwise check your email and try again.");
+      }
+      const salt = randomB64(16);
+      const recoveryKey = makeRecoveryKey();
+      const db = ctx.db<typeof schema>();
+      const [created] = await db.insert(schema.userAccount).values({
+        authProvider: "email",
+        emailHash: await sha256Hex(`email:${email}`),
+        emailMasked: maskEmail(email),
+        displayName: args.displayName.slice(0, 80),
+        passwordSalt: salt,
+        passwordHash: await pbkdf2(args.password, salt),
+        recoveryKeyHash: await sha256Hex(`recovery:${recoveryKey.replace(/-/g, "")}`),
+      }).returning();
+      if (!created) throw new Error("Account nahi ban saka — dobara koshish karein. / Could not create the account — please try again.");
+      const token = await startSession(ctx, created.id);
+      ctx.invalidateQueries();
+      return { ...loginResponse(created, token), recoveryKey };
+    },
+  }),
+
+  loginWithEmail: defineAction({
+    description: "Signs in with email + password, with lockout after repeated failures. Returns a session token that persists across reloads until sign-out or expiry, plus masked identifiers only.",
+    request: z.object({
+      email: z.string().trim().email().max(254),
+      password: z.string().min(1).max(128),
+    }),
+    response: loginResponseSchema,
+    async handler(ctx, args) {
+      assertBurst(ctx, "login", 20, 10 * 60 * 1000,
+        "Bohat zyada login koshishain — kuch minute ruk kar dobara koshish karein. / Too many login attempts — please wait a few minutes and try again.");
+      const account = await getAccountByEmail(ctx, args.email);
+      if (!account || !account.passwordSalt || !account.passwordHash) {
+        await pbkdf2(args.password, randomB64(16)); // same work as a real check: no timing tell
+        throw new Error("Email ya password ghalat hai. / Email or password is incorrect.");
+      }
+      await assertNotLocked(ctx, account);
+      const pwOk = timingSafeEqual(await pbkdf2(args.password, account.passwordSalt), account.passwordHash);
+      if (!pwOk) {
+        await registerFailure(ctx, account);
+        throw new Error("Email ya password ghalat hai. / Email or password is incorrect.");
+      }
+      const db = ctx.db<typeof schema>();
+      await db.update(schema.userAccount).set({ failedAttempts: 0, lockedUntil: null, updatedAt: new Date() })
+        .where(eq(schema.userAccount.id, account.id));
+      const token = await startSession(ctx, account.id);
+      ctx.invalidateQueries();
+      return loginResponse(account, token);
+    },
+  }),
+
+  resetEmailPasswordWithRecoveryKey: defineAction({
+    description: "Resets an email account's password using the recovery key given at signup, issues a fresh recovery key, and signs out all sessions. No email code is used until a real email provider is connected at launch.",
+    request: z.object({
+      email: z.string().trim().email().max(254),
+      recoveryKey: z.string().trim().min(16).max(40),
+      newPassword: z.string().min(8).max(128),
+    }),
+    response: z.object({ recoveryKey: z.string() }),
+    async handler(ctx, args) {
+      assertBurst(ctx, "recovery", 10, 10 * 60 * 1000,
+        "Bohat zyada koshishain — kuch minute ruk kar dobara koshish karein. / Too many attempts — please wait a few minutes and try again.");
+      const account = await getAccountByEmail(ctx, args.email);
+      if (!account || !account.recoveryKeyHash) {
+        await sha256Hex(`recovery:${args.recoveryKey}`);
+        throw new Error("Email ya recovery key ghalat hai. / Email or recovery key is incorrect.");
+      }
+      checkPassword(args.newPassword);
+      const keyOk = timingSafeEqual(
+        await sha256Hex(`recovery:${args.recoveryKey.replace(/[^A-Za-z0-9]/g, "").toUpperCase()}`),
+        account.recoveryKeyHash,
+      );
+      if (!keyOk) {
+        await registerFailure(ctx, account);
+        throw new Error("Email ya recovery key ghalat hai. / Email or recovery key is incorrect.");
+      }
+      const salt = randomB64(16);
+      const recoveryKey = makeRecoveryKey();
+      const db = ctx.db<typeof schema>();
+      await db.update(schema.userAccount).set({
+        passwordSalt: salt, passwordHash: await pbkdf2(args.newPassword, salt),
+        recoveryKeyHash: await sha256Hex(`recovery:${recoveryKey.replace(/-/g, "")}`),
+        failedAttempts: 0, lockedUntil: null, updatedAt: new Date(),
+      }).where(eq(schema.userAccount.id, account.id));
+      await db.delete(schema.userSessions).where(eq(schema.userSessions.accountId, account.id));
+      ctx.invalidateQueries();
+      return { recoveryKey };
     },
   }),
 

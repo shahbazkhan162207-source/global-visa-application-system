@@ -11,6 +11,9 @@ or PINs. Documents are scanned and built on the user's own device.
   destination and eligibility answers come before any login wall;
   login is compulsory before the Guide/result, with answers
   preserved across the login screen.
+- Working sign-in today is email + password (email hashed + masked
+  only, PBKDF2 password, lockout, one-time recovery key; no email
+  reset codes until a real provider is connected).
 - Public-launch login is Google (ID token verified server-side
   against Google's JWKS: signature, issuer, audience, expiry,
   verified email). No password is stored for Google users; the

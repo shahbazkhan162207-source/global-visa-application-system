@@ -11,6 +11,8 @@ import type { Actions } from "../../server/src/actions";
 const FIELDS = actionFields<typeof Actions>();
 import { downloadBlob, encryptVault, encryptVaultWithKey, makeVaultRecoveryKey, unlockVault } from "./file-tools";
 import { localizeError, type Lang } from "./i18n";
+import { EmailAuthForm } from "./email-auth";
+import { isStaticHost } from "./local-api";
 
 type LFn = (en: string, ur: string) => string;
 type Dashboard = ApiResponse<typeof api, "getDashboard">;
@@ -52,7 +54,7 @@ export function GoogleMark() {
    environment already has a signed-in account, that real account
    logs in now. Signed-in state, interest groups and sign-out live
    here; details + interest are saved to the database on login. */
-export function GoogleLoginCard(props: { L: LFn; onLogin?: () => void }) {
+export function GoogleLoginCard(props: { L: LFn; lang?: Lang; onLogin?: () => void }) {
   const { L } = props;
   const queryClient = useQueryClient();
   const status = useLoginState();
@@ -134,29 +136,32 @@ export function GoogleLoginCard(props: { L: LFn; onLogin?: () => void }) {
                "Steps aaram se shuru karein — mulk, purpose, destination aur eligibility jawab. Aap ke Guide aur result se pehle, ek login aap ki details aur interest aap ke account mein save kar dega, aur Guide unhi jawabon ke saath khulay ga.")}
           </p>
           {error && <p role="alert" className="mt-3 rounded-2xl bg-[#b91c1c]/10 p-3.5 text-[14.5px] font-semibold text-[var(--red)]">{error}</p>}
-          <div className="mt-4 space-y-2.5">
-            <button type="button" onClick={() => setShowNote(true)} aria-label="Continue with Google"
-              aria-expanded={showNote}
-              className="flex min-h-[52px] w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-xl border border-[var(--border-strong)] bg-white px-4 py-3 text-[15px] font-semibold text-[#1f1f1f] shadow-sm sm:w-auto sm:min-w-[300px] sm:px-5 sm:text-base">
-              <GoogleMark /> Continue with Google
-            </button>
-            {showNote && !googleLoginConfigured() && (
-              <div className="rounded-2xl bg-[var(--surface2)] p-4 text-sm leading-relaxed" role="status">
-                <p className="font-bold">{L("Google login starts at public launch", "Google login public launch par shuru hoga")}</p>
-                <p className="mt-1">
-                  {L("Live Google sign-in needs a Google developer app set up by the owner on this website's own domain. Until then this button does not sign you in and we never show a fake login. When it goes live, sign-in will happen only on Google's own official page — we will never ask for your Gmail password.",
-                     "Live Google sign-in ke liye owner ko is website ki apni domain par Google developer app setup karna hoga. Tab tak yeh button login nahi karta aur hum fake login kabhi nahi dikhate. Jab live hoga, sign-in sirf Google ki apni official page par hoga — hum aap ka Gmail password kabhi nahi mangenge.")}
-                </p>
-              </div>
-            )}
+          <div className="mt-4 space-y-4">
             {data?.platformAvailable && (
               <button type="button" disabled={platformLogin.isPending}
                 onClick={() => { setError(""); platformLogin.mutate(); }}
-                className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#1d4ed8] px-5 py-3 text-[15px] font-extrabold text-white disabled:opacity-50 sm:w-auto sm:min-w-[300px]">
+                className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#1d4ed8] px-5 py-3 text-[15px] font-extrabold text-white disabled:opacity-50">
                 {platformLogin.isPending
                   ? L("Logging in…", "Login ho raha hai…")
                   : L("Continue with your signed-in account", "Apne signed-in account se continue karein")}
               </button>
+            )}
+            <EmailAuthForm lang={props.lang ?? "en"} deviceOnly={isStaticHost()} onLoggedIn={finish} />
+            {!googleLoginConfigured() && (
+              <div className="border-t border-[var(--border)] pt-4">
+                <button type="button" onClick={() => setShowNote((v) => !v)} aria-label="Continue with Google"
+                  aria-expanded={showNote}
+                  className="flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-xl border border-[var(--border-strong)] bg-white px-4 py-3 text-[15px] font-semibold text-[#1f1f1f] shadow-sm">
+                  <GoogleMark /> Continue with Google
+                  <span className="rounded-full bg-[var(--surface2)] px-2 py-0.5 text-[12px] font-extrabold text-[var(--dim)]">
+                    {L("at public launch", "public launch par")}
+                  </span>
+                </button>
+                <p className="mt-2.5 text-center text-[13.5px] leading-relaxed text-[var(--dim)]" role="status">
+                  {L("Google login starts at public launch, after the owner's Google developer app is set up on this website's own domain. Until then the email account above is your real login — we never show a fake Google login, and we will never ask for your Gmail password.",
+                     "Google login public launch par shuru hoga, owner ki Google developer app is website ki apni domain par setup honay ke baad. Tab tak upar wala email account hi aap ka asal login hai — hum fake Google login kabhi nahi dikhate, aur aap ka Gmail password kabhi nahi mangenge.")}
+                </p>
+              </div>
             )}
           </div>
         </>
@@ -627,8 +632,8 @@ export function TermsCard(props: { L: LFn }) {
      "Sirf guidance hai. Yeh website rastay samjhati hai aur official websites ke links deti hai. Yeh government website nahi, agent nahi, aur aap ki taraf se application submit ya visa fees kabhi nahi leti."],
     ["No guarantee. Eligibility shown here is a first check from your answers. The official authority decides every application, fee and deadline — always verify on the official website before paying anyone.",
      "Guarantee nahi. Yahan eligibility aap ke jawabon se pehla check hai. Har application, fee aur deadline ka faisla official authority karti hai — kisi ko pay karne se pehle hamesha official website par verify karein."],
-    ["Your responsibility. You apply and pay yourself, with true documents. Never share passport, bank details, password or OTP with anyone — we never ask for them.",
-     "Aap ki zimmedari. Aap khud apply aur pay karte hain, sachay documents ke saath. Passport, bank details, password ya OTP kisi ko kabhi na dein — hum yeh kabhi nahi mangte."],
+    ["Your responsibility. You apply and pay yourself, with true documents. Only enter your Viyora password on Viyora's own sign-in form; never share your password, OTP, passport or bank details with any person or agent.",
+     "Aap ki zimmedari. Aap khud apply aur pay karte hain, sachay documents ke saath. Apna Viyora password sirf Viyora ke apne sign-in form par likhein; password, OTP, passport ya bank details kisi shakhs ya agent ko kabhi na dein."],
     ["Your data. Saved profiles and applications stay partitioned per account/device; one user never sees another user's data. Email alerts exist only with your consent and you can unsubscribe any time.",
      "Aap ka data. Saved profiles aur applications har account/device ke hisaab se alag rehte hain; ek user doosre ka data kabhi nahi dekhta. Email alerts sirf aap ki razamandi se hain aur aap kabhi bhi unsubscribe kar sakte hain."],
     ["Changes. Rules, fees and deadlines change. We refresh official updates and mark changed/closed items, but the official website is always the final word.",

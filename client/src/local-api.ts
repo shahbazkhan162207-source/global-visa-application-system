@@ -50,6 +50,10 @@ const MAX_FAILS = 5;
 
 interface LocalAccount {
   id: number;
+  provider?: string;
+  emailHash?: string | null;
+  emailMasked?: string | null;
+  displayName?: string;
   cnicHash: string;
   cnicMasked: string;
   mobileHash: string;
@@ -175,6 +179,18 @@ function registerFailure(store: LocalStore, account: LocalAccount) {
 async function accountByCnic(store: LocalStore, cnicDigits: string): Promise<LocalAccount | undefined> {
   const hash = await sha256Hex(`cnic:${cnicDigits}`);
   return store.accounts.find((a) => a.cnicHash === hash);
+}
+async function accountByEmail(store: LocalStore, email: string): Promise<LocalAccount | undefined> {
+  const hash = await sha256Hex(`email:${email.trim().toLowerCase()}`);
+  return store.accounts.find((a) => a.provider === "email" && a.emailHash === hash);
+}
+function localLoginResponse(account: LocalAccount, token: string) {
+  return {
+    token, accountId: account.id, provider: account.provider ?? "password",
+    displayName: account.displayName ?? "",
+    emailMasked: account.emailMasked ?? account.gmailMasked ?? "",
+    cnicMasked: account.cnicMasked, mobileMasked: account.mobileMasked,
+  };
 }
 async function startSession(store: LocalStore, accountId: number): Promise<string> {
   const token = randomB64(32).replace(/[+/=]/g, "");
@@ -598,9 +614,9 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
         hasAccount: !!account,
         authenticated: !!account,
         accountId: account?.id ?? null,
-        provider: account ? "password" : null,
-        displayName: "",
-        emailMasked: account?.gmailMasked ?? "",
+        provider: account?.provider ?? "",
+        displayName: account?.displayName ?? "",
+        emailMasked: account?.emailMasked ?? account?.gmailMasked ?? "",
         platformAvailable: false,
         isOwner: false,
         cnicMasked: account?.cnicMasked ?? "",
@@ -761,6 +777,72 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
         (x) => x.accountId !== account.id || x.tokenHash === currentHash);
       saveStore(store);
       return { ok: true };
+    }
+    case "createEmailAccount": {
+      // Static copy: the email account lives only in this browser on
+      // this device (labelled as such in the UI) — same hashing,
+      // lockout and recovery-key rules as the server. Google login
+      // starts at public launch on the owner's domain.
+      const email = str(args["email"]).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Email sahi likhein. / Enter a valid email address.");
+      checkPassword(str(args["password"]));
+      if (await accountByEmail(store, email)) {
+        throw new Error("Account nahi ban saka. Agar aap ka account pehle se hai to Sign in karein, warna email check karke dobara koshish karein. / Could not create the account. If you already have an account, please sign in; otherwise check your email and try again.");
+      }
+      const salt = randomB64(16);
+      const recoveryKey = makeRecoveryKey();
+      const account: LocalAccount = {
+        id: store.nextId++, provider: "email",
+        emailHash: await sha256Hex(`email:${email}`), emailMasked: maskEmail(email),
+        displayName: str(args["displayName"]).slice(0, 80),
+        cnicHash: "", cnicMasked: "", mobileHash: "", mobileMasked: "",
+        passwordSalt: salt,
+        passwordHash: await pbkdf2(str(args["password"]), salt),
+        recoveryKeyHash: await sha256Hex(`recovery:${recoveryKey.replace(/-/g, "")}`),
+        failedAttempts: 0, lockedUntil: null,
+        recoveryCodeHash: null, recoveryCodeExpires: null, recoveryAttempts: 0,
+        gmailHash: null, gmailMasked: null,
+      };
+      store.accounts.push(account);
+      saveStore(store);
+      const token = await startSession(store, account.id);
+      return { ...localLoginResponse(account, token), recoveryKey };
+    }
+    case "loginWithEmail": {
+      const account = await accountByEmail(store, str(args["email"]));
+      if (!account) throw new Error("Email ya password ghalat hai. / Email or password is incorrect.");
+      assertNotLocked(account);
+      if ((await pbkdf2(str(args["password"]), account.passwordSalt)) !== account.passwordHash) {
+        registerFailure(store, account);
+        throw new Error("Email ya password ghalat hai. / Email or password is incorrect.");
+      }
+      account.failedAttempts = 0;
+      account.lockedUntil = null;
+      saveStore(store);
+      const token = await startSession(store, account.id);
+      return localLoginResponse(account, token);
+    }
+    case "resetEmailPasswordWithRecoveryKey": {
+      const account = await accountByEmail(store, str(args["email"]));
+      if (!account) throw new Error("Email ya recovery key ghalat hai. / Email or recovery key is incorrect.");
+      checkPassword(str(args["newPassword"]));
+      const keyOk = (await sha256Hex(
+        `recovery:${str(args["recoveryKey"]).replace(/[^A-Za-z0-9]/g, "").toUpperCase()}`,
+      )) === account.recoveryKeyHash;
+      if (!keyOk) {
+        registerFailure(store, account);
+        throw new Error("Email ya recovery key ghalat hai. / Email or recovery key is incorrect.");
+      }
+      const salt = randomB64(16);
+      const recoveryKey = makeRecoveryKey();
+      account.passwordSalt = salt;
+      account.passwordHash = await pbkdf2(str(args["newPassword"]), salt);
+      account.recoveryKeyHash = await sha256Hex(`recovery:${recoveryKey.replace(/-/g, "")}`);
+      account.failedAttempts = 0;
+      account.lockedUntil = null;
+      store.sessions = store.sessions.filter((s) => s.accountId !== account.id);
+      saveStore(store);
+      return { recoveryKey };
     }
     case "loginWithPlatformAccount":
       throw new Error("Is static copy par signed-in account available nahi hai — Google login public launch par shuru hoga. / No signed-in account is available on this static copy — Google login starts at public launch.");

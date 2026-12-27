@@ -20,10 +20,16 @@ is faked as live anywhere in the product.
   login and reload; on login, identity + details + interest group
   save to the database and pre-login device data merges into the
   account. Google ID-token verification is implemented server-side
-  (JWKS signature, issuer, audience, expiry, verified email);
-  platform-account login works in the current environment so login
-  is testable now; sign-out, session persistence and per-user
-  partition are tested. Live Google sign-in itself waits for (B2).
+  (JWKS signature, issuer, audience, expiry, verified email).
+  **Working sign-in today is the email + password account**
+  (`createEmailAccount`/`loginWithEmail`, recovery key, lockout):
+  account + session + interest are created in the database at the
+  gate, reload persists, sign-out revokes, and per-user partition
+  was tested with two TEST accounts (each saw only its own
+  interest) then cleaned. Platform-account login also works where
+  the hosting environment has a signed-in identity. Live Google
+  sign-in itself waits for (B2) and is labelled "at public launch"
+  in the UI until then — never faked.
 - [x] **Admin panel**: owner-only (`ctx.viewer.isOwner` checked on the
   server; non-owners get `isOwner: false`, zero personal counts and
   only public updates totals). Aggregate counts incl. saved
