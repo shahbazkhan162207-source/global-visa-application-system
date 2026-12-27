@@ -5,6 +5,7 @@
 // in DATA-PLAN.md. Guidance only — apply and pay yourself officially.
 import { ExternalLink } from "lucide-react";
 import { pick, type Lang, type Quad } from "./i18n";
+import { loadGlobalContext, regionOf } from "./global-flow";
 
 export interface ProcessStep { text: Quad; links?: { label: string; url: string }[]; fee?: Quad; time?: Quad }
 
@@ -217,23 +218,50 @@ export const PROCESS: Record<string, ProcessStep[]> = {
   ],
 };
 
+/* Country-mismatch fix (27 Dec 2026, Shahbaz video: China selected,
+   UK links below): when a destination is selected, ONLY that
+   country's official links show. Other-country links/fees are
+   hidden, never leaked. */
+const LINK_COUNTRY: [RegExp, string][] = [
+  [/gov\.uk/, "United Kingdom"], [/travel\.state\.gov/, "United States"],
+  [/canada\.ca/, "Canada"], [/u\.ae/, "United Arab Emirates"],
+  [/indiaingreece|gov\.in/, "India"], [/nusuk\.sa/, "Saudi Arabia"],
+  [/mora\.gov\.pk/, "Pakistan"],
+];
+const SCHENGEN_DESTS = new Set(["Germany","France","Spain","Italy","Netherlands","Portugal","Hungary","Austria","Belgium","Czechia","Denmark","Estonia","Finland","Greece","Latvia","Lithuania","Luxembourg","Malta","Poland","Slovakia","Slovenia","Sweden","Croatia","Iceland","Norway","Switzerland","Liechtenstein"]);
+function linkBelongs(url: string, dest: string): boolean {
+  if (/exteriores\.gob\.es|vm\.ee/.test(url)) return SCHENGEN_DESTS.has(dest);
+  const hit = LINK_COUNTRY.find(([re]) => re.test(url));
+  return hit ? hit[1] === dest : false;
+}
+
 export function ProcessSteps({ lang, door }: { lang: Lang; door: string }) {
   const steps = PROCESS[door];
+  const dest = loadGlobalContext().destination;
+  const hasDest = !!dest && dest !== "any";
   if (!steps?.length) return null;
   return (
     <ol className="mt-3 space-y-3">
+      {hasDest && (
+        <li className="rounded-2xl bg-[#15803d]/10 p-3 text-sm font-extrabold" role="status">
+          {pick(lang, [`Selected country: ${dest} — only ${dest} official links show below. Other countries' links are hidden.`,
+            `Select kiya mulk: ${dest} — neeche sirf ${dest} ke official links hain. Doosray mulkon ke links chhupaye gaye hain.`,
+            `منتخب ملک: ${dest} — نیچے صرف اسی کے سرکاری لنکس ہیں۔`,
+            `البلد المختار: ${dest} — تظهر روابطه الرسمية فقط أدناه.`])}
+        </li>
+      )}
       {steps.map((s, i) => (
         <li key={i} className="flex gap-3 text-base leading-relaxed">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#15803d] text-sm font-extrabold text-white">{i + 1}</span>
           <span className="min-w-0 pt-0.5">
             {pick(lang, s.text)}
-            {(s.fee || s.time) && (
+            {!hasDest && (s.fee || s.time) && (
               <span className="mt-2 flex flex-wrap gap-2">
                 {s.fee && <span className="rounded-full bg-[#a67c1f]/15 px-3 py-1.5 text-sm font-extrabold">💷 {pick(lang, s.fee)}</span>}
                 {s.time && <span className="rounded-full bg-[#15803d]/12 px-3 py-1.5 text-sm font-extrabold">⏱ {pick(lang, s.time)}</span>}
               </span>
             )}
-            {s.links?.map((l) => (
+            {(hasDest ? (s.links ?? []).filter((l) => linkBelongs(l.url, dest)) : s.links)?.map((l) => (
               <a key={l.url} href={l.url} target="_blank" rel="noreferrer"
                 className="mt-1.5 flex min-h-[48px] items-center gap-2 rounded-xl border-2 border-[#15803d]/50 bg-[#15803d]/5 px-3 py-2 text-sm font-extrabold text-[#0f5a34] dark:text-emerald-300">
                 <ExternalLink size={18} aria-hidden className="shrink-0" />
