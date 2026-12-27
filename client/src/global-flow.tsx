@@ -4,6 +4,7 @@ import { pick, type Lang, type Quad } from "./i18n";
 import { COUNTRIES } from "./visa-data";
 import { countryPhoto, REGION_PHOTOS } from "./country-photos";
 import { FlagCircle } from "./flag-circle";
+import { PhotoImg } from "./photo-img";
 
 // Global-first foundation (owner order, 18 Dec 2026): before Study/Work we
 // ask region -> country you live in -> your nationality/passport -> where
@@ -349,7 +350,7 @@ export function CountryPicker(props: {
             className={`cv-auto-sm flex min-h-[60px] items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-lg font-extrabold ${props.value === c ? "border-[#a67c1f] bg-[#a67c1f]/12" : "border-[var(--border)] bg-[var(--surface)]"}`}>
             {/* Every country shows its famous-place photo (region photo
                 only as a never-blank fallback for an unknown name). */}
-            <img src={countryPhoto(c) ?? REGION_PHOTOS[regionOf(c)?.id ?? ""] ?? ""} alt="" aria-hidden loading="lazy" decoding="async"
+            <PhotoImg src={countryPhoto(c) ?? REGION_PHOTOS[regionOf(c)?.id ?? ""] ?? ""} alt="" aria-hidden loading="lazy" decoding="async"
               onError={(e) => {
                 const img = e.currentTarget;
                 const fallback = REGION_PHOTOS[regionOf(c)?.id ?? ""];

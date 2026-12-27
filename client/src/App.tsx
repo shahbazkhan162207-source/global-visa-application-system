@@ -22,6 +22,7 @@ import { countryPhoto } from "./country-photos";
 import { PopularCountryCards } from "./country-cards";
 import { opportunityCountries, updateCountry } from "./opportunity-countries";
 import { FlagCircle } from "./flag-circle";
+import { PhotoImg } from "./photo-img";
 import { ToolsHub } from "./tools";
 import { OfficialWebsites, domainOf } from "./more-features";
 import { GlobalUniversities, UserGuide } from "./universities-guide";
@@ -183,14 +184,8 @@ export function App() {
   useEffect(() => { ensureScriptFont(lang); }, [lang]);
   /* GitHub Pages copy: country photos/flags stream in AFTER first
      paint (they used to block the whole page — ~10 MB before anything
-     showed). Each chunk arrival re-renders once so photos fade in;
+     showed). Each PhotoImg refreshes itself on "gv-photos-ready";
      in the Muse space images are real files and this never fires. */
-  const [, setPhotosTick] = useState(0);
-  useEffect(() => {
-    const onReady = () => setPhotosTick((n) => n + 1);
-    window.addEventListener("gv-photos-ready", onReady);
-    return () => window.removeEventListener("gv-photos-ready", onReady);
-  }, []);
 
   // Open system (owner order 24 Dec 2026): no login required or
   // prompted anywhere. Personal saved data lives on this device; the
@@ -408,7 +403,7 @@ export function App() {
           <div className="viyora-hero-photos" aria-hidden="true">
             {["France", "United States", "India", "Italy", "Egypt", "United Arab Emirates"].map((c, i) => {
               const photo = countryPhoto(c);
-              return photo ? <img key={c} src={photo} alt="" decoding="async"
+              return photo ? <PhotoImg key={c} src={photo} alt="" decoding="async"
                 loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "low"} /> : null;
             })}
           </div>

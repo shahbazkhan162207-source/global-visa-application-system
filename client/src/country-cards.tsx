@@ -5,6 +5,7 @@ import { ALL_COUNTRIES_SORTED } from "./global-flow";
 import { FilterChips, type ChipId } from "./compare-shift";
 import { countryIso, flagEmoji, regionOf } from "./global-flow";
 import { FlagCircle } from "./flag-circle";
+import { PhotoImg } from "./photo-img";
 import type { CountryOpportunity } from "./opportunity-countries";
 import { countryPhoto, REGION_PHOTOS } from "./country-photos";
 
@@ -132,7 +133,7 @@ export function CountryPhotoCard(props: {
         aria-pressed={!!props.selected}
         className={`group relative block aspect-[3/5] w-full overflow-hidden rounded-[1.4rem] bg-[#1e293b] text-left shadow-md transition-transform active:scale-[0.99] sm:aspect-[2/3] lg:aspect-[3/4] ${props.selected ? "ring-4 ring-[var(--accent)]" : ""}`}>
         {photo && (
-          <img src={photo} alt={`${display} — famous place`} decoding="async"
+          <PhotoImg src={photo} alt={`${display} — famous place`} decoding="async"
             loading={(props.index ?? 99) < 4 ? "eager" : "lazy"}
             onError={(e) => {
               const img = e.currentTarget;

@@ -36,6 +36,7 @@ import { PopularCountryCards } from "./country-cards";
 import type { FeedUpdate } from "./opportunity-countries";
 import { countryPhoto, REGION_PHOTOS } from "./country-photos";
 import { FlagCircle } from "./flag-circle";
+import { PhotoImg } from "./photo-img";
 import { FilterChips, HomeSearch, type ChipId, type SearchRoute } from "./compare-shift";
 import { recordRecentlyViewed } from "./recently-viewed";
 import { FeeTransparencyCard, SelfTrackingTimeline } from "./certainty";
@@ -2945,7 +2946,7 @@ export function EasyStart(props: {
     <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
       {photo && (
         <div className="relative h-40 bg-[#1e293b] sm:h-52">
-          <img src={photo} alt={`${title} — famous place`} decoding="async" className="photo-fade absolute inset-0 h-full w-full object-cover" />
+          <PhotoImg src={photo} alt={`${title} — famous place`} decoding="async" className="photo-fade absolute inset-0 h-full w-full object-cover" />
           <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
           <span className="absolute bottom-3 left-4 flex items-center gap-2 text-white">
             {flagCountry && <FlagCircle iso={countryIso(flagCountry)} fallback={flagEmoji(flagCountry)} size={40} className="shadow ring-2 ring-white/70" />}
@@ -3293,7 +3294,7 @@ export function EasyStart(props: {
                   }}
                   className={`${bigOption} ${gctx.destinationRegion === r.id ? "border-[#a67c1f] bg-[#a67c1f]/10" : ""}`}>
                   {REGION_PHOTOS[r.id] ? (
-                    <img src={REGION_PHOTOS[r.id]} alt="" aria-hidden loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-2xl bg-[var(--surface2)] object-cover" />
+                    <PhotoImg src={REGION_PHOTOS[r.id]} alt="" aria-hidden loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-2xl bg-[var(--surface2)] object-cover" />
                   ) : (
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white" style={{ backgroundColor: th.primary }}>
                       <Globe2 size={30} aria-hidden />

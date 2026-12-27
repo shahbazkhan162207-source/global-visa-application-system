@@ -1,4 +1,5 @@
 import { FLAG_IMAGES } from "./flag-images";
+import { PhotoImg } from "./photo-img";
 
 /* Real flag image filling a round badge (object-cover on a square
    flag-icons SVG). Emoji flags render tiny, blank or as letters on
@@ -24,7 +25,7 @@ export function FlagCircle(props: {
         {props.fallback}
       </span>
       {src && (
-        <img src={src} alt="" loading="lazy" decoding="async"
+        <PhotoImg src={src} alt="" loading="lazy" decoding="async"
           onError={(e) => { e.currentTarget.style.display = "none"; }}
           className="absolute inset-0 h-full w-full rounded-full object-cover" />
       )}
