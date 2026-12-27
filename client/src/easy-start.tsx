@@ -914,6 +914,9 @@ interface EasyResult {
   levelField?: string;
   deadline?: string | null;
   deadlineStatus?: string;
+  /* No-countdown chip label: institution/course-dependent or
+     unconfirmed outer date — never days-left false hope. */
+  deadlineChipLabel?: string;
   /* Safety-critical listing warning, rendered bold on the Guide
      card and in compare — never only inside lastDate prose. */
   warning?: string;
@@ -1131,9 +1134,11 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
     title: `${s.title} — ${s.country}`,
     canApply: firstSentence(s.eligibility),
     cost: `${s.budget === "Free to apply" ? t(["Applying is free. ", "Apply free hai. ", "اپلائی مفت ہے۔ ", "التقديم مجاني. "]) : ""}${firstSentence(s.funding)}`,
-    lastDate: s.deadline
-      ? `${fmtDate(s.deadline, localeForLang(lang))}. ${firstSentence(s.deadlineNote)}`
-      : `Deadline not confirmed — check official page. ${firstSentence(s.deadlineNote)}`,
+    lastDate: s.deadlineChipLabel
+      ? `${s.deadlineChipLabel}. ${s.deadlineNote}`
+      : s.deadline
+        ? `${fmtDate(s.deadline, localeForLang(lang))}. ${firstSentence(s.deadlineNote)}`
+        : `Deadline not confirmed — check official page. ${firstSentence(s.deadlineNote)}`,
     documents: requirementFor(s).documents.join("; "),
     nextStep: s.steps[0] ?? t(["Open the official site below.", "Neeche official site kholein.", "نیچے سرکاری ویب سائٹ کھولیں۔", "افتح الموقع الرسمي أدناه."]),
     process: s.steps.length ? s.steps : officialProcess(t),
@@ -1148,6 +1153,7 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
     levelField: `${s.level} · ${[...(s.fieldTags ?? []), ...(s.medicalFields ?? []), ...s.subjects].slice(0, 6).join(", ")}`,
     deadline: s.deadline,
     deadlineStatus: effectiveStatus(s),
+    deadlineChipLabel: s.deadlineChipLabel,
     scholarship: s.scholarship,
     fullyFunded: fundingKind(s) === "fully-funded",
     noFee: s.budget === "Free to apply",
@@ -1683,7 +1689,7 @@ function DestinationSpotlight(props: {
                                 : t(["Related same-field course", "Related same-field course", "متعلقہ ہم فیلڈ کورس", "برنامج مرتبط في المجال نفسه"])}
                             </span>
                           )}
-                          <DaysLeftChip deadline={s.deadline} status={effectiveStatus(s)} labels={quadCompareLabels(t)} />
+                          <DaysLeftChip deadline={s.deadline} status={effectiveStatus(s)} labels={quadCompareLabels(t)} chipLabel={s.deadlineChipLabel} />
                         </span>
                       </div>
                       {(studyRouteVerdicts.get(s.id)?.notes.length ?? 0) > 0 && (
@@ -1693,7 +1699,7 @@ function DestinationSpotlight(props: {
                       )}
                       <p className="mt-0.5 text-sm font-semibold text-[var(--dim)]">
                         {s.country} · {s.level}
-                        {s.deadline ? <> · {t(["Last date", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"])}: {fmtDate(s.deadline, localeForLang(lang))}</> : <> · {t(["Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein", "آخری تاریخ تصدیق شدہ نہیں — سرکاری صفحہ دیکھیں", "الموعد غير مؤكد — تحقق من الصفحة الرسمية"])}</>}
+                        {s.deadlineChipLabel ? <> · {s.deadlineChipLabel}</> : s.deadline ? <> · {t(["Last date", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"])}: {fmtDate(s.deadline, localeForLang(lang))}</> : <> · {t(["Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein", "آخری تاریخ تصدیق شدہ نہیں — سرکاری صفحہ دیکھیں", "الموعد غير مؤكد — تحقق من الصفحة الرسمية"])}</>}
                       </p>
                       <a href={s.url} target="_blank" rel="noreferrer"
                         aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(s.url)}`}
@@ -1879,6 +1885,9 @@ function shortFee(r: EasyResult, t: (q: Quad) => string): string {
    verified time note. Anything else honestly says check official —
    processing times and decision dates are never invented. */
 function timelineLine(r: EasyResult, t: (q: Quad) => string, lang: Lang): string {
+  if (r.deadlineChipLabel && !(r.deadline && isExpired(r.deadline))) {
+    return `${t(["Timeline", "Timeline", "ٹائم لائن", "الجدول الزمني"])}: ${r.deadlineChipLabel}`;
+  }
   if (r.deadline && !isExpired(r.deadline)) {
     const days = Math.round((new Date(`${r.deadline}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
     const left = days === 0
@@ -2256,7 +2265,7 @@ export function EasyResultGuide(props: {
                     <span className="rounded-full bg-[#1d4ed8]/10 px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">{r.matchLabel}</span>
                   )}
                   {r.deadline !== undefined && (
-                    <DaysLeftChip deadline={r.deadline} status={r.deadlineStatus} labels={compareLabels} />
+                    <DaysLeftChip deadline={r.deadline} status={r.deadlineStatus} labels={compareLabels} chipLabel={r.deadlineChipLabel} />
                   )}
                 </span>
               </div>
@@ -2271,7 +2280,7 @@ export function EasyResultGuide(props: {
                 </span>
                 <span className="min-w-0">
                   <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">{t(["Last date / time", "Aakhri tareekh / time", "آخری تاریخ / وقت", "آخر موعد / الوقت"])}</span>
-                  <span className="mt-0.5 block break-words text-sm font-bold leading-tight">{r.deadline ? fmtDate(r.deadline, localeForLang(lang)) : t(["Check official", "Official check karein", "سرکاری چیک کریں", "تحقق رسمياً"])}</span>
+                  <span className="mt-0.5 block break-words text-sm font-bold leading-tight">{r.deadlineChipLabel ?? (r.deadline ? fmtDate(r.deadline, localeForLang(lang)) : t(["Check official", "Official check karein", "سرکاری چیک کریں", "تحقق رسمياً"]))}</span>
                 </span>
                 <span className="min-w-0">
                   <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">{t(["Route", "Route", "راستہ", "المسار"])}</span>
@@ -2374,7 +2383,7 @@ export function EasyResultGuide(props: {
                   id: r.key, title: r.title,
                   subtitle: [r.country, r.levelField].filter(Boolean).join(" · ") || check,
                   url: r.url, source: `${r.source} · ${t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])} ${r.checked}`,
-                  deadline: r.deadline ?? null, deadlineStatus: r.deadlineStatus, warning: r.warning,
+                  deadline: r.deadline ?? null, deadlineStatus: r.deadlineStatus, deadlineChipLabel: r.deadlineChipLabel, warning: r.warning,
                   rows: [
                     { label: t(["Country", "Mulk", "ملک", "الدولة"]), value: r.country ?? check },
                     { label: t(["Funding type", "Funding type", "فنڈنگ قسم", "نوع التمويل"]), value: r.fundingType ?? check },
