@@ -114,10 +114,10 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
         {L("Personal Report — your A to Z pack", "Personal Report — aap ka A to Z pack")}
       </h2>
       <p className="mt-1 text-base leading-relaxed text-[var(--dim)]">
-        {t(["Answer 4 easy steps. No login needed. You get: best universities/jobs for you, documents needed, IELTS needed or not + minimum bands, expense, funding, work hours during study, and next steps. Made on your phone.",
-            "4 asaan steps ke jawab dein. Login nahi chahiye. Aap ko milega: aap ke liye best universities/jobs, kon se documents chahiye, IELTS chahiye ya nahi + minimum bands, kharcha, funding, study ke saath work hours, aur next steps. Aap ke phone par banti hai.",
-            "4 آسان قدموں کے جواب دیں۔ لاگ اِن نہیں چاہیے۔ آپ کو ملے گا: بہترین یونیورسٹیاں/نوکریاں، دستاویزات، IELTS چاہیے یا نہیں + کم از کم بینڈز، خرچ، فنڈنگ اور اگلے قدم۔",
-            "أجب عن 4 خطوات سهلة. لا حاجة لتسجيل الدخول. ستحصل على أفضل الجامعات/الوظائف، والمستندات، وهل تحتاج IELTS + الحد الأدنى، والمصاريف والخطوات التالية."])}
+        {t(["Answer 4 easy steps. You get: best universities/jobs for you, documents needed, IELTS needed or not + minimum bands, expense, funding, work hours during study, and next steps. Made on your phone.",
+            "4 asaan steps ke jawab dein. Aap ko milega: aap ke liye best universities/jobs, kon se documents chahiye, IELTS chahiye ya nahi + minimum bands, kharcha, funding, study ke saath work hours, aur next steps. Aap ke phone par banti hai.",
+            "4 آسان قدموں کے جواب دیں۔ آپ کو ملے گا: بہترین یونیورسٹیاں/نوکریاں، دستاویزات، IELTS چاہیے یا نہیں + کم از کم بینڈز، خرچ، فنڈنگ اور اگلے قدم۔",
+            "أجب عن 4 خطوات سهلة. ستحصل على أفضل الجامعات/الوظائف، والمستندات، وهل تحتاج IELTS + الحد الأدنى، والمصاريف والخطوات التالية."])}
       </p>
 
       <div className="mt-4" aria-label={t(cur.title)}>

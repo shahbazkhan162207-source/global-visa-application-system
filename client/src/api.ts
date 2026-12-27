@@ -6,11 +6,12 @@
 // pulls in any server runtime (bun:sqlite, file APIs, etc.). With
 // `verbatimModuleSyntax: true`, dropping `type` is a compile error.
 //
-// Open mode (24 Dec 2026): no login anywhere. `actionFetch` (see
-// local-api.ts) keeps personal saved data on this device/browser, uses
-// the real server for public data when there is one, and runs the full
-// system locally on a static host (GitHub Pages). Optional Google login
-// is UI-only until owner domain setup at public launch.
+// Mid-flow login (27 Dec 2026): steps first, compulsory login before
+// the Guide/result. `actionFetch` (see local-api.ts) routes signed-in
+// personal data to the server database, keeps pre-login saves on this
+// device (merged into the account at login), and runs the same action
+// contract locally on a static host (GitHub Pages), where Google
+// login honestly starts at public launch.
 
 import type { Actions } from "../../server/src/actions";
 import { createActionClient } from "@hatch/space-sdk/client";

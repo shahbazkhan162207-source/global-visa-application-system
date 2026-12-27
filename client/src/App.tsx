@@ -35,7 +35,9 @@ import { QualityPanel, trackUsage } from "./quality";
 import { JOB_CHANNELS, STUDY, daysUntil, isExpired } from "./catalogue";
 import { DaysLeftChip, ListingWarning, defaultCompareLabels } from "./compare";
 import { JourneyTracker } from "./best-of";
-import { AdminPanel, EmailAlertsCard, GoogleLoginCard, PrivacySection, TermsCard } from "./privacy";
+import { AdminPanel, EmailAlertsCard, GoogleLoginCard, PrivacySection, SystemStatusCard, TermsCard, useLoginState } from "./privacy";
+import { LoginGate } from "./login-gate";
+import { runLocalAction } from "./local-api";
 import {
   eligibilityBadge, eligibilityBadgeClass, eligibilityBanner,
   loadEligibilityAnswers, visitEligibility,
@@ -81,7 +83,7 @@ const purposeLabel = (id: string, L: (en: string, ur: string) => string): string
   const p = PURPOSES.find((x) => x.id === id);
   return p ? L(p.en, p.ur) : id;
 };
-type Tab = "start" | "result" | "study" | "universities" | "work" | "visit" | "hajj" | CategoryDoor | "official" | "guide" | "tools" | "file" | "my" | "safety" | "privacy" | "updates" | "report";
+type Tab = "start" | "login" | "result" | "study" | "universities" | "work" | "visit" | "hajj" | CategoryDoor | "official" | "guide" | "tools" | "file" | "my" | "safety" | "privacy" | "updates" | "report";
 
 const EMPTY_PROFILE: Profile = {
   passport: "", funds: "", employment: "", travelHistory: "", refusals: "",
@@ -170,6 +172,19 @@ export function App() {
   // Separate Guide page (owner order 21 Dec 2026): after all fields are
   // filled, the response/guide opens as its own page, not inline.
   const [guideEntry, setGuideEntry] = useState<{ door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext; chosenKey?: string } | null>(null);
+  /* Mid-flow login (27 Dec 2026): steps first, login compulsory before
+     the Guide/result. The pending Guide (door + answers + context) is
+     kept in state AND on this device, so answers survive the login
+     screen and even a reload; after login the exact Guide opens. */
+  const [pendingGuide, setPendingGuide] = useState<{ door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext; chosenKey?: string } | null>(() => {
+    try {
+      const raw = localStorage.getItem("viyora-pending-guide-v1");
+      return raw ? JSON.parse(raw) as { door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext; chosenKey?: string } : null;
+    } catch { return null; }
+  });
+  const [pendingTab, setPendingTab] = useState<Tab | null>(null);
+  const loginState = useLoginState();
+  const signedIn = loginState.data?.authenticated === true;
   const [easyResume, setEasyResume] = useState<{ door: EasyDoor | null; answers: Record<string, string>; gStep?: number; qIndex?: number; pickedCountry?: string; nonce: number }>({ door: null, answers: {}, nonce: 0 });
   const [easyPhase, setEasyPhase] = useState("purpose");
   const [globalCtx, setGlobalCtx] = useState<GlobalContext>(() => loadGlobalContext());
@@ -187,11 +202,11 @@ export function App() {
      showed). Each PhotoImg refreshes itself on "gv-photos-ready";
      in the Muse space images are real files and this never fires. */
 
-  // Open system (owner order 24 Dec 2026): no login required or
-  // prompted anywhere. Personal saved data lives on this device; the
-  // dashboard merges it with the public official updates feed (and any
-  // rows saved on the server earlier under a session token, so old
-  // data still shows). Optional Google login lives in My Data only.
+  // Login rule (owner order 27 Dec 2026, supersedes the 24 Dec open
+  // rule): steps start freely; login is compulsory in the middle,
+  // before the Guide/result/save. Signed-in data lives in the server
+  // database per account; data saved on this device before login is
+  // merged into the account on login and never deleted.
   const dashboard = useQuery({
     queryKey: ["dashboard"],
     queryFn: () => api.getDashboard({ token: getSessionToken() || undefined }),
@@ -231,6 +246,17 @@ export function App() {
     }, 0);
   };
   const goTab = (id: Tab) => {
+    /* Results need login (27 Dec 2026): catalogue result pages and
+       the Guide wait for the mid-flow login. Home, steps, Updates,
+       Help, Hajj and Tools stay open so the user gets into the
+       process first and never hits a login wall at the start. */
+    if ((id === "study" || id === "work" || id === "visit") && !signedIn) {
+      setPendingTab(id);
+      setHistory((h) => [...h.slice(-11), tab]);
+      setTab("login"); setOpenId(null);
+      focusPageHeading();
+      return;
+    }
     if (id === tab && !openId) { focusPageHeading(); return; }
     setHistory((h) => [...h.slice(-11), tab]);
     setTab(id); setOpenId(null);
@@ -249,6 +275,95 @@ export function App() {
     setHistory([]); setTab("start"); setOpenId(null); setShowMore(false); setOpenPopup(null);
     setEasyResume((prev) => ({ door: null, answers: {}, nonce: prev.nonce + 1 }));
     setEasyPhase("purpose");
+    focusPageHeading();
+  };
+  /* Open the Guide, or hold it behind the mid-flow login with every
+     answer preserved (state + this device, so a reload cannot lose
+     the user's place). */
+  const openGuide = (entry: { door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext; chosenKey?: string }) => {
+    if (signedIn) {
+      setGuideEntry(entry);
+      setEasyResume((prev) => ({ door: entry.door, answers: entry.answers, qIndex: 99, nonce: prev.nonce + 1 }));
+      setHistory((h) => [...h.slice(-11), tab]);
+      setTab("result"); setOpenId(null);
+      focusPageHeading();
+      return;
+    }
+    setPendingGuide(entry);
+    setEasyResume((prev) => ({ door: entry.door, answers: entry.answers, qIndex: 99, nonce: prev.nonce + 1 }));
+    try { localStorage.setItem("viyora-pending-guide-v1", JSON.stringify(entry)); } catch { /* private mode */ }
+    setHistory((h) => [...h.slice(-11), tab]);
+    setTab("login"); setOpenId(null);
+    focusPageHeading();
+  };
+  /* After a real login: save details + interest to the database,
+     merge anything saved on this device before login into the
+     account (nothing deleted, no duplicates), then open the exact
+     Guide the user was heading to. */
+  const handleLoggedIn = async (alertConsent: boolean) => {
+    const token = getSessionToken() || undefined;
+    const pending = pendingGuide;
+    try {
+      if (pending) {
+        await api.saveInterest({
+          token,
+          purpose: pending.door,
+          destination: pending.ctx.destination === "any" ? "" : pending.ctx.destination,
+          homeCountry: pending.ctx.nationality || pending.ctx.residence || "",
+          detailsJson: JSON.stringify({ answers: pending.answers, context: pending.ctx }),
+          alertConsent,
+        });
+      }
+      const local = await runLocalAction("getDashboard", {}) as {
+        applications?: Record<string, unknown>[]; saved?: Record<string, unknown>[];
+        fileItems?: Record<string, unknown>[]; profileJson?: string;
+        cvJson?: string; vaultCiphertext?: string;
+      };
+      await api.mergeDeviceData({
+        token,
+        applications: (local.applications ?? []).slice(0, 50).map((a) => ({
+          nationality: String(a["nationality"] ?? ""), residence: String(a["residence"] ?? ""),
+          destination: String(a["destination"] ?? ""), purpose: String(a["purpose"] ?? ""),
+          profileJson: String(a["profileJson"] ?? "{}"),
+          readinessScore: Number(a["readinessScore"] ?? 0),
+          stage: String(a["stage"] ?? "preparing"),
+          targetDate: (a["targetDate"] as string | null) ?? null,
+          appointmentDate: (a["appointmentDate"] as string | null) ?? null,
+          notes: String(a["notes"] ?? ""),
+          checklist: (Array.isArray(a["checklist"]) ? a["checklist"] as Record<string, unknown>[] : [])
+            .slice(0, 60).map((c) => ({
+              label: String(c["label"] ?? ""), detail: String(c["detail"] ?? ""),
+              done: c["done"] === true,
+            })).filter((c) => c.label),
+        })).filter((a) => a.nationality && a.destination && a.purpose),
+        saved: (local.saved ?? []).slice(0, 200).map((x) => ({
+          kind: String(x["kind"] ?? ""), refId: String(x["refId"] ?? ""),
+          title: String(x["title"] ?? ""), deadline: (x["deadline"] as string | null) ?? null,
+        })).filter((x) => x.kind && x.refId && x.title),
+        fileItems: (local.fileItems ?? []).slice(0, 200).map((x) => ({
+          name: String(x["name"] ?? ""), category: String(x["category"] ?? "Other"),
+          status: (["needed", "in-progress", "ready"] as const).includes(x["status"] as never)
+            ? x["status"] as "needed" : "needed" as const,
+          expiryDate: (x["expiryDate"] as string | null) ?? null,
+          note: String(x["note"] ?? ""),
+        })).filter((x) => x.name),
+        profileJson: local.profileJson ?? "{}",
+        cvJson: local.cvJson ?? "{}",
+        vaultCiphertext: local.vaultCiphertext ?? "",
+      });
+    } catch { /* login itself succeeded; Guide still opens, merge retries next login */ }
+    invalidate();
+    if (pending) {
+      setPendingGuide(null);
+      try { localStorage.removeItem("viyora-pending-guide-v1"); } catch { /* private mode */ }
+      setGuideEntry(pending);
+      setEasyResume((prev) => ({ door: pending.door, answers: pending.answers, qIndex: 99, nonce: prev.nonce + 1 }));
+      setTab("result"); setOpenId(null);
+    } else if (pendingTab) {
+      const dest = pendingTab;
+      setPendingTab(null);
+      setTab(dest); setOpenId(null);
+    }
     focusPageHeading();
   };
   /* Tapping a country card (home page below, or Updates) opens that
@@ -288,9 +403,7 @@ export function App() {
     saveGlobalContext(ctx); setGlobalCtx(ctx);
     const chosenKey = item.routeId.startsWith(`${door}:`)
       ? item.routeId.slice(door.length + 1) : undefined;
-    setGuideEntry({ door, answers, ctx, chosenKey });
-    setEasyResume((prev) => ({ door, answers, qIndex: 99, nonce: prev.nonce + 1 }));
-    goTab("result");
+    openGuide({ door, answers, ctx, chosenKey });
   };
   const apps = dashboard.data?.applications ?? [];
   const openApp = apps.find((a) => a.id === openId) ?? null;
@@ -329,6 +442,7 @@ export function App() {
   const showStartChrome = isHome && (easyPhase === "purpose" || easyPhase === "origin");
   const pageTitles: Record<Tab, Quad> = {
     start: ["Start", "Shuruaat", "آغاز", "البداية"],
+    login: ["Login", "Login", "لاگ ان", "تسجيل الدخول"],
     result: ["Your Guide", "Aap ka Guide", "آپ کا گائیڈ", "دليلك"],
     study: ["Study", "Parhai (Study)", "اسٹڈی", "الدراسة"],
     work: ["Job", "Naukri (Job)", "جاب", "العمل"],
@@ -422,7 +536,7 @@ export function App() {
               onPickCountry={(c, door) => pickCountry(c, door)}
               onGoTab={(t) => goTab(t)} />
             <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 lg:grid-cols-4">
-              {([[BadgeCheck, ["Free guidance", "Free guidance", "مفت رہنمائی", "إرشاد مجاني"]], [Landmark, ["Official links only", "Sirf official links", "صرف سرکاری لنکس", "روابط رسمية فقط"]], [ShieldCheck, ["No agent fee", "Agent fee nahi", "ایجنٹ فیس نہیں", "لا رسوم وكيل"]], [ListChecks, ["No login needed", "Login nahi chahiye", "لاگ ان نہیں چاہیے", "لا حاجة لتسجيل الدخول"]]] as [typeof BadgeCheck, Quad][]).map(([Icon, label]) => (
+              {([[BadgeCheck, ["Free guidance", "Free guidance", "مفت رہنمائی", "إرشاد مجاني"]], [Landmark, ["Official links only", "Sirf official links", "صرف سرکاری لنکس", "روابط رسمية فقط"]], [ShieldCheck, ["No agent fee", "Agent fee nahi", "ایجنٹ فیس نہیں", "لا رسوم وكيل"]], [ListChecks, ["Login before your Guide — result saved", "Guide se pehle login — result save", "گائیڈ سے پہلے لاگ ان — نتیجہ محفوظ", "تسجيل الدخول قبل دليلك — النتيجة محفوظة"]]] as [typeof BadgeCheck, Quad][]).map(([Icon, label]) => (
                 <span key={label[0]} className="trust-pill flex min-w-0 items-center gap-1.5 text-[13.5px] font-bold leading-snug text-white">
                   <Icon size={16} aria-hidden className="shrink-0 text-[#f5c95c]" /><span className="min-w-0">{pick(lang, label)}</span>
                 </span>
@@ -502,12 +616,23 @@ export function App() {
                   onContextChange={setGlobalCtx}
                   onPhaseChange={setEasyPhase}
                   onHome={() => { setEasyResume((prev) => ({ door: null, answers: {}, nonce: prev.nonce + 1 })); setEasyPhase("purpose"); setShowMore(false); window.scrollTo({ top: 0, behavior: "auto" }); }}
-                  onComplete={(door, answers, ctx) => { setGlobalCtx(ctx); setGuideEntry({ door, answers, ctx }); setEasyResume((prev) => ({  door, answers, qIndex: 99, nonce: prev.nonce + 1 })); goTab("result"); }}
+                  onComplete={(door, answers, ctx) => { setGlobalCtx(ctx); openGuide({ door, answers, ctx }); }}
                   onScanFirst={(goal, ctx) => { setGlobalCtx(ctx); setScanEntry((prev) => ({ goal, nonce: (prev?.nonce ?? 0) + 1, ctx })); goTab("file"); }} />
                 {/* Recently viewed (26 Dec 2026): small section under
                     the purpose doors, only when this device has
                     viewed Guide options — otherwise it renders
                     nothing and the home page stays simple. */}
+                {pendingGuide && !signedIn && (
+                  <button type="button" onClick={() => openGuide(pendingGuide)}
+                    className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-5 py-3 text-center text-[16px] font-extrabold leading-snug text-white shadow-sm">
+                    {pick(lang, [
+                      `Your answers are saved (${pendingGuide.door} · ${pendingGuide.ctx.destination}) — login to see your Guide`,
+                      `Aap ke jawab save hain (${pendingGuide.door} · ${pendingGuide.ctx.destination}) — Guide dekhne ke liye login karein`,
+                      `آپ کے جواب محفوظ ہیں (${pendingGuide.door} · ${pendingGuide.ctx.destination}) — گائیڈ دیکھنے کے لیے لاگ ان کریں`,
+                      `إجاباتك محفوظة (${pendingGuide.door} · ${pendingGuide.ctx.destination}) — سجّل الدخول لرؤية دليلك`,
+                    ])}
+                  </button>
+                )}
                 {easyPhase === "purpose" && (
                   <RecentlyViewedSection lang={lang} onOpen={openRecentlyViewed} />
                 )}
@@ -586,6 +711,14 @@ export function App() {
                 )}
               </div>
             )}
+            {tab === "login" && (
+              <LoginGate lang={lang}
+                summary={pendingGuide
+                  ? `${pendingGuide.door} · ${pendingGuide.ctx.destination}`
+                  : pendingTab ?? undefined}
+                onLoggedIn={(consent) => void handleLoggedIn(consent)}
+                onBack={goBack} />
+            )}
             {tab === "result" && (guideEntry ? (
               <EasyResultGuide lang={lang} door={guideEntry.door} answers={guideEntry.answers} ctx={guideEntry.ctx} initialChosenKey={guideEntry.chosenKey}
                 onSeeMore={(door: EasyDoor) => goTab(door)}
@@ -634,7 +767,8 @@ export function App() {
             )}
             {tab === "privacy" && (
               <div className="mt-5 space-y-5">
-                <GoogleLoginCard L={L} />
+                <SystemStatusCard L={L} />
+                <GoogleLoginCard L={L} onLogin={() => void handleLoggedIn(false)} />
                 <ProfileForm data={dashboard.data} L={L} invalidate={invalidate} />
                 <EmailAlertsCard L={L} />
                 <AdminPanel L={L} />
@@ -733,7 +867,7 @@ export function App() {
           </div>
           <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4 text-[13px]">
             <p>© {new Date().getFullYear()} Viyora</p>
-            <p>{pick(lang, ["Free · Official links only · No login needed", "Free · Sirf official links · Login nahi chahiye", "مفت · صرف سرکاری لنکس · لاگ ان نہیں چاہیے", "مجاني · روابط رسمية فقط · لا حاجة لتسجيل الدخول"])}</p>
+            <p>{pick(lang, ["Free · Official links only · Login before your Guide", "Free · Sirf official links · Guide se pehle login", "مفت · صرف سرکاری لنکس · گائیڈ سے پہلے لاگ ان", "مجاني · روابط رسمية فقط · تسجيل الدخول قبل دليلك"])}</p>
           </div>
         </footer>
         )}
@@ -1131,7 +1265,9 @@ function ApplicationDetail(props: {
   const questions = interviewQuestions(purpose, app.destination);
   const done = app.checklist.filter((c) => c.done).length;
 
-  const [stage, setStage] = useState(app.stage);
+  const [stage, setStage] = useState<"preparing" | "form" | "appointment" | "submitted" | "waiting" | "approved" | "refused">(
+    (["preparing", "form", "appointment", "submitted", "waiting", "approved", "refused"] as const).includes(app.stage as never) ? app.stage as "preparing" : "preparing",
+  );
   const [targetDate, setTargetDate] = useState(app.targetDate ?? "");
   const [appointmentDate, setAppointmentDate] = useState(app.appointmentDate ?? "");
   const [notes, setNotes] = useState(app.notes);
@@ -1287,12 +1423,12 @@ function ApplicationDetail(props: {
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
         <h3 className="flex items-center gap-2 text-xl font-bold"><CalendarClock className="text-[var(--gold)]" aria-hidden /> {L("Application journey & tracker", "Application journey aur tracker")}</h3>
         <div className="mt-4">
-          <JourneyTracker stage={stage} done={done} total={app.checklist.length} onPick={setStage} L={L} />
+          <JourneyTracker stage={stage} done={done} total={app.checklist.length} onPick={(v) => setStage(v as typeof stage)} L={L} />
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor="stage" className="mb-1.5 block text-sm font-semibold">{L("Current stage", "Mojooda stage")}</label>
-            <select id="stage" aria-label="Current stage" value={stage} onChange={(e) => setStage(e.target.value)}
+            <select id="stage" aria-label="Current stage" value={stage} onChange={(e) => setStage(e.target.value as typeof stage)}
               className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3">
               {STAGES.map((s) => <option key={s.id} value={s.id}>{L(s.en, s.ur)}</option>)}
             </select>

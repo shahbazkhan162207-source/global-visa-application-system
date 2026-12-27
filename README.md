@@ -10,13 +10,13 @@ The idea is simple: remove the agent from the middle. The system shows you, step
 
 ## How it works
 
-One question per screen, big clear buttons:
+One question per screen, big clear buttons. **Steps first, login in
+the middle** — there is no login wall at the start:
 
-1. **What do you want?** — Study / Job / Visit / Hajj & Umrah, plus **More visa types**: Business, Family/Spouse, Medical, Transit
-2. **Continent**, then **country** (each country opens with its own flag theme)
-3. For Study: **funding type** (Fully Funded, Partially Funded, Tuition-Free, Scholarship/Discount, Self-Funded, or Show All)
-4. **Universities arranged by field** — Computer/IT/AI, Medical & Health, Engineering, Business & Finance, Law, Natural Sciences, Agriculture & Food, Architecture & Design, Arts/Education, Hospitality & Tourism
-5. Your **exact sub-field** (for example Medical → Dentist), then a separate **Guide page** with the official link, documents, fees and next steps
+1. **Your home country first**, then **what do you want?** — Study / Job / Visit / Hajj & Umrah, plus **More visa types**: Business, Family/Spouse, Medical, Transit
+2. **Continent**, then **destination country**, then your exact sub-field and eligibility answers — only eligible options are shown, with reasons
+3. **Login (compulsory, before the Guide)** — one Google login and your Guide is ready. Your answers are preserved across the login screen; on login your details and interest (for example `study:germany`) save to the database, and anything saved on the device before login merges into your account
+4. A separate **Guide page** with the official link, documents, official fees, timeline and next steps
 
 Detail-entry forms open in popups, so pages stay clean and to the point.
 
@@ -36,7 +36,11 @@ Detail-entry forms open in popups, so pages stay clean and to the point.
 - **My applications tracker**, saved items and deadline reminders
 - **Daily official updates** — new, changed and closed announcements, each with its official source link
 - **Many languages**, including English, Roman Urdu, Urdu and Arabic (right-to-left included)
-- **Privacy first** — each account sees only its own data; private notes are encrypted in the browser with the user's own PIN
+- **Login + database** — Google login before the Guide (public launch), details + interest group saved per account, deadline alerts with explicit consent and unsubscribe, sign-out and session persistence
+- **Admin panel** — owner-only, server-checked: account/application/interest counts, interest groups, email queue, system status; never other users' personal data
+- **Privacy first** — each account sees only its own data; private notes are encrypted in the browser with the user's own PIN; export/delete my data in My Data
+
+See `BACKEND.md` for the backend architecture, `LAUNCH-CHECKLIST.md` for the public-launch checklist (built vs owner-only steps), `SECURITY.md` for the security model, and `DEVELOPER-REVIEW.md` for the developer-review message.
 
 ## Tech stack
 
@@ -57,7 +61,9 @@ index.html      Small shell served by GitHub Pages (do not edit by hand);
 client/src/     React app (screens, flow, catalogue data, languages, theme)
 server/src/     Typed server actions, account auth, database schema
 drizzle/        SQLite migrations
-scripts/        build-github-pages.mjs — rebuilds the root index.html
+scripts/        build-github-pages.mjs — rebuilds the root index.html;
+                check-repo.mjs — secrets/http-link/console/TODO check
+tests/          bun test — server guard unit tests
 space.json      App metadata
 package.json    Dependencies and build scripts
 ```
@@ -68,7 +74,7 @@ package.json    Dependencies and build scripts
 
 GitHub Pages has no server, so on that link the system runs its action contract inside the visitor's own browser (`client/src/local-api.ts`):
 
-- Account (CNIC username + password, recovery key, lockout) and all saved data — applications, checklists, profile/CV, saved items, file checklist, scam checks, encrypted vault — are kept **only in that browser on that device** (`localStorage`). CNIC/mobile/Gmail are stored only as a one-way hash + masked text; passwords are PBKDF2-hashed. Nothing is sent to any server, and clearing browser data deletes the account on that device.
+- There is no server database on the static copy, so the mid-flow login gate says honestly that **Google login starts at public launch** (owner domain + Google developer app) — it never fakes a sign-in or a saved account. Answers stay preserved on the device. A legacy device-local account (CNIC username + password, recovery key, lockout) still works on that copy; its saved data — applications, checklists, profile/CV, saved items, file checklist, scam checks, encrypted vault, interests — is kept **only in that browser on that device** (`localStorage`), with CNIC/mobile/Gmail as one-way hash + masked text and PBKDF2-hashed passwords.
 - Universities search fetches the same public Hipo university directory live.
 - Official updates shows the fixed official watchlist as direct links to the official pages (browsers cannot read most government pages directly), so fees/dates/rules are confirmed on the official page itself — no unverified NEW/CHANGED/CLOSED marks.
 - Related research matches this system's own verified catalogue (official links only) and says so.

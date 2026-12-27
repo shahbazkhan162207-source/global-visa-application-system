@@ -5,10 +5,15 @@ refreshStatus,
 refreshStatusSchema,
 z,
 type ActionsModule,
+type Ctx,
 } from "@hatch/space-sdk";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import * as schema from "./schema";
-import { AuthActions, requireAccountId, resolveAccountId } from "./auth";
+import { AuthActions, googleConfigured, requireAccountId, resolveAccountId } from "./auth";
+import {
+  ACCOUNT_LIMITS, assertBurst, assertUnderLimit, isoDateOrNull,
+  jsonObjectString, maskEmail,
+} from "./guards";
 
 const UPDATES_KEY = "visa-updates";
 
@@ -179,45 +184,13 @@ function isOfficialUrl(url: string): boolean {
   } catch { return false; }
 }
 
-/* Per-viewer burst limits for the two actions that fan out to web
-   search / page fetches, so a collaborator (or anyone) cannot burn
-   the owner's search quota by calling them in a loop. In-memory:
-   resets when the worker restarts, which is fine for burst control.
-   Scheduled/agent runs have no peer viewer and are not throttled
-   here — refreshData already dedupes those. */
-const searchCalls = new Map<string, number[]>();
-function viewerKey(ctx: { viewer?: unknown }): string {
-  const v = ctx.viewer as {
-    source?: string; museId?: string; isOwner?: boolean;
-    delegate?: string; shareId?: string;
-    onBehalfOf?: { museId?: string };
-  } | undefined;
-  if (!v) return "system"; // task callbacks / internal runs; refreshData dedupes
-  // A collaborator counts the same however they arrive: directly as a
-  // peer, or via the owner's Muse acting on their behalf (local
-  // delegate with onBehalfOf). Checked first, before any owner or
-  // schedule exemption, so that path can never fall through unthrottled.
-  if (v.onBehalfOf?.museId) return `peer:${v.onBehalfOf.museId}`;
-  if (v.source === "peer" && v.museId) return `peer:${v.museId}`;
-  if (v.delegate === "schedule" && v.isOwner) return "system";
-  if (v.isOwner) return "owner";
-  if (v.source === "cloudflare" && v.shareId) return `share:${v.shareId}`;
-  return "group"; // group-chat runs with no named member share one bucket
-}
+/* Per-viewer burst limits for actions that fan out to web search /
+   page fetches or write public rows, so nobody can burn the owner's
+   search quota or flood the database by calling them in a loop.
+   Shared implementation: guards.ts assertBurst. */
 function assertSearchBudget(ctx: { viewer?: unknown }, kind: string, peerMax: number, windowMs: number) {
-  const key = `${kind}:${viewerKey(ctx)}`;
-  if (key.endsWith(":system")) return;
-  const max = key.endsWith(":owner") ? peerMax * 4 : peerMax;
-  const now = Date.now();
-  const recent = (searchCalls.get(key) ?? []).filter((t) => now - t < windowMs);
-  if (recent.length >= max) {
-    throw new Error("Bohat zyada searches ho gayi hain — kuch minute ruk kar dobara koshish karein. / Too many searches — please wait a few minutes and try again.");
-  }
-  recent.push(now);
-  searchCalls.set(key, recent);
-  if (searchCalls.size > 500) {
-    for (const [k, ts] of searchCalls) if (ts.every((t) => now - t >= windowMs)) searchCalls.delete(k);
-  }
+  assertBurst(ctx, kind, peerMax, windowMs,
+    "Bohat zyada searches ho gayi hain — kuch minute ruk kar dobara koshish karein. / Too many searches — please wait a few minutes and try again.");
 }
 
 /* ---- Honest feed status helpers (20 Dec 2026 fix) ----
@@ -430,10 +403,6 @@ async function alertSha256(text: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", alertEnc.encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-function maskAlertEmail(email: string): string {
-  const [name = "", domain = ""] = email.split("@");
-  return `${name.slice(0, 2)}•••@${domain}`;
-}
 function alertGroupKey(purpose: string, destination: string): string {
   const slug = destination.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return `${purpose}:${slug || "any-country"}`;
@@ -443,7 +412,65 @@ function isOwnerViewer(ctx: { viewer?: unknown }): boolean {
   return v?.isOwner === true && !v.onBehalfOf?.museId;
 }
 
+/** Row counts without loading the rows (admin/status stay light and
+ *  never pull personal columns into memory just to count them). */
+type Db = ReturnType<Ctx["db"]>;
+async function countAll(db: Db, table: typeof schema.visaUpdates): Promise<number> {
+  const rows = await db.select({ n: sql<number>`count(*)` }).from(table);
+  return rows[0]?.n ?? 0;
+}
+type AccountTable =
+  | typeof schema.applications | typeof schema.savedItems
+  | typeof schema.fileItems | typeof schema.scamChecks;
+async function countAccountRows(db: Db, table: AccountTable, accountId: number): Promise<number> {
+  const t = table as typeof schema.applications;
+  const rows = await db.select({ n: sql<number>`count(*)` }).from(t)
+    .where(eq(t.accountId, accountId));
+  return rows[0]?.n ?? 0;
+}
+function launchSetup() {
+  return {
+    database: true, adminPanel: true,
+    googleLoginLive: googleConfigured(),
+    emailProviderLive: false, customDomainLive: false,
+  };
+}
+
 export const Actions = {
+  getSystemStatus: defineAction({
+    description:
+      "Public launch-readiness status: confirms the server backend and database are answering, reports official-updates freshness, and honestly lists which owner setup steps (custom domain, Google developer app, email provider) are not live yet. Returns no personal data.",
+    request: z.object({}),
+    response: z.object({
+      backendLive: z.boolean(),
+      databaseLive: z.boolean(),
+      updatesTotal: z.number(),
+      updatesLatestAt: z.string().nullable(),
+      checkedAt: z.string(),
+      launchSetup: z.object({
+        database: z.boolean(), adminPanel: z.boolean(),
+        googleLoginLive: z.boolean(), emailProviderLive: z.boolean(),
+        customDomainLive: z.boolean(),
+      }),
+    }),
+    async handler(ctx) {
+      const db = ctx.db<typeof schema>();
+      const [latest, updatesTotal] = await Promise.all([
+        db.select({ fetchedAt: schema.visaUpdates.fetchedAt }).from(schema.visaUpdates)
+          .orderBy(desc(schema.visaUpdates.fetchedAt)).limit(1),
+        countAll(db, schema.visaUpdates),
+      ]);
+      return {
+        backendLive: true,
+        databaseLive: true,
+        updatesTotal,
+        updatesLatestAt: latest[0]?.fetchedAt ? new Date(latest[0].fetchedAt).toISOString() : null,
+        checkedAt: new Date().toISOString(),
+        launchSetup: launchSetup(),
+      };
+    },
+  }),
+
   getDashboard: defineAction({
     description:
       "Lists the logged-in user's own saved visa applications with checklists, profile, saved items, file checklist, scam checks and encrypted vault, plus the public official updates feed. Without a valid session token it returns ONLY the public feed and empty personal sections — one user never sees another user's data, and legacy unowned rows are hidden from everyone.",
@@ -548,8 +575,8 @@ export const Actions = {
       nationality: z.string().trim().min(1).max(80),
       residence: z.string().trim().min(1).max(80),
       destination: z.string().trim().min(1).max(80),
-      purpose: z.string().trim().min(1).max(40),
-      profileJson: z.string().max(4000),
+      purpose: z.string().trim().min(1).max(40).regex(/^[a-z][a-z-]*$/),
+      profileJson: jsonObjectString(4000),
       readinessScore: z.number().int().min(0).max(100),
       checklist: z
         .array(
@@ -565,6 +592,10 @@ export const Actions = {
     async handler(ctx, args) {
       const accountId = await requireAccountId(ctx, args.token);
       const db = ctx.db<typeof schema>();
+      assertUnderLimit(
+        await countAccountRows(db, schema.applications, accountId),
+        ACCOUNT_LIMITS.applications, "applications",
+      );
       const [row] = await db
         .insert(schema.applications)
         .values({
@@ -598,9 +629,9 @@ export const Actions = {
     request: z.object({
       token: z.string().max(200).optional(),
       id: z.number().int().positive(),
-      stage: z.string().trim().min(1).max(40),
-      targetDate: z.string().max(10).nullable(),
-      appointmentDate: z.string().max(10).nullable(),
+      stage: z.enum(["preparing", "form", "appointment", "submitted", "waiting", "approved", "refused"]),
+      targetDate: isoDateOrNull,
+      appointmentDate: isoDateOrNull,
       notes: z.string().max(2000),
     }),
     response: z.object({ ok: z.boolean() }),
@@ -695,7 +726,8 @@ export const Actions = {
         }),
       ),
     }),
-    async handler(_ctx, args) {
+    async handler(ctx, args) {
+      assertSearchBudget(ctx, "universities", 120, 10 * 60 * 1000);
       const data = await loadUniversities(false);
       const q = args.query.trim().toLowerCase();
       const country = args.country.trim().toLowerCase();
@@ -1022,14 +1054,15 @@ export const Actions = {
   }),
   saveProfile: defineAction({
     description: "Saves the logged-in user's own reusable Study/Work/Visit profile and CV details. Login required. Never store passport/CNIC numbers, passwords or bank details.",
-    request: z.object({ token: z.string().max(200).optional(), profileJson: z.string().max(6000), cvJson: z.string().max(6000) }),
+    request: z.object({ token: z.string().max(200).optional(), profileJson: jsonObjectString(6000), cvJson: jsonObjectString(6000) }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
       const accountId = await requireAccountId(ctx, args.token);
       const db = ctx.db<typeof schema>();
       const existing = (await db.select().from(schema.userProfile).where(eq(schema.userProfile.accountId, accountId)))[0];
       if (existing) {
-        await db.update(schema.userProfile).set({ dataJson: args.profileJson, cvJson: args.cvJson, updatedAt: new Date() }).where(eq(schema.userProfile.id, existing.id));
+        await db.update(schema.userProfile).set({ dataJson: args.profileJson, cvJson: args.cvJson, updatedAt: new Date() })
+          .where(and(eq(schema.userProfile.id, existing.id), eq(schema.userProfile.accountId, accountId)));
       } else {
         await db.insert(schema.userProfile).values({ accountId, dataJson: args.profileJson, cvJson: args.cvJson });
       }
@@ -1045,19 +1078,26 @@ export const Actions = {
       kind: z.string().trim().min(1).max(30),
       refId: z.string().trim().min(1).max(80),
       title: z.string().trim().min(1).max(200),
-      deadline: z.string().max(10).nullable(),
+      deadline: isoDateOrNull,
     }),
     response: z.object({ saved: z.boolean() }),
     async handler(ctx, args) {
       const accountId = await requireAccountId(ctx, args.token);
       const db = ctx.db<typeof schema>();
-      const rows = await db.select().from(schema.savedItems).where(eq(schema.savedItems.accountId, accountId));
-      const found = rows.find((r) => r.kind === args.kind && r.refId === args.refId);
+      const found = (await db.select().from(schema.savedItems).where(and(
+        eq(schema.savedItems.accountId, accountId),
+        eq(schema.savedItems.kind, args.kind),
+        eq(schema.savedItems.refId, args.refId),
+      )))[0];
       if (found) {
         await db.delete(schema.savedItems).where(and(eq(schema.savedItems.id, found.id), eq(schema.savedItems.accountId, accountId)));
         ctx.invalidateQueries();
         return { saved: false };
       }
+      assertUnderLimit(
+        await countAccountRows(db, schema.savedItems, accountId),
+        ACCOUNT_LIMITS.savedItems, "saved items",
+      );
       await db.insert(schema.savedItems).values({ accountId, kind: args.kind, refId: args.refId, title: args.title, deadline: args.deadline });
       ctx.invalidateQueries();
       return { saved: true };
@@ -1070,17 +1110,23 @@ export const Actions = {
       token: z.string().max(200).optional(),
       name: z.string().trim().min(1).max(160),
       category: z.string().trim().min(1).max(60),
-      status: z.string().trim().min(1).max(30),
-      expiryDate: z.string().max(10).nullable(),
+      status: z.enum(["needed", "in-progress", "ready"]),
+      expiryDate: isoDateOrNull,
       note: z.string().max(500),
     }),
     response: z.object({ id: z.number() }),
     async handler(ctx, args) {
       const accountId = await requireAccountId(ctx, args.token);
       const db = ctx.db<typeof schema>();
-      const all = await db.select().from(schema.fileItems).where(eq(schema.fileItems.accountId, accountId));
+      assertUnderLimit(
+        await countAccountRows(db, schema.fileItems, accountId),
+        ACCOUNT_LIMITS.fileItems, "file items",
+      );
+      const maxRows = await db.select({ m: sql<number>`coalesce(max(sort_order), -1)` })
+        .from(schema.fileItems).where(eq(schema.fileItems.accountId, accountId));
       const { token: _token, ...fields } = args;
-      const [row] = await db.insert(schema.fileItems).values({ accountId, ...fields, sortOrder: all.length }).returning();
+      const [row] = await db.insert(schema.fileItems)
+        .values({ accountId, ...fields, sortOrder: (maxRows[0]?.m ?? -1) + 1 }).returning();
       if (!row) throw new Error("Could not add document. Please try again.");
       ctx.invalidateQueries();
       return { id: row.id };
@@ -1089,7 +1135,7 @@ export const Actions = {
 
   updateFileItem: defineAction({
     description: "Updates one of the logged-in user's own file-checklist items (name, status, expiry date, note; checklist only, no documents stored).",
-    request: z.object({ token: z.string().max(200).optional(), id: z.number().int().positive(), status: z.string().trim().min(1).max(30), expiryDate: z.string().max(10).nullable(), name: z.string().trim().min(1).max(160).optional(), note: z.string().max(500).optional() }),
+    request: z.object({ token: z.string().max(200).optional(), id: z.number().int().positive(), status: z.enum(["needed", "in-progress", "ready"]), expiryDate: isoDateOrNull, name: z.string().trim().min(1).max(160).optional(), note: z.string().max(500).optional() }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
       const accountId = await requireAccountId(ctx, args.token);
@@ -1112,7 +1158,10 @@ export const Actions = {
     async handler(ctx, args) {
       const accountId = await requireAccountId(ctx, args.token);
       const db = ctx.db<typeof schema>();
-      await db.delete(schema.fileItems).where(and(eq(schema.fileItems.id, args.id), eq(schema.fileItems.accountId, accountId)));
+      const rows = await db.delete(schema.fileItems)
+        .where(and(eq(schema.fileItems.id, args.id), eq(schema.fileItems.accountId, accountId)))
+        .returning();
+      if (rows.length === 0) throw new Error("Yeh document item aap ke account mein nahi mila. / This document item was not found in your account.");
       ctx.invalidateQueries();
       return { ok: true };
     },
@@ -1120,11 +1169,15 @@ export const Actions = {
 
   saveScamCheck: defineAction({
     description: "Saves a scam-checker result in the logged-in user's own account so they can review red flags later. Login required.",
-    request: z.object({ token: z.string().max(200).optional(), title: z.string().trim().min(1).max(200), verdict: z.string().trim().min(1).max(60), answersJson: z.string().max(3000) }),
+    request: z.object({ token: z.string().max(200).optional(), title: z.string().trim().min(1).max(200), verdict: z.string().trim().min(1).max(60), answersJson: jsonObjectString(3000) }),
     response: z.object({ id: z.number() }),
     async handler(ctx, args) {
       const accountId = await requireAccountId(ctx, args.token);
       const db = ctx.db<typeof schema>();
+      assertUnderLimit(
+        await countAccountRows(db, schema.scamChecks, accountId),
+        ACCOUNT_LIMITS.scamChecks, "scam checks",
+      );
       const { token: _token, ...fields } = args;
       const [row] = await db.insert(schema.scamChecks).values({ accountId, ...fields }).returning();
       if (!row) throw new Error("Could not save check.");
@@ -1142,7 +1195,8 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       const existing = (await db.select().from(schema.userVault).where(eq(schema.userVault.accountId, accountId)))[0];
       if (existing) {
-        await db.update(schema.userVault).set({ ciphertext: args.ciphertext, updatedAt: new Date() }).where(eq(schema.userVault.id, existing.id));
+        await db.update(schema.userVault).set({ ciphertext: args.ciphertext, updatedAt: new Date() })
+          .where(and(eq(schema.userVault.id, existing.id), eq(schema.userVault.accountId, accountId)));
       } else {
         await db.insert(schema.userVault).values({ accountId, ciphertext: args.ciphertext });
       }
@@ -1165,6 +1219,7 @@ export const Actions = {
       await db.delete(schema.fileItems).where(eq(schema.fileItems.accountId, accountId));
       await db.delete(schema.scamChecks).where(eq(schema.scamChecks.accountId, accountId));
       await db.delete(schema.userVault).where(eq(schema.userVault.accountId, accountId));
+      await db.delete(schema.userInterests).where(eq(schema.userInterests.accountId, accountId));
       await db.delete(schema.userSessions).where(eq(schema.userSessions.accountId, accountId));
       await db.delete(schema.userAccount).where(eq(schema.userAccount.id, accountId));
       ctx.invalidateQueries();
@@ -1285,7 +1340,7 @@ export const Actions = {
       purpose: z.enum(["study", "work", "visit", "hajj", "business", "family", "medical", "transit"]),
       destination: z.string().trim().max(80).default(""),
       nationality: z.string().trim().max(80).default(""),
-      criteriaJson: z.string().max(4000).default("{}"),
+      criteriaJson: jsonObjectString(4000).default("{}"),
       consent: z.literal(true),
     }),
     response: z.object({
@@ -1293,6 +1348,7 @@ export const Actions = {
       unsubscribeToken: z.string(), emailMasked: z.string(),
     }),
     async handler(ctx, args) {
+      assertSearchBudget(ctx, "email-alerts", 10, 10 * 60 * 1000);
       const db = ctx.db<typeof schema>();
       const emailHash = await alertSha256(`alert-email:${args.email}`);
       const groupKey = alertGroupKey(args.purpose, args.destination);
@@ -1313,10 +1369,10 @@ export const Actions = {
         // email-ownership verification, which starts when the email
         // provider is connected at launch.
         return { ok: true, groupKey, status: "pending_verification",
-          unsubscribeToken: token, emailMasked: maskAlertEmail(args.email) };
+          unsubscribeToken: token, emailMasked: maskEmail(args.email) };
       }
       const inserted = await db.insert(schema.emailSubscribers).values({
-        email: args.email, emailHash, emailMasked: maskAlertEmail(args.email),
+        email: args.email, emailHash, emailMasked: maskEmail(args.email),
         purpose: args.purpose, destination: args.destination,
         nationality: args.nationality, criteriaJson: args.criteriaJson,
         groupKey, status: "pending_verification", consentAt: now,
@@ -1330,7 +1386,7 @@ export const Actions = {
         });
       }
       return { ok: true, groupKey, status: "pending_verification",
-        unsubscribeToken: token, emailMasked: maskAlertEmail(args.email) };
+        unsubscribeToken: token, emailMasked: maskEmail(args.email) };
     },
   }),
 
@@ -1340,6 +1396,7 @@ export const Actions = {
     request: z.object({ unsubscribeToken: z.string().trim().min(16).max(128) }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
+      assertSearchBudget(ctx, "email-unsubscribe", 20, 10 * 60 * 1000);
       const db = ctx.db<typeof schema>();
       const tokenHash = await alertSha256(`alert-unsub:${args.unsubscribeToken}`);
       const row = (await db.select().from(schema.emailSubscribers)
@@ -1371,6 +1428,8 @@ export const Actions = {
       recentSubscribers: z.array(z.object({ emailMasked: z.string(), groupKey: z.string(), status: z.string(), createdAt: z.string() })),
       recentApplications: z.array(z.object({ destination: z.string(), purpose: z.string(), stage: z.string(), createdAt: z.string() })),
       groups: z.array(z.object({ groupKey: z.string(), subscribers: z.number() })),
+      interests: z.number(),
+      interestGroups: z.array(z.object({ groupKey: z.string(), users: z.number() })),
       queue: z.array(z.object({ status: z.string(), count: z.number() })),
       updatesTotal: z.number(), updatesLatestAt: z.string().nullable(),
       launchSetup: z.object({
@@ -1380,64 +1439,99 @@ export const Actions = {
       }),
     }),
     async handler(ctx) {
-      const launchSetup = { database: true, adminPanel: true,
-        googleLoginLive: false, emailProviderLive: false, customDomainLive: false };
       const db = ctx.db<typeof schema>();
       // Official-updates totals are public data — always reported, so
       // the catalogue never looks empty. Personal counts stay owner-only.
-      const publicUpdates = await db.select().from(schema.visaUpdates)
-        .orderBy(desc(schema.visaUpdates.fetchedAt));
+      const [latestUpdate, updatesTotal] = await Promise.all([
+        db.select({ fetchedAt: schema.visaUpdates.fetchedAt }).from(schema.visaUpdates)
+          .orderBy(desc(schema.visaUpdates.fetchedAt)).limit(1),
+        countAll(db, schema.visaUpdates),
+      ]);
       const publicTotals = {
-        updatesTotal: publicUpdates.length,
-        updatesLatestAt: publicUpdates[0]?.fetchedAt ? new Date(publicUpdates[0].fetchedAt).toISOString() : null,
+        updatesTotal,
+        updatesLatestAt: latestUpdate[0]?.fetchedAt ? new Date(latestUpdate[0].fetchedAt).toISOString() : null,
       };
       if (!isOwnerViewer(ctx)) {
         return { isOwner: false, accounts: 0, applications: 0, savedItems: 0,
           subscribersActive: 0, subscribersUnsubscribed: 0, subscribersPending: 0,
           profiles: 0, applicationsByPurpose: [], recentSubscribers: [], recentApplications: [],
-          groups: [], queue: [], ...publicTotals, launchSetup };
+          groups: [], interests: 0, interestGroups: [], queue: [], ...publicTotals,
+          launchSetup: launchSetup() };
       }
-      const [accounts, applications, saved, subscribers, queueRows, profiles] = await Promise.all([
-        db.select({ id: schema.userAccount.id }).from(schema.userAccount),
-        db.select().from(schema.applications),
-        db.select({ id: schema.savedItems.id }).from(schema.savedItems),
-        db.select().from(schema.emailSubscribers).orderBy(desc(schema.emailSubscribers.createdAt)),
-        db.select().from(schema.followupQueue),
-        db.select({ id: schema.userProfile.id }).from(schema.userProfile),
+      /* Aggregate queries only: counts and group sizes are computed in
+         the database; recent lists select only the masked/non-personal
+         columns the panel shows. Plain emails, profile answers and
+         notes are never loaded for the admin panel. */
+      const count = sql<number>`count(*)`;
+      const [
+        accountRows, applicationRows, savedRows, profileRows, interestRows,
+        subscriberStatus, purposeRows, groupRows, interestGroupRows, queueRows,
+        recentSubscribers, recentApplications,
+      ] = await Promise.all([
+        db.select({ n: count }).from(schema.userAccount),
+        db.select({ n: count }).from(schema.applications),
+        db.select({ n: count }).from(schema.savedItems),
+        db.select({ n: count }).from(schema.userProfile),
+        db.select({ n: count }).from(schema.userInterests),
+        db.select({ status: schema.emailSubscribers.status, n: count })
+          .from(schema.emailSubscribers).groupBy(schema.emailSubscribers.status),
+        db.select({ purpose: schema.applications.purpose, n: count })
+          .from(schema.applications).groupBy(schema.applications.purpose),
+        db.select({ groupKey: schema.emailSubscribers.groupKey, n: count })
+          .from(schema.emailSubscribers)
+          .where(eq(schema.emailSubscribers.status, "active"))
+          .groupBy(schema.emailSubscribers.groupKey),
+        db.select({ groupKey: schema.userInterests.groupKey, n: count })
+          .from(schema.userInterests).groupBy(schema.userInterests.groupKey),
+        db.select({ status: schema.followupQueue.status, n: count })
+          .from(schema.followupQueue).groupBy(schema.followupQueue.status),
+        db.select({
+          emailMasked: schema.emailSubscribers.emailMasked,
+          groupKey: schema.emailSubscribers.groupKey,
+          status: schema.emailSubscribers.status,
+          createdAt: schema.emailSubscribers.createdAt,
+        }).from(schema.emailSubscribers)
+          .orderBy(desc(schema.emailSubscribers.createdAt)).limit(20),
+        db.select({
+          destination: schema.applications.destination,
+          purpose: schema.applications.purpose,
+          stage: schema.applications.stage,
+          createdAt: schema.applications.createdAt,
+        }).from(schema.applications)
+          .orderBy(desc(schema.applications.createdAt)).limit(20),
       ]);
-      const purposeMap = new Map<string, number>();
-      for (const a of applications) purposeMap.set(a.purpose, (purposeMap.get(a.purpose) ?? 0) + 1);
-      const groupMap = new Map<string, number>();
-      for (const sub of subscribers) {
-        if (sub.status === "active") groupMap.set(sub.groupKey, (groupMap.get(sub.groupKey) ?? 0) + 1);
-      }
-      const queueMap = new Map<string, number>();
-      for (const q of queueRows) queueMap.set(q.status, (queueMap.get(q.status) ?? 0) + 1);
+      const byStatus = (status: string) =>
+        subscriberStatus.find((x) => x.status === status)?.n ?? 0;
       return {
         isOwner: true,
-        accounts: accounts.length, applications: applications.length,
-        savedItems: saved.length,
-        subscribersActive: subscribers.filter((x) => x.status === "active").length,
-        subscribersUnsubscribed: subscribers.filter((x) => x.status === "unsubscribed").length,
-        subscribersPending: subscribers.filter((x) => x.status === "pending_verification").length,
-        profiles: profiles.length,
-        applicationsByPurpose: [...purposeMap.entries()].map(([purpose, count]) => ({ purpose, count }))
+        accounts: accountRows[0]?.n ?? 0,
+        applications: applicationRows[0]?.n ?? 0,
+        savedItems: savedRows[0]?.n ?? 0,
+        subscribersActive: byStatus("active"),
+        subscribersUnsubscribed: byStatus("unsubscribed"),
+        subscribersPending: byStatus("pending_verification"),
+        profiles: profileRows[0]?.n ?? 0,
+        applicationsByPurpose: purposeRows
+          .map((x) => ({ purpose: x.purpose, count: x.n }))
           .sort((a, b) => b.count - a.count),
-        recentApplications: [...applications]
-          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-          .slice(0, 20).map((a) => ({
-            destination: a.destination, purpose: a.purpose, stage: a.stage,
-            createdAt: new Date(a.createdAt).toISOString(),
-          })),
-        recentSubscribers: subscribers.slice(0, 20).map((x) => ({
+        recentApplications: recentApplications.map((a) => ({
+          destination: a.destination, purpose: a.purpose, stage: a.stage,
+          createdAt: new Date(a.createdAt).toISOString(),
+        })),
+        recentSubscribers: recentSubscribers.map((x) => ({
           emailMasked: x.emailMasked, groupKey: x.groupKey, status: x.status,
           createdAt: new Date(x.createdAt).toISOString(),
         })),
-        groups: [...groupMap.entries()].map(([groupKey, subscribers]) => ({ groupKey, subscribers }))
+        groups: groupRows
+          .map((x) => ({ groupKey: x.groupKey, subscribers: x.n }))
           .sort((a, b) => b.subscribers - a.subscribers),
-        queue: [...queueMap.entries()].map(([status, count]) => ({ status, count })),
+        interests: interestRows[0]?.n ?? 0,
+        interestGroups: interestGroupRows
+          .map((x) => ({ groupKey: x.groupKey, users: x.n }))
+          .sort((a, b) => b.users - a.users),
+        queue: queueRows.map((x) => ({ status: x.status, count: x.n })),
         ...publicTotals,
-        launchSetup,
+        launchSetup: launchSetup(),
       };
     },
   }),
@@ -1457,17 +1551,259 @@ export const Actions = {
         .where(and(eq(schema.emailSubscribers.groupKey, args.groupKey),
           eq(schema.emailSubscribers.status, "active")));
       const now = new Date();
-      for (const m of members) {
-        await db.insert(schema.followupQueue).values({
+      // Idempotent queueing: a member who already has this template
+      // pending for this group is never queued twice, so tapping the
+      // admin button again cannot send duplicate follow-ups later.
+      const pending = await db.select({ subscriberId: schema.followupQueue.subscriberId })
+        .from(schema.followupQueue)
+        .where(and(eq(schema.followupQueue.groupKey, args.groupKey),
+          eq(schema.followupQueue.templateKey, args.templateKey),
+          eq(schema.followupQueue.status, "pending_provider")));
+      const alreadyQueued = new Set(pending.map((x) => x.subscriberId));
+      const fresh = members.filter((m) => !alreadyQueued.has(m.id));
+      if (fresh.length > 0) {
+        await db.insert(schema.followupQueue).values(fresh.map((m) => ({
           subscriberId: m.id, groupKey: args.groupKey,
           templateKey: args.templateKey, status: "pending_provider",
           scheduledAt: now, createdAt: now,
-        });
+        })));
       }
-      return { ok: true, queued: members.length, status: "pending_provider" };
+      return { ok: true, queued: fresh.length, status: "pending_provider" };
     },
   }),
 
+
+
+  saveInterest: defineAction({
+    description:
+      "Saves the signed-in user's interest after the mid-flow login: purpose, destination, home country and their eligibility answers, placed in the automatic matching group (e.g. study:germany) for deadline follow-ups. Login required. Alert consent is stored exactly as given; without consent nobody emails them.",
+    request: z.object({
+      token: z.string().max(200).optional(),
+      purpose: z.string().trim().min(1).max(40).regex(/^[a-z][a-z-]*$/),
+      destination: z.string().trim().max(80).default(""),
+      homeCountry: z.string().trim().max(80).default(""),
+      detailsJson: jsonObjectString(6000).default("{}"),
+      alertConsent: z.boolean().default(false),
+    }),
+    response: z.object({ ok: z.boolean(), groupKey: z.string() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const groupKey = alertGroupKey(args.purpose, args.destination);
+      const now = new Date();
+      const existing = (await db.select().from(schema.userInterests).where(and(
+        eq(schema.userInterests.accountId, accountId),
+        eq(schema.userInterests.groupKey, groupKey),
+      )))[0];
+      if (existing) {
+        await db.update(schema.userInterests).set({
+          purpose: args.purpose, destination: args.destination,
+          homeCountry: args.homeCountry, detailsJson: args.detailsJson,
+          alertConsent: args.alertConsent ? 1 : 0, updatedAt: now,
+        }).where(and(
+          eq(schema.userInterests.id, existing.id),
+          eq(schema.userInterests.accountId, accountId),
+        ));
+      } else {
+        await db.insert(schema.userInterests).values({
+          accountId, purpose: args.purpose, destination: args.destination,
+          homeCountry: args.homeCountry, groupKey,
+          detailsJson: args.detailsJson,
+          alertConsent: args.alertConsent ? 1 : 0,
+          createdAt: now, updatedAt: now,
+        });
+      }
+      ctx.invalidateQueries();
+      return { ok: true, groupKey };
+    },
+  }),
+
+  getMyInterests: defineAction({
+    description: "Lists the signed-in user's own saved interests and matching groups. Login required; another user's interests are never returned.",
+    request: z.object({ token: z.string().max(200).optional() }),
+    response: z.object({
+      interests: z.array(z.object({
+        purpose: z.string(), destination: z.string(), homeCountry: z.string(),
+        groupKey: z.string(), alertConsent: z.boolean(), updatedAt: z.string(),
+      })),
+    }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const rows = await db.select().from(schema.userInterests)
+        .where(eq(schema.userInterests.accountId, accountId))
+        .orderBy(desc(schema.userInterests.updatedAt));
+      return {
+        interests: rows.map((r) => ({
+          purpose: r.purpose, destination: r.destination,
+          homeCountry: r.homeCountry, groupKey: r.groupKey,
+          alertConsent: r.alertConsent === 1,
+          updatedAt: r.updatedAt.toISOString(),
+        })),
+      };
+    },
+  }),
+
+  mergeDeviceData: defineAction({
+    description:
+      "Merges data saved on this device before login into the signed-in account (applications with checklists, saved items, file checklist, profile/CV, encrypted vault) without deleting anything and without duplicates. Login required; only the caller's own account is written.",
+    request: z.object({
+      token: z.string().max(200).optional(),
+      applications: z.array(z.object({
+        nationality: z.string().trim().min(1).max(80),
+        residence: z.string().trim().min(1).max(80),
+        destination: z.string().trim().min(1).max(80),
+        purpose: z.string().trim().min(1).max(40),
+        profileJson: jsonObjectString(4000),
+        readinessScore: z.number().int().min(0).max(100),
+        stage: z.string().trim().min(1).max(40).default("preparing"),
+        targetDate: isoDateOrNull.default(null),
+        appointmentDate: isoDateOrNull.default(null),
+        notes: z.string().max(2000).default(""),
+        checklist: z.array(z.object({
+          label: z.string().trim().min(1).max(160),
+          detail: z.string().max(320).default(""),
+          done: z.boolean().default(false),
+        })).max(60).default([]),
+      })).max(50).default([]),
+      saved: z.array(z.object({
+        kind: z.string().trim().min(1).max(30),
+        refId: z.string().trim().min(1).max(80),
+        title: z.string().trim().min(1).max(200),
+        deadline: isoDateOrNull.default(null),
+      })).max(200).default([]),
+      fileItems: z.array(z.object({
+        name: z.string().trim().min(1).max(160),
+        category: z.string().trim().min(1).max(60).default("Other"),
+        status: z.enum(["needed", "in-progress", "ready"]).default("needed"),
+        expiryDate: isoDateOrNull.default(null),
+        note: z.string().max(500).default(""),
+      })).max(200).default([]),
+      profileJson: jsonObjectString(6000).default("{}"),
+      cvJson: jsonObjectString(6000).default("{}"),
+      vaultCiphertext: z.string().max(60000).default(""),
+    }),
+    response: z.object({
+      applications: z.number(), saved: z.number(), fileItems: z.number(),
+      profile: z.boolean(), vault: z.boolean(),
+    }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      let mergedApps = 0;
+      let mergedSaved = 0;
+      let mergedFile = 0;
+
+      const existingApps = await db.select({
+        destination: schema.applications.destination,
+        purpose: schema.applications.purpose,
+        profileJson: schema.applications.profileJson,
+      }).from(schema.applications).where(eq(schema.applications.accountId, accountId));
+      const appKeys = new Set(existingApps.map(
+        (a) => `${a.destination}|${a.purpose}|${a.profileJson}`,
+      ));
+      let appCount = existingApps.length;
+      for (const app of args.applications) {
+        const key = `${app.destination}|${app.purpose}|${app.profileJson}`;
+        if (appKeys.has(key) || appCount >= ACCOUNT_LIMITS.applications) continue;
+        const [row] = await db.insert(schema.applications).values({
+          accountId, nationality: app.nationality, residence: app.residence,
+          destination: app.destination, purpose: app.purpose,
+          profileJson: app.profileJson, readinessScore: app.readinessScore,
+          stage: ["preparing", "form", "appointment", "submitted", "waiting", "approved", "refused"].includes(app.stage) ? app.stage : "preparing",
+          targetDate: app.targetDate, appointmentDate: app.appointmentDate,
+          notes: app.notes,
+        }).returning();
+        if (!row) continue;
+        if (app.checklist.length > 0) {
+          await db.insert(schema.checklistItems).values(app.checklist.map((c, i) => ({
+            accountId, applicationId: row.id, label: c.label,
+            detail: c.detail, done: c.done ? 1 : 0, sortOrder: i,
+          })));
+        }
+        appKeys.add(key);
+        appCount += 1;
+        mergedApps += 1;
+      }
+
+      const existingSaved = await db.select({
+        kind: schema.savedItems.kind, refId: schema.savedItems.refId,
+      }).from(schema.savedItems).where(eq(schema.savedItems.accountId, accountId));
+      const savedKeys = new Set(existingSaved.map((x) => `${x.kind}|${x.refId}`));
+      let savedCount = existingSaved.length;
+      for (const item of args.saved) {
+        const key = `${item.kind}|${item.refId}`;
+        if (savedKeys.has(key) || savedCount >= ACCOUNT_LIMITS.savedItems) continue;
+        await db.insert(schema.savedItems).values({ accountId, ...item });
+        savedKeys.add(key);
+        savedCount += 1;
+        mergedSaved += 1;
+      }
+
+      const existingFile = await db.select({
+        name: schema.fileItems.name, category: schema.fileItems.category,
+        sortOrder: schema.fileItems.sortOrder,
+      }).from(schema.fileItems).where(eq(schema.fileItems.accountId, accountId));
+      const fileKeys = new Set(existingFile.map((x) => `${x.name}|${x.category}`));
+      let fileCount = existingFile.length;
+      let nextSort = existingFile.reduce((m, x) => Math.max(m, x.sortOrder), -1) + 1;
+      for (const item of args.fileItems) {
+        const key = `${item.name}|${item.category}`;
+        if (fileKeys.has(key) || fileCount >= ACCOUNT_LIMITS.fileItems) continue;
+        await db.insert(schema.fileItems).values({ accountId, ...item, sortOrder: nextSort });
+        nextSort += 1;
+        fileKeys.add(key);
+        fileCount += 1;
+        mergedFile += 1;
+      }
+
+      let profile = false;
+      if (args.profileJson !== "{}" || args.cvJson !== "{}") {
+        const existing = (await db.select().from(schema.userProfile)
+          .where(eq(schema.userProfile.accountId, accountId)))[0];
+        if (existing) {
+          await db.update(schema.userProfile).set({
+            dataJson: args.profileJson, cvJson: args.cvJson, updatedAt: new Date(),
+          }).where(and(
+            eq(schema.userProfile.id, existing.id),
+            eq(schema.userProfile.accountId, accountId),
+          ));
+        } else {
+          await db.insert(schema.userProfile).values({
+            accountId, dataJson: args.profileJson, cvJson: args.cvJson,
+          });
+        }
+        profile = true;
+      }
+
+      let vault = false;
+      if (args.vaultCiphertext) {
+        const existing = (await db.select().from(schema.userVault)
+          .where(eq(schema.userVault.accountId, accountId)))[0];
+        if (!existing || !existing.ciphertext) {
+          if (existing) {
+            await db.update(schema.userVault).set({
+              ciphertext: args.vaultCiphertext, updatedAt: new Date(),
+            }).where(and(
+              eq(schema.userVault.id, existing.id),
+              eq(schema.userVault.accountId, accountId),
+            ));
+          } else {
+            await db.insert(schema.userVault).values({
+              accountId, ciphertext: args.vaultCiphertext,
+            });
+          }
+          vault = true;
+        }
+      }
+
+      ctx.invalidateQueries();
+      return {
+        applications: mergedApps, saved: mergedSaved,
+        fileItems: mergedFile, profile, vault,
+      };
+    },
+  }),
 
   ...AuthActions,
 } satisfies ActionsModule;

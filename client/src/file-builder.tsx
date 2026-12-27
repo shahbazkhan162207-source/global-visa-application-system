@@ -604,10 +604,10 @@ export function LocalFileBuilder(props: {
         {helpOpen && (
           <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 text-base leading-relaxed">
             {t([
-              "Do not worry. Follow the numbered steps one by one. Your documents stay on your phone — nothing is uploaded, and no login is needed. If a word is hard, tap Listen. You can go Back any time, and nothing is submitted for you.",
-              "Fikar na karein. Number walay steps ek ek karke follow karein. Documents aap ke phone par rehte hain — kuch upload nahi hota, aur login ki zaroorat nahi. Agar koi lafz mushkil ho to Sunein dabayein. Aap kabhi bhi Wapas ja sakte hain, aur aap ki taraf se kuch submit nahi hota.",
-              "فکر نہ کریں۔ نمبر والے قدم ایک ایک کرکے فالو کریں۔ دستاویزات آپ کے فون پر رہتی ہیں — کچھ اپلوڈ نہیں ہوتا، اور لاگ اِن کی ضرورت نہیں۔ اگر کوئی لفظ مشکل ہو تو سنیں دبائیں۔ آپ کبھی بھی واپس جا سکتے ہیں، اور آپ کی طرف سے کچھ جمع نہیں ہوتا۔",
-              "لا تقلق. اتبع الخطوات المرقمة واحدة تلو الأخرى. تبقى مستنداتك على هاتفك — لا يُرفع شيء، ولا حاجة لتسجيل الدخول. إذا كانت كلمة صعبة، اضغط استمع. يمكنك الرجوع في أي وقت، ولا يُقدَّم شيء نيابة عنك.",
+              "Do not worry. Follow the numbered steps one by one. Your documents stay on your phone — nothing is uploaded. If a word is hard, tap Listen. You can go Back any time, and nothing is submitted for you.",
+              "Fikar na karein. Number walay steps ek ek karke follow karein. Documents aap ke phone par rehte hain — kuch upload nahi hota. Agar koi lafz mushkil ho to Sunein dabayein. Aap kabhi bhi Wapas ja sakte hain, aur aap ki taraf se kuch submit nahi hota.",
+              "فکر نہ کریں۔ نمبر والے قدم ایک ایک کرکے فالو کریں۔ دستاویزات آپ کے فون پر رہتی ہیں — کچھ اپلوڈ نہیں ہوتا۔ اگر کوئی لفظ مشکل ہو تو سنیں دبائیں۔ آپ کبھی بھی واپس جا سکتے ہیں، اور آپ کی طرف سے کچھ جمع نہیں ہوتا۔",
+              "لا تقلق. اتبع الخطوات المرقمة واحدة تلو الأخرى. تبقى مستنداتك على هاتفك — لا يُرفع شيء. إذا كانت كلمة صعبة، اضغط استمع. يمكنك الرجوع في أي وقت، ولا يُقدَّم شيء نيابة عنك.",
             ])}
           </p>
         )}

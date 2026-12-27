@@ -1,18 +1,28 @@
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
-import { and, desc, eq, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lt, ne, sql } from "drizzle-orm";
 import * as schema from "./schema";
+import { ACCOUNT_LIMITS, assertBurst, maskEmail, timingSafeEqual } from "./guards";
 
-// CNIC + password accounts (multi-account, per-user partitioned
-// 20 Dec 2026) with professional recovery. Every session belongs to
-// exactly one account; personal data is only ever read/written for
-// the session's own account. Guests get no personal data at all.
-// Honesty notes:
-// - CNIC is a login USERNAME only (format check). No NADRA verification.
-// - CNIC / mobile / Gmail are never stored plain: one-way hash + masked text.
-// - Passwords are PBKDF2-hashed with a random salt; session tokens hashed.
-// - Live SMS OTP and live Google OAuth are NOT wired in this build (they need
-//   an SMS provider account and a Google developer app on the owner's domain).
-//   The full flows exist server-side; nothing here pretends a code was sent.
+// Login (owner rule 27 Dec 2026: steps first, then compulsory login
+// in the middle of the process, before the Guide/result — never a
+// login wall on the first screen, and no "no login needed" anywhere).
+// Three identity providers share one users table and one session type:
+// - Google (public launch): the browser gets an ID token from
+//   Google's own sign-in; this server verifies its signature against
+//   Google's published keys and checks issuer/audience/expiry before
+//   creating a session. Live only when the owner sets GOOGLE_CLIENT_ID
+//   (his Google developer app on his domain) — until then the action
+//   honestly refuses and no fake signed-in user is ever created.
+// - Platform: the hosting environment's already-signed-in account
+//   (Muse viewer identity, verified by the runtime), so login works
+//   end-to-end and is testable now. Subject id stored hashed only.
+// - Legacy CNIC + password accounts keep working (CNIC is a username
+//   only, format-checked, never NADRA-verified, hash + masked only).
+// Every session belongs to exactly one account; personal data is only
+// ever read/written for the session's own account. Passwords are
+// PBKDF2-hashed; session tokens and subject ids are stored hashed.
+// SMS/email recovery codes stay disabled until real delivery exists:
+// an undelivered code is only a guessable reset secret.
 
 const enc = new TextEncoder();
 const SESSION_MS = 12 * 60 * 60 * 1000; // 12 hours
@@ -67,10 +77,6 @@ export function normalizeMobile(s: string): string {
 }
 const maskCnic = (d: string) => `*****-*******-${d.slice(-1)}`;
 const maskMobile = (d: string) => `${d.slice(0, 4)}-***-**${d.slice(-2)}`;
-function maskEmail(email: string): string {
-  const [name = "", domain = ""] = email.split("@");
-  return `${name.slice(0, 2)}***@${domain}`;
-}
 function checkPassword(pw: string) {
   if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) {
     throw new Error("Password kam az kam 8 characters ka ho, us mein harf (letter) aur number dono hon. / Password must be at least 8 characters with a letter and a number.");
@@ -88,12 +94,26 @@ async function getAccountByCnic(ctx: Ctx, cnicDigits: string): Promise<Account |
 }
 async function startSession(ctx: Ctx, accountId: number): Promise<string> {
   const db = ctx.db<typeof schema>();
+  // Housekeeping on every login: expired sessions are removed and the
+  // account keeps at most ACCOUNT_LIMITS.sessions live sessions
+  // (oldest signed out first), so sessions cannot pile up forever.
+  await db.delete(schema.userSessions)
+    .where(and(eq(schema.userSessions.accountId, accountId), lt(schema.userSessions.expiresAt, new Date())));
+  const live = await db.select({ id: schema.userSessions.id }).from(schema.userSessions)
+    .where(eq(schema.userSessions.accountId, accountId))
+    .orderBy(asc(schema.userSessions.id));
+  const excess = live.length - (ACCOUNT_LIMITS.sessions - 1);
+  for (const row of excess > 0 ? live.slice(0, excess) : []) {
+    await db.delete(schema.userSessions).where(eq(schema.userSessions.id, row.id));
+  }
   const token = randomB64(32).replace(/[+/=]/g, "");
   await db.insert(schema.userSessions).values({
     accountId,
     tokenHash: await sha256Hex(`session:${token}`),
     expiresAt: new Date(Date.now() + SESSION_MS),
   });
+  await db.update(schema.userAccount).set({ lastLoginAt: new Date(), updatedAt: new Date() })
+    .where(eq(schema.userAccount.id, accountId));
   return token;
 }
 /** The account this session belongs to, or null for guest/expired/
@@ -157,11 +177,180 @@ async function clearRecoveryCode(ctx: Ctx, accountId: number) {
   }).where(eq(schema.userAccount.id, accountId));
 }
 
+
+/* ---------- Google + platform login (27 Dec 2026) ---------- */
+
+/** Google OAuth client id (public identifier, not a secret — the ID
+ *  token flow needs no client secret). Empty until the owner creates
+ *  his Google developer app at public launch and sets the same value
+ *  here and in client/src/auth-config.ts (see LAUNCH-CHECKLIST.md).
+ *  On a self-hosted deployment the developer may instead inject it
+ *  from the GOOGLE_CLIENT_ID environment variable in their host
+ *  adapter; this runtime intentionally has no env access in actions. */
+export const GOOGLE_CLIENT_ID = "";
+export function googleClientId(): string {
+  return GOOGLE_CLIENT_ID.trim();
+}
+export const googleConfigured = (): boolean => googleClientId().length > 0;
+
+/** The hosting environment's verified signed-in identity, if any.
+ *  Returns a stable subject string (hashed before storage) and
+ *  whether this is the Space owner. Group-chat runs with no named
+ *  member have no identity and cannot log in as a person. */
+export function platformSubject(ctx: Ctx): { subject: string; isOwner: boolean } | null {
+  const v = ctx.viewer as {
+    museId?: string; isOwner?: boolean; source?: string;
+    onBehalfOf?: { museId?: string };
+  } | undefined;
+  if (!v) return null;
+  if (v.onBehalfOf?.museId) return { subject: `muse:${v.onBehalfOf.museId}`, isOwner: false };
+  if (v.museId) return { subject: `muse:${v.museId}`, isOwner: v.isOwner === true };
+  if (v.isOwner) return { subject: "muse:owner", isOwner: true };
+  return null;
+}
+
+interface ProviderProfile {
+  provider: "google" | "platform";
+  subjectHash: string;
+  email?: string;
+  displayName?: string;
+}
+/** Find-or-create the account for a verified provider identity, then
+ *  start a session. Identity matching is by hashed subject id only;
+ *  an email alone never links or takes over an existing account. */
+async function loginWithProvider(ctx: Ctx, profile: ProviderProfile) {
+  const db = ctx.db<typeof schema>();
+  const subjectColumn = profile.provider === "google"
+    ? schema.userAccount.googleSubjectHash
+    : schema.userAccount.platformSubjectHash;
+  let account = (await db.select().from(schema.userAccount)
+    .where(eq(subjectColumn, profile.subjectHash)))[0];
+  const email = profile.email?.trim().toLowerCase() ?? "";
+  if (!account) {
+    const [created] = await db.insert(schema.userAccount).values({
+      authProvider: profile.provider,
+      googleSubjectHash: profile.provider === "google" ? profile.subjectHash : null,
+      platformSubjectHash: profile.provider === "platform" ? profile.subjectHash : null,
+      emailHash: email ? await sha256Hex(`email:${email}`) : null,
+      emailMasked: email ? maskEmail(email) : null,
+      displayName: (profile.displayName ?? "").slice(0, 80),
+      gmailHash: profile.provider === "google" && email ? await sha256Hex(`gmail:${email}`) : null,
+      gmailMasked: profile.provider === "google" && email ? maskEmail(email) : null,
+      gmailVerified: profile.provider === "google" && email ? 1 : 0,
+    }).returning();
+    if (!created) throw new Error("Login nahi ho saka — dobara koshish karein. / Login could not complete — please try again.");
+    account = created;
+  } else if (email || profile.displayName) {
+    await db.update(schema.userAccount).set({
+      ...(email ? {
+        emailHash: await sha256Hex(`email:${email}`), emailMasked: maskEmail(email),
+        ...(profile.provider === "google" ? {
+          gmailHash: await sha256Hex(`gmail:${email}`), gmailMasked: maskEmail(email), gmailVerified: 1,
+        } : {}),
+      } : {}),
+      ...(profile.displayName ? { displayName: profile.displayName.slice(0, 80) } : {}),
+      updatedAt: new Date(),
+    }).where(eq(schema.userAccount.id, account.id));
+    account = (await getAccountById(ctx, account.id)) ?? account;
+  }
+  const token = await startSession(ctx, account.id);
+  ctx.invalidateQueries();
+  return { account, token };
+}
+
+function loginResponse(account: Account, token: string) {
+  return {
+    token,
+    accountId: account.id,
+    provider: account.authProvider,
+    displayName: account.displayName,
+    emailMasked: account.emailMasked ?? account.gmailMasked ?? "",
+    cnicMasked: account.cnicMasked,
+    mobileMasked: account.mobileMasked,
+  };
+}
+const loginResponseSchema = z.object({
+  token: z.string(), accountId: z.number(), provider: z.string(),
+  displayName: z.string(), emailMasked: z.string(),
+  cnicMasked: z.string(), mobileMasked: z.string(),
+});
+
+/* Google ID-token verification: signature checked against Google's
+   published JWKS (RS256), then issuer, audience (our client id),
+   expiry and verified-email claims. Anything else is refused. */
+let googleKeysCache: { keys: Record<string, unknown>[]; fetchedAt: number } | null = null;
+async function googleKeys(): Promise<Record<string, unknown>[]> {
+  if (googleKeysCache && Date.now() - googleKeysCache.fetchedAt < 3600_000) {
+    return googleKeysCache.keys;
+  }
+  const res = await fetch("https://www.googleapis.com/oauth2/v3/certs", {
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error("Google login abhi verify nahi ho saka — kuch dair baad dobara koshish karein. / Google login could not be verified just now — please try again shortly.");
+  const body = (await res.json()) as { keys?: Record<string, unknown>[] };
+  const keys = Array.isArray(body.keys) ? body.keys : [];
+  googleKeysCache = { keys, fetchedAt: Date.now() };
+  return keys;
+}
+function b64UrlToBytes(part: string): Uint8Array {
+  const b64 = part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=");
+  return unb64(b64);
+}
+async function verifyGoogleIdToken(idToken: string): Promise<{ sub: string; email: string; name: string }> {
+  const clientId = googleClientId();
+  if (!clientId) {
+    throw new Error("Google login public launch par live hoga (owner ki Google setting ke baad). Abhi koi fake login nahi dikhaya jata. / Google login goes live at public launch, after the owner's Google setup. No fake login is ever shown.");
+  }
+  const fail = () => new Error("Google login verify nahi hua — dobara Google se login karein. / Google login could not be verified — please sign in with Google again.");
+  const parts = idToken.split(".");
+  if (parts.length !== 3) throw fail();
+  const [headPart = "", payloadPart = "", sigPart = ""] = parts;
+  let header: { kid?: string; alg?: string };
+  let payload: Record<string, unknown>;
+  try {
+    header = JSON.parse(new TextDecoder().decode(b64UrlToBytes(headPart))) as { kid?: string; alg?: string };
+    payload = JSON.parse(new TextDecoder().decode(b64UrlToBytes(payloadPart))) as Record<string, unknown>;
+  } catch { throw fail(); }
+  if (header.alg !== "RS256" || !header.kid) throw fail();
+  const jwk = (await googleKeys()).find((k) => k["kid"] === header.kid);
+  if (!jwk) throw fail();
+  /* Server lib has no DOM types, so the WebCrypto JWK call is typed
+     through this minimal local signature (runtime is standard). */
+  const importJwk = crypto.subtle.importKey as unknown as (
+    format: "jwk", keyData: Record<string, unknown>,
+    algorithm: { name: string; hash: string },
+    extractable: boolean, keyUsages: string[],
+  ) => Promise<unknown>;
+  const key = await importJwk(
+    "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"],
+  );
+  const verifySig = crypto.subtle.verify as unknown as (
+    algorithm: string, key: unknown, signature: Uint8Array, data: Uint8Array,
+  ) => Promise<boolean>;
+  const ok = await verifySig(
+    "RSASSA-PKCS1-v1_5", key,
+    b64UrlToBytes(sigPart),
+    enc.encode(`${headPart}.${payloadPart}`),
+  );
+  if (!ok) throw fail();
+  const iss = payload["iss"];
+  if (iss !== "https://accounts.google.com" && iss !== "accounts.google.com") throw fail();
+  if (payload["aud"] !== clientId) throw fail();
+  if (typeof payload["exp"] !== "number" || payload["exp"] * 1000 <= Date.now()) throw fail();
+  const sub = typeof payload["sub"] === "string" ? payload["sub"] : "";
+  const email = typeof payload["email"] === "string" ? payload["email"] : "";
+  if (!sub || !email || payload["email_verified"] !== true) throw fail();
+  return { sub, email, name: typeof payload["name"] === "string" ? payload["name"] : "" };
+}
+
 const statusResponse = z.object({
   hasAccount: z.boolean(), authenticated: z.boolean(),
+  accountId: z.number().nullable(), provider: z.string(),
+  displayName: z.string(), emailMasked: z.string(),
   cnicMasked: z.string(), mobileMasked: z.string(),
   gmailMasked: z.string(), gmailVerified: z.boolean(),
   smsConfigured: z.boolean(), googleConfigured: z.boolean(),
+  platformAvailable: z.boolean(), isOwner: z.boolean(),
 });
 
 export const AuthActions = {
@@ -172,16 +361,61 @@ export const AuthActions = {
     async handler(ctx, args): Promise<z.infer<typeof statusResponse>> {
       const accountId = await resolveAccountId(ctx, args.token);
       const account = accountId === null ? undefined : await getAccountById(ctx, accountId);
+      const platform = platformSubject(ctx);
       return {
         hasAccount: !!account,
         authenticated: !!account,
+        accountId: account?.id ?? null,
+        provider: account?.authProvider ?? "",
+        displayName: account?.displayName ?? "",
+        emailMasked: account?.emailMasked ?? account?.gmailMasked ?? "",
         cnicMasked: account?.cnicMasked ?? "",
         mobileMasked: account?.mobileMasked ?? "",
         gmailMasked: account?.gmailMasked ?? "",
         gmailVerified: account?.gmailVerified === 1,
         smsConfigured: SMS_CONFIGURED,
-        googleConfigured: false,
+        googleConfigured: googleConfigured(),
+        platformAvailable: platform !== null,
+        isOwner: platform?.isOwner === true,
       };
+    },
+  }),
+
+  loginWithPlatformAccount: defineAction({
+    description: "Logs in with the hosting environment's already-signed-in account (verified viewer identity), creating the user's account row on first login and returning a session token that persists across reloads until sign-out or expiry. Used so login works end-to-end now; public launch login is Google.",
+    request: z.object({}),
+    response: loginResponseSchema,
+    async handler(ctx) {
+      assertBurst(ctx, "login", 20, 10 * 60 * 1000,
+        "Bohat zyada login koshishain — kuch minute ruk kar dobara koshish karein. / Too many login attempts — please wait a few minutes and try again.");
+      const platform = platformSubject(ctx);
+      if (!platform) {
+        throw new Error("Is jagah signed-in account nahi mila — Google login public launch par live hoga. / No signed-in account was found here — Google login goes live at public launch.");
+      }
+      const { account, token } = await loginWithProvider(ctx, {
+        provider: "platform",
+        subjectHash: await sha256Hex(`platform:${platform.subject}`),
+        displayName: platform.isOwner ? "Owner" : "",
+      });
+      return loginResponse(account, token);
+    },
+  }),
+
+  completeGoogleLogin: defineAction({
+    description: "Completes Google login: verifies the Google ID token's signature against Google's published keys and checks issuer, audience, expiry and verified email, then creates/finds the user's account and returns a session token. Refuses honestly until the owner configures GOOGLE_CLIENT_ID at public launch — never creates a fake signed-in user.",
+    request: z.object({ idToken: z.string().min(50).max(4096) }),
+    response: loginResponseSchema,
+    async handler(ctx, args) {
+      assertBurst(ctx, "login", 20, 10 * 60 * 1000,
+        "Bohat zyada login koshishain — kuch minute ruk kar dobara koshish karein. / Too many login attempts — please wait a few minutes and try again.");
+      const verified = await verifyGoogleIdToken(args.idToken);
+      const { account, token } = await loginWithProvider(ctx, {
+        provider: "google",
+        subjectHash: await sha256Hex(`google:${verified.sub}`),
+        email: verified.email,
+        displayName: verified.name,
+      });
+      return loginResponse(account, token);
     },
   }),
 
@@ -194,6 +428,8 @@ export const AuthActions = {
     }),
     response: z.object({ token: z.string(), recoveryKey: z.string(), cnicMasked: z.string(), mobileMasked: z.string() }),
     async handler(ctx, args) {
+      assertBurst(ctx, "create-account", 10, 10 * 60 * 1000,
+        "Bohat zyada koshishain — kuch minute ruk kar dobara koshish karein. / Too many attempts — please wait a few minutes and try again.");
       const cnic = digitsOnly(args.cnic);
       if (cnic.length !== 13) throw new Error("CNIC 13 digits ka hona chahiye (masalan 35202-1234567-1). / CNIC must be 13 digits.");
       const mobile = normalizeMobile(args.mobile);
@@ -210,6 +446,7 @@ export const AuthActions = {
       const recoveryKey = makeRecoveryKey();
       const db = ctx.db<typeof schema>();
       const [created] = await db.insert(schema.userAccount).values({
+        authProvider: "password",
         cnicHash: await sha256Hex(`cnic:${cnic}`),
         cnicMasked: maskCnic(cnic),
         mobileHash: await sha256Hex(`mobile:${mobile}`),
@@ -230,13 +467,15 @@ export const AuthActions = {
     request: z.object({ cnic: z.string().trim().min(13).max(20), password: z.string().min(1).max(128) }),
     response: z.object({ token: z.string(), cnicMasked: z.string(), mobileMasked: z.string(), gmailMasked: z.string() }),
     async handler(ctx, args) {
+      assertBurst(ctx, "login", 20, 10 * 60 * 1000,
+        "Bohat zyada login koshishain — kuch minute ruk kar dobara koshish karein. / Too many login attempts — please wait a few minutes and try again.");
       const account = await getAccountByCnic(ctx, digitsOnly(args.cnic));
-      if (!account) {
+      if (!account || !account.passwordSalt || !account.passwordHash) {
         await pbkdf2(args.password, randomB64(16)); // same work as a real check: no timing tell
         throw new Error("CNIC ya password ghalat hai. / CNIC or password is incorrect.");
       }
       await assertNotLocked(ctx, account);
-      const pwOk = (await pbkdf2(args.password, account.passwordSalt)) === account.passwordHash;
+      const pwOk = timingSafeEqual(await pbkdf2(args.password, account.passwordSalt), account.passwordHash);
       if (!pwOk) {
         await registerFailure(ctx, account);
         throw new Error("CNIC ya password ghalat hai. / CNIC or password is incorrect.");
@@ -291,7 +530,7 @@ export const AuthActions = {
 
   linkGmail: defineAction({
     description: "Links a Gmail address to the CNIC account for recovery (stored hashed + masked). Live Google OAuth verification needs the owner's Google developer app setup, so the link is saved as unverified until then — it is never marked verified without real Google sign-in.",
-    request: z.object({ token: z.string().max(200), email: z.string().trim().email().max(160) }),
+    request: z.object({ token: z.string().max(200), email: z.string().trim().email().max(254) }),
     response: z.object({ gmailMasked: z.string(), gmailVerified: z.boolean(), googleConfigured: z.boolean() }),
     async handler(ctx, args) {
       const account = await requireSessionAccount(ctx, args.token);
@@ -308,7 +547,7 @@ export const AuthActions = {
       await db.update(schema.userAccount).set({ gmailHash: hash, gmailMasked: maskEmail(email), gmailVerified: 0, updatedAt: new Date() })
         .where(eq(schema.userAccount.id, account.id));
       ctx.invalidateQueries();
-      return { gmailMasked: maskEmail(email), gmailVerified: false, googleConfigured: false };
+      return { gmailMasked: maskEmail(email), gmailVerified: false, googleConfigured: googleConfigured() };
     },
   }),
 
@@ -342,7 +581,7 @@ export const AuthActions = {
 
   requestEmailRecovery: defineAction({
     description: "Gmail recovery is disabled until real email delivery is connected: it sends nothing and returns the same generic response for every address, so it never reveals whether a Gmail is linked to an account. Use the recovery key instead.",
-    request: z.object({ email: z.string().trim().email().max(160) }),
+    request: z.object({ email: z.string().trim().email().max(254) }),
     response: z.object({ emailConfigured: z.boolean(), gmailMasked: z.string() }),
     async handler() {
       return { emailConfigured: EMAIL_CONFIGURED, gmailMasked: "" };
@@ -368,8 +607,10 @@ export const AuthActions = {
     request: z.object({ cnic: z.string().trim().min(13).max(20), recoveryKey: z.string().trim().min(16).max(40), newPassword: z.string().min(8).max(128) }),
     response: z.object({ recoveryKey: z.string() }),
     async handler(ctx, args) {
+      assertBurst(ctx, "recovery", 10, 10 * 60 * 1000,
+        "Bohat zyada koshishain — kuch minute ruk kar dobara koshish karein. / Too many attempts — please wait a few minutes and try again.");
       const account = await getAccountByCnic(ctx, digitsOnly(args.cnic));
-      if (!account) {
+      if (!account || !account.recoveryKeyHash) {
         await sha256Hex(`recovery:${args.recoveryKey}`);
         throw new Error("CNIC ya recovery key ghalat hai. / CNIC or recovery key is incorrect.");
       }
@@ -380,7 +621,10 @@ export const AuthActions = {
          16 random characters, so guessing is infeasible; wrong keys
          still count toward the login lockout below. */
       checkPassword(args.newPassword);
-      const keyOk = (await sha256Hex(`recovery:${args.recoveryKey.replace(/[^A-Za-z0-9]/g, "").toUpperCase()}`)) === account.recoveryKeyHash;
+      const keyOk = timingSafeEqual(
+        await sha256Hex(`recovery:${args.recoveryKey.replace(/[^A-Za-z0-9]/g, "").toUpperCase()}`),
+        account.recoveryKeyHash,
+      );
       if (!keyOk) {
         await registerFailure(ctx, account);
         throw new Error("CNIC ya recovery key ghalat hai. / CNIC or recovery key is incorrect.");
@@ -406,7 +650,8 @@ export const AuthActions = {
     async handler(ctx, args) {
       const account = await requireSessionAccount(ctx, args.token);
       checkPassword(args.newPassword);
-      if ((await pbkdf2(args.currentPassword, account.passwordSalt)) !== account.passwordHash) {
+      if (!account.passwordSalt || !account.passwordHash ||
+          !timingSafeEqual(await pbkdf2(args.currentPassword, account.passwordSalt), account.passwordHash)) {
         await registerFailure(ctx, account);
         throw new Error("Mojooda password ghalat hai. / Current password is incorrect.");
       }
@@ -415,6 +660,13 @@ export const AuthActions = {
       await db.update(schema.userAccount).set({
         passwordSalt: salt, passwordHash: await pbkdf2(args.newPassword, salt), updatedAt: new Date(),
       }).where(eq(schema.userAccount.id, account.id));
+      // Sign out every OTHER session: a password change must end any
+      // session someone else may be holding. This session stays.
+      const currentHash = await sha256Hex(`session:${args.token}`);
+      await db.delete(schema.userSessions).where(and(
+        eq(schema.userSessions.accountId, account.id),
+        ne(schema.userSessions.tokenHash, currentHash),
+      ));
       ctx.invalidateQueries();
       return { ok: true };
     },

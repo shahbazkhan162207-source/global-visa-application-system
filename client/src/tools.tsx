@@ -1056,7 +1056,7 @@ export function ToolsHub({ L, lang, saved = [], invalidate }: { L: LFn; lang?: s
     <div className="mt-5 space-y-5">
       <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold">
-          <Wrench className="text-[#d9b45c]" aria-hidden /> {L("Tools Hub — free, no login", "Tools Hub — free, login ke baghair")}
+          <Wrench className="text-[#d9b45c]" aria-hidden /> {L("Tools Hub — free tools", "Tools Hub — free tools")}
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/85">
           {L("The calculators and checkers the world's best sites give their users — rebuilt for Pakistani students and workers, in Roman Urdu, on your phone. Everything runs in your browser: nothing you type here is saved or sent anywhere.",
@@ -1100,7 +1100,7 @@ export function ToolsHub({ L, lang, saved = [], invalidate }: { L: LFn; lang?: s
         title={current.title} summary={current.desc}
         openLabel={L("Open tool", "Tool kholein")} closeLabel={L("Close", "Band karein")}>
         <p className="mb-4 flex items-center gap-1.5 text-sm font-semibold text-[var(--teal)]">
-          <Sparkles size={16} aria-hidden /> {L("Runs only in your browser — no login, nothing saved, nothing sent.", "Sirf aap ke browser mein chalta hai — login nahi, kuch save nahi, kuch send nahi.")}
+          <Sparkles size={16} aria-hidden /> {L("Runs only in your browser — nothing saved, nothing sent.", "Sirf aap ke browser mein chalta hai — kuch save nahi, kuch send nahi.")}
         </p>
         {current.render()}
       </PopupForm>

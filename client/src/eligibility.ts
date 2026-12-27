@@ -40,7 +40,7 @@ export const eligibilityBadgeClass = (state: EligibilityState): string =>
       : "rounded-full bg-[#b3261e] px-3 py-1.5 text-xs font-extrabold text-white";
 
 /* The person's eligibility answers are kept on this device only
-   (open system, no login), so catalogue/browse pages can hide
+   so catalogue/browse pages can hide
    routes the person is not eligible for and label the rest honestly.
    Preference answers (country/field/funding) are stored too but
    browse pages only apply the personal criteria — see `preferences`. */

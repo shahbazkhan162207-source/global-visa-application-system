@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 Download, KeyRound, Lock, Mail, ShieldCheck, ShieldX, Trash2, TriangleAlert, X,
 } from "lucide-react";
-import { api, type ApiResponse } from "./api";
+import { api, getSessionToken, type ApiResponse } from "./api";
+import { googleLoginConfigured } from "./auth-config";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 
@@ -21,6 +22,18 @@ const TOKEN_KEY = "visa-session-token";
 export const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) ?? ""; } catch { return ""; } };
 export const setToken = (t: string) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* private mode */ } };
 
+export type LoginState = ApiResponse<typeof api, "getAccountStatus">;
+/** Signed-in state from the server session (persists across reloads
+ *  via the stored session token until sign-out or expiry). */
+export function useLoginState() {
+  return useQuery({
+    queryKey: ["login-state"],
+    queryFn: () => api.getAccountStatus({ token: getSessionToken() || undefined }),
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function GoogleMark() {
   return (
     <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden>
@@ -32,49 +45,121 @@ export function GoogleMark() {
   );
 }
 
-/* Optional Google login only (owner order 24 Dec 2026: "login wegara
-   na ho... open ho" + "professional google just or koi nhi").
-   Everything is open without any login; this is the ONLY login method
-   shown, for people who want it. Honest: live Google sign-in needs the
-   owner's Google developer app set up on the site's own domain at
-   public launch — until then this button does not sign anyone in and
-   we never fake it. No CNIC login, no password login, nothing else. */
-export function GoogleLoginCard(props: { L: LFn }) {
+/* Account card (owner login rule 27 Dec 2026): steps first, then
+   compulsory login in the middle before the Guide/result. Google is
+   the public login; it goes live when the owner's Google developer
+   app is configured at launch (auth-config.ts). Where the hosting
+   environment already has a signed-in account, that real account
+   logs in now. Signed-in state, interest groups and sign-out live
+   here; details + interest are saved to the database on login. */
+export function GoogleLoginCard(props: { L: LFn; onLogin?: () => void }) {
   const { L } = props;
+  const queryClient = useQueryClient();
+  const status = useLoginState();
   const [showNote, setShowNote] = useState(false);
+  const [error, setError] = useState("");
+  const data = status.data;
+  const interests = useQuery({
+    queryKey: ["my-interests"],
+    queryFn: () => api.getMyInterests({ token: getSessionToken() || undefined }),
+    enabled: data?.authenticated === true,
+    staleTime: 30_000,
+  });
+  const finish = (token: string) => {
+    setToken(token);
+    void queryClient.invalidateQueries({ queryKey: ["login-state"] });
+    void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    void queryClient.invalidateQueries({ queryKey: ["my-interests"] });
+    props.onLogin?.();
+  };
+  const platformLogin = useMutation({
+    mutationFn: () => api.loginWithPlatformAccount({}),
+    onSuccess: (res) => finish(res.token),
+    onError: (e) => setError(e instanceof Error ? e.message : L("Login could not complete. Please try again.", "Login nahi ho saka. Dobara koshish karein.")),
+  });
+  const signOut = useMutation({
+    mutationFn: () => api.logout({ token: getSessionToken() }),
+    onSettled: () => {
+      setToken("");
+      void queryClient.invalidateQueries({ queryKey: ["login-state"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-interests"] });
+    },
+  });
   return (
-    <section className={card} aria-label={L("Optional Google login", "Optional Google login")}>
+    <section className={card} aria-label={L("Your account and login", "Aap ka account aur login")}>
       <h2 className="flex items-center gap-2 text-xl font-bold">
         <ShieldCheck className="text-[var(--teal)]" aria-hidden />
-        {L("Open for everyone — no login needed", "Sab ke liye open — login ki zaroorat nahi")}
+        {data?.authenticated
+          ? L("You are signed in", "Aap signed in hain")
+          : L("Login in the middle — your result saved", "Login darmiyan mein — aap ka result save")}
       </h2>
-      <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--dim)]">
-        {L("Use everything freely without any account. Your saved applications, checklist, profile and file stay on this phone/browser. If you want to log in, Google is the only option — professional and simple, no password to remember here.",
-           "Baghair kisi account ke sab kuch free use karein. Aap ki saved applications, checklist, profile aur file isi phone/browser mein rehti hai. Agar login karna chahen to sirf Google option hai — professional aur asaan, yahan koi password yaad nahi rakhna.")}
-      </p>
-      <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[#b45309]/10 p-3.5 text-sm font-semibold leading-relaxed text-[var(--amber)]" role="note">
-        <KeyRound size={18} className="mt-0.5 shrink-0" aria-hidden />
-        <span>
-          {L("Mobile-code and email recovery are currently disabled — no code is sent by SMS or email. Your recovery key is the only way to recover access, so keep it safe.",
-             "Mobile-code aur email recovery abhi disabled hain — SMS ya email par koi code nahi bheja jata. Access wapas lene ka sirf recovery key hi rasta hai, is liye use mehfooz rakhein.")}
-        </span>
-      </p>
-      <button type="button" onClick={() => setShowNote(true)} aria-label="Continue with Google"
-        aria-expanded={showNote}
-        className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-xl border border-[var(--border-strong)] bg-white px-4 py-3 text-[15px] font-semibold text-[#1f1f1f] shadow-sm sm:w-auto sm:min-w-[300px] sm:px-5 sm:text-base">
-        <GoogleMark /> Continue with Google
-        <span className="shrink-0 whitespace-nowrap rounded-full bg-[#15803d]/10 px-2.5 py-0.5 text-xs font-bold text-[#15803d]">
-          {L("Optional", "Optional")}
-        </span>
-      </button>
-      {showNote && (
-        <div className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 text-sm leading-relaxed" role="status">
-          <p className="font-bold">{L("Honest note — Google login starts at public launch", "Sachhi baat — Google login public launch par shuru hoga")}</p>
-          <p className="mt-1">
-            {L("Live Google sign-in needs a Google developer app set up by the owner on this website's own domain. That setup happens at public launch — until then, this button does not sign you in, and we never show a fake login. Nothing is blocked: everything works open, without login, and your saved data stays on this device. When Google login goes live, sign-in will happen only on Google's own official page — we will never ask for your Gmail password.",
-               "Live Google sign-in ke liye owner ko is website ki apni domain par Google developer app setup karna hoga. Yeh setup public launch par hoga — tab tak yeh button login nahi karta, aur hum fake login kabhi nahi dikhate. Kuch bhi band nahi hai: sab kuch open chalta hai, baghair login, aur saved data isi device par rehta hai. Jab Google login live hoga, sign-in sirf Google ki apni official page par hoga — hum aap ka Gmail password kabhi nahi mangenge.")}
+      {data?.authenticated ? (
+        <>
+          <p role="status" className="mt-2 rounded-2xl bg-[#15803d]/10 p-3.5 text-[15px] font-bold text-[var(--teal)]">
+            {L("Signed in", "Signed in")}
+            {data.displayName || data.emailMasked ? ` · ${data.displayName || data.emailMasked}` : ""}
+            {data.provider ? ` · ${data.provider === "google" ? "Google" : data.provider === "platform" ? L("signed-in account", "signed-in account") : data.provider}` : ""}
           </p>
-        </div>
+          <p className="mt-2 text-[15px] leading-relaxed text-[var(--dim)]">
+            {L("Your details, interest, Guide and saved options are in your account in the database — only you can see them, on any device where you sign in.",
+               "Aap ki details, interest, Guide aur saved options database mein aap ke account mein hain — sirf aap dekh sakte hain, jis device par bhi sign in karein.")}
+          </p>
+          {(interests.data?.interests.length ?? 0) > 0 && (
+            <>
+              <h3 className="mt-4 text-base font-bold">{L("My interest groups", "Mere interest groups")}</h3>
+              <ul className="mt-2 space-y-1.5">
+                {interests.data?.interests.map((x) => (
+                  <li key={x.groupKey} className="flex flex-wrap gap-x-2 text-[14.5px] font-medium">
+                    <span className="font-bold">{x.groupKey}</span>
+                    <span className="text-[var(--dim)]">
+                      {x.alertConsent
+                        ? L("deadline alerts on", "deadline alerts on hain")
+                        : L("alerts off", "alerts off hain")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()}
+            className={`${btnGhost} mt-4 min-h-12`}>
+            {signOut.isPending ? L("Signing out…", "Sign out ho raha hai…") : L("Sign out", "Sign out")}
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--dim)]">
+            {L("Start the steps freely — country, purpose, destination and eligibility answers. Before your Guide and result, one login saves your details and interest in your account, and your Guide opens with the same answers.",
+               "Steps aaram se shuru karein — mulk, purpose, destination aur eligibility jawab. Aap ke Guide aur result se pehle, ek login aap ki details aur interest aap ke account mein save kar dega, aur Guide unhi jawabon ke saath khulay ga.")}
+          </p>
+          {error && <p role="alert" className="mt-3 rounded-2xl bg-[#b91c1c]/10 p-3.5 text-[14.5px] font-semibold text-[var(--red)]">{error}</p>}
+          <div className="mt-4 space-y-2.5">
+            <button type="button" onClick={() => setShowNote(true)} aria-label="Continue with Google"
+              aria-expanded={showNote}
+              className="flex min-h-[52px] w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-xl border border-[var(--border-strong)] bg-white px-4 py-3 text-[15px] font-semibold text-[#1f1f1f] shadow-sm sm:w-auto sm:min-w-[300px] sm:px-5 sm:text-base">
+              <GoogleMark /> Continue with Google
+            </button>
+            {showNote && !googleLoginConfigured() && (
+              <div className="rounded-2xl bg-[var(--surface2)] p-4 text-sm leading-relaxed" role="status">
+                <p className="font-bold">{L("Google login starts at public launch", "Google login public launch par shuru hoga")}</p>
+                <p className="mt-1">
+                  {L("Live Google sign-in needs a Google developer app set up by the owner on this website's own domain. Until then this button does not sign you in and we never show a fake login. When it goes live, sign-in will happen only on Google's own official page — we will never ask for your Gmail password.",
+                     "Live Google sign-in ke liye owner ko is website ki apni domain par Google developer app setup karna hoga. Tab tak yeh button login nahi karta aur hum fake login kabhi nahi dikhate. Jab live hoga, sign-in sirf Google ki apni official page par hoga — hum aap ka Gmail password kabhi nahi mangenge.")}
+                </p>
+              </div>
+            )}
+            {data?.platformAvailable && (
+              <button type="button" disabled={platformLogin.isPending}
+                onClick={() => { setError(""); platformLogin.mutate(); }}
+                className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#1d4ed8] px-5 py-3 text-[15px] font-extrabold text-white disabled:opacity-50 sm:w-auto sm:min-w-[300px]">
+                {platformLogin.isPending
+                  ? L("Logging in…", "Login ho raha hai…")
+                  : L("Continue with your signed-in account", "Apne signed-in account se continue karein")}
+              </button>
+            )}
+          </div>
+        </>
       )}
     </section>
   );
@@ -160,7 +245,7 @@ export function PrivacySection(props: { data: Dashboard | undefined; L: LFn; lan
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
               <li>{L("Basic profile details you write yourself (education, subject, budget, etc.) — for matching.", "Profile ki basic maloomat jo aap khud likhte hain (education, subject, budget waghera) — matching ke liye.")}</li>
               <li>{L("Checklist progress, tracker dates/notes, and saved scholarships/jobs — so you can continue anytime.", "Checklist progress, tracker dates/notes, saved scholarships/jobs — taake aap continue kar saken.")}</li>
-              <li>{L("No login is needed at all. Everything is open, and saved data stays on this phone/browser.", "Login ki bilkul zaroorat nahi. Sab kuch open hai, aur saved data isi phone/browser mein rehta hai.")}</li>
+              <li>{L("Your login identity (Google at public launch) and your interest group, saved when you log in before your Guide — so your result and deadline alerts stay yours.", "Aap ki login pehchan (public launch par Google) aur aap ka interest group, jo Guide se pehle login par save hota hai — taake aap ka result aur deadline alerts aap ke hi rahen.")}</li>
             </ul>
           </div>
           <div className="rounded-2xl bg-[#b3261e]/5 p-4">
@@ -183,11 +268,11 @@ export function PrivacySection(props: { data: Dashboard | undefined; L: LFn; lan
           </p>
           <p className="rounded-2xl bg-[var(--surface2)] p-4">
             <strong>{L("Saved data protection: ", "Saved data ki hifazat: ")}</strong>
-            {L("Saved data stays on this phone/browser — there is no account and no login, so nobody else can see it from anywhere else. For extra protection, the Private Vault below encrypts in your browser with your PIN; only unreadable encrypted data is kept, and we cannot read it either.", "Saved data isi phone/browser mein rehta hai — koi account ya login nahi, is liye kahin aur se koi aur nahi dekh sakta. Extra hifazat ke liye neeche wala Private Vault aap ke browser mein aap ke PIN se encrypt karta hai; sirf unreadable encrypted data rehta hai, aur hum bhi nahi parh saktay.")}
+            {L("After login, your saved data lives in your own account in the database, separate for every user — nobody else can see it. Data saved on this device before login is merged into your account, never deleted. For extra protection, the Private Vault below encrypts in your browser with your PIN; only unreadable encrypted data is kept, and we cannot read it either.", "Login ke baad aap ka saved data database mein aap ke apnay account mein rehta hai, har user ka alag — koi aur nahi dekh sakta. Login se pehle is device par save data aap ke account mein merge ho jata hai, delete kabhi nahi hota. Extra hifazat ke liye neeche wala Private Vault aap ke browser mein aap ke PIN se encrypt karta hai; sirf unreadable encrypted data rehta hai, aur hum bhi nahi parh saktay.")}
           </p>
           <p className="rounded-2xl bg-[var(--surface2)] p-4">
             <strong>{L("Simply: ", "Saaf baat: ")}</strong>
-            {L("Everything is open without login. The Private Vault is encrypted with your own PIN. If you forget the PIN, only your saved recovery key can open it. We cannot open it either. That is why you should write the recovery key on paper and keep it safe.", "Sab kuch baghair login ke open hai. Private Vault aap ke apnay PIN se encrypted hai; PIN bhool jayein to sirf aap ki saved recovery key kholegi, hum bhi nahi khol saktay. Isi liye recovery key kagaz par likh kar mehfooz rakhein.")}
+            {L("Steps start freely; login comes in the middle, before your Guide, so your answers and interest are saved to your account. The Private Vault is encrypted with your own PIN. If you forget the PIN, only your saved recovery key can open it. We cannot open it either. That is why you should write the recovery key on paper and keep it safe.", "Steps aaram se shuru hotay hain; login darmiyan mein aata hai, aap ke Guide se pehle, taake aap ke jawab aur interest aap ke account mein save ho jayein. Private Vault aap ke apnay PIN se encrypted hai; PIN bhool jayein to sirf aap ki saved recovery key kholegi, hum bhi nahi khol saktay. Isi liye recovery key kagaz par likh kar mehfooz rakhein.")}
           </p>
           <p className="rounded-2xl bg-[var(--surface2)] p-4">
             <strong>{L("A clear word about NADRA: ", "NADRA ke baray mein saaf baat: ")}</strong>
@@ -420,6 +505,7 @@ export function AdminPanel(props: { L: LFn }) {
     [L("Email subscribers (verified)", "Email subscribers (verified)"), data.subscribersActive],
     [L("Email subscribers (pending verification)", "Email subscribers (verification baqi)"), data.subscribersPending],
     [L("Unsubscribed", "Unsubscribed"), data.subscribersUnsubscribed],
+    [L("Saved interests", "Saved interests"), data.interests],
     [L("Official updates stored", "Official updates stored"), data.updatesTotal],
   ];
   const setup: [string, boolean][] = [
@@ -456,6 +542,11 @@ export function AdminPanel(props: { L: LFn }) {
             </li>
           ))}
         </ul>
+      )}
+      {data.interestGroups.length > 0 && (
+        <p className="mt-3 text-[14px] leading-relaxed text-[var(--dim)]">
+          {L("Interest groups (signed-in users):", "Interest groups (signed-in users):")} {data.interestGroups.map((x) => `${x.groupKey} × ${x.users}`).join(" · ")}
+        </p>
       )}
       <p className="mt-3 text-[14px] leading-relaxed text-[var(--dim)]">
         {L("Queue:", "Queue:")} {data.queue.length ? data.queue.map((q) => `${q.status} × ${q.count}`).join(" · ") : "0"}
@@ -549,6 +640,58 @@ export function TermsCard(props: { L: LFn }) {
       <ul className="mt-3 list-disc space-y-2.5 pl-5 text-[15px] leading-relaxed text-[var(--dim)]">
         {lines.map(([en, ur]) => <li key={en.slice(0, 24)}>{L(en, ur)}</li>)}
       </ul>
+    </section>
+  );
+}
+
+/* Launch-readiness status (27 Dec 2026): shows honestly whether this
+   copy is connected to the server backend, and which owner setup steps
+   remain before public launch. No fake "live" claims. */
+export function SystemStatusCard(props: { L: LFn }) {
+  const { L } = props;
+  const status = useQuery({ queryKey: ["system-status"], queryFn: () => api.getSystemStatus({}) });
+  const d = status.data;
+  const rows: [string, boolean][] = d ? [
+    [L("Server backend + database", "Server backend + database"), d.backendLive && d.databaseLive],
+    [L("Admin panel (owner only)", "Admin panel (sirf owner)"), d.launchSetup.adminPanel],
+    [L("Custom domain (owner setup at launch)", "Custom domain (launch par owner setup)"), d.launchSetup.customDomainLive],
+    [L("Google login (owner Google app at launch)", "Google login (launch par owner Google app)"), d.launchSetup.googleLoginLive],
+    [L("Email sending (owner email provider at launch)", "Email bhejna (launch par owner email provider)"), d.launchSetup.emailProviderLive],
+  ] : [];
+  return (
+    <section className={card} aria-label={L("System status", "System status")}>
+      <h2 className="flex items-center gap-2 text-xl font-bold">
+        <ShieldCheck className="text-[var(--teal)]" aria-hidden />
+        {L("System status — what is live", "System status — kya live hai")}
+      </h2>
+      {status.isPending ? (
+        <p className="mt-2 text-[15px] text-[var(--dim)]">{L("Checking…", "Check ho raha hai…")}</p>
+      ) : status.isError || !d ? (
+        <p className="mt-2 text-[15px] leading-relaxed text-[var(--dim)]">
+          {L("Could not check the server just now. Everything still works on this device; your saved data is safe here.",
+             "Abhi server check nahi ho saka. Sab kuch isi device par chalta rahega; aap ka saved data yahan mehfooz hai.")}
+        </p>
+      ) : (
+        <>
+          <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--dim)]">
+            {d.backendLive
+              ? L(`Backend is connected. Official updates stored: ${d.updatesTotal}${d.updatesLatestAt ? ` · last checked ${new Date(d.updatesLatestAt).toLocaleString()}` : ""}. Steps start freely; login comes before the Guide, and a signed-in account's details, interest and saved data live in the server database, separate for every user.`,
+                  `Backend connected hai. Official updates stored: ${d.updatesTotal}${d.updatesLatestAt ? ` · aakhri check ${new Date(d.updatesLatestAt).toLocaleString()}` : ""}. Steps aaram se shuru hotay hain; login Guide se pehle aata hai, aur signed-in account ki details, interest aur saved data server database mein rehte hain, har user ke alag.`)
+              : L("This copy runs on this device only (no server). Everything works here; saved data stays in this browser. The live website connects the same system to the server backend.",
+                  "Yeh copy sirf isi device par chalti hai (server nahi). Sab kuch yahin chalta hai; saved data isi browser mein rehta hai. Live website par yehi system server backend se connected hota hai.")}
+          </p>
+          <ul className="mt-3 space-y-2">
+            {rows.map(([label, live]) => (
+              <li key={label} className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] p-3 text-[15px]">
+                <span className="min-w-0 flex-1 font-semibold">{label}</span>
+                <strong className={live ? "text-[var(--teal)]" : "text-[var(--amber)]"}>
+                  {live ? L("Live", "Live") : L("Owner setup at launch", "Launch par owner setup")}
+                </strong>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

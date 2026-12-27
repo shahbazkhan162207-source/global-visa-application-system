@@ -1,18 +1,16 @@
-// Open mode + static-host mode (owner order 24 Dec 2026: "login wegara
-// na ho... open ho" + optional "Login with Google" only).
+// Mid-flow login + static-host mode (owner order 27 Dec 2026:
+// "no login needed khatam kro" — steps first, then compulsory login
+// in the middle, before the Guide/result; login + details + interest
+// save to the database).
 //
-// The whole system is OPEN: no login is required or prompted anywhere,
-// and every feature works without an account. Personal saved data
-// (applications, checklists, profile/CV, saved items, file checklist,
-// scam checks, encrypted vault) is kept locally in this browser/device
-// under an open device-local profile — never behind a login gate.
-// Existing local rows from an earlier account on this device are kept
-// and shown (nothing is deleted); in the Muse space, personal rows
-// previously saved on the server under a session token are merged into
-// the dashboard read-only alongside local rows, so old data still shows.
-// New saves always go to this device. Optional Google login is shown in
-// the UI only as an honest placeholder until owner domain setup at
-// public launch — no fake sign-in.
+// The first screens never show a login wall: home country, purpose,
+// destination and eligibility answers come first. Before the Guide,
+// the login gate appears with every answer preserved. Signed-in
+// personal data lives server-side per account; anything saved on
+// this device before login merges into the account at login and is
+// never deleted. On the static GitHub Pages copy there is no server
+// database: Google login starts at public launch (owner Google app
+// + domain), the gate says so honestly, and no login is ever faked.
 //
 // Static-host mode (GitHub Pages, 22 Dec 2026).
 //
@@ -195,7 +193,7 @@ async function resolveAccountId(store: LocalStore, token: string | undefined): P
   if (!row || row.expiresAt <= Date.now()) return null;
   return row.accountId;
 }
-/* Open device-local profile (24 Dec 2026): no login gate. New personal
+/* Device-local profile before login (27 Dec 2026): pre-login personal
    rows are stored under accountId 0 on this device. Rows saved earlier
    under a local account on this same device stay visible and editable —
    opening the system must never hide or delete a person's saved data. */
@@ -344,7 +342,7 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
   const store = loadStore();
   switch (action) {
     case "getDashboard": {
-      // Open, no login: every personal row saved on THIS device is the
+      // Pre-login: every personal row saved on THIS device is the
       // user's own — including rows saved earlier under a local account
       // on this device. Nothing is hidden behind a login, nothing deleted.
       const profile = store.profiles[String(OPEN_ACCOUNT_ID)]
@@ -476,7 +474,11 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { ok: true };
     }
     case "deleteFileItem": {
+      const before = store.fileItems.length;
       store.fileItems = store.fileItems.filter((x) => x.id !== num(args["id"]));
+      if (store.fileItems.length === before) {
+        throw new Error("Yeh file item is device par nahi mila. / This file item was not found on this device.");
+      }
       saveStore(store);
       return { ok: true };
     }
@@ -595,6 +597,12 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return {
         hasAccount: !!account,
         authenticated: !!account,
+        accountId: account?.id ?? null,
+        provider: account ? "password" : null,
+        displayName: "",
+        emailMasked: account?.gmailMasked ?? "",
+        platformAvailable: false,
+        isOwner: false,
         cnicMasked: account?.cnicMasked ?? "",
         mobileMasked: account?.mobileMasked ?? "",
         gmailMasked: account?.gmailMasked ?? "",
@@ -748,9 +756,49 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       const salt = randomB64(16);
       account.passwordSalt = salt;
       account.passwordHash = await pbkdf2(str(args["newPassword"]), salt);
+      const currentHash = await sha256Hex(`session:${str(args["token"])}`);
+      store.sessions = store.sessions.filter(
+        (x) => x.accountId !== account.id || x.tokenHash === currentHash);
       saveStore(store);
       return { ok: true };
     }
+    case "loginWithPlatformAccount":
+      throw new Error("Is static copy par signed-in account available nahi hai — Google login public launch par shuru hoga. / No signed-in account is available on this static copy — Google login starts at public launch.");
+    case "completeGoogleLogin":
+      throw new Error("Google login abhi launch setup mein hai — owner ki domain aur Google app ke baad live hoga. / Google login is in launch setup — it goes live after the owner domain and Google app.");
+    case "saveInterest": {
+      const account = await requireRealAccount(store, optStr(args["token"]));
+      const purpose = str(args["purpose"]).trim().toLowerCase();
+      const destination = str(args["destination"]).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const groupKey = `${purpose}:${destination || "any-country"}`;
+      try {
+        const raw = localStorage.getItem("visa-interests-v1");
+        const list = (raw ? JSON.parse(raw) as Record<string, unknown>[] : [])
+          .filter((x) => !(x["accountId"] === account.id && x["groupKey"] === groupKey));
+        list.push({ accountId: account.id, purpose, destination,
+          homeCountry: str(args["homeCountry"]), groupKey,
+          detailsJson: str(args["detailsJson"]) || "{}",
+          alertConsent: args["alertConsent"] === true, updatedAt: new Date().toISOString() });
+        localStorage.setItem("visa-interests-v1", JSON.stringify(list.slice(-50)));
+      } catch { /* private mode: interest simply is not kept on device */ }
+      return { ok: true, groupKey };
+    }
+    case "getMyInterests": {
+      const account = await requireRealAccount(store, optStr(args["token"]));
+      let interests: Record<string, unknown>[] = [];
+      try {
+        const raw = localStorage.getItem("visa-interests-v1");
+        interests = (raw ? JSON.parse(raw) as Record<string, unknown>[] : [])
+          .filter((x) => x["accountId"] === account.id)
+          .map((x) => ({ purpose: x["purpose"], destination: x["destination"],
+            homeCountry: x["homeCountry"], groupKey: x["groupKey"],
+            alertConsent: x["alertConsent"] === true, updatedAt: x["updatedAt"] }));
+      } catch { interests = []; }
+      return { interests };
+    }
+    case "mergeDeviceData":
+      // Static copy: device data already lives here; nothing to merge.
+      return { ok: true, mergedApplications: 0, mergedSaved: 0, mergedFileItems: 0 };
     case "subscribeEmailAlerts": {
       // Static host (no server): keep the subscription on this device
       // only and say so — it joins the real follow-up group when the
@@ -768,10 +816,16 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       try { localStorage.removeItem("visa-alert-local"); } catch { /* private mode */ }
       return { ok: true };
     }
+    case "getSystemStatus":
+      // Static/device copy: honestly report no server backend here.
+      return { backendLive: false, databaseLive: false, updatesTotal: 0,
+        updatesLatestAt: null, checkedAt: new Date().toISOString(),
+        launchSetup: { database: false, adminPanel: false, googleLoginLive: false, emailProviderLive: false, customDomainLive: false } };
     case "getAdminOverview":
       return { isOwner: false, accounts: 0, applications: 0, savedItems: 0,
         subscribersActive: 0, subscribersUnsubscribed: 0, subscribersPending: 0,
-        profiles: 0, applicationsByPurpose: [], recentSubscribers: [], recentApplications: [],
+        profiles: 0, interests: 0, interestGroups: [],
+        applicationsByPurpose: [], recentSubscribers: [], recentApplications: [],
         groups: [], queue: [], updatesTotal: 0, updatesLatestAt: null,
         launchSetup: { database: false, adminPanel: false, googleLoginLive: false, emailProviderLive: false, customDomainLive: false } };
     case "queueGroupFollowup":
@@ -792,10 +846,12 @@ export function isStaticHost(): boolean {
 }
 
 /**
- * Fetch wrapper for the action client — OPEN mode (24 Dec 2026).
+ * Fetch wrapper for the action client — mid-flow login (27 Dec 2026).
  *
- * No login anywhere: personal saves always run locally on this device
- * (open profile above), so every feature works without an account.
+ * Before login, personal saves run locally on this device and merge into the account at login
+ * (open profile above), so every feature works without an account;
+ * a signed-in account's personal saves go to the server backend
+ * database (per-account partition) — see PERSONAL_ACTIONS below.
  * Public actions (official updates, universities, research) still use
  * the real server when there is one. getDashboard merges the server's
  * public feed (+ any personal rows saved on the server earlier under a
@@ -927,10 +983,25 @@ export const actionFetch = async (
     if (idField && rawId >= LOCAL_ID_OFFSET) {
       return runLocal({ ...args, [idField]: rawId - LOCAL_ID_OFFSET });
     }
-    if (idField && token) {
-      // Plain id + token = a row saved on the server earlier.
+    if (token) {
+      // Signed-in account: personal data lives on the BACKEND database
+      // (per-account partition), so every personal action goes to the
+      // server first — profile, applications, checklist, saved, file
+      // checklist, scam checks and the encrypted vault alike. Guests
+      // (no token) stay device-local until login merges them, and a
+      // guest's personal data is never put in a shared server pool.
       const response = await runServer();
       if (response?.ok) return response;
+      if (response) {
+        const text = await response.clone().text().catch(() => "");
+        if (/login|session|account/i.test(text)) {
+          // Stale/expired token: clear it and save on this device so
+          // the person never loses work to a dead session.
+          try { localStorage.removeItem("visa-session-token"); } catch { /* private mode */ }
+          return runLocal({ ...args, token: undefined });
+        }
+        return response;
+      }
       return runLocal();
     }
     try {

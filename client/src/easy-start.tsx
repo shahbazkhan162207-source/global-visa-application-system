@@ -1790,10 +1790,10 @@ function DestinationSpotlight(props: {
    checklist and official links. Rendered by App as its own tab/page,
    never inline under the questions. */
 
-/* Open result (owner order 24 Dec 2026: "login wegara na ho... open
-   ho" + professional Google login only, optional, in My Data).
-   No login prompt at the result: the result saves directly on this
-   device. Email updates are not faked — nothing is sent. */
+/* Save result (27 Dec 2026 login rule): the Guide opens only
+   after the mid-flow login, and the result saves to the account
+   database. Email updates are not faked — nothing is sent until
+   the owner connects an email provider at launch. */
 function SaveResultCard(props: { t: (q: Quad) => string; door: EasyDoor; summary: string }) {
   const { t } = props;
   const [saved, setSaved] = useState(false);
@@ -1809,16 +1809,16 @@ function SaveResultCard(props: { t: (q: Quad) => string; door: EasyDoor; summary
   };
   return (
     <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["Save your result", "Apna result save karein", "اپنا نتیجہ محفوظ کریں", "احفظ نتيجتك"])}>
-      <h3 className="text-lg font-bold">{t(["Save your result — open, no login needed", "Apna result save karein — open hai, login nahi chahiye", "اپنا نتیجہ محفوظ کریں — کھلا ہے، لاگ ان نہیں چاہیے", "احفظ نتيجتك — مفتوح، لا حاجة لتسجيل الدخول"])}</h3>
+      <h3 className="text-lg font-bold">{t(["Save your result in your account", "Apna result apne account mein save karein", "اپنا نتیجہ اپنے اکاؤنٹ میں محفوظ کریں", "احفظ نتيجتك في حسابك"])}</h3>
       <p className="mt-1 text-[15px] leading-relaxed text-[var(--dim)]">
-        {t(["Your result saves on this phone/browser, so you can come back to it anytime. No account, no login. Documents stay on your phone; Export/Delete My Data is in My Data & Privacy.",
-            "Aap ka result isi phone/browser mein save hota hai, taake aap kabhi bhi wapas aa saken. Koi account nahi, koi login nahi. Documents phone par rehte hain; Export/Delete My Data, My Data & Privacy mein hai.",
-            "آپ کا نتیجہ اسی فون/براؤزر میں محفوظ ہوتا ہے۔ کوئی اکاؤنٹ نہیں، کوئی لاگ ان نہیں۔ دستاویزات فون پر رہتی ہیں۔",
-            "تُحفظ نتيجتك على هذا الهاتف/المتصفح. لا حساب، لا تسجيل دخول. المستندات تبقى على هاتفك."])}
+        {t(["Your result saves in your account, so you can come back to it anytime on any phone. Documents stay on your phone; Export/Delete My Data is in My Data & Privacy.",
+            "Aap ka result aap ke account mein save hota hai, taake aap kabhi bhi kisi bhi phone se wapas aa saken. Documents phone par rehte hain; Export/Delete My Data, My Data & Privacy mein hai.",
+            "آپ کا نتیجہ آپ کے اکاؤنٹ میں محفوظ ہوتا ہے۔ دستاویزات فون پر رہتی ہیں۔",
+            "تُحفظ نتيجتك في حسابك. المستندات تبقى على هاتفك."])}
       </p>
       <button type="button" onClick={() => void save()} disabled={busy}
         className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-5 py-3 font-semibold text-white dark:bg-[#7cc4de] dark:text-[#0b1116] sm:w-auto">
-        <CheckCircle2 size={20} aria-hidden /> {saved ? t(["Saved on this device ✓ — tap again to remove", "Is device par save ho gaya ✓ — hatane ke liye dobara dabayein", "اس ڈیوائس پر محفوظ ہو گیا ✓", "تم الحفظ على هذا الجهاز ✓"]) : busy ? t(["Saving…", "Save ho raha hai…", "محفوظ ہو رہا ہے…", "جارٍ الحفظ…"]) : t(["Save this result", "Ye result save karein", "یہ نتیجہ محفوظ کریں", "احفظ هذه النتيجة"])}
+        <CheckCircle2 size={20} aria-hidden /> {saved ? t(["Saved in your account ✓ — tap again to remove", "Account mein save ho gaya ✓ — hatane ke liye dobara dabayein", "آپ کے اکاؤنٹ میں محفوظ ہو گیا ✓", "تم الحفظ في حسابك ✓"]) : busy ? t(["Saving…", "Save ho raha hai…", "محفوظ ہو رہا ہے…", "جارٍ الحفظ…"]) : t(["Save this result", "Ye result save karein", "یہ نتیجہ محفوظ کریں", "احفظ هذه النتيجة"])}
       </button>
       {note && <p role="alert" className="mt-2 text-[15px] font-semibold text-[var(--red)]">{note}</p>}
     </section>
@@ -1995,7 +1995,7 @@ export function EasyResultGuide(props: {
      three change routes live behind it, not as three rival buttons. */
   const [showChange, setShowChange] = useState(false);
   const [chip, setChip] = useState<ChipId | null>(null);
-  /* Keep these answers on this device (no login) so catalogue,
+  /* Keep these answers on this device so catalogue,
      universities and category pages hide ineligible routes too. */
   useEffect(() => { saveEligibilityAnswers(door, answers); }, [door, answers]);
   const compareLabels = quadCompareLabels(t);

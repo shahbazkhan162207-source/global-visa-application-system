@@ -4,14 +4,14 @@ import { Bookmark, BookmarkCheck, BookOpen, Building2, Download, ExternalLink, G
 import { api, getSessionToken } from "./api";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
-import { FUNDING_LABELS, FUNDING_TAGS, JOB_CHANNELS, STUDY, displayTitle, effectiveStatus, fundingKind, fundingTags, isExpired, jobSector, listingFieldTier, studySector, verifiedFields } from "./catalogue";
+import { FUNDING_LABELS, FUNDING_TAGS, JOB_CHANNELS, STUDY, displayTitle, effectiveStatus, fundingKind, fundingTags, isExpired, jobSector, listingFieldTier, studySector } from "./catalogue";
 import { VoiceSearchButton, domainOf } from "./more-features";
 import { pick, type LFn, type Lang, type Quad } from "./i18n";
 import { downloadBlob, textDocumentPdf } from "./file-tools";
 import { GUIDES } from "./visa-data";
 import { directoryCountryFor } from "./global-flow";
 import { ListingWarning } from "./compare";
-import { SUBFIELD_LABELS, directoryMatchTier, directoryMatchesFieldSelection, fieldGroup, groupDirectoryByField, groupIdForFieldLabel, groupListingsByField, listingMatchTier, listingMatchesFieldSelection, listingMatchesLevel, selectedFieldTitle } from "./field-groups";
+import { SUBFIELD_LABELS, directoryMatchTier, fieldGroup, groupDirectoryByField, groupIdForFieldLabel, groupListingsByField, listingMatchTier, listingMatchesFieldSelection, listingMatchesLevel, selectedFieldTitle } from "./field-groups";
 import {
   eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, hajjEligibility,
   loadEligibilityAnswers, studyEligibility, visitEligibility, workEligibility,

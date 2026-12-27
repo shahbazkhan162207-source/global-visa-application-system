@@ -225,7 +225,7 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" aria-label={t(["Listen", "Sunein", "سنیں", "استمع"])}
-            onClick={() => { try { const u = new SpeechSynthesisUtterance(t(["Tap one big button. Umrah cost, Hajj packages, or children cost. No login needed. We never take money or booking.", "Ek bara button dabayein. Umrah kharcha, Hajj packages, ya bachon ka kharcha. Login nahi chahiye. Hum paisa ya booking kabhi nahi lete.", "ایک بڑا بٹن دبائیں۔ عمرہ خرچ، حج پیکجز یا بچوں کا خرچ۔ لاگ اِن نہیں چاہیے۔", "اضغط زراً كبيراً واحداً. تكلفة العمرة أو باقات الحج أو تكلفة الأطفال. لا حاجة لتسجيل الدخول."])); u.lang = speechLangFor(lang); window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch { setEasyHelp(true); } }}
+            onClick={() => { try { const u = new SpeechSynthesisUtterance(t(["Tap one big button. Umrah cost, Hajj packages, or children cost. We never take money or booking.", "Ek bara button dabayein. Umrah kharcha, Hajj packages, ya bachon ka kharcha. Hum paisa ya booking kabhi nahi lete.", "ایک بڑا بٹن دبائیں۔ عمرہ خرچ، حج پیکجز یا بچوں کا خرچ۔ ", "اضغط زراً كبيراً واحداً. تكلفة العمرة أو باقات الحج أو تكلفة الأطفال."])); u.lang = speechLangFor(lang); window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch { setEasyHelp(true); } }}
             className="flex min-h-12 items-center gap-1.5 rounded-full border border-[var(--border)] px-4 py-2.5 font-extrabold">
             <Volume2 size={20} aria-hidden /> {t(["Listen", "Sunein", "سنیں", "استمع"])}
           </button>

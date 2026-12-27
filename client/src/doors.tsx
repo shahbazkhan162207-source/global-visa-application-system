@@ -1615,7 +1615,7 @@ export function FileBuilder(props: { data: Dashboard | undefined; L: LFn; invali
   const [editName, setEditName] = useState("");
   const [editNote, setEditNote] = useState("");
   const [confirmDelId, setConfirmDelId] = useState<number | null>(null);
-  const [undoItem, setUndoItem] = useState<{ name: string; category: string; status: string; expiryDate: string | null; note: string } | null>(null);
+  const [undoItem, setUndoItem] = useState<{ name: string; category: string; status: "needed" | "in-progress" | "ready"; expiryDate: string | null; note: string } | null>(null);
   const items = props.data?.fileItems ?? [];
   const add = useMutation({
     mutationFn: () => api.addFileItem({ token: getSessionToken() || undefined, name: name.trim(), category, status: "needed", expiryDate: expiry || null, note: "" }),
@@ -1623,12 +1623,12 @@ export function FileBuilder(props: { data: Dashboard | undefined; L: LFn; invali
     onError: (e) => setError(e instanceof Error ? e.message : "Could not add."),
   });
   const update = useMutation({
-    mutationFn: (v: { id: number; status: string; expiryDate: string | null; name?: string; note?: string }) => api.updateFileItem({ token: getSessionToken() || undefined, ...v }),
+    mutationFn: (v: { id: number; status: "needed" | "in-progress" | "ready"; expiryDate: string | null; name?: string; note?: string }) => api.updateFileItem({ token: getSessionToken() || undefined, ...v }),
     onSettled: props.invalidate,
   });
   const del = useMutation({ mutationFn: (id: number) => api.deleteFileItem({ token: getSessionToken() || undefined, id }), onSettled: props.invalidate });
   const undoDel = useMutation({
-    mutationFn: (v: { name: string; category: string; status: string; expiryDate: string | null; note: string }) =>
+    mutationFn: (v: { name: string; category: string; status: "needed" | "in-progress" | "ready"; expiryDate: string | null; note: string }) =>
       api.addFileItem({ token: getSessionToken() || undefined, name: v.name, category: v.category, status: v.status, expiryDate: v.expiryDate, note: v.note }),
     onSuccess: () => { setUndoItem(null); props.invalidate(); },
   });
@@ -1692,7 +1692,7 @@ export function FileBuilder(props: { data: Dashboard | undefined; L: LFn; invali
                 )}
               </span>
               <select aria-label={`Status for ${it.name}`} value={it.status}
-                onChange={(e) => update.mutate({ id: it.id, status: e.target.value, expiryDate: it.expiryDate })}
+                onChange={(e) => update.mutate({ id: it.id, status: e.target.value as "needed" | "in-progress" | "ready", expiryDate: it.expiryDate })}
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2.5 text-sm font-semibold">
                 <option value="needed">{L("Needed", "Chahiye")}</option>
                 <option value="in-progress">{L("In progress", "Ban raha hai")}</option>
@@ -1707,7 +1707,7 @@ export function FileBuilder(props: { data: Dashboard | undefined; L: LFn; invali
                 <span className="flex flex-wrap items-center gap-2" role="group" aria-label={`Confirm remove ${it.name}`}>
                   <span className="text-sm font-bold">{L("Remove? You can Undo after.", "Hatayein? Baad mein Undo kar sakte hain.")}</span>
                   <button type="button" className="min-h-[48px] rounded-xl bg-[#b3261e] px-3 py-2.5 font-extrabold text-white"
-                    onClick={() => { setUndoItem({ name: it.name, category: it.category, status: it.status, expiryDate: it.expiryDate, note: it.note }); setConfirmDelId(null); del.mutate(it.id); }}>
+                    onClick={() => { setUndoItem({ name: it.name, category: it.category, status: (["needed", "in-progress", "ready"] as const).includes(it.status as never) ? it.status as "needed" : "needed", expiryDate: it.expiryDate, note: it.note }); setConfirmDelId(null); del.mutate(it.id); }}>
                     {L("Yes, remove", "Haan, hatayein")}
                   </button>
                   <button type="button" className="min-h-[48px] rounded-xl border-2 border-[var(--border)] px-3 py-2.5 font-extrabold" onClick={() => setConfirmDelId(null)}>
@@ -1734,7 +1734,7 @@ export function FileBuilder(props: { data: Dashboard | undefined; L: LFn; invali
                   <span className="flex flex-wrap gap-2 sm:col-span-2">
                     <button type="button" disabled={update.isPending || !editName.trim()}
                       className="min-h-[48px] rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white disabled:opacity-50 dark:bg-[#d9b45c] dark:text-[#10222b]"
-                      onClick={() => { update.mutate({ id: it.id, status: it.status, expiryDate: it.expiryDate, name: editName.trim(), note: editNote }); setEditId(null); }}>
+                      onClick={() => { update.mutate({ id: it.id, status: (["needed", "in-progress", "ready"] as const).includes(it.status as never) ? it.status as "needed" : "needed", expiryDate: it.expiryDate, name: editName.trim(), note: editNote }); setEditId(null); }}>
                       {L("Save edit", "Edit save karein")}
                     </button>
                     <button type="button" className="min-h-[48px] rounded-xl border-2 border-[var(--border)] px-4 py-2.5 font-extrabold" onClick={() => setEditId(null)}>

@@ -71,6 +71,27 @@
       "when": 1798217783431,
       "tag": "0010_email_subscribers_and_followup_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798378139654,
+      "tag": "0011_performance_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798381242196,
+      "tag": "0012_launch_performance_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798381590869,
+      "tag": "0013_google_platform_login_interests_and_index_fixes",
+      "breakpoints": true
     }
   ]
 }

@@ -259,8 +259,8 @@ export function MyHajjPlan({ lang }: { lang: Lang }) {
         {t(["My Hajj / Umrah plan — 3 taps", "Mera Hajj / Umrah plan — 3 taps", "میرا حج / عمرہ منصوبہ — 3 ٹیپس", "خطة الحج / العمرة — 3 ضغطات"])}
       </h3>
       <p className="mt-1 text-base leading-relaxed text-[var(--dim)]">
-        {t(["Tap your choices. Your personal next steps appear below — no form, no login, nothing sent anywhere.",
-            "Apni choices dabayein. Aap ke personal next steps neeche ayenge — koi form nahi, login nahi, kuch kahin send nahi hota.",
+        {t(["Tap your choices. Your personal next steps appear below — no form, nothing sent anywhere.",
+            "Apni choices dabayein. Aap ke personal next steps neeche ayenge — koi form nahi, kuch kahin send nahi hota.",
             "اپنی پسند دبائیں۔ آپ کے ذاتی اگلے قدم نیچے آئیں گے — کوئی فارم نہیں، لاگ ان نہیں، کچھ کہیں بھیجا نہیں جاتا۔",
             "اضغط اختياراتك. خطواتك التالية الشخصية تظهر أدناه — لا نموذج ولا دخول ولا يُرسل شيء."])}
       </p>

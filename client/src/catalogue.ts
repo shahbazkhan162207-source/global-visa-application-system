@@ -831,7 +831,7 @@ export const STUDY: StudyListing[] = [
     deadlineNote: "NO SINGLE DEADLINE — each university sets its own Type B application window and agency number, so this listing deliberately shows no invented date (checked 22 Dec 2026). HEC does not nominate Type B applicants; the 5 Jan 2027 HEC deadline and Agency Number 5861 belong to Type A only. Find your chosen university\u2019s official international-admissions / CSC page, note ITS deadline and agency number, and apply there plus on the CSC portal as that university instructs.",
     eligibility: "Set by the chosen university and CSC for its programme (degree, age, language and document rules vary). Category B applicants can choose only one university. Confirm every requirement on that university\u2019s official page — do not rely on agent lists.",
     steps: ["Choose one designated Chinese university and open its official CSC / international admissions page", "Note that university\u2019s own deadline and Type B agency number", "Apply in the university\u2019s system and on campuschina.org exactly as the university instructs", "Keep both submission confirmations; HEC cannot help with Type B"],
-    url: "http://www.campuschina.org/", source: "campuschina.org (official CSC portal, as linked by HEC) — per-university deadlines on each university official page", lastChecked: "22 Dec 2026",
+    url: "https://www.campuschina.org/", source: "campuschina.org (official CSC portal, as linked by HEC) — per-university deadlines on each university official page", lastChecked: "22 Dec 2026",
   },
   {
     id: "brunei-bdgs", title: "Brunei Darussalam Government Scholarship (BDGS) — CLOSED: 2026/2027 cycle closed 15 Feb 2026, next cycle not announced yet",
@@ -955,7 +955,7 @@ export const STUDY: StudyListing[] = [
     deadlineNote: "CLOSED for this cycle — the official direct-to-agency deadline was 17 October (2026 cycle, now passed; checked 21 Dec 2026). If you apply through a Canadian institution, its internal deadline is set by that institution and is often significantly earlier than the agency deadline, so never plan around 17 October alone. The next cycle's exact dates are not stated here — check the official agency page when the new competition is announced.",
     eligibility: "Doctoral applicants who have completed no more than 36 months of full-time equivalent study in the doctoral programme (or relevant joint programme) by 31 December of the application year. INTERNATIONAL RULE: if you are not a Canadian citizen, permanent resident or protected person, you must be registered in your doctoral programme at an eligible Canadian institution by the application deadline; up to 15% of awards are available to international applicants (official NSERC page). Apply through a Canadian institution or directly to the correct agency (CIHR, NSERC or SSHRC) according to your registration status — the wrong channel means rejection.",
     steps: ["First secure doctoral admission/registration at an eligible Canadian institution", "Ask that institution for its internal CGRS-D deadline well before October", "Choose the agency matching your research area: CIHR (health), NSERC (natural sciences/engineering) or SSHRC (social sciences/humanities)", "Submit yourself through the correct official channel before the institutional or agency deadline, whichever applies to you"],
-    url: "http://www.nserc-crsng.gc.ca/Students-Etudiants/PG-CS/CGSD-BESCD_eng.asp?wbdisable=true", source: "nserc-crsng.gc.ca (official NSERC CGRS-D programme page)", lastChecked: "21 Dec 2026",
+    url: "https://nserc-crsng.canada.ca/en/funding-opportunity/canada-graduate-research-scholarship-doctoral-program", source: "nserc-crsng.canada.ca (official NSERC CGRS-D programme page)", lastChecked: "21 Dec 2026",
   },
   {
     id: "commonwealth-uk", title: "Commonwealth Scholarship, UK (via HEC) — CLOSED for 2027/28",
@@ -1127,7 +1127,7 @@ export const STUDY: StudyListing[] = [
     deadlineNote: "CLOSED. Serbia has no embassy in Pakistan — ask Serbia's Ministry of Education how Pakistani candidates are nominated before the next call.",
     eligibility: "Citizens of NAM member/observer states nominated by their competent authority; documents translated into English or Serbian.",
     steps: ["Confirm nomination route for Pakistan", "Prepare translated certified documents", "Submit online form and email scans to the ministry", "Final list announced by the ministry"],
-    url: "http://prosveta.gov.rs/wp-content/uploads/2026/05/WORLD-IN-SERBIA-PROJECT-DESCRIPTION-2026-2027-2028.pdf", source: "prosveta.gov.rs (official)", lastChecked: "17 Dec 2026",
+    url: "https://prosveta.gov.rs/wp-content/uploads/2026/05/WORLD-IN-SERBIA-PROJECT-DESCRIPTION-2026-2027-2028.pdf", source: "prosveta.gov.rs (official)", lastChecked: "17 Dec 2026",
   },
   {
     id: "slovakia-nsp", title: "Slovakia National Scholarship Programme — Closed now — next window deadline 30 Apr 2027",

@@ -81,21 +81,35 @@ export const userVault = sqliteTable("user_vault", {
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
 });
 
-// CNIC login account. CNIC and mobile are NEVER stored in plain text:
-// only a one-way hash (for lookup/matching) plus a masked display string.
-// CNIC is a login username only — no NADRA verification is performed.
-// Multi-account: one row per person, looked up by cnic_hash (unique
-// index in migration). Sessions carry account_id; a session without
-// an account (legacy) unlocks nothing.
+// One users table for every login method (27 Dec 2026 login rule:
+// steps first, then compulsory login before the Guide/result):
+// - "google": public launch login. Identity is Google's subject id,
+//   stored only as a one-way hash; email hash + masked, display name
+//   for the signed-in chip. No password is ever stored for Google users.
+// - "platform": the signed-in account of the current hosting
+//   environment (Muse), so login works and is testable before the
+//   owner's Google developer app exists. Subject id hashed the same way.
+// - "password": legacy CNIC + password accounts (CNIC is a username
+//   only, format-checked, never NADRA-verified, hash + masked only).
+// Multi-account: one row per person. Every personal row in the other
+// tables carries account_id pointing here; sessions carry account_id;
+// a session without an account (legacy) unlocks nothing.
 export const userAccount = sqliteTable("user_account", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  cnicHash: text("cnic_hash").notNull(),
-  cnicMasked: text("cnic_masked").notNull(),
-  mobileHash: text("mobile_hash").notNull(),
-  mobileMasked: text("mobile_masked").notNull(),
-  passwordSalt: text("password_salt").notNull(),
-  passwordHash: text("password_hash").notNull(),
-  recoveryKeyHash: text("recovery_key_hash").notNull(),
+  authProvider: text("auth_provider").notNull().default("password"),
+  googleSubjectHash: text("google_subject_hash"),
+  platformSubjectHash: text("platform_subject_hash"),
+  emailHash: text("email_hash"),
+  emailMasked: text("email_masked"),
+  displayName: text("display_name").notNull().default(""),
+  lastLoginAt: integer("last_login_at", { mode: "timestamp_ms" }),
+  cnicHash: text("cnic_hash"),
+  cnicMasked: text("cnic_masked").notNull().default(""),
+  mobileHash: text("mobile_hash"),
+  mobileMasked: text("mobile_masked").notNull().default(""),
+  passwordSalt: text("password_salt"),
+  passwordHash: text("password_hash"),
+  recoveryKeyHash: text("recovery_key_hash"),
   failedAttempts: integer("failed_attempts").notNull().default(0),
   lockedUntil: integer("locked_until", { mode: "timestamp_ms" }),
   recoveryCodeHash: text("recovery_code_hash"),
@@ -104,6 +118,26 @@ export const userAccount = sqliteTable("user_account", {
   gmailHash: text("gmail_hash"),
   gmailMasked: text("gmail_masked"),
   gmailVerified: integer("gmail_verified").notNull().default(0),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+});
+
+// What the signed-in user is interested in, saved at the mid-flow
+// login (and refreshed whenever they finish the steps again): purpose,
+// destination, home country, their eligibility answers in details_json,
+// and the automatic matching group (e.g. study:germany) used for
+// deadline follow-ups. One row per account + group. alert_consent is
+// the user's explicit opt-in for follow-up emails; without it the
+// interest is saved for their own Guide only and nobody emails them.
+export const userInterests = sqliteTable("user_interests", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  accountId: integer("account_id").notNull(),
+  purpose: text("purpose").notNull(),
+  destination: text("destination").notNull().default(""),
+  homeCountry: text("home_country").notNull().default(""),
+  groupKey: text("group_key").notNull(),
+  detailsJson: text("details_json").notNull().default("{}"),
+  alertConsent: integer("alert_consent").notNull().default(0),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
 });
