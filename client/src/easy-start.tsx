@@ -38,6 +38,7 @@ import { countryPhoto, REGION_PHOTOS } from "./country-photos";
 import { FlagCircle } from "./flag-circle";
 import { FilterChips, HomeSearch, type ChipId, type SearchRoute } from "./compare-shift";
 import { recordRecentlyViewed } from "./recently-viewed";
+import { FeeTransparencyCard, SelfTrackingTimeline } from "./certainty";
 
 // Easy Start — the main entry for a simple applicant.
 // One question per screen, very large tap targets, plain words, Listen
@@ -2308,6 +2309,7 @@ export function EasyResultGuide(props: {
                   </div>
                 ))}
               </dl>
+              <FeeTransparencyCard t={t} feeText={r.fee ?? r.cost} />
               <RequiredTestsBlock tests={r.requiredTests} t={t} />
               <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4">
                 <p className="text-base font-extrabold">{t(["Full step-by-step process for this option", "Is option ka poora step-by-step process", "اس آپشن کا پورا قدم بہ قدم عمل", "العملية كاملة خطوة بخطوة لهذا الخيار"])}</p>
@@ -2389,6 +2391,7 @@ export function EasyResultGuide(props: {
                     { label: t(["Funding type", "Funding type", "فنڈنگ قسم", "نوع التمويل"]), value: r.fundingType ?? check },
                     { label: t(["Deadline", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"]), value: r.lastDate },
                     { label: t(["Fee / cost", "Fee / kharcha", "فیس / خرچہ", "الرسوم / التكلفة"]), value: r.fee ?? r.cost },
+                    { label: t(["Total real cost", "Kul asal kharcha", "کل اصل خرچہ", "التكلفة الحقيقية الكاملة"]), value: r.cost },
                     { label: t(["IELTS / English", "IELTS / English", "IELTS / انگریزی", "IELTS / الإنجليزية"]), value: r.english ?? check },
                     { label: t(["Required tests", "Required tests", "لازمی ٹیسٹ", "الاختبارات المطلوبة"]), value: r.requiredTests?.length ? requiredTestsSummary(r.requiredTests) : check },
                     { label: t(["Level / field", "Level / field", "لیول / فیلڈ", "المستوى / المجال"]), value: r.levelField ?? check },
@@ -2554,6 +2557,8 @@ export function EasyResultGuide(props: {
                     </ul>
                   )}
                 </div>
+                <SelfTrackingTimeline t={t} storageKey={chosen.key}
+                  applyBy={chosen.deadlineChipLabel ?? chosen.lastDate} />
                 <p className="mt-3 text-sm font-semibold leading-relaxed text-[var(--dim)]">
                   {t(["Documents stay on your phone — files are kept only in this page on your device and merged here; nothing is uploaded to any server. PDF, JPG and PNG files merge into the PDF; other types (Word etc.) cannot merge — convert them to PDF first, or use the File Builder.",
                       "Documents phone par hi rehte hain — files sirf is page mein aap ke device par rehti hain aur yahin merge hoti hain; server par kuch upload nahi hota. PDF, JPG aur PNG files PDF mein merge hoti hain; doosri types (Word waghera) merge nahi hotin — pehle PDF bana lein, ya File Builder use karein.",

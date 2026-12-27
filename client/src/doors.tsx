@@ -674,6 +674,11 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             )}
             <div className="mt-2"><DeadlineBadge deadline={s.deadline} note={s.deadlineNote} status={effectiveStatus(s)} L={L} chipLabel={s.deadlineChipLabel} /></div>
             <ListingWarning warning={s.warning} className="mt-3 text-base" />
+            <p className="mt-3 flex items-start gap-2 rounded-2xl border-2 border-[#a67c1f]/60 bg-[#0b1e4b] px-3.5 py-2.5 text-sm font-bold leading-relaxed text-white dark:bg-[#12295e]">
+              <Wallet size={18} aria-hidden className="mt-0.5 shrink-0 text-[#f5c451]" />
+              <span>{L("You pay: official fee only, inside the official site. Agent extra: not needed — a paid guarantee is a scam sign. Viyora: Rs 0, no documents taken.",
+                "Aap pay karte hain: sirf official fee, official site ke andar. Agent extra: zaroorat nahi — paid guarantee scam ki nishani hai. Viyora: Rs 0, documents nahi liye jatay.")}</span>
+            </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl bg-[#15803d]/5 p-3.5">
                 <p className="text-sm font-bold text-[var(--teal)]">{L("Why this may fit you", "Yeh aap ke liye kyun theek ho sakta hai")}</p>
