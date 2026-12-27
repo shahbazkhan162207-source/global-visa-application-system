@@ -17,12 +17,13 @@ closestBroadRoutes, daysUntil, deadlineSortKey, displayTitle, effectiveStatus, f
 listingFieldTier, listingMatchesQuery, studySector, verifiedFields, type StudyListing
 } from "./catalogue";
 import { requirementFor } from "./requirements";
+import { FX_CHECKED, FX_SOURCE, SYMBOL_TO_CODE, pkrPer } from "./fx-rates";
 import { jobRequiredTests, studyRequiredTests, TEST_STATUS_LABEL } from "./required-tests";
 import { loadGlobalContext } from "./global-flow";
 import { RequiredTestsBlock } from "./easy-start";
 import type { Lang as UiLang } from "./i18n";
 import { CompareButton, CompareTray, DaysLeftChip, ListingWarning, defaultCompareLabels, deadlineChipText, useCompare, type CompareItem } from "./compare";
-import { VoiceSearchButton, domainOf } from "./more-features";
+import { SUPERVISORS, VoiceSearchButton, domainOf } from "./more-features";
 import { BeforeSubmitWarning, CountryGuideSummary, FreshnessLine, RelocationSignals, intakeText, relocationSignals, tuitionText } from "./best-of";
 import {
   eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, loadEligibilityAnswers,
@@ -652,6 +653,14 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
                 <span className="text-[var(--dim)]">({L("checked", "check")} {s.fieldChecked ?? s.lastChecked})</span>
               </p>
             )}
+            {/kaust|king abdullah|hbku|hamad bin khalifa/i.test(`${s.institution} ${s.title}`) && (
+              <p className="mt-3 rounded-2xl bg-[#1d4ed8]/5 p-3.5 text-sm leading-relaxed">
+                <strong>{L("Is university ke verified supervisors:", "Is university ke verified supervisors:")}</strong>{" "}
+                {SUPERVISORS.filter((x) => /kaust|king abdullah/i.test(s.institution + s.title) ? /kaust/i.test(x.university) : /hbku|hamad/i.test(x.university))
+                  .map((x) => `${x.name} (${x.research[0] ?? ""})`).join(" · ")}
+                {" — "}{L("Tools mein PhD Supervisor Finder kholein: official profile, research, email jahan publicly listed ho, aur pehli email ka draft.", "Tools mein PhD Supervisor Finder kholein: official profile, research, email jahan publicly listed ho, aur pehli email ka draft.")}
+              </p>
+            )}
             <div className="mt-2 flex flex-wrap gap-1.5">
               {fundingTags(s).map((t) => (
                 <button key={t} type="button" aria-label={`Filter by scholarship type ${t}`} onClick={() => setFundingTag(t)}
@@ -879,6 +888,27 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
         {profile.trade && <p className="mt-2 rounded-xl bg-white/10 p-3 text-sm">{L("Your trade", "Aap ka hunar")}: <strong>{profile.trade}</strong>{profile.experience ? ` · ${profile.experience} ${L("years experience", "saal tajurba")}` : ""}</p>}
       </section>
 
+      <section className={card} aria-label={L("Job ka poora rasta — 7 steps", "Job ka poora rasta — 7 steps")}>
+        <h3 className="text-lg font-extrabold">{L("Job ka poora rasta — 7 asaan steps (software har step par batata hai)", "Job ka poora rasta — 7 asaan steps (software har step par batata hai)")}</h3>
+        <ol className="mt-3 space-y-2.5">
+          {([
+            ["1 · Apna kaam choose karein", "Electrician, Driver, Chef… ek ya zyada tick karein. Software sirf wohi legal job channels dikhata hai jo aap ke kaam se match karte hain."],
+            ["2 · Eligibility check", "Qualification, language, job offer, medical, skills test — software batata hai kya chahiye, aap sirf apne baaray mein jawab dein. Jo route eligible nahi, woh chhup jata hai."],
+            ["3 · Official job list kholein", "Har card par official/employer link hai (BEOE, OEC, EURES waghera). Live demand wahi hai — purani copy nahi."],
+            ["4 · Licence / scam check", "Pakistan se hain to BEOE licence + Permission Number verify karein. Job ke paisay mangne wala dhoka hai — kabhi na dein."],
+            ["5 · CV tayyar karein", "Neeche CV builder hai — sachay skills likhein, software saaf CV banata hai. Passport/bank number CV par kabhi nahi."],
+            ["6 · Khud apply karein official link par", "Apna account, apna email. Fees/deadline/documents software card par batata hai; exact fee official site par verify karein."],
+            ["7 · Tracker + alerts", "Application save karein, deadline alerts on karein — software yaad dilata rahega."],
+          ] as [string, string][]).map(([h, b]) => (
+            <li key={h} className="rounded-2xl bg-[var(--surface2)] p-3.5">
+              <strong className="block">{h}</strong>
+              <span className="text-sm leading-relaxed text-[var(--dim)]">{b}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-3 text-sm font-semibold text-[var(--amber)]">{L("Visit visa par kaam karna zyada tar mulkon mein illegal hai. Hum job nahi lagwatay, paisa nahi lete — sirf official rasta dikhate hain.", "Visit visa par kaam karna zyada tar mulkon mein illegal hai. Hum job nahi lagwatay, paisa nahi lete — sirf official rasta dikhate hain.")}</p>
+      </section>
+
       <section className={card}>
         <div className="relative">
           <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" aria-hidden />
@@ -985,6 +1015,40 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
           <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[#b3261e]/5 p-3 text-sm leading-relaxed">
             <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[var(--red)]" aria-hidden /><span><strong>{L("Scam check:", "Scam check:")}</strong> {j.scamCheck}</span>
           </p>
+          <details className="mt-3 rounded-2xl border border-[var(--border)] p-3.5">
+            <summary className="min-h-11 cursor-pointer font-extrabold">{L("Kharcha — har cheez alag line mein (software batata hai)", "Kharcha — har cheez alag line mein (software batata hai)")}</summary>
+            <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
+              <li><strong>{L("Tankhwah (salary):", "Tankhwah (salary):")}</strong> {j.salaryNote} <span className="text-[var(--dim)]">({L("checked", "check")} {j.lastChecked} — exact salary offer letter/contract mein hogi)</span></li>
+              <li><strong>{L("Visa / work permit fee:", "Visa / work permit fee:")}</strong> {j.costNote ?? L("Is route ki fixed fee verified text mein nahi hai — official listing par check karein, andaza mat lagayein.", "Is route ki fixed fee verified text mein nahi hai — official listing par check karein, andaza mat lagayein.")}</li>
+              <li><strong>{L("Tests:", "Tests:")}</strong> {L("Oopar Required Tests mein software ne bata diye hain — jo lazmi hai wohi karein, test centre ki official fee wahi check karein.", "Oopar Required Tests mein software ne bata diye hain — jo lazmi hai wohi karein, test centre ki official fee wahi check karein.")}</li>
+              <li><strong>{L("Medical:", "Medical:")}</strong> {j.countries.some((c) => /saudi|qatar|uae|emirates|kuwait|oman|bahrain/i.test(c)) ? L("Gulf ke liye Wafid/GAMCA approved centre se medical lazmi hota hai — centre ki official fee receipt ke saath dein, agent ko cash nahi.", "Gulf ke liye Wafid/GAMCA approved centre se medical lazmi hota hai — centre ki official fee receipt ke saath dein, agent ko cash nahi.") : L("Medical jahan official listing kahe — approved centre se, receipt ke saath.", "Medical jahan official listing kahe — approved centre se, receipt ke saath.")}</li>
+              <li><strong>{L("Documents:", "Documents:")}</strong> {j.documents ?? L("Passport, CV, certificates, experience letter — attestation jahan official list kahe, sirf government/authorised charges.", "Passport, CV, certificates, experience letter — attestation jahan official list kahe, sirf government/authorised charges.")}</li>
+              <li><strong>{L("Ticket:", "Ticket:")}</strong> {j.countries.some((c) => /saudi/i.test(c)) ? L("Pakistan–Saudi return flight andaza Rs 1,10,000–2,20,000 (ESTIMATE, fare guide updated 24 Dec 2026, checked 27 Dec 2026). Employer ticket deta hai ya nahi, contract mein likha confirm karein.", "Pakistan–Saudi return flight andaza Rs 1,10,000–2,20,000 (ESTIMATE, fare guide updated 24 Dec 2026, checked 27 Dec 2026). Employer ticket deta hai ya nahi, contract mein likha confirm karein.") : L("Ticket employer deta hai ya khud lena hai — contract mein likha confirm karein. Khud lena ho to airline ki official site par date ke hisab se check karein, agent se ticket mat lein.", "Ticket employer deta hai ya khud lena hai — contract mein likha confirm karein. Khud lena ho to airline ki official site par date ke hisab se check karein, agent se ticket mat lein.")}</li>
+              <li className="font-bold text-[var(--red)]">{L("Agent extra: job ke liye koi paisa lazmi nahi. Jo job/visa ki guarantee ke paisay mangay, woh dhoka hai. Pakistan se hain to BEOE licence + Permission Number verify karein; visa ke baad Protector registration lazmi hai.", "Agent extra: job ke liye koi paisa lazmi nahi. Jo job/visa ki guarantee ke paisay mangay, woh dhoka hai. Pakistan se hain to BEOE licence + Permission Number verify karein; visa ke baad Protector registration lazmi hai.")}</li>
+            </ul>
+          </details>
+          <details className="mt-3 rounded-2xl border border-[var(--border)] p-3.5">
+            <summary className="min-h-11 cursor-pointer font-extrabold">{L("Is job ko approach kaisay karein — step by step", "Is job ko approach kaisay karein — step by step")}</summary>
+            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
+              <li>{L("CV tayyar karein: sachay skills, experience, certificates. Neeche CV builder hai. Passport/bank number CV par kabhi nahi.", "CV tayyar karein: sachay skills, experience, certificates. Neeche CV builder hai. Passport/bank number CV par kabhi nahi.")}</li>
+              <li>{L("Official link kholein (neeche button) — apna account, apna email. Agent ka account/email kabhi use na karein.", "Official link kholein (neeche button) — apna account, apna email. Agent ka account/email kabhi use na karein.")}</li>
+              <li>{L("Email/cover note apne alfaaz mein likhein: kaun hain, kya kaam aata hai, kitna experience, is job se kyun match. Jaali experience kabhi na likhein.", "Email/cover note apne alfaaz mein likhein: kaun hain, kya kaam aata hai, kitna experience, is job se kyun match. Jaali experience kabhi na likhein.")}</li>
+              <li>{L("Interview tayyari: apne kaam ke 5 sawal khud se poochein, salary/duty hours/overtime/chhutti contract mein likha confirm karein. Video call par passport/OTP kabhi na dein.", "Interview tayyari: apne kaam ke 5 sawal khud se poochein, salary/duty hours/overtime/chhutti contract mein likha confirm karein. Video call par passport/OTP kabhi na dein.")}</li>
+              <li>{L("Documents ready rakhein (oopar list) — File Builder mein checklist banayein, asal documents apne paas rakhein.", "Documents ready rakhein (oopar list) — File Builder mein checklist banayein, asal documents apne paas rakhein.")}</li>
+              <li>{L("Save karein + deadline alerts on karein taake follow-up yaad rahe. Jawab na aye to 10–14 din baad ek polite follow-up, spam nahi.", "Save karein + deadline alerts on karein taake follow-up yaad rahe. Jawab na aye to 10–14 din baad ek polite follow-up, spam nahi.")}</li>
+            </ol>
+            <button type="button" aria-label={`Copy job email draft for ${j.title}`}
+              onClick={() => { void navigator.clipboard?.writeText(`Subject: Application for ${j.title} — [your name]
+
+Assalam-o-Alaikum / Hello,
+My name is [your full name] from [city, country]. I have [X years] experience in [your trade/work]. My skills are: [3-4 real skills].
+I am applying through your official listing. My CV and certificates are attached.
+Please let me know the next step. Thank you.
+[Your name] · [phone] · [email]`); }}
+              className="mt-2 min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2.5 font-extrabold">
+              {L("Email draft copy karein (apne alfaaz mein badlein)", "Email draft copy karein (apne alfaaz mein badlein)")}
+            </button>
+          </details>
           <div className="mt-3 flex flex-wrap gap-2">
             <a href={j.url} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               {jobSector(j) === "private" ? L("Apply on employer site", "Employer site par apply karein") : L("Open official job list", "Official job list kholein")} · <bdi dir="ltr">{domainOf(j.url)}</bdi> <ExternalLink size={16} aria-hidden />
@@ -1088,6 +1152,33 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
              `${GUIDES.length} visit country guides official authority, form, apply kahan karna hai, fee note, processing-time note aur full domain ke saath official apply links ke saath. Visit visa par kaam kabhi allowed nahi. Visa ki guarantee koi nahi de sakta — faisla embassy/authority ka hota hai. Apply aur payment sirf official site par karein; guaranteed visa ke naam par agent ko paisay kabhi na dein.`)}
         </p>
       </section>
+      <section className={card} aria-label={L("Visit visa ka poora rasta", "Visit visa ka poora rasta")}>
+        <h3 className="text-lg font-extrabold">{L("Pehle ye samjhein — visa chahiye ya nahi? (software batata hai)", "Pehle ye samjhein — visa chahiye ya nahi? (software batata hai)")}</h3>
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+          {([
+            ["1 · Visa-free", "Pehle visa nahi chahiye — passport le kar jayein, entry officer phir bhi sawal kar sakta hai. Pakistan passport par masalan Rwanda, Barbados, Dominica, Haiti, Vanuatu (Henley list, checked 27 Dec 2026)."],
+            ["2 · Visa on Arrival", "Wahan pohanch kar visa milta hai, fee wahi official counter par. Pakistan passport par masalan Maldives (free 30 din), Nepal (saal ka pehla 30 din free), Cambodia. Qatar 30 din VOA hotel booking shart ke saath bataya gaya hai — official confirm karein."],
+            ["3 · eVisa / ETA (online pehle)", "Ghar baithay official website par apply, approval pehle aata hai. Pakistan passport par masalan Malaysia, Thailand, UAE, Türkiye, Azerbaijan (ASAN, takreeban 3 working days), Kenya/Sri Lanka ETA. Sirf official .gov website — agent ki site nahi."],
+            ["4 · Embassy visa (pehle approval)", "Schengen, UK, USA, Canada jaisay mulk: form + documents + appointment/biometrics + interview kabhi kabhi. Fee: Schengen €90 (Rs 26,541), UK visitor £135 (Rs 47,582), USA B1/B2 US$185 (Rs 51,080) — software rate checked 27 Dec 2026, fee wapas nahi milti refusal par bhi."],
+          ] as [string, string][]).map(([h, b]) => (
+            <article key={h} className="rounded-2xl bg-[var(--surface2)] p-3.5">
+              <strong className="block">{h}</strong>
+              <span className="text-sm leading-relaxed text-[var(--dim)]">{b}</span>
+            </article>
+          ))}
+        </div>
+        <p className="mt-3 text-sm leading-relaxed text-[var(--dim)]">
+          {L("Pakistan passport: Henley Passport Index ke mutabiq 29 destinations bina pehle traditional visa ke (11 visa-free + 15 visa on arrival + 3 ETA), checked 27 Dec 2026. Lists badalti rehti hain — safar se pehle destination ki official immigration site par lazmi confirm karein. Visa-free/VOA entry ki guarantee nahi hoti.",
+             "Pakistan passport: Henley Passport Index ke mutabiq 29 destinations bina pehle traditional visa ke (11 visa-free + 15 visa on arrival + 3 ETA), checked 27 Dec 2026. Lists badalti rehti hain — safar se pehle destination ki official immigration site par lazmi confirm karein. Visa-free/VOA entry ki guarantee nahi hoti.")}
+        </p>
+        <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
+          <li>{L("Mulk choose karein neeche — software official route, fee, time aur documents batata hai.", "Mulk choose karein neeche — software official route, fee, time aur documents batata hai.")}</li>
+          <li>{L("Bank statement pehle banayein: 3–6 mahinay ki asli, regular income wali statement. Achanak bari rakam daalna refusal ki sab se bari wajah hai — udhaar dikhana kabhi nahi.", "Bank statement pehle banayein: 3–6 mahinay ki asli, regular income wali statement. Achanak bari rakam daalna refusal ki sab se bari wajah hai — udhaar dikhana kabhi nahi.")}</li>
+          <li>{L("Travel plan saaf rakhein: dates, hotel/invitation, wapsi ka plan, ghar se ties (job/business/study/family). Jaali booking kabhi nahi.", "Travel plan saaf rakhein: dates, hotel/invitation, wapsi ka plan, ghar se ties (job/business/study/family). Jaali booking kabhi nahi.")}</li>
+          <li>{L("Official site par khud apply karein, appointment/biometrics khud dein, fee sirf official challan/portal se.", "Official site par khud apply karein, appointment/biometrics khud dein, fee sirf official challan/portal se.")}</li>
+          <li>{L("Save karein + alerts on karein — tracker mein dates yaad rahen gi. Family/group: har banday ka alag form aur fee, bachon ka bhi.", "Save karein + alerts on karein — tracker mein dates yaad rahen gi. Family/group: har banday ka alag form aur fee, bachon ka bhi.")}</li>
+        </ol>
+      </section>
       <section className={card}>
         <div className="relative">
           <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" aria-hidden />
@@ -1142,6 +1233,36 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
               {g.special.map((x) => <li key={x}>{x}</li>)}
             </ul>
+            <details className="mt-3 rounded-2xl border border-[var(--border)] p-3.5">
+              <summary className="min-h-11 cursor-pointer font-extrabold">{L("Documents, bank statement, invitation aur itinerary — step by step", "Documents, bank statement, invitation aur itinerary — step by step")}</summary>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
+                <li>{L("Passport (aam tor par 6 mahinay valid), photo official size/background, puranay passports agar hain.", "Passport (aam tor par 6 mahinay valid), photo official size/background, puranay passports agar hain.")}</li>
+                <li>{L("Bank statement 3–6 mahinay, bank se signed/stamped, salary/income saaf nazar aye. Bari achanak deposit ho to us ka saboot (sale deed/bonus letter) lagayein. Udhaar rakam dikhana = refusal risk.", "Bank statement 3–6 mahinay, bank se signed/stamped, salary/income saaf nazar aye. Bari achanak deposit ho to us ka saboot (sale deed/bonus letter) lagayein. Udhaar rakam dikhana = refusal risk.")}</li>
+                <li>{L("Job/business proof: employer letter (salary, joining date, approved leave, wapsi date), payslips, ya business registration + tax return. Student hain to enrollment/leave letter.", "Job/business proof: employer letter (salary, joining date, approved leave, wapsi date), payslips, ya business registration + tax return. Student hain to enrollment/leave letter.")}</li>
+                <li>{L("Invitation hai to: host ka naam, address, status proof, rishta aur stay ki dates likha ho. Invitation na ho to hotel booking apne naam, dates se match karti hui — jaali/cancelled booking kabhi nahi.", "Invitation hai to: host ka naam, address, status proof, rishta aur stay ki dates likha ho. Invitation na ho to hotel booking apne naam, dates se match karti hui — jaali/cancelled booking kabhi nahi.")}</li>
+                <li>{L("Itinerary: kis din kahan, flight reservation (ticket pehle khareedna lazmi nahi jab tak official list na kahe), wapsi ki date saaf.", "Itinerary: kis din kahan, flight reservation (ticket pehle khareedna lazmi nahi jab tak official list na kahe), wapsi ki date saaf.")}</li>
+                {g.schengen && <li>{L("Schengen insurance lazmi: kam az kam €30,000 medical cover, saaray Schengen mulkon mein valid, poori trip dates cover karein (EU Visa Code).", "Schengen insurance lazmi: kam az kam €30,000 medical cover, saaray Schengen mulkon mein valid, poori trip dates cover karein (EU Visa Code).")}</li>}
+                <li>{L("Appointment: official centre (VFS/TLS/BLS waghera) se khud book karein — appointment bechne walay ko paisay na dein. Biometrics par asal passport le jayein.", "Appointment: official centre (VFS/TLS/BLS waghera) se khud book karein — appointment bechne walay ko paisay na dein. Biometrics par asal passport le jayein.")}</li>
+                <li>{L("Family/group: har banday ka alag form, alag fee, bachon ke birth certificate + walidain ki consent jahan official list mange.", "Family/group: har banday ka alag form, alag fee, bachon ke birth certificate + walidain ki consent jahan official list mange.")}</li>
+              </ul>
+            </details>
+            <details className="mt-3 rounded-2xl border border-[var(--border)] p-3.5">
+              <summary className="min-h-11 cursor-pointer font-extrabold">{L("Kharcha + refusal ki aam wajahen (software batata hai)", "Kharcha + refusal ki aam wajahen (software batata hai)")}</summary>
+              <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
+                <li><strong>{L("Official fee:", "Official fee:")}</strong> {g.feeNote} <span className="text-[var(--dim)]">({L("checked", "check")} {g.lastChecked}; refusal par fee wapas nahi milti)</span></li>
+                <li><strong>{L("Processing time:", "Processing time:")}</strong> {g.timeNote}</li>
+                <li><strong>{L("Insurance/hotel/ticket:", "Insurance/hotel/ticket:")}</strong> {g.schengen ? L("Schengen insurance €30,000 cover wali policy insurer se lein, price dates/age par hai — official requirement yehi hai, price andaza nahi diya.", "Schengen insurance €30,000 cover wali policy insurer se lein, price dates/age par hai — official requirement yehi hai, price andaza nahi diya.") : L("Hotel/ticket apni dates par official site/airline se check karein — software jaali andaza nahi deta.", "Hotel/ticket apni dates par official site/airline se check karein — software jaali andaza nahi deta.")}</li>
+                <li className="font-bold text-[var(--red)]">{L("Agent extra: guaranteed visa, jaali statement/booking, appointment bechna — sab dhoka hai. Official fee se zyada jo mangay, likha break-up mangein.", "Agent extra: guaranteed visa, jaali statement/booking, appointment bechna — sab dhoka hai. Official fee se zyada jo mangay, likha break-up mangein.")}</li>
+              </ul>
+              <p className="mt-2 text-sm font-extrabold">{L("Refusal ki aam wajahen — ye galtiyan na karein:", "Refusal ki aam wajahen — ye galtiyan na karein:")}</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+                <li>{L("Kamzor funds / achanak bari deposit / income se match na karti statement", "Kamzor funds / achanak bari deposit / income se match na karti statement")}</li>
+                <li>{L("Wapsi ka yakeen na hona — job/business/study/family ties kamzor", "Wapsi ka yakeen na hona — job/business/study/family ties kamzor")}</li>
+                <li>{L("Trip ka maqsad saaf nahi — itinerary, hotel, dates aapas mein match nahi", "Trip ka maqsad saaf nahi — itinerary, hotel, dates aapas mein match nahi")}</li>
+                <li>{L("Insurance ghalat (Schengen €30,000 se kam / dates cover nahi)", "Insurance ghalat (Schengen €30,000 se kam / dates cover nahi)")}</li>
+                <li>{L("Jaali ya aapas mein takrati documents — sab se khatarnak, aindah bhi nuqsan", "Jaali ya aapas mein takrati documents — sab se khatarnak, aindah bhi nuqsan")}</li>
+              </ul>
+            </details>
             <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[#b3261e]/5 p-3 text-sm leading-relaxed">
               <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[var(--red)]" aria-hidden />
               <span><strong>{L("Scam check:", "Scam check:")}</strong> {L("Never pay for a guaranteed visa, fake hotel booking, fake bank statement or appointment. Working on a visit visa can lead to refusal, deportation and bans.", "Guaranteed visa, jaali hotel booking, jaali bank statement ya appointment ke paisay kabhi na dein. Visit visa par kaam se refusal, deportation aur ban ho sakta hai.")}</span>
@@ -1492,23 +1613,31 @@ export function FeesCalculator(props: { L: LFn; currency?: string }) {
   const [routeId, setRouteId] = useState(FEE_ROUTES[0]?.id ?? "");
   const [agentQuote, setAgentQuote] = useState("");
   const [otherCosts, setOtherCosts] = useState("");
-  const [rate, setRate] = useState("");
+  const [rateOverride, setRateOverride] = useState(""); // khali = software ka rate
   const route = FEE_ROUTES.find((r) => r.id === routeId) ?? FEE_ROUTES[0];
   const agent = Number(agentQuote.replace(/[^0-9.]/g, "")) || 0;
   const other = Number(otherCosts.replace(/[^0-9.]/g, "")) || 0;
-  const rateNum = Number(rate.replace(/[^0-9.]/g, "")) || 0;
+  const overrideNum = Number(rateOverride.replace(/[^0-9.]/g, "")) || 0;
   if (!route) return null;
   // First fixed official amount in a foreign currency (€90, £135, AED 210…).
   const fixed = route.official
     .map((i) => i.amount.match(/(€|£|\$|AED)\s?([\d,]+(?:\.\d+)?)/))
     .find((m) => m && !/re-verify|varies|market/i.test(route.official.find((i) => i.amount.includes(m[0]))?.amount ?? ""));
-  const foreignAmount = fixed ? Number((fixed[2] ?? "0").replace(/,/g, "")) : 0;
   const foreignSymbol = fixed?.[1] ?? "€";
+  // Umrah: teeno official hisay jod kar US$101 (80 + 10.50 + 10.50).
+  const foreignAmount = route.id === "umrah-official" ? 101
+    : fixed ? Number((fixed[2] ?? "0").replace(/,/g, "")) : 0;
+  // Software rate khud batata hai (SBP, dated) — user ko likhna nahi.
+  const foreignCode = SYMBOL_TO_CODE[foreignSymbol] ?? "EUR";
+  const softwareRate = CUR === "PKR" ? pkrPer(foreignCode)
+    : CUR === foreignCode ? 1
+    : pkrPer(CUR) > 0 && pkrPer(foreignCode) > 0 ? pkrPer(foreignCode) / pkrPer(CUR) : 0;
+  const rateNum = overrideNum > 0 ? overrideNum : softwareRate;
+  const rate = rateOverride !== "" ? rateOverride : softwareRate > 0 ? String(Math.round(softwareRate * 100) / 100) : "";
   const officialConverted = foreignAmount > 0 && rateNum > 0 ? foreignAmount * rateNum : 0;
   // Dated range, never fake-exact: ±3% around the user's own entered rate.
   const rangeLow = Math.round((officialConverted * 0.97 + other) / 100) * 100;
   const rangeHigh = Math.round((officialConverted * 1.03 + other) / 100) * 100;
-  const today = new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const estimateItems = route.official.filter((i) => /varies|market|re-verify|shown|depends|displayed|as announced/i.test(i.amount));
   const fixedItems = route.official.filter((i) => !estimateItems.includes(i));
   const agentExtra = agent > 0 ? Math.max(0, agent - officialConverted - other) : 0;
@@ -1516,8 +1645,8 @@ export function FeesCalculator(props: { L: LFn; currency?: string }) {
     <section className={card}>
       <h2 className="flex items-center gap-2 text-xl font-bold"><Calculator className="text-[var(--gold)]" aria-hidden /> {L("Real Fees — total cost first, no fake-exact numbers", "Real Fees — kul kharcha sab se pehle, jhoota exact number nahi")}</h2>
       <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        {L("Official fee, other real costs and estimates are kept separate. Currency conversion uses only the rate you enter, shown as a dated range — we never invent a live rate. Verify every fee on the official site before paying; fees older than 45 days need a re-check.",
-           "Official fee, doosray asal kharchay aur estimates alag alag rakhe hain. Currency conversion sirf aap ke likhe rate par hota hai, date ke saath range mein — hum live rate kabhi invent nahi karte. Pay karne se pehle har fee official site par verify karein; 45 din se purani fees re-check mangti hain.")}
+        {L(`Official fee software batata hai, conversion bhi software ke dated rate par hai (${FX_SOURCE}) — aap ko kuch likhna nahi, total khud aye ga. Chahen to apna bank rate likh kar badal dein. Pay karne se pehle official site par verify karein.`,
+           `Official fee software batata hai, conversion bhi software ke dated rate par hai (SBP 24 Dec 2026, checked ${FX_CHECKED}) — aap ko kuch likhna nahi, total khud aye ga. Chahen to apna bank rate likh kar badal dein. Pay karne se pehle official site par verify karein.`)}
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Field label={L("Route", "Route")}>
@@ -1525,11 +1654,11 @@ export function FeesCalculator(props: { L: LFn; currency?: string }) {
             {FEE_ROUTES.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
           </select>
         </Field>
-        <Field label={L(`${foreignSymbol}1 = ${CUR} (your bank rate today)`, `${foreignSymbol}1 = ${CUR} (aaj ka aap ka bank rate)`)}>
-          <input aria-label="Exchange rate" inputMode="decimal" className={inputCls} value={rate} onChange={(e) => setRate(e.target.value)} placeholder={L("e.g. check your bank app", "masalan bank app se check karein")} />
+        <Field label={L(`${foreignSymbol}1 = ${CUR} (software ka rate — badal sakte hain)`, `${foreignSymbol}1 = ${CUR} (software ka rate — badal sakte hain)`)}>
+          <input aria-label="Exchange rate" inputMode="decimal" className={inputCls} value={rate} onChange={(e) => setRateOverride(e.target.value)} placeholder={L("software ka rate", "software ka rate")} />
         </Field>
-        <Field label={L(`Other real costs you expect (${CUR}) — tests/insurance/travel`, `Doosray asal kharchay (${CUR}) — tests/insurance/travel`)}>
-          <input aria-label="Other real costs" inputMode="numeric" className={inputCls} value={otherCosts} onChange={(e) => setOtherCosts(e.target.value)} placeholder="e.g. 85000" />
+        <Field label={L(`Other real costs (${CUR}, optional — nahi pata to khali)`, `Doosray asal kharchay (${CUR}, optional — nahi pata to khali)`)}>
+          <input aria-label="Other real costs" inputMode="numeric" className={inputCls} value={otherCosts} onChange={(e) => setOtherCosts(e.target.value)} placeholder={L("masalan 85000 — tests/travel", "masalan 85000 — tests/travel")} />
         </Field>
         <Field label={L(`Agent quote you were given (${CUR}, optional)`, `Agent ne jo quote di (${CUR}, optional)`)}>
           <input aria-label="Agent quote" inputMode="numeric" className={inputCls} value={agentQuote} onChange={(e) => setAgentQuote(e.target.value)} placeholder="e.g. 1500000" />
@@ -1544,16 +1673,16 @@ export function FeesCalculator(props: { L: LFn; currency?: string }) {
             <p className="mt-1 text-3xl font-extrabold">{CUR} {rangeLow.toLocaleString()} – {rangeHigh.toLocaleString()}</p>
             <p className="mt-1 text-sm leading-relaxed text-white/85">
               {foreignAmount > 0 && rateNum > 0
-                ? L(`Official ${foreignSymbol}${foreignAmount.toLocaleString()} converted at your rate (${foreignSymbol}1 = ${CUR} ${rateNum}, entered ${today}, ±3% range) + your other real costs ${CUR} ${other.toLocaleString()}. Bank/centre rate on payment day may differ.`,
-                    `Official ${foreignSymbol}${foreignAmount.toLocaleString()} aap ke rate par convert (${foreignSymbol}1 = ${CUR} ${rateNum}, ${today} ko likha, ±3% range) + aap ke doosray asal kharchay ${CUR} ${other.toLocaleString()}. Payment wale din bank/centre rate mukhtalif ho sakta hai.`)
-                : L(`Your other real costs only — enter your bank rate above to include the official ${foreignSymbol} fee in the total.`,
-                    `Sirf aap ke doosray asal kharchay — official ${foreignSymbol} fee shamil karne ke liye oopar apna bank rate likhein.`)}
+                ? L(`Official ${foreignSymbol}${foreignAmount.toLocaleString()} software ke rate par convert (${foreignSymbol}1 = ${CUR} ${Math.round(rateNum * 100) / 100}, ${FX_SOURCE}, ±3% range)${other > 0 ? ` + aap ke doosray kharchay ${CUR} ${other.toLocaleString()}` : ""}. Payment wale din bank rate kuch mukhtalif ho sakta hai.`,
+                    `Official ${foreignSymbol}${foreignAmount.toLocaleString()} software ke rate par convert (${foreignSymbol}1 = ${CUR} ${Math.round(rateNum * 100) / 100}, SBP 24 Dec 2026 checked ${FX_CHECKED}, ±3% range)${other > 0 ? ` + aap ke doosray kharchay ${CUR} ${other.toLocaleString()}` : ""}. Payment wale din bank rate kuch mukhtalif ho sakta hai.`)
+                : L(`Is route ki official fee fixed nahi hai — neeche estimates dekhein aur official site par check karein.`,
+                    `Is route ki official fee fixed nahi hai — neeche estimates dekhein aur official site par check karein.`)}
             </p>
           </>
         ) : (
           <p className="mt-1 leading-relaxed text-white/90">
-            {L(`Enter your bank rate and expected other costs above — your total range will appear here first, before any breakdown. Official amounts for this route are listed below.`,
-               `Oopar apna bank rate aur mutawaqqa doosray kharchay likhein — kul range sab se pehle yahan aayegi, breakdown baad mein. Is route ki official rakmein neeche hain.`)}
+            {L(`Is route ki official fee fixed rakam mein nahi hai (neeche dekhein) — official site par exact fee check karein. Doosray kharchay likhein to total yahan aye ga.`,
+               `Is route ki official fee fixed rakam mein nahi hai (neeche dekhein) — official site par exact fee check karein. Doosray kharchay likhein to total yahan aye ga.`)}
           </p>
         )}
         {agent > 0 && (
@@ -1575,14 +1704,14 @@ export function FeesCalculator(props: { L: LFn; currency?: string }) {
           {officialConverted > 0 && (
             <p className="mt-2 text-sm font-bold">
               ≈ {CUR} {Math.round(officialConverted * 0.97).toLocaleString()} – {Math.round(officialConverted * 1.03).toLocaleString()}
-              <span className="block text-xs font-semibold text-[var(--dim)]">{L(`Range at your rate, ${today}. Not a live rate.`, `Aap ke rate par range, ${today}. Live rate nahi hai.`)}</span>
+              <span className="block text-xs font-semibold text-[var(--dim)]">{L(`Software rate range (${FX_SOURCE}).`, `Software rate range (SBP 24 Dec 2026, checked ${FX_CHECKED}).`)}</span>
             </p>
           )}
         </div>
         <div className="rounded-2xl bg-[var(--surface2)] p-4">
           <p className="font-extrabold">2 · {L("Other real costs (yours)", "Doosray asal kharchay (aap ke)")}</p>
           <p className="mt-2 text-2xl font-extrabold">{CUR} {other.toLocaleString()}</p>
-          <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{L("Your entered estimate: language test, insurance, translations, travel to centre, blocked-account/living proof where required (that money stays yours).", "Aap ka estimate: language test, insurance, translations, centre ka safar, blocked account/living proof jahan lazmi ho (woh paisa aap ka hi rehta hai).")}</p>
+          <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{L("Optional: language test, insurance, translations, centre ka safar. Nahi pata to khali chhor dein — total mein shamil nahi hoga. Blocked account ka paisa aap ka hi rehta hai.", "Optional: language test, insurance, translations, centre ka safar. Nahi pata to khali chhor dein — total mein shamil nahi hoga. Blocked account ka paisa aap ka hi rehta hai.")}</p>
         </div>
         <div className="rounded-2xl bg-[#9a6206]/5 p-4">
           <p className="font-extrabold text-[var(--amber)]">3 · {L("Estimates — verify officially", "Estimates — officially verify karein")}</p>
@@ -1649,6 +1778,13 @@ export function FileBuilder(props: { data: Dashboard | undefined; L: LFn; invali
         <li>{L("Purpose proof (admission / job offer / invitation)", "Purpose proof (admission / job offer / invitation)")}</li>
         <li>{L("Funds proof, then education/employment, family, medical/police", "Funds proof, phir education/employment, family, medical/police")}</li>
       </ol>
+      <p className="mt-4 text-sm font-bold">{L("Aam documents — chip dabayein, naam khud bhar jayega:", "Aam documents — chip dabayein, naam khud bhar jayega:")}</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Common documents quick add">
+        {["Passport copy", "CNIC / ID copy", "Photo (white background)", "Matric certificate", "FSc / Intermediate transcript", "Degree + transcript", "IELTS result", "Bank statement", "CV", "Experience letter", "Police character certificate", "Medical certificate", "Marriage certificate", "Birth certificate"].map((d) => (
+          <button key={d} type="button" aria-label={`${d} naam bharein`} onClick={() => setName(d)}
+            className="min-h-11 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm font-extrabold">{d}</button>
+        ))}
+      </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <Field label={L("Document name", "Document ka naam")}>
           <input aria-label="Document name" {...FIELDS.addFileItem.name} className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder={L("e.g. FSc transcript (attested)", "masalan FSc transcript (attested)")} />
