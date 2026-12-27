@@ -317,6 +317,14 @@ function FilterChips(props: {
 }
 
 /* ---------------- STUDY door ---------------- */
+/* Selected destination strictly scopes browse lists when no search
+   is typed (27 Dec 2026 China/UK mismatch fix). Typing a search
+   overrides, so browsing other countries stays possible on purpose. */
+const scopedDest = (query: string): string => {
+  const d = loadGlobalContext().destination;
+  return !query.trim() && d && d !== "any" ? d : "";
+};
+
 export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalidate: () => void }) {
   const { L } = props;
   const profile = parseProfile(props.data?.profileJson);
@@ -355,6 +363,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
         && !["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))) &&
       (!fieldLock || listingMatchesFieldSelection(s, fieldLock.field, fieldLock.subfield)) &&
       listingMatchesQuery(s, query) &&
+      (!scopedDest(query) || s.country === scopedDest(query) || s.country.includes("Multiple")) &&
       // Specific course: exact verified tag first, then every related
       // course in the same field family (27 Dec 2026) — an
       // "All subjects"/broad tag never proves a specific branch, and
@@ -862,7 +871,8 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
   const filteredJobs = JOB_CHANNELS.filter((j) => {
     if (savedAnswers && verdicts.get(j.id)?.state === "no") return false;
     const q = query.trim().toLowerCase();
-    return (!q || q.split(/\s+/).every((w) => `${j.title} ${j.countries.join(" ")} ${j.trades.join(" ")} ${j.employer ?? ""} ${j.skillLevel ?? ""}`.toLowerCase().includes(w))) &&
+    return (!scopedDest(query) || j.countries.includes(scopedDest(query))) &&
+      (!q || q.split(/\s+/).every((w) => `${j.title} ${j.countries.join(" ")} ${j.trades.join(" ")} ${j.employer ?? ""} ${j.skillLevel ?? ""}`.toLowerCase().includes(w))) &&
       tradeTierOf(j) !== "none" &&
       (sector === "All" || jobSector(j) === sector) &&
       (relocation === "All" || (relocation === "mentioned" ? relocationSignals(j).length > 0 : relocationSignals(j).length === 0)) &&
@@ -1141,7 +1151,7 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
     const q = query.trim().toLowerCase();
     const hay = `${g.destination} ${g.authority} ${g.formName} ${g.whereApply} ${g.feeNote} ${g.timeNote} ${g.special.join(" ")}`.toLowerCase();
     const matchesType = type === "All" || (type === "Schengen" ? g.schengen : !g.schengen);
-    return matchesType && (!q || q.split(/\s+/).every((w) => hay.includes(w)));
+    return matchesType && (!scopedDest(query) || g.destination === scopedDest(query)) && (!q || q.split(/\s+/).every((w) => hay.includes(w)));
   });
   return (
     <div className="mt-5 space-y-4">
