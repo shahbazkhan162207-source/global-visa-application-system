@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { pick, type Lang, type Quad } from "./i18n";
 import { GUIDES } from "./visa-data";
-import { ProcessSteps } from "./process-steps";
+import { ProcessSteps, scopeTextToDestination } from "./process-steps";
 import {
   categoryEligibility, eligibilityBadge, eligibilityBadgeClass, eligibilityBanner,
   loadEligibilityAnswers, type EligibilityState,
@@ -126,8 +126,8 @@ export const CATEGORY_QUESTIONS: Record<CategoryDoor, CatQuestion[]> = {
       ] },
     { id: "goal",
       q: ["What is your goal?", "Aap ka maqsad kya hai?", "آپ کا مقصد کیا ہے؟", "ما هدفك؟"],
-      help: ["Short visit = visitor visa. Living together long-term = family/spouse settlement route with sponsor, income and language rules. Parents' long stay has its own routes in some countries (for example Canada Super Visa).",
-        "Short visit = visitor visa. Long-term saath rehna = family/spouse settlement route jis mein sponsor, income aur language rules hotay hain. Walidain ki lambi stay ke kuch mulkon mein alag routes hain (masalan Canada Super Visa).",
+      help: ["Short visit = visitor visa. Living together long-term = family/spouse settlement route with sponsor, income and language rules. Parents' long stay has its own route only where your destination country offers one — the Guide shows only your selected country's route.",
+        "Short visit = visitor visa. Long-term saath rehna = family/spouse settlement route jis mein sponsor, income aur language rules hotay hain. Walidain ki lambi stay ka alag route sirf tab hota hai jab aap ka destination mulk woh route deta ho — Guide sirf select kiye mulk ka route dikhata hai.",
         "مختصر وزٹ = وزٹر ویزا۔ طویل مدتی ساتھ رہنا = خاندان/شریک حیات سیٹلمنٹ راستہ جس میں اسپانسر، آمدنی اور زبان قواعد ہوتے ہیں۔ والدین کی لمبی قیام کے کچھ ممالک میں الگ راستے ہیں (مثلاً کینیڈا سپر ویزا)۔",
         "الزيارة القصيرة = تأشيرة زائر. العيش معاً طويلاً = مسار استقرار عائلة/زوج بقواعد كفيل ودخل ولغة. لإقامة الوالدين الطويلة مسارات خاصة في بعض الدول (مثل سوبر فيزا كندا)."],
       options: [
@@ -150,8 +150,8 @@ export const CATEGORY_QUESTIONS: Record<CategoryDoor, CatQuestion[]> = {
   medical: [
     { id: "who",
       q: ["Who is travelling?", "Kon safar kar raha hai?", "کون سفر کر رہا ہے؟", "من يسافر؟"],
-      help: ["The patient needs the hospital letter. A companion/attendant usually gets a linked visa — some countries allow a maximum number of attendants (India: maximum two).",
-        "Mareez ko hospital letter chahiye. Saath janay walay ko aam tor par linked visa milta hai — kuch mulkon mein attendants ki maximum tadaad hoti hai (India: maximum do).",
+      help: ["The patient needs the hospital letter. A companion/attendant usually gets a linked visa — your destination country sets how many attendants are allowed — the Guide shows only your selected country's rule.",
+        "Mareez ko hospital letter chahiye. Saath janay walay ko aam tor par linked visa milta hai — aap ka destination mulk tay karta hai kitne attendant allowed hain — Guide sirf select kiye mulk ka rule dikhata hai.",
         "مریض کو اسپتال خط چاہیے۔ ساتھ جانے والے کو عام طور پر منسلک ویزا ملتا ہے — کچھ ممالک میں اٹینڈنٹس کی زیادہ سے زیادہ تعداد ہوتی ہے (بھارت: زیادہ سے زیادہ دو)۔",
         "المريض يحتاج خطاب المستشفى. المرافق يحصل عادة على تأشيرة مرتبطة — بعض الدول تسمح بعدد أقصى من المرافقين (الهند: اثنان كحد أقصى)."],
       options: [
@@ -196,8 +196,8 @@ export const CATEGORY_QUESTIONS: Record<CategoryDoor, CatQuestion[]> = {
       ] },
     { id: "layover",
       q: ["How long is the stop?", "Stop kitni dair ka hai?", "اسٹاپ کتنی دیر کا ہے؟", "كم مدة التوقف؟"],
-      help: ["Many transit visas allow under 48 hours only (for example UK Visitor in Transit and Canada transit). Longer stops usually need a visitor visa.",
-        "Bohat se transit visas sirf 48 ghantay se kam allow karte hain (masalan UK Visitor in Transit aur Canada transit). Lambay stops ke liye aam tor par visitor visa chahiye.",
+      help: ["Many transit visas allow under 48 hours only — your selected transit country's official rule decides. Longer stops usually need a visitor visa.",
+        "Bohat se transit visas sirf 48 ghantay se kam allow karte hain — select kiye transit mulk ka official rule faisla karta hai. Lambay stops ke liye aam tor par visitor visa chahiye.",
         "بہت سے ٹرانزٹ ویزے صرف 48 گھنٹے سے کم کی اجازت دیتے ہیں (مثلاً برطانیہ Visitor in Transit اور کینیڈا ٹرانزٹ)۔ لمبے اسٹاپس کے لیے عام طور پر وزٹر ویزا چاہیے۔",
         "كثير من تأشيرات العبور تسمح بأقل من 48 ساعة فقط (مثل زائر العبور البريطاني وعبور كندا). التوقفات الأطول تحتاج عادة تأشيرة زائر."],
       options: [
@@ -307,7 +307,7 @@ function processSteps(t: (q: Quad) => string, first?: string, hasUrl = true): st
   ];
 }
 
-function answerNotes(door: CategoryDoor, answers: Record<string, string>, t: (q: Quad) => string, nationality: string): { why: string[]; missing: string[] } {
+function answerNotes(door: CategoryDoor, answers: Record<string, string>, t: (q: Quad) => string, nationality: string, dest = ""): { why: string[]; missing: string[] } {
   const why: string[] = [t(CATEGORY_META[door].hint)];
   const missing: string[] = [t(CATEGORY_META[door].warning)];
   if (door === "business") {
@@ -328,7 +328,7 @@ function answerNotes(door: CategoryDoor, answers: Record<string, string>, t: (q:
   if (door === "transit") {
     if (answers.layover === "over-48") missing.push(t(["Over 48 hours usually needs a visitor visa, not a transit visa — check the transit country's official rule for your passport.", "48 ghantay se zyada ke liye aam tor par visitor visa chahiye, transit visa nahi — apne passport ke liye transit mulk ka official rule check karein.", "48 گھنٹے سے زیادہ کے لیے عام طور پر وزٹر ویزا چاہیے، ٹرانزٹ ویزا نہیں — اپنے پاسپورٹ کے لیے ٹرانزٹ ملک کا سرکاری قاعدہ چیک کریں۔", "أكثر من 48 ساعة يحتاج عادة تأشيرة زائر لا عبور — تحقق من قاعدة بلد العبور الرسمية لجوازك."]));
     if (answers.onward !== "both") missing.push(t(["Missing: confirmed onward ticket and destination visa (where required). Airlines can refuse boarding without them.", "Kami: confirmed onward ticket aur manzil ka visa (jahan lazmi ho). Un ke baghair airline boarding rok sakti hai.", "کمی: تصدیق شدہ آگے کا ٹکٹ اور منزل کا ویزا (جہاں لازم ہو)۔ ان کے بغیر ایئرلائن بورڈنگ روک سکتی ہے۔", "الناقص: تذكرة متابعة مؤكدة وتأشيرة وجهة (إن لزمت). قد ترفض شركات الطيران الصعود بدونهما."]));
-    if (/pakistan/i.test(nationality)) missing.push(t(["Pakistani passport: Schengen airport transit (Type A) is generally required in all Schengen states unless an exemption applies (for example a valid Schengen/US/UK/Canada/Japan visa or residence permit). Confirm for your exact transit country.", "Pakistani passport: Schengen airport transit (Type A) aam tor par tamam Schengen states mein lazmi hai jab tak exemption na ho (masalan valid Schengen/US/UK/Canada/Japan visa ya residence permit). Apne exact transit mulk ke liye confirm karein.", "پاکستانی پاسپورٹ: شینگن ایئرپورٹ ٹرانزٹ (Type A) عام طور پر تمام شینگن ریاستوں میں لازم ہے جب تک چھوٹ نہ ہو (مثلاً کارآمد شینگن/US/UK/کینیڈا/جاپان ویزا یا رہائشی پرمٹ)۔ اپنے درست ٹرانزٹ ملک کے لیے تصدیق کریں۔", "جواز باكستاني: عبور مطار شنغن (Type A) مطلوب عموماً في كل دول شنغن ما لم ينطبق إعفاء (مثل تأشيرة شنغن/أمريكا/بريطانيا/كندا/اليابان صالحة أو إقامة). أكّد لبلد عبورك الدقيق."]));
+    if (/pakistan/i.test(nationality) && (!dest || SCHENGEN.has(dest))) missing.push(t(["Pakistani passport: Schengen airport transit (Type A) is generally required in all Schengen states unless an exemption applies (for example a valid Schengen/US/UK/Canada/Japan visa or residence permit). Confirm for your exact transit country.", "Pakistani passport: Schengen airport transit (Type A) aam tor par tamam Schengen states mein lazmi hai jab tak exemption na ho (masalan valid Schengen/US/UK/Canada/Japan visa ya residence permit). Apne exact transit mulk ke liye confirm karein.", "پاکستانی پاسپورٹ: شینگن ایئرپورٹ ٹرانزٹ (Type A) عام طور پر تمام شینگن ریاستوں میں لازم ہے جب تک چھوٹ نہ ہو (مثلاً کارآمد شینگن/US/UK/کینیڈا/جاپان ویزا یا رہائشی پرمٹ)۔ اپنے درست ٹرانزٹ ملک کے لیے تصدیق کریں۔", "جواز باكستاني: عبور مطار شنغن (Type A) مطلوب عموماً في كل دول شنغن ما لم ينطبق إعفاء (مثل تأشيرة شنغن/أمريكا/بريطانيا/كندا/اليابان صالحة أو إقامة). أكّد لبلد عبورك الدقيق."]));
   }
   return { why, missing };
 }
@@ -465,7 +465,7 @@ export function categoryResults(door: CategoryDoor, answers: Record<string, stri
       checked: CHECKED,
     }];
   }
-  const notes = answerNotes(door, answers, t, ctx.nationality || "");
+  const notes = answerNotes(door, answers, t, ctx.nationality || "", dest);
   const docsText = CATEGORY_CHECKLISTS[door].slice(0, 4).map((d) => t(d)).join("; ") + ". " +
     t(["Full checklist below — after you choose an option, add your documents there and we tell you what is missing.",
        "Poori checklist neeche hai — option choose karne ke baad wahan apne documents dalain, kami hum wahin batayenge.",
@@ -640,7 +640,7 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
             "Pehle check karein transit visa chahiye ya nahi — ye passport + airport + layover time par hai; kuch mulk airport se bahar na niklein to visa nahi mangtay, kuch mangtay hain.",
             "Aglay mulk ka valid visa + confirmed onward ticket aam tor par lazmi hai.",
             "Layover lamba ho to hotel/entry rules official airline/immigration se confirm karein. Agent ko transit guarantee ke paisay na dein.",
-          ]).map((x) => <li key={x}>{x}</li>)}
+          ]).map((x) => scopeTextToDestination(x, door, loadGlobalContext().destination)).filter(Boolean).map((x) => <li key={x}>{x}</li>)}
         </ul>
       </section>
       <section className="rounded-3xl border-2 border-[#a67c1f]/60 bg-[#a67c1f]/8 p-4 sm:p-5">
@@ -652,7 +652,7 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
               "ہر قدم پر کہاں جانا ہے، کیا کرنا ہے، دستاویزات اور فیس۔ اپلائی و ادائیگی صرف سرکاری لنکس پر خود کریں۔",
               "في كل خطوة أين تذهب وماذا تفعل والمستندات والرسوم. قدّم وادفع بنفسك في الروابط الرسمية فقط."])}
         </p>
-        <ProcessSteps lang={lang} door={door} />
+        <ProcessSteps lang={lang} door={door} destination={loadGlobalContext().destination} />
       </section>
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
         <h3 className="flex items-center gap-2 text-xl font-extrabold"><ListChecks className="text-[var(--gold)]" aria-hidden />

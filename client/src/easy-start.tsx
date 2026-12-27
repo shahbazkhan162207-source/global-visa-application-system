@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-ArrowLeft, BookOpen, Briefcase, Building2, CalendarClock, Car, CheckCircle2,
-ChefHat, CircleHelp, Clock, Cpu, Crown, ExternalLink, FileCheck2, Globe2,
-FlaskConical, GraduationCap, Hammer, HardHat, Home, Leaf, ListChecks, MoonStar, Palette, Plane,
-RotateCcw, Scale, ScanSearch, ShieldAlert, ShieldCheck, Sparkles, Stethoscope, User, Users,
-Volume2, Wallet, Wrench, type LucideIcon,
+  ArrowLeft, BookOpen, Briefcase, Building2, CalendarClock, Car, CheckCircle2,
+  ChefHat, CircleHelp, Clock, Cpu, Crown, ExternalLink, FileCheck2, Globe2,
+  FlaskConical, GraduationCap, Hammer, HardHat, Home, Leaf, ListChecks, MoonStar, Palette, Plane,
+  RotateCcw, Scale, ScanSearch, ShieldAlert, ShieldCheck, Sparkles, Stethoscope, User, Users,
+  Volume2, Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
 import { fmtDate, isRtl, localeForLang, pick, type Lang, type Quad, speechLangFor } from "./i18n";
 import { FUNDING_LABELS, JOB_CHANNELS, STUDY, WORK_SUB_TRADE, WORK_TRADE_FAMILIES, effectiveStatus, fundingKind, fundingTags, isExpired, jobMatchTier, type FundingKind, type JobMatchTier, type StudyListing } from "./catalogue";
@@ -19,14 +19,14 @@ import {
 } from "./required-tests";
 import { GUIDES } from "./visa-data";
 import {
-ALL_COUNTRIES_SORTED, CountryPicker, REGIONS, VisaRatioCard, directoryCountryFor,
-countryIso, countryTheme, flagEmoji, globalSummary, isPakistanOnlyText, loadGlobalContext, regionOf, regionTheme, saveGlobalContext,
-type GlobalContext,
+  ALL_COUNTRIES_SORTED, CountryPicker, REGIONS, VisaRatioCard, directoryCountryFor,
+  CountryChangeBar, countryIso, countryTheme, flagEmoji, isPakistanOnlyText, loadGlobalContext, regionOf, regionTheme, saveGlobalContext,
+  type GlobalContext,
 } from "./global-flow";
 import { downloadBlob, mergeToPdf, type MergeEntry } from "./file-tools";
 import { ProcessSteps } from "./process-steps";
 import { CATEGORY_CHECKLISTS, CATEGORY_DOORS, CATEGORY_META, CATEGORY_QUESTIONS, categoryResults, type CategoryDoor } from "./visa-categories";
-import { LEVEL_LABELS, SUBFIELD_TITLES, directoryMatchTier, directoryMatchedSubfields, directoryMatchesFieldSelection, exactSubfieldsOf, fieldGroup, groupDirectoryByField, groupListingsByField, isExactSubfield, joinSelection, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield, parseSelection } from "./field-groups";
+import { LEVEL_LABELS, SUBFIELD_TITLES, directoryMatchTier, directoryMatchedSubfields, directoryMatchesFieldSelection, exactSubfieldsOf, fieldGroup, groupDirectoryByField, groupListingsByField, joinSelection, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, listingMatchesLevel, parseSelection } from "./field-groups";
 import {
   eligibilityBadge, eligibilityBadgeClass, hajjEligibility,
   saveEligibilityAnswers, studyEligibility, visitEligibility, workEligibility,
@@ -2061,6 +2061,10 @@ export function EasyResultGuide(props: {
   onOpenUniversities?: () => void;
   onChangeAnswers: () => void;
   onChangeDestination: () => void;
+  /* Easy country change in the Guide (27 Dec 2026): tap a chip in
+     the always-visible bar, change only that country, results
+     recompute strictly for the new country, answers preserved. */
+  onContextChange?: (ctx: GlobalContext) => void;
   onRestart: () => void;
   /* Reopened from "Recently viewed" on the home page: the option key
      to mark chosen and scroll to, so the same option is in front of
@@ -2185,34 +2189,10 @@ export function EasyResultGuide(props: {
       return labels.length ? [labels.join(" + ")] : [];
     }),
   ].filter(Boolean);
-  const roadmap: string[] = [
-    t(["Read your best options below. Each one says why it fits you and what is missing.",
-       "Neeche apne behtareen options parhein. Har option batata hai ke woh aap ke liye kyun fit hai aur kya kami hai.",
-       "نیچے اپنے بہترین آپشنز پڑھیں۔ ہر آپشن بتاتا ہے کہ وہ آپ کے لیے کیوں موزوں ہے اور کیا کمی ہے۔",
-       "اقرأ أفضل خياراتك أدناه. كل خيار يوضح لماذا يناسبك وما الناقص."]),
-    t(["Choose 2–3 options. Check the real cost and last date on each card — then confirm them again on the official website.",
-       "2–3 options choose karein. Har card par asal kharcha aur aakhri tareekh check karein — phir official website par dobara confirm karein.",
-       "2–3 آپشنز منتخب کریں۔ ہر کارڈ پر اصل خرچہ اور آخری تاریخ چیک کریں — پھر سرکاری ویب سائٹ پر دوبارہ تصدیق کریں۔",
-       "اختر خيارين أو ثلاثة. تحقق من التكلفة الحقيقية وآخر موعد في كل بطاقة — ثم أكّدهما مجدداً في الموقع الرسمي."]),
-    t(["Prepare your documents from the checklist on this page. Tick each one when it is ready.",
-       "Is page ki checklist se apne documents tayyar karein. Jo tayyar ho jaye use tick kar dein.",
-       "اس صفحے کی چیک لسٹ سے اپنی دستاویزات تیار کریں۔ جو تیار ہو جائے اسے ٹک کر دیں۔",
-       "جهّز مستنداتك من قائمة هذا الصفحة. ضع علامة على كل مستند عند جاهزيته."]),
-    t(["Make your file with the File Builder button below — documents stay on your phone, nothing is uploaded.",
-       "Neeche File Builder button se apni file banayein — documents phone par rehte hain, kuch upload nahi hota.",
-       "نیچے فائل بلڈر بٹن سے اپنی فائل بنائیں — دستاویزات فون پر رہتی ہیں، کچھ اپلوڈ نہیں ہوتا۔",
-       "اصنع ملفك بزر منشئ الملف أدناه — المستندات تبقى على هاتفك، لا يُرفع شيء."]),
-    t(["Open the official website from your chosen option, create your own account, fill the form yourself and pay only the official fee there.",
-       "Apne choose kiye option se official website kholein, apna account khud banayein, form khud bharein aur sirf official fees wahin pay karein.",
-       "اپنے منتخب آپشن سے سرکاری ویب سائٹ کھولیں، اپنا اکاؤنٹ خود بنائیں، فارم خود بھریں اور صرف سرکاری فیس وہیں ادا کریں۔",
-       "افتح الموقع الرسمي من خيارك المختار، وأنشئ حسابك بنفسك، واملأ النموذج بنفسك وادفع الرسوم الرسمية هناك فقط."]),
-    t(["Keep every receipt safe and track your status only on the official website. Never pay an agent — nobody can guarantee a visa, scholarship, job or seat.",
-       "Har receipt mehfooz rakhein aur status sirf official website par check karein. Agent ko paisay kabhi na dein — visa, scholarship, job ya seat ki guarantee koi nahi de sakta.",
-       "ہر رسید محفوظ رکھیں اور اسٹیٹس صرف سرکاری ویب سائٹ پر چیک کریں۔ ایجنٹ کو پیسے کبھی نہ دیں — ویزا، اسکالرشپ، نوکری یا سیٹ کی ضمانت کوئی نہیں دے سکتا۔",
-       "احتفظ بكل إيصال وتتبّع حالتك في الموقع الرسمي فقط. لا تدفع لوكيل أبداً — لا أحد يضمن تأشيرة أو منحة أو وظيفة أو مقعداً."]),
-  ];
   return (
         <div className="mt-5 space-y-4">
+          <CountryChangeBar lang={lang} ctx={gctx} sticky lockDestination={door === "hajj"}
+            onChange={(next) => { saveGlobalContext(next); props.onContextChange?.(next); }} />
           {(() => { const th = gctx.destination !== "any" ? countryTheme(gctx.destination) : PURPOSE_THEMES[door]; return (
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
             <div className="flex items-center gap-3.5 p-4 sm:gap-4 sm:p-6">
@@ -2249,12 +2229,7 @@ export function EasyResultGuide(props: {
               <span aria-hidden>{showChange ? "−" : "+"}</span>
             </button>
             {showChange && (
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              <button type="button" onClick={props.onChangeDestination}
-                className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[15px] font-semibold">
-                <Globe2 size={19} aria-hidden />
-                {t(["Change region / country", "Region / mulk badlein", "خطہ / ملک بدلیں", "غيّر المنطقة / البلد"])}
-              </button>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <button type="button" onClick={props.onChangeAnswers}
                 className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[15px] font-semibold">
                 {t(["Change my answers", "Mere jawab badlein", "میرے جواب بدلیں", "غيّر إجاباتي"])}
@@ -2273,23 +2248,16 @@ export function EasyResultGuide(props: {
               {t(["Step by step — what to do now", "Step by step — ab kya karna hai", "قدم بہ قدم — اب کیا کرنا ہے", "خطوة بخطوة — ماذا تفعل الآن"])}
             </h3>
             <p className="mt-1 text-base font-bold leading-relaxed">
-              {t(["Full process for this category — where to go, what to do, documents, fees, with official links at each step.",
+              {gctx.destination !== "any" ? t([`Full process for ${gctx.destination} only — where to go, what to do, documents and fees for ${gctx.destination}, with its official links at each step. No other country is shown here.`,
+                  `Poora process sirf ${gctx.destination} ke liye — kahan jana hai, kya karna hai, documents aur fees ${gctx.destination} ke, har step par usi ke official links. Doosra mulk yahan nahi dikhaya jata.`,
+                  `مکمل عمل صرف ${gctx.destination} کے لیے — کہاں جانا ہے، کیا کرنا ہے، دستاویزات اور فیس اسی ملک کی، ہر قدم پر اسی کے سرکاری لنکس۔ کوئی دوسرا ملک یہاں نہیں دکھایا جاتا۔`,
+                  `العملية الكاملة لـ${gctx.destination} فقط — أين تذهب، ماذا تفعل، المستندات والرسوم له، مع روابطه الرسمية في كل خطوة. لا يظهر أي بلد آخر هنا.`])
+              : t(["Full process for this category — where to go, what to do and documents. Choose your destination country to see only its fees and official links.",
                   "Is category ka poora process — kahan jana hai, kya karna hai, documents, fees, har step par official links ke saath.",
                   "اس زمرے کا مکمل عمل — کہاں جانا ہے، کیا کرنا ہے، دستاویزات، فیس، ہر قدم پر سرکاری لنکس کے ساتھ۔",
                   "العملية الكاملة لهذه الفئة — أين تذهب، ماذا تفعل، المستندات، الرسوم، مع روابط رسمية في كل خطوة."])}
             </p>
-            <ProcessSteps lang={lang} door={door} />
-            <details className="mt-3 rounded-2xl bg-[var(--surface)]/70 p-3.5">
-              <summary className="text-base font-extrabold">{t(["General roadmap (all categories)", "General roadmap (sab categories)", "عمومی روڈ میپ (تمام زمرے)", "خارطة طريق عامة (كل الفئات)"])}</summary>
-              <ol className="mt-2 space-y-2.5">
-                {roadmap.map((stepText, i) => (
-                  <li key={i} className="flex gap-3 text-base leading-relaxed">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#15803d] text-sm font-extrabold text-white">{i + 1}</span>
-                    <span className="pt-0.5">{stepText}</span>
-                  </li>
-                ))}
-              </ol>
-            </details>
+            <ProcessSteps lang={lang} door={door} destination={gctx.destination} />
           </section>
           <h3 className="pt-2 text-2xl font-extrabold leading-tight">
             {t(["Options checked against your eligibility", "Aap ki eligibility se check kiye gaye options", "آپ کی اہلیت سے چیک کیے گئے آپشنز", "خيارات تم فحصها مقابل أهليتك"])}
@@ -3160,28 +3128,41 @@ export function EasyStart(props: {
 
   return (
     <section ref={sectionRef} id="easy-start" tabIndex={-1} className="scroll-mt-4 outline-none" aria-label={t(["Step by step", "Step by step", "قدم بہ قدم", "خطوة بخطوة"])}>
-      {!(phase === "origin" && editHome === null && !gctx.residence) && (
-      /* Back + Home at the TOP of every step screen, sticky while
-         scrolling (owner stuck on Saudi Arabia/Umrah 24 Dec 2026:
-         the bottom bar alone can hide under the phone tab bar, so
-         the way out must also be visible at the top, always).
-         Purpose included (25 Dec 2026): after selecting the country
-         you live in, Back must be there to re-select it. Only the
-         very first screen (nothing selected yet) has no Back. */
-      <div className="app-topbar mb-3 flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 shadow-sm">
-        <button type="button" onClick={back}
-          aria-label={t(["Back", "Wapas", "واپس", "رجوع"])}
-          className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-base font-semibold">
-          <ArrowLeft size={20} aria-hidden className={isRtl(lang) ? "rotate-180" : ""} /> {t(["Back", "Wapas", "واپس", "رجوع"])}
-        </button>
-        {props.onHome && (
-          <button type="button" onClick={props.onHome} aria-label={t(["Home — back to start page", "Home — start page par wapas", "ہوم — اسٹارٹ پیج پر واپس", "الرئيسية — رجوع لصفحة البداية"])}
+      {/* Back + Home, then the always-visible three-country bar
+          (27 Dec 2026): residence / passport / destination chips —
+          tap one to change ONLY that country, same screen, answers
+          preserved. Nobody needs Back to fix a country any more.
+          Back itself is one simple step back. */}
+      <div className="app-topbar mb-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-sm">
+        {!(phase === "origin" && editHome === null && !gctx.residence) && (
+        <div className="mb-1.5 flex items-center gap-2">
+          <button type="button" onClick={back}
+            aria-label={t(["Back", "Wapas", "واپس", "رجوع"])}
             className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-base font-semibold">
-            <Home size={20} aria-hidden /> {t(["Home", "Home", "ہوم", "الرئيسية"])}
+            <ArrowLeft size={20} aria-hidden className={isRtl(lang) ? "rotate-180" : ""} /> {t(["Back", "Wapas", "واپس", "رجوع"])}
           </button>
+          {props.onHome && (
+            <button type="button" onClick={props.onHome} aria-label={t(["Home — back to start page", "Home — start page par wapas", "ہوم — اسٹارٹ پیج پر واپس", "الرئيسية — رجوع لصفحة البداية"])}
+              className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-base font-semibold">
+              <Home size={20} aria-hidden /> {t(["Home", "Home", "ہوم", "الرئيسية"])}
+            </button>
+          )}
+        </div>
         )}
+        <CountryChangeBar lang={lang} ctx={gctx} lockDestination={door === "hajj"}
+          onChange={(next) => {
+            updateCtx(next);
+            /* Changing a country mid-flow keeps every answer; only
+               the question index is clamped if the new passport
+               country has fewer questions. */
+            if (phase === "questions" && door) {
+              const qs = questionsFor(door, answers, next.nationality).filter((q) =>
+                !(next.destination !== "any" && (q.id === "country" || q.id === "region")));
+              if (qIndex > qs.length - 1) setQIndex(Math.max(0, qs.length - 1));
+            }
+            if (phase === "origin" && next.residence && next.nationality) { setEditHome(null); go("purpose"); }
+          }} />
       </div>
-      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-[var(--dim)]" aria-live="polite">
           {t([`Step ${currentScreen}`, `Step ${currentScreen}`, `قدم ${currentScreen}`, `الخطوة ${currentScreen}`])}
@@ -3292,16 +3273,6 @@ export function EasyStart(props: {
       {/* ---------- PAGE 1: purpose ---------- */}
       {phase === "purpose" && (
         <div className="mt-3">
-          {(gctx.residence || gctx.nationality) && (
-            <div className="mb-3 flex items-center gap-2.5 rounded-2xl bg-[var(--surface2)] p-3.5">
-              {gctx.nationality && <FlagCircle iso={countryIso(gctx.nationality)} fallback={flagEmoji(gctx.nationality)} size={28} className="shrink-0 ring-1 ring-[var(--border)]" />}
-              <span className="min-w-0 flex-1 text-[15px] font-bold leading-snug">{globalSummary(gctx, t)}</span>
-              <button type="button" onClick={() => { setEditHome("residence"); go("origin"); }}
-                className="min-h-[44px] shrink-0 rounded-xl border border-[var(--accent)] bg-[var(--surface)] px-3 py-1.5 text-sm font-bold text-[var(--accent)]">
-                {t(["Change country", "Mulk badlein", "ملک بدلیں", "غيّر البلد"])}
-              </button>
-            </div>
-          )}
           <h2 className="text-[24px] font-bold leading-tight tracking-tight sm:text-[32px]">{t(["What do you want?", "Aap kya chahte hain?", "آپ کیا چاہتے ہیں؟", "ماذا تريد؟"])}</h2>
           <HomeSearch lang={lang} onRoute={chooseSearch}
             onCountry={(c) => { updateCtx({ destination: c, destinationRegion: regionOf(c)?.id ?? "" }); setPickedCountry(c); go("countryPurpose"); }}
@@ -3585,14 +3556,6 @@ export function EasyStart(props: {
 
           {homeStep === "options" && (
             <div className="mt-5">
-              <div className="flex items-center gap-2.5 rounded-2xl bg-[var(--surface2)] p-3.5">
-                <FlagCircle iso={countryIso(gctx.nationality)} fallback={flagEmoji(gctx.nationality)} size={28} className="shrink-0 ring-1 ring-[var(--border)]" />
-                <span className="min-w-0 flex-1 text-[15px] font-bold leading-snug">{globalSummary(gctx, t)}</span>
-                <button type="button" onClick={() => setEditHome("residence")}
-                  className="min-h-[44px] shrink-0 rounded-xl border border-[var(--accent)] bg-[var(--surface)] px-3 py-1.5 text-sm font-bold text-[var(--accent)]">
-                  {t(["Change", "Badlein", "بدلیں", "غيّر"])}
-                </button>
-              </div>
 
               {(door === "study" || door === "work") && (
                 <>
