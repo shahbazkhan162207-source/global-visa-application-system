@@ -1816,3 +1816,11 @@ related labels present. Hajj: family example 2 adults + 1 child age 4,
 long 2 adults (child under 12 excluded with warning) = Rs 2,400,000
 OFFICIAL; after fix visa line US$101 × 3 = US$303. Audit pass,
 mobile overflow 0, console clean. GitHub sync + live verify below.
+GitHub sync done: source commit 8de37c8, Pages commit 13ba1b5; live
+Pages index + app-ae46641ea7.js byte-identical (sha256 match),
+HTTP 200, multi-field + wizard strings present live. Code ZIP
+regenerated: your_files/viyora-code/
+Viyora-Full-Code-Frontend-Backend-Database.zip (97 files, frontend +
+backend + database, stale hashed builds removed, secret-pattern scan
+clean, no app.db/.env). Google login + email sending still owner
+launch setup (domain, Google app, email provider) — not claimed live.
