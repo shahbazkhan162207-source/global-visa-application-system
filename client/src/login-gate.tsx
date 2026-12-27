@@ -14,9 +14,9 @@
 // never fakes a signed-in user.
 
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, BellRing, BookmarkCheck, ShieldCheck } from "lucide-react";
-import { api, getSessionToken, type ApiResponse } from "./api";
+import { api, getSessionToken } from "./api";
 import { googleLoginConfigured, GOOGLE_CLIENT_ID } from "./auth-config";
 import { pick, type Lang } from "./i18n";
 import { GoogleMark, setToken, useLoginState } from "./privacy";
