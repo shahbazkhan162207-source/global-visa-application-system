@@ -24,7 +24,7 @@ import {
   type GlobalContext,
 } from "./global-flow";
 import { downloadBlob, mergeToPdf, type MergeEntry } from "./file-tools";
-import { ProcessSteps } from "./process-steps";
+import { ProcessSteps, scopeTextToDestination, mentionedCountries } from "./process-steps";
 import { CATEGORY_CHECKLISTS, CATEGORY_DOORS, CATEGORY_META, CATEGORY_QUESTIONS, categoryResults, type CategoryDoor } from "./visa-categories";
 import { LEVEL_LABELS, SUBFIELD_TITLES, directoryMatchTier, directoryMatchedSubfields, directoryMatchesFieldSelection, exactSubfieldsOf, fieldGroup, groupDirectoryByField, groupListingsByField, joinSelection, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, listingMatchesLevel, parseSelection } from "./field-groups";
 import {
@@ -895,13 +895,13 @@ const CHECKLISTS: Record<EasyDoor, Quad[]> = {
     ["Passport (valid 6+ months)", "Passport (6+ mahinay valid)", "پاسپورٹ (6+ مہینے کارآمد)", "جواز سفر (صالح 6+ أشهر)"],
     ["School / degree certificates", "School / degree certificates", "اسکول / ڈگری سرٹیفکیٹس", "شهادات المدرسة / الدرجة"],
     ["Marks sheets (transcripts)", "Marks sheets (transcripts)", "مارکس شیٹس", "كشوف الدرجات"],
-    ["National ID card copy (CNIC in Pakistan)", "National ID card copy (Pakistan mein CNIC)", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
+    ["National ID card copy", "National ID card copy", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
     ["Passport-size photos", "Passport-size photos", "پاسپورٹ سائز تصاویر", "صور بحجم الجواز"],
     ["English test result, if asked (IELTS)", "English test result, agar manga jaye (IELTS)", "انگریزی ٹیسٹ کا نتیجہ، اگر مانگا جائے (IELTS)", "نتيجة اختبار الإنجليزية إن طُلبت (IELTS)"],
   ],
   work: [
     ["Passport (valid 6+ months)", "Passport (6+ mahinay valid)", "پاسپورٹ (6+ مہینے کارآمد)", "جواز سفر (صالح 6+ أشهر)"],
-    ["National ID card copy (CNIC in Pakistan)", "National ID card copy (Pakistan mein CNIC)", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
+    ["National ID card copy", "National ID card copy", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
     ["Work experience papers", "Kaam ke tajurbay ke papers", "کام کے تجربے کے کاغذات", "أوراق خبرة العمل"],
     ["Skill certificate / diploma, if you have one", "Skill certificate / diploma, agar hai", "مہارت سرٹیفکیٹ / ڈپلومہ، اگر ہے", "شهادة مهارة / دبلوم إن وجدت"],
     ["Passport-size photos", "Passport-size photos", "پاسپورٹ سائز تصاویر", "صور بحجم الجواز"],
@@ -909,7 +909,7 @@ const CHECKLISTS: Record<EasyDoor, Quad[]> = {
   ],
   visit: [
     ["Passport (valid 6+ months)", "Passport (6+ mahinay valid)", "پاسپورٹ (6+ مہینے کارآمد)", "جواز سفر (صالح 6+ أشهر)"],
-    ["National ID card copy (CNIC in Pakistan)", "National ID card copy (Pakistan mein CNIC)", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
+    ["National ID card copy", "National ID card copy", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
     ["Passport-size photos", "Passport-size photos", "پاسپورٹ سائز تصاویر", "صور بحجم الجواز"],
     ["Bank statement / funds proof", "Bank statement / funds proof", "بینک اسٹیٹمنٹ / فنڈز ثبوت", "كشف حساب / إثبات أموال"],
     ["Travel plan + return plan", "Travel plan + wapsi plan", "سفری منصوبہ + واپسی منصوبہ", "خطة سفر + خطة عودة"],
@@ -918,7 +918,7 @@ const CHECKLISTS: Record<EasyDoor, Quad[]> = {
   ],
   hajj: [
     ["Passport", "Passport", "پاسپورٹ", "جواز سفر"],
-    ["National ID card copy (CNIC in Pakistan)", "National ID card copy (Pakistan mein CNIC)", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
+    ["National ID card copy", "National ID card copy", "شناختی کارڈ کی نقل", "نسخة بطاقة الهوية"],
     ["Passport-size photos", "Passport-size photos", "پاسپورٹ سائز تصاویر", "صور بحجم الجواز"],
     ["Vaccination / health certificate", "Vaccination / health certificate", "ویکسینیشن / صحت سرٹیفکیٹ", "شهادة تطعيم / صحة"],
     ["Official booking proof (Pak Hajj app / Nusuk)", "Official booking proof (Pak Hajj app / Nusuk)", "سرکاری بکنگ ثبوت (Pak Hajj app / نسک)", "إثبات حجز رسمي (Pak Hajj / نسك)"],
@@ -1048,7 +1048,35 @@ function officialProcess(t: (q: Quad) => string, first?: string, hasUrl = true):
    criteria not met = hidden; unknown criteria = "check official
    page", never invented eligibility. */
 
-function studyResults(answers: Record<string, string>, t: (q: Quad) => string, lang: Lang, ctx: GlobalContext): EasyResult[] {
+
+/* Destination-scope every rendered card string (27 Dec 2026):
+   sentences naming a third country are dropped, so a China Guide
+   can never carry another country's route text. Origin countries
+   (the user's own residence/passport) stay allowed. */
+function scopeResultText(r: EasyResult, door: string, dest: string, ctx: GlobalContext): EasyResult {
+  if (!dest) return r;
+  const origin = [ctx.residence, ctx.nationality].filter(Boolean).join(",");
+  const sc = (x?: string) => x === undefined ? x : scopeTextToDestination(x, door, dest, origin);
+  const scArr = (xs?: string[]) => xs?.map((x) => scopeTextToDestination(x, door, dest, origin)).filter(Boolean);
+  /* A link that itself names a third country (e.g. a Pakistan-only
+     programme page shown to another nationality) is swapped for
+     the destination's verified official guide link, or removed. */
+  const allowed = new Set([dest, ctx.residence, ctx.nationality].filter(Boolean));
+  if (door === "hajj") allowed.add("Saudi Arabia");
+  const urlBad = r.url ? mentionedCountries(r.url).some((c) => !allowed.has(c)) : false;
+  const guideUrl = officialGuideLink(dest)?.url ?? "";
+  const url = urlBad ? (mentionedCountries(guideUrl).some((c) => !allowed.has(c)) ? "" : guideUrl) : r.url;
+  return { ...r, url, title: sc(r.title) ?? r.title, canApply: sc(r.canApply) ?? "", cost: sc(r.cost) ?? "",
+    lastDate: sc(r.lastDate) ?? "", documents: sc(r.documents) ?? "", nextStep: sc(r.nextStep) ?? "",
+    process: scArr(r.process) ?? [], why: scArr(r.why) ?? [], missing: scArr(r.missing) ?? [],
+    source: sc(r.source) ?? r.source, warning: sc(r.warning), fee: sc(r.fee), english: sc(r.english),
+    levelField: sc(r.levelField), fundingType: sc(r.fundingType), matchLabel: sc(r.matchLabel),
+    requiredTests: r.requiredTests?.map((x) => ({ ...x,
+      name: scopeTextToDestination(x.name, door, dest, origin) || x.name,
+      detail: scopeTextToDestination(x.detail, door, dest, origin) })).filter((x) => x.detail) };
+}
+
+export function studyResults(answers: Record<string, string>, t: (q: Quad) => string, lang: Lang, ctx: GlobalContext): EasyResult[] {
   // No degree selection (owner order 21 Dec 2026): universities are
   // arranged by field, and each route card shows its own levels.
   const field = answers.field ?? "all";
@@ -1191,7 +1219,7 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
   }
   const bestKey = picked.find((x) => x.verdict.state === "yes" && matchedSubs(x.s).length > 0)?.s.id
     ?? picked.find((x) => matchedSubs(x.s).length > 0)?.s.id;
-  return picked.map(({ s, why, missing, verdict }) => ({
+  return picked.map(({ s, why, missing, verdict }) => scopeResultText({
     matchFields: matchedSubs(s),
     filterFields: tickedSubs.filter((id) =>
       listingMatchTier(s, field, id) !== "none"),
@@ -1231,10 +1259,10 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
     noFee: s.budget === "Free to apply",
     warning: s.warning,
     requiredTests: studyRequiredTests(s, ctx.nationality),
-  }));
+  }, "study", dest, ctx));
 }
 
-function workResults(answers: Record<string, string>, t: (q: Quad) => string, ctx: GlobalContext, lang: Lang = "en"): EasyResult[] {
+export function workResults(answers: Record<string, string>, t: (q: Quad) => string, ctx: GlobalContext, lang: Lang = "en"): EasyResult[] {
   /* Work related-field expansion (27 Dec 2026, same rule as
      Study): exact work first, then related jobs in the same work
      family labelled "Related same-field", then general channels.
@@ -1306,7 +1334,7 @@ function workResults(answers: Record<string, string>, t: (q: Quad) => string, ct
       ),
       cost: t(["Never pay anyone for a job, a work permit or an offer letter.", "Job, work permit ya offer letter ke liye kisi ko paisay kabhi na dein.", "نوکری، ورک پرمٹ یا آفر لیٹر کے لیے کسی کو پیسے کبھی نہ دیں۔", "لا تدفع لأحد مقابل وظيفة أو تصريح عمل أو خطاب عرض."]),
       lastDate: t(["Jobs change every day — check again after improving the missing piece.", "Jobs roz badalti hain — kami puri karke dobara check karein.", "نوکریاں روز بدلتی ہیں — کمی پوری کرکے دوبارہ چیک کریں۔", "الوظائف تتغير كل يوم — تحقق مجدداً بعد إكمال النقص."]),
-      documents: t(["Passport, national ID card copy (CNIC in Pakistan), experience papers, skill certificate if you have one, photos.", "Passport, national ID card copy (Pakistan mein CNIC), tajurbay ke papers, skill certificate agar hai, photos.", "پاسپورٹ، شناختی کارڈ نقل، تجربے کے کاغذات، مہارت سرٹیفکیٹ اگر ہے، تصاویر۔", "جواز، نسخة هوية، أوراق خبرة، شهادة مهارة إن وجدت، صور."]),
+      documents: t(["Passport, national ID card copy, experience papers, skill certificate if you have one, photos.", "Passport, national ID card copy, tajurbay ke papers, skill certificate agar hai, photos.", "پاسپورٹ، شناختی کارڈ نقل، تجربے کے کاغذات، مہارت سرٹیفکیٹ اگر ہے، تصاویر۔", "جواز، نسخة هوية، أوراق خبرة، شهادة مهارة إن وجدت، صور."]),
       nextStep: t(["Go Back, change one answer, and see your eligible list again.", "Wapas jayein, ek jawab badlein, aur eligible list dobara dekhein.", "واپس جائیں، ایک جواب بدلیں، اور اہل فہرست دوبارہ دیکھیں۔", "ارجع، غيّر إجابة واحدة، وانظر قائمة المؤهلة مجدداً."]),
       why: [t(["Only eligible job channels are shown — ineligible ones are hidden.", "Sirf eligible job channels dikhaye jatay hain — ineligible chhupaye jatay hain.", "صرف اہل جاب چینلز دکھائے جاتے ہیں — نااہل چھپائے جاتے ہیں۔", "تُعرض قنوات الوظائف المؤهلة فقط — غير المؤهلة تُخفى."])],
       missing: [], process: officialProcess(t, undefined, false), country: dest || undefined, deadline: null,
@@ -1331,8 +1359,8 @@ function workResults(answers: Record<string, string>, t: (q: Quad) => string, ct
                    "Jobs roz badalti hain. Aaj official lists check karein aur documents bhejne se pehle har employer verify karein.",
                    "نوکریاں روز بدلتی ہیں۔ آج سرکاری فہرستیں چیک کریں اور دستاویزات بھیجنے سے پہلے ہر آجر کی تصدیق کریں۔",
                    "الوظائف تتغير كل يوم. تحقق من القوائم الرسمية اليوم وتأكد من كل صاحب عمل قبل إرسال المستندات."]),
-      documents: t(["Passport, national ID card copy (CNIC in Pakistan), experience papers, skill certificate if you have one, photos. Full list below.",
-                    "Passport, national ID card copy (CNIC in Pakistan), tajurbay ke papers, skill certificate agar hai, photos. Poori list neeche hai.",
+      documents: t(["Passport, national ID card copy, experience papers, skill certificate if you have one, photos. Full list below.",
+                    "Passport, national ID card copy, tajurbay ke papers, skill certificate agar hai, photos. Poori list neeche hai.",
                     "پاسپورٹ، شناختی کارڈ نقل، تجربے کے کاغذات، مہارت سرٹیفکیٹ اگر ہے، تصاویر۔ پوری فہرست نیچے ہے۔",
                     "جواز، نسخة هوية، أوراق خبرة، شهادة مهارة إن وجدت، صور. القائمة الكاملة أدناه."]),
       nextStep: t([
@@ -1356,19 +1384,19 @@ function workResults(answers: Record<string, string>, t: (q: Quad) => string, ct
       url: guideLink?.url ?? "", source: guideLink?.label ?? t(["Official government immigration/labour channel only", "Sirf official government immigration/labour channel", "صرف سرکاری حکومتی امیگریشن/لیبر چینل", "قناة الحكومة الرسمية للهجرة/العمل فقط"]), checked: guideLink?.checked ?? "20 Dec 2026",
     }];
   }
-  return pickedWork.map(({ j, why, missing, verdict, tier }) => ({
+  return pickedWork.map(({ j, why, missing, verdict, tier }) => scopeResultText({
     eligibility: verdict.state,
     key: j.id,
     title: j.title,
-    canApply: t([`Countries: ${j.countries.join(", ")}. Work: ${j.trades.join(", ")}.`, `Mulk: ${j.countries.join(", ")}. Kaam: ${j.trades.join(", ")}.`, `ممالک: ${j.countries.join("، ")}۔ کام: ${j.trades.join("، ")}۔`, `الدول: ${j.countries.join("، ")}. العمل: ${j.trades.join("، ")}.`]),
+    canApply: t([`Country: ${dest || j.countries.join(", ")}. Work: ${j.trades.join(", ")}.`, `Mulk: ${dest || j.countries.join(", ")}. Kaam: ${j.trades.join(", ")}.`, `ملک: ${dest || j.countries.join("، ")}۔ کام: ${j.trades.join("، ")}۔`, `البلد: ${dest || j.countries.join("، ")}. العمل: ${j.trades.join("، ")}.`]),
     cost: `${t(["Never pay anyone for a job. ", "Job ke liye kisi ko paisay kabhi na dein. ", "نوکری کے لیے کسی کو پیسے کبھی نہ دیں۔ ", "لا تدفع لأحد مقابل وظيفة أبداً. "])}${firstSentence(j.salaryNote)}`,
     lastDate: t(["Jobs change every day. Check the official list today and apply fast to real jobs.", "Jobs roz badalti hain. Aaj hi official list check karein aur asal jobs mein jald apply karein.", "نوکریاں روز بدلتی ہیں۔ آج ہی سرکاری فہرست چیک کریں اور اصل نوکریوں میں جلد اپلائی کریں۔", "الوظائف تتغير كل يوم. تحقق من القائمة الرسمية اليوم وقدّم بسرعة للوظائف الحقيقية."]),
-    documents: t(["Passport, national ID card copy (CNIC in Pakistan), experience papers, photos. Full list below.", "Passport, national ID card copy (Pakistan mein CNIC), tajurbay ke papers, photos. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تجربے کے کاغذات، تصاویر۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، أوراق خبرة، صور. القائمة الكاملة أدناه."]),
+    documents: t(["Passport, national ID card copy, experience papers, photos. Full list below.", "Passport, national ID card copy, tajurbay ke papers, photos. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تجربے کے کاغذات، تصاویر۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، أوراق خبرة، صور. القائمة الكاملة أدناه."]),
     nextStep: j.how[0] ?? t(["Open the official site below.", "Neeche official site kholein.", "نیچے سرکاری ویب سائٹ کھولیں۔", "افتح الموقع الرسمي أدناه."]),
     process: j.how.length ? j.how : officialProcess(t),
     why: [...verdict.notes, ...why], missing,
     url: j.url, source: j.source, checked: j.lastChecked,
-    country: j.countries.join(", "),
+    country: dest || j.countries.join(", "),
     fundingType: t(["No scholarship — a job. Nobody may charge you for a job.", "Scholarship nahi — job hai. Job ke liye koi paisa nahi le sakta.", "اسکالرشپ نہیں — نوکری ہے۔ نوکری کے لیے کوئی پیسہ نہیں لے سکتا۔", "لا منحة — وظيفة. لا أحد يأخذ مالاً مقابل وظيفة."]),
     fee: j.costNote ?? t(["Check official page — government fees only by official challan/receipt where stated.", "Official page check karein — government fees sirf official challan/receipt se, jahan likhi hon.", "سرکاری صفحہ دیکھیں — حکومتی فیس صرف سرکاری چالان/رسید سے، جہاں لکھی ہو۔", "تحقق من الصفحة الرسمية — رسوم حكومية بإيصال رسمي فقط حيث تُذكر."]),
     levelField: j.trades.join(", "),
@@ -1384,11 +1412,11 @@ function workResults(answers: Record<string, string>, t: (q: Quad) => string, ct
         ? t(["Related same-field job", "Related same-field job", "متعلقہ ہم فیلڈ نوکری", "وظيفة مرتبطة في المجال نفسه"])
         : t(["General channel — check exact advert", "General channel — exact advert check karein", "عمومی چینل — درست اشتہار چیک کریں", "قناة عامة — تحقق من الإعلان الدقيق"]),
     requiredTests: jobRequiredTests(j, ctx.nationality),
-  }));
+  }, "work", dest, ctx));
 }
 
 
-function visitResults(answers: Record<string, string>, t: (q: Quad) => string, ctx: GlobalContext): EasyResult[] {
+export function visitResults(answers: Record<string, string>, t: (q: Quad) => string, ctx: GlobalContext): EasyResult[] {
   const dest = ctx.destination !== "any" ? ctx.destination : (answers.country && answers.country !== "any" ? answers.country : "");
   const verdict = visitEligibility(answers, t);
   if (verdict.state === "no") {
@@ -1451,7 +1479,7 @@ function visitResults(answers: Record<string, string>, t: (q: Quad) => string, c
       canApply: `${g.authority}. ${g.formName}.`,
       cost: g.feeNote,
       lastDate: g.timeNote,
-      documents: t(["Passport, national ID card copy (CNIC in Pakistan), photos, bank statement, travel plan, hotel/invitation and insurance where required. Full list below.", "Passport, national ID card copy (Pakistan mein CNIC), photos, bank statement, travel plan, hotel/invitation aur jahan lazmi ho insurance. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تصاویر، بینک اسٹیٹمنٹ، سفری منصوبہ، ہوٹل/دعوت اور جہاں لازم ہو انشورنس۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، صور، كشف حساب، خطة سفر، فندق/دعوة وتأمين إن لزم. القائمة الكاملة أدناه."]),
+      documents: t(["Passport, national ID card copy, photos, bank statement, travel plan, hotel/invitation and insurance where required. Full list below.", "Passport, national ID card copy, photos, bank statement, travel plan, hotel/invitation aur jahan lazmi ho insurance. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تصاویر، بینک اسٹیٹمنٹ، سفری منصوبہ، ہوٹل/دعوت اور جہاں لازم ہو انشورنس۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، صور، كشف حساب، خطة سفر، فندق/دعوة وتأمين إن لزم. القائمة الكاملة أدناه."]),
       nextStep: g.whereApply,
       eligibility: verdict.state,
       why: [...verdict.notes, t(["Official authority and official apply link are shown with the full domain.", "Official authority aur official apply link full domain ke saath dikhaya gaya hai.", "سرکاری اتھارٹی اور سرکاری اپلائی لنک مکمل ڈومین کے ساتھ دکھایا گیا ہے۔", "تظهر الجهة الرسمية ورابط التقديم الرسمي مع النطاق الكامل."])],
@@ -1463,17 +1491,59 @@ function visitResults(answers: Record<string, string>, t: (q: Quad) => string, c
   });
 }
 
-function hajjResults(answers: Record<string, string>, t: (q: Quad) => string, ctx?: GlobalContext): EasyResult[] {
+export function hajjResults(answers: Record<string, string>, t: (q: Quad) => string, ctx?: GlobalContext): EasyResult[] {
   const verdict = hajjEligibility(answers, t, ctx?.nationality);
   const umrah = answers.journey !== "hajj";
   const comfort = answers.style === "comfort";
+  /* Origin gate (27 Dec 2026): the Pakistan MoRA route is only for
+     Pakistani passport holders. Every other origin gets the Saudi
+     Nusuk route naming only Saudi Arabia + their own country. */
+  const pakOrigin = !ctx?.nationality || ctx.nationality === "Pakistan";
+  if (!pakOrigin) {
+    const home = ctx?.nationality ?? "";
+    return [scopeResultText({
+      key: umrah ? "umrah-official-intl" : "hajj-official-intl", eligibility: verdict.state,
+      title: t([umrah ? "Umrah — official Saudi route" : "Hajj — official Saudi route",
+                umrah ? "Umrah — official Saudi route" : "Hajj — official Saudi route",
+                umrah ? "عمرہ — سرکاری سعودی راستہ" : "حج — سرکاری سعودی راستہ",
+                umrah ? "العمرة — المسار السعودي الرسمي" : "الحج — المسار السعودي الرسمي"]),
+      canApply: t([
+        `Apply only through the official Saudi channels: Nusuk for ${umrah ? "Umrah" : "Hajj"} permits/packages and KSA Visa for the visa, plus any official ${home} Hajj mission/authority route for your passport. Eligibility, quota and season dates depend on your passport and residence — confirm on Nusuk before paying anyone.`,
+        `Sirf official Saudi channels se apply karein: ${umrah ? "Umrah" : "Hajj"} permit/package ke liye Nusuk aur visa ke liye KSA Visa, aur apne passport ke liye official ${home} Hajj mission/authority route. Eligibility, quota aur season dates passport aur residence par depend karti hain — kisi ko pay karne se pehle Nusuk par confirm karein.`,
+        `صرف سرکاری سعودی چینلز سے اپلائی کریں: پرمٹ/پیکج کے لیے نسک اور ویزا کے لیے KSA Visa، اور اپنے پاسپورٹ کے لیے سرکاری ${home} حج مشن راستہ۔ اہلیت، کوٹہ اور سیزن تاریخیں پاسپورٹ اور رہائش پر منحصر ہیں — ادائیگی سے پہلے نسک پر تصدیق کریں۔`,
+        `قدّم فقط عبر القنوات السعودية الرسمية: نسك للتصاريح/الباقات وKSA Visa للتأشيرة، ومسار بعثة الحج الرسمية لجوازك. الأهلية والحصص وتواريخ الموسم تعتمد على جوازك وإقامتك — أكّد في نسك قبل الدفع لأي شخص.`]),
+      cost: t([
+        "Pay only the official Saudi visa/permit fee inside the official portal and any package price split in writing. Nobody can guarantee a Hajj seat, an Umrah permit or a Rawdah slot.",
+        "Sirf official Saudi visa/permit fees official portal ke andar dein aur package price split likh kar lein. Hajj seat, Umrah permit ya Rawdah slot ki guarantee koi nahi de sakta.",
+        "صرف سرکاری سعودی ویزا/پرمٹ فیس سرکاری پورٹل کے اندر دیں اور پیکج قیمت کی تقسیم لکھ کر لیں۔ حج سیٹ، عمرہ پرمٹ یا روضہ سلاٹ کی ضمانت کوئی نہیں دے سکتا۔",
+        "ادفع فقط رسوم التأشيرة/التصريح السعودية الرسمية داخل البوابة الرسمية، وخذ تفصيل سعر الباقة كتابة. لا أحد يضمن مقعد حج أو تصريح عمرة أو موعد روضة."]),
+      lastDate: t([
+        "Season dates and last visa/entry days are announced officially each year — confirm the current dates in Nusuk before booking travel.",
+        "Season dates aur visa/entry ki aakhri tareekhen har saal officially announce hoti hain — safar book karne se pehle Nusuk mein current dates confirm karein.",
+        "سیزن تاریخیں اور ویزا/داخلے کے آخری دن ہر سال سرکاری طور پر اعلان ہوتے ہیں — سفر بک کرنے سے پہلے نسک میں موجودہ تاریخیں تصدیق کریں۔",
+        "تُعلن تواريخ الموسم وآخر أيام التأشيرة/الدخول رسمياً كل عام — أكّد التواريخ الحالية في نسك قبل حجز السفر."]),
+      documents: t(["Passport, national ID card copy, photos, vaccination/health papers and official booking proof. Full list below.",
+                    "Passport, national ID card copy, photos, vaccination/health papers aur official booking proof. Poori list neeche hai.",
+                    "پاسپورٹ، شناختی کارڈ نقل، تصاویر، ویکسینیشن/صحت کاغذات اور سرکاری بکنگ ثبوت۔ پوری فہرست نیچے ہے۔",
+                    "جواز، نسخة هوية، صور، أوراق تطعيم/صحة وإثبات حجز رسمي. القائمة الكاملة أدناه."]),
+      nextStep: t(["Open Nusuk below, confirm your route and season dates for your passport, then book only through the official route.",
+                   "Neeche Nusuk kholein, apne passport ke liye route aur season dates confirm karein, phir sirf official route se book karein.",
+                   "نیچے نسک کھولیں، اپنے پاسپورٹ کے لیے راستہ اور سیزن تاریخیں تصدیق کریں، پھر صرف سرکاری راستے سے بک کریں۔",
+                   "افتح نسك أدناه، أكّد مسارك وتواريخ الموسم لجوازك، ثم احجز عبر المسار الرسمي فقط."]),
+      why: [comfort ? t(["Comfortable/VIP money buys closer hotel and easier transport — not different rites.", "Comfortable/VIP paisa qareebi hotel aur asaan transport deta hai — manasik alag nahi hotay.", "آرام دہ/VIP پیسہ قریبی ہوٹل اور آسان ٹرانسپورٹ دیتا ہے — مناسک الگ نہیں ہوتے۔", "مال الراحة/VIP يشتري فندقاً أقرب ونقلاً أسهل — لا مناسك مختلفة."]) : t(["Simple stay keeps cost lower; check walking distance to Haram in minutes before booking.", "Simple stay kharcha kam rakhta hai; booking se pehle Haram tak paidal minutes check karein.", "سادہ قیام خرچہ کم رکھتا ہے؛ بکنگ سے پہلے حرم تک پیدل منٹ چیک کریں۔", "الإقامة البسيطة تخفض التكلفة؛ تحقق من دقائق المشي إلى الحرم قبل الحجز."])],
+      missing: [...verdict.notes, t(["Nusuk permits are free — never pay anyone for a permit. Nobody can guarantee a Rawdah slot.", "Nusuk permits free hain — permit ke paisay kisi ko kabhi na dein. Rawdah slot ki guarantee koi nahi de sakta.", "نسک پرمٹ مفت ہیں — پرمٹ کے پیسے کسی کو کبھی نہ دیں۔ روضہ سلاٹ کی ضمانت کوئی نہیں دے سکتا۔", "تصاريح نسك مجانية — لا تدفع لأحد مقابل تصريح. لا أحد يضمن موعد روضة."])],
+      process: officialProcess(t),
+      url: umrah ? "https://www.nusuk.sa/en/umrah-visa/" : "https://www.nusuk.sa/", source: "nusuk.sa · ksavisa.sa · haj.gov.sa", checked: "27 Dec 2026",
+      country: "Saudi Arabia", deadline: null,
+    }, "hajj", "Saudi Arabia", ctx ?? { region: "", residence: home, nationality: home, destinationRegion: "", destination: "Saudi Arabia" })];
+  }
   if (umrah) return [{
     key: "umrah-official", eligibility: verdict.state,
     title: t(["Umrah — official route", "Umrah — official route", "عمرہ — سرکاری راستہ", "العمرة — المسار الرسمي"]),
     canApply: t(["Check your exact route on Nusuk / KSA Visa / MoRA before paying anyone. Pakistan routes may require a MoRA-attested operator; eligibility depends on passport and residence.", "Kisi ko pay karne se pehle apna exact route Nusuk / KSA Visa / MoRA par check karein. Pakistan route mein MoRA-attested operator lazmi ho sakta hai; eligibility passport aur residence par depend karti hai.", "کسی کو ادائیگی سے پہلے اپنا درست راستہ نسک / KSA Visa / وزارت پر چیک کریں۔ پاکستان راستے میں وزارت سے تصدیق شدہ آپریٹر لازم ہو سکتا ہے؛ اہلیت پاسپورٹ اور رہائش پر منحصر ہے۔", "تحقق من مسارك الدقيق في نسك / KSA Visa / الوزارة قبل الدفع لأي شخص. قد يتطلب مسار باكستان مشغّلاً معتمداً؛ وتعتمد الأهلية على الجواز والإقامة."]),
-    cost: t(["Official Umrah visa: US$80 + US$10.50 + US$10.50 + medical insurance (KSA Visa). Hotel/transport/package prices are operator estimates — get the split in writing.", "Official Umrah visa: US$80 + US$10.50 + US$10.50 + medical insurance (KSA Visa). Hotel/transport/package prices operator estimates hain — split likh kar lein.", "سرکاری عمرہ ویزا: 80 + 10.50 + 10.50 ڈالر + طبی انشورنس (KSA Visa)۔ ہوٹل/ٹرانسپورٹ/پیکج قیمتیں آپریٹر تخمینے ہیں — تقسیم لکھ کر لیں۔", "تأشيرة العمرة الرسمية: 80 + 10.50 + 10.50 دولاراً + تأمين طبي (KSA Visa). أسعار الفندق/النقل/الباقة تقديرات مشغّل — خذ التفصيل كتابة."]),
+    cost: t(["Official Umrah visa: USD 80 + USD 10.50 + USD 10.50 + medical insurance (KSA Visa). Hotel/transport/package prices are operator estimates — get the split in writing.", "Official Umrah visa: USD 80 + USD 10.50 + USD 10.50 + medical insurance (KSA Visa). Hotel/transport/package prices operator estimates hain — split likh kar lein.", "سرکاری عمرہ ویزا: 80 + 10.50 + 10.50 ڈالر + طبی انشورنس (KSA Visa)۔ ہوٹل/ٹرانسپورٹ/پیکج قیمتیں آپریٹر تخمینے ہیں — تقسیم لکھ کر لیں۔", "تأشيرة العمرة الرسمية: 80 + 10.50 + 10.50 دولاراً + تأمين طبي (KSA Visa). أسعار الفندق/النقل/الباقة تقديرات مشغّل — خذ التفصيل كتابة."]),
     lastDate: t(["Umrah 1448: last visa issuance 9 Mar 2027, last entry 23 Mar 2027, last departure 7 Apr 2027. Confirm in Nusuk before booking.", "Umrah 1448: visa ki aakhri tareekh 9 Mar 2027, entry 23 Mar 2027, wapsi 7 Apr 2027. Booking se pehle Nusuk mein confirm karein.", "عمرہ 1448: ویزا آخری تاریخ 9 مارچ 2027، داخلہ 23 مارچ 2027، واپسی 7 اپریل 2027۔ بکنگ سے پہلے نسک میں تصدیق کریں۔", "عمرة 1448: آخر إصدار تأشيرة 9 مارس 2027، آخر دخول 23 مارس 2027، آخر مغادرة 7 أبريل 2027. أكّد في نسك قبل الحجز."]),
-    documents: t(["Passport, national ID card copy (CNIC in Pakistan), photos, vaccination/health papers and official booking proof. Full list below.", "Passport, national ID card copy (Pakistan mein CNIC), photos, vaccination/health papers aur official booking proof. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تصاویر، ویکسینیشن/صحت کاغذات اور سرکاری بکنگ ثبوت۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، صور، أوراق تطعيم/صحة وإثبات حجز رسمي. القائمة الكاملة أدناه."]),
+    documents: t(["Passport, national ID card copy, photos, vaccination/health papers and official booking proof. Full list below.", "Passport, national ID card copy, photos, vaccination/health papers aur official booking proof. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تصاویر، ویکسینیشن/صحت کاغذات اور سرکاری بکنگ ثبوت۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، صور، أوراق تطعيم/صحة وإثبات حجز رسمي. القائمة الكاملة أدناه."]),
     nextStep: t(["Open Nusuk/KSA Visa below, confirm your route and season dates, then book only through the official route.", "Neeche Nusuk/KSA Visa kholein, apna route aur season dates confirm karein, phir sirf official route se book karein.", "نیچے نسک/KSA Visa کھولیں، اپنا راستہ اور سیزن تاریخیں تصدیق کریں، پھر صرف سرکاری راستے سے بک کریں۔", "افتح نسك/KSA Visa أدناه، أكّد مسارك وتواريخ الموسم، ثم احجز عبر المسار الرسمي فقط."]),
     why: [comfort ? t(["Comfortable/VIP money buys closer hotel and easier transport — not different rites.", "Comfortable/VIP paisa qareebi hotel aur asaan transport deta hai — manasik alag nahi hotay.", "آرام دہ/VIP پیسہ قریبی ہوٹل اور آسان ٹرانسپورٹ دیتا ہے — مناسک الگ نہیں ہوتے۔", "مال الراحة/VIP يشتري فندقاً أقرب ونقلاً أسهل — لا مناسك مختلفة."]) : t(["Simple stay keeps cost lower; check walking distance to Haram in minutes before booking.", "Simple stay kharcha kam rakhta hai; booking se pehle Haram tak paidal minutes check karein.", "سادہ قیام خرچہ کم رکھتا ہے؛ بکنگ سے پہلے حرم تک پیدل منٹ چیک کریں۔", "الإقامة البسيطة تخفض التكلفة؛ تحقق من دقائق المشي إلى الحرم قبل الحجز."])],
     missing: [...verdict.notes, t(["Nusuk Umrah and Rawdah permits are free — never pay anyone for a permit. Nobody can guarantee a Rawdah slot.", "Nusuk Umrah aur Rawdah permits free hain — permit ke paisay kisi ko kabhi na dein. Rawdah slot ki guarantee koi nahi de sakta.", "نسک عمرہ اور روضہ پرمٹ مفت ہیں — پرمٹ کے پیسے کسی کو کبھی نہ دیں۔ روضہ سلاٹ کی ضمانت کوئی نہیں دے سکتا۔", "تصريحا نسك للعمرة والروضة مجانيان — لا تدفع لأحد مقابل تصريح. لا أحد يضمن موعد روضة."])],
@@ -1487,7 +1557,7 @@ function hajjResults(answers: Record<string, string>, t: (q: Quad) => string, ct
     canApply: t(["CHANGED (MoRA notice 17/18 Dec 2026, checked 21 Dec 2026): Government Hajj Scheme 2027 registration REOPENED 21 December 2026 at 10:00am PKT for a few refund-vacated long/short seats and is OPEN now, first-come first-served, only through the Pak Hajj app / hajj.mora.gov.pk, full lump sum via 1LINK PSID. Seat count and closing date are not announced. We never register or take payment — you do it yourself on the official app/portal.", "CHANGED (MoRA notice 17/18 Dec 2026, checked 21 Dec 2026): Government Hajj Scheme 2027 registration 21 December 2026 subah 10:00 PKT dobara KHUL chuki hai aur ab OPEN hai, refund se khali chand long/short seats, first-come first-served, sirf Pak Hajj app / hajj.mora.gov.pk se, poori raqam ek saath 1LINK PSID se. Seat count aur closing date announce nahi hui. Hum registration/payment kabhi nahi karte — aap khud official app/portal par karein.", "تبدیل شدہ (وزارت اعلان 17/18 دسمبر 2026، تصدیق 21 دسمبر 2026): سرکاری حج اسکیم 2027 رجسٹریشن 21 دسمبر 2026 صبح 10:00 دوبارہ کھل چکی ہے اور اب کھلی ہے، ریفنڈ سے خالی چند طویل/مختصر سیٹیں، پہلے آئیے پہلے پائیے، صرف Pak Hajj ایپ / hajj.mora.gov.pk سے، پوری رقم ایک ساتھ 1LINK PSID سے۔ سیٹ تعداد اور اختتامی تاریخ کا اعلان نہیں ہوا۔ ہم رجسٹریشن/ادائیگی کبھی نہیں کرتے — آپ خود سرکاری ایپ/پورٹل پر کریں۔", "تغيّر (إعلان الوزارة 17/18 ديسمبر 2026، تحقق 21 ديسمبر 2026): أُعيد فتح تسجيل حصة الحج الحكومية 2027 في 21 ديسمبر 2026 الساعة 10:00 لمقاعد قليلة طويلة/قصيرة شغرت بالاسترداد وهو مفتوح الآن، بالأسبقية، فقط عبر Pak Hajj / hajj.mora.gov.pk، دفعة واحدة عبر 1LINK PSID. لم يُعلن عدد المقاعد وتاريخ الإغلاق. لا نسجّل ولا نأخذ دفعاً أبداً — أنت تفعل ذلك بنفسك في التطبيق/البوابة الرسمية."]),
     cost: t(["Hajj 2027 official cost was Rs 1,200,000 long / Rs 1,300,000 short. Re-verify next cycle before budgeting; private prices are operator estimates, never official.", "Hajj 2027 official cost Rs 12,00,000 long / Rs 13,00,000 short thi. Budget se pehle next cycle dobara verify karein; private prices operator estimates hain, official kabhi nahi.", "حج 2027 سرکاری لاگت 12,00,000 روپے طویل / 13,00,000 مختصر تھی۔ بجٹ سے پہلے اگلا سائیکل دوبارہ تصدیق کریں؛ نجی قیمتیں آپریٹر تخمینے ہیں، سرکاری کبھی نہیں۔", "كانت تكلفة حج 2027 الرسمية 1,200,000 روبية طويل / 1,300,000 قصير. تحقق للدورة التالية قبل الميزانية؛ الأسعار الخاصة تقديرات مشغّلين، ليست رسمية أبداً."]),
     lastDate: t(["OPEN now — reopened 21 December 2026 at 10:00am PKT (MoRA), first-come first-served. Closing date and seat count not announced; anyone selling a guaranteed seat is a scam red flag.", "Ab OPEN hai — 21 December 2026 subah 10:00 PKT dobara KHUL chuka hai (MoRA), first-come first-served. Closing date aur seat count announce nahi hui; guaranteed seat bechne wala scam red flag hai.", "اب کھلا ہے — 21 دسمبر 2026 صبح 10:00 دوبارہ کھل چکا ہے (وزارت)، پہلے آئیے پہلے پائیے۔ اختتامی تاریخ اور سیٹ تعداد کا اعلان نہیں ہوا؛ گارنٹی شدہ سیٹ بیچنے والا اسکیم کی علامت ہے۔", "مفتوح الآن — أُعيد الفتح في 21 ديسمبر 2026 الساعة 10:00 (الوزارة)، بالأسبقية. لم يُعلن تاريخ الإغلاق وعدد المقاعد؛ من يبيع مقعداً مضموناً علامة احتيال."]),
-    documents: t(["Passport, national ID card copy (CNIC in Pakistan), photos, vaccination/health papers and official booking proof. Full list below.", "Passport, national ID card copy (Pakistan mein CNIC), photos, vaccination/health papers aur official booking proof. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تصاویر، ویکسینیشن/صحت کاغذات اور سرکاری بکنگ ثبوت۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، صور، أوراق تطعيم/صحة وإثبات حجز رسمي. القائمة الكاملة أدناه."]),
+    documents: t(["Passport, national ID card copy, photos, vaccination/health papers and official booking proof. Full list below.", "Passport, national ID card copy, photos, vaccination/health papers aur official booking proof. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تصاویر، ویکسینیشن/صحت کاغذات اور سرکاری بکنگ ثبوت۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، صور، أوراق تطعيم/صحة وإثبات حجز رسمي. القائمة الكاملة أدناه."]),
     nextStep: t(["Open MoRA below and follow only the official announcement and Pak Hajj app / official portal.", "Neeche MoRA kholein aur sirf official announcement aur Pak Hajj app / official portal follow karein.", "نیچے وزارت کھولیں اور صرف سرکاری اعلان اور Pak Hajj app / سرکاری پورٹل کی پیروی کریں۔", "افتح الوزارة أدناه واتبع الإعلان الرسمي وPak Hajj / البوابة الرسمية فقط."]),
     why: [comfort ? t(["VIP money buys distance, room sharing and transport comfort — not a different Hajj.", "VIP paisa doori, room sharing aur transport comfort deta hai — alag Hajj nahi.", "VIP پیسہ دوری، کمرہ شیئرنگ اور ٹرانسپورٹ آرام دیتا ہے — الگ حج نہیں۔", "مال VIP يشتري المسافة ومشاركة الغرفة وراحة النقل — لا حجاً مختلفاً."]) : t(["Government simple package keeps the official cost and inclusions clear.", "Government simple package official cost aur shamil cheezein saaf rakhta hai.", "سرکاری سادہ پیکج سرکاری لاگت اور شامل چیزیں واضح رکھتا ہے۔", "الباقة الحكومية البسيطة تبقي التكلفة الرسمية والمشمولات واضحة."])],
     missing: [...verdict.notes, t(["Never pay a private operator directly. The package must appear inside Pak Hajj app / official system.", "Private operator ko direct payment kabhi na karein. Package Pak Hajj app / official system ke andar nazar aana chahiye.", "نجی آپریٹر کو براہ راست ادائیگی کبھی نہ کریں۔ پیکج Pak Hajj app / سرکاری نظام کے اندر نظر آنا چاہیے۔", "لا تدفع لمشغّل خاص مباشرة أبداً. يجب أن تظهر الباقة داخل Pak Hajj / النظام الرسمي."])],
@@ -2257,7 +2327,7 @@ export function EasyResultGuide(props: {
                   "اس زمرے کا مکمل عمل — کہاں جانا ہے، کیا کرنا ہے، دستاویزات، فیس، ہر قدم پر سرکاری لنکس کے ساتھ۔",
                   "العملية الكاملة لهذه الفئة — أين تذهب، ماذا تفعل، المستندات، الرسوم، مع روابط رسمية في كل خطوة."])}
             </p>
-            <ProcessSteps lang={lang} door={door} destination={gctx.destination} />
+            <ProcessSteps lang={lang} door={door} destination={gctx.destination} origin={[gctx.residence, gctx.nationality].filter(Boolean).join(",")} />
           </section>
           <h3 className="pt-2 text-2xl font-extrabold leading-tight">
             {t(["Options checked against your eligibility", "Aap ki eligibility se check kiye gaye options", "آپ کی اہلیت سے چیک کیے گئے آپشنز", "خيارات تم فحصها مقابل أهليتك"])}
@@ -2313,8 +2383,8 @@ export function EasyResultGuide(props: {
               ["Improve: IELTS/English score and marks/GPA open more routes next cycle. Keep certificates and transcripts ready.", "Behtar karein: IELTS/English score aur marks/GPA aglay cycle mein zyada routes kholte hain. Certificates aur transcripts tayyar rakhein.", "بہتر کریں: IELTS/انگریزی اسکور اور نمبر/GPA اگلے سائیکل میں زیادہ راستے کھولتے ہیں۔ سرٹیفکیٹس اور ٹرانسکرپٹس تیار رکھیں۔", "حسّن: درجة IELTS/الإنجليزية والعلامات/GPA تفتح مسارات أكثر في الدورة التالية. جهّز الشهادات وكشوف الدرجات."],
               ["Or change the country — the same field may be open and funded in another country.", "Ya mulk badal lein — wahi field doosray mulk mein open aur funded ho sakti hai.", "یا ملک بدل لیں — وہی فیلڈ دوسرے ملک میں کھلی اور فنڈڈ ہو سکتی ہے۔", "أو غيّر البلد — قد يكون المجال نفسه مفتوحاً وممولاً في بلد آخر."],
             ] : door === "work" ? [
-              ...(answers.experience === "none" ? [["Nearest alternative: get a skill certificate (NAVTTC/TEVTA) and 1–2 years experience first — most legal job routes ask for both.", "Qareebi alternative: pehle skill certificate (NAVTTC/TEVTA) aur 1–2 saal tajurba lein — zyada tar legal job routes dono mangte hain.", "قریبی متبادل: پہلے مہارت سرٹیفکیٹ (NAVTTC/TEVTA) اور 1–2 سال تجربہ لیں — زیادہ تر قانونی جاب راستے دونوں مانگتے ہیں۔", "البديل الأقرب: احصل أولاً على شهادة مهارة وخبرة 1–2 سنة — معظم مسارات العمل القانونية تطلب كليهما."] as Quad] : []),
-              ["Check only official BEOE/OEC lists. A real employer never asks you to pay for a job or permit.", "Sirf official BEOE/OEC lists check karein. Asal employer job ya permit ke paisay kabhi nahi mangta.", "صرف سرکاری BEOE/OEC فہرستیں چیک کریں۔ اصل آجر نوکری یا پرمٹ کے پیسے کبھی نہیں مانگتا۔", "تحقق فقط من قوائم BEOE/OEC الرسمية. صاحب العمل الحقيقي لا يطلب مالاً مقابل وظيفة أو تصريح أبداً."],
+              ...(answers.experience === "none" ? [[/pakistan/i.test(gctx.nationality) ? "Nearest alternative: get a skill certificate (NAVTTC/TEVTA) and 1–2 years experience first — most legal job routes ask for both." : "Nearest alternative: get a recognised skill certificate in your country and 1–2 years experience first — most legal job routes ask for both.", /pakistan/i.test(gctx.nationality) ? "Qareebi alternative: pehle skill certificate (NAVTTC/TEVTA) aur 1–2 saal tajurba lein — zyada tar legal job routes dono mangte hain." : "Qareebi alternative: pehle apne mulk ka recognised skill certificate aur 1–2 saal tajurba lein — zyada tar legal job routes dono mangte hain.", "قریبی متبادل: پہلے مہارت سرٹیفکیٹ اور 1–2 سال تجربہ لیں — زیادہ تر قانونی جاب راستے دونوں مانگتے ہیں۔", "البديل الأقرب: احصل أولاً على شهادة مهارة معترف بها وخبرة 1–2 سنة — معظم مسارات العمل القانونية تطلب كليهما."] as Quad] : []),
+              [/pakistan/i.test(gctx.nationality) ? "Check only official BEOE/OEC lists. A real employer never asks you to pay for a job or permit." : "Check only official government job lists in your country. A real employer never asks you to pay for a job or permit.", /pakistan/i.test(gctx.nationality) ? "Sirf official BEOE/OEC lists check karein. Asal employer job ya permit ke paisay kabhi nahi mangta." : "Sirf apne mulk ki official government job lists check karein. Asal employer job ya permit ke paisay kabhi nahi mangta.", "صرف سرکاری فہرستیں چیک کریں۔ اصل آجر نوکری یا پرمٹ کے پیسے کبھی نہیں مانگتا۔", "تحقق فقط من قوائم الحكومة الرسمية في بلدك. صاحب العمل الحقيقي لا يطلب مالاً مقابل وظيفة أو تصريح أبداً."],
               ["Or change the country/trade — demand changes every week.", "Ya mulk/trade badal lein — demand har haftay badalti hai.", "یا ملک/ہنر بدل لیں — مانگ ہر ہفتے بدلتی ہے۔", "أو غيّر البلد/الحرفة — الطلب يتغيّر كل أسبوع."],
             ] : door === "visit" ? [
               ["Nearest alternative: a nearer/easier country first builds travel history, then harder countries get easier.", "Qareebi alternative: pehle qareebi/asaan mulk se travel history banayein, phir mushkil mulk asaan ho jatay hain.", "قریبی متبادل: پہلے قریبی/آسان ملک سے سفری تاریخ بنائیں، پھر مشکل ممالک آسان ہو جاتے ہیں۔", "البديل الأقرب: بلد أقرب/أسهل أولاً يبني تاريخ سفر، ثم تصبح الدول الأصعب أسهل."],

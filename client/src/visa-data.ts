@@ -43,6 +43,22 @@ const SCHENGEN_TIME = "Short-stay decisions normally take about 15 calendar days
 
 export const GUIDES: Guide[] = [
   {
+    destination: "China", lastChecked: "27 Dec 2026", authority: "Chinese Ministry of Foreign Affairs consular portal / Chinese embassy or consulate for your country of residence",
+    formName: "China Online Visa Application (official portal) — L visit, M business, Q1/Q2 family reunion, S1/S2 dependant, X1/X2 study, Z work, G transit",
+    whereApply: "Apply yourself on the official China Online Visa Application portal: register with your own email, choose the Chinese embassy/consulate for the country where you live, fill the form and upload documents for online review. After online approval, submit your passport and originals where the portal tells you, then collect the visa and pay only the official fee there.",
+    feeNote: "China visa fee depends on your nationality, entries and processing speed and is shown by the official portal / Chinese embassy or consulate for your country of residence — verify there before paying. Pay only the official fee; never pay an agent for a guaranteed China visa.",
+    timeNote: "Processing time is set by the Chinese embassy/consulate handling your case — check it on the official portal and apply early. Q1/S1 holders apply for a residence permit within 30 days of entering China.",
+    special: [
+      "Family: Chinese citizen / Chinese permanent resident family member = Q1 (reunion, over 180 days) or Q2 (visit, up to 180 days). Foreigner working/studying in China = S1 (spouse/parents/children under 18/parents-in-law, over 180 days) or S2 (family visit, up to 180 days). Invitation letter + relationship proof + inviter status proof are required.",
+      "Visit (L): round-trip ticket booking, hotel reservation and travel plan, or an invitation letter from an entity/individual in China. Business (M): commercial documents / invitation from the inviting entity in China. Study (X1 over 180 days / X2 up to 180 days): admission letter, plus JW201/JW202 form for X1. Work (Z): work-permit notification letter. Transit (G): confirmed onward ticket.",
+      "Basic documents: passport valid 6+ months with blank visa pages, completed online form, recent white-background photo, and proof of legal stay if applying outside your passport country. Nobody can guarantee a China visa.",
+    ],
+    links: [
+      { label: "China Online Visa Application — consular.mfa.gov.cn (official, apply yourself)", url: "https://consular.mfa.gov.cn/VISA/" },
+      { label: "Instructions for Applying for a Visa to China, Q1/Q2/S1/S2 — Chinese Embassy (official, dated 7 Dec 2026)", url: "https://se.china-embassy.gov.cn/eng/lsfw_0/swe123/202303/t20230314_11041349.htm" },
+    ],
+  },
+  {
     destination: "Portugal", lastChecked: "16 Dec 2026", schengen: true, authority: "Portuguese consulate / visa centre, then AIMA for residence",
     formName: "National visa application form (long stay) or Schengen form (short stay)",
     whereApply: "Apply at the Portuguese consulate or its authorised visa centre responsible for your country of legal residence. For a residence visa, after arrival you apply to AIMA for your residence permit.",
@@ -167,7 +183,7 @@ export const GUIDES: Guide[] = [
     feeNote: "The e-Visa fee depends on nationality and is shown on the official portal before payment. Other websites resell the same e-Visa at a mark-up.",
     timeNote: "Apply well before you fly and carry your supporting documents — airlines and border officers check conditions the website does not.",
     special: [
-      "Some nationalities are visa-exempt, some get a standard e-Visa, some need a supporting Schengen/US/UK/Irish visa or residence permit, and others must apply at a mission.",
+      "Some nationalities are visa-exempt, some get a standard e-Visa, some need a supporting visa or residence permit from another country named on the official portal, and others must apply at a mission — check your exact nationality on the official portal.",
       "Enter passport details exactly as printed — the e-Visa is linked to that passport.",
     ],
     links: [{ label: "Türkiye e-Visa portal (official)", url: "https://evisa.gov.tr/en/" }],
@@ -236,7 +252,7 @@ export const GUIDES: Guide[] = [
     destination: "Thailand", lastChecked: "16 Dec 2026", authority: "Royal Thai Embassy/Consulate via Thailand e-Visa (Ministry of Foreign Affairs)",
     formName: "Thailand e-Visa online application (Tourist Visa)",
     whereApply: "Create an account on the official Thailand e-Visa site, fill the form, upload documents, pay the fee, and wait for the e-Visa confirmation by email. You must be outside Thailand when you apply.",
-    feeNote: "Visa fees are non-refundable and shown on the official e-Visa/embassy page for your country before payment — verify there. Pakistani passport holders need a visa before travel; do not rely on visa-on-arrival claims.",
+    feeNote: "Visa fees are non-refundable and shown on the official e-Visa/embassy page for your country before payment — verify there. Check whether your passport needs a visa before travel; do not rely on visa-on-arrival claims.",
     timeNote: "Processing time is shown by the embassy handling your application; apply well before travel and do not book non-refundable travel before approval.",
     special: [
       "Tourist documents (official): passport biodata page, photo taken within last 6 months, document indicating current location, travel booking confirmation, proof of accommodation in Thailand, financial evidence of at least 20,000 THB (e.g. last-3-month bank statements or sponsorship letter).",

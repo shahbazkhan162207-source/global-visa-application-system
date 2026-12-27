@@ -1895,3 +1895,58 @@ Catalogue corrections verified 27 Dec 2026, official sources only
   (programme alias in topicKey); Updates UI always shows
   institution-only/internal-deadline-earlier chip + warning for any
   Eiffel row, never a false student countdown.
+
+## Country-scope root fix, round 2 (27 Dec 2026, owner pasted China
+Family Guide still showing UK/US/Canada/Schengen steps, fees, sources,
+roadmap and statistics under an "only China" banner; then: test every
+origin -> destination combination, Family/Spouse first, then others)
+
+Root cause: the earlier fix only sentence-filtered a generic
+multi-country step list, and the GitHub Pages build the owner opened
+still rendered that generic text. Round 2 removes the generic list
+entirely: `client/src/process-steps.tsx` now generates steps for the
+ONE selected destination only (verified route for that destination,
+or neutral destination-only steps + honest "no verified official link
+loaded yet" state). Study/Work never render a visitor route. A
+strengthened scrubber drops third-country sentences from free-text
+help lines and option cards (destination, user's own origin, and
+Schengen/EU for Schengen destinations are the only allowed mentions);
+links that themselves name a third country are swapped for the
+destination's verified guide link or removed. Hajj/Umrah: Pakistan
+MoRA route only for Pakistani passport holders; other origins get
+the Saudi Nusuk route. Visa-ratio card: Schengen/US/Canada ratios
+only on matching destination + door; other destinations (e.g. China)
+get an honest no-ratio state with no statistics link.
+
+China official route added (researched 27 Dec 2026, official Chinese
+government pages only; no China fee invented — fee depends on
+nationality/entries/speed, verify on the official portal):
+- China Online Visa Application (official portal, register with own
+  email, choose embassy/consulate for residence country):
+  https://consular.mfa.gov.cn/VISA/
+- Instructions for Applying for a Visa to the People's Republic of
+  China (Chinese Embassy page dated 7 Dec 2026): Q1 family reunion
+  over 180 days, Q2 family visit up to 180 days, S1 dependant over
+  180 days, S2 family visit up to 180 days, M business, L tourism,
+  G transit, X1/X2 study, Z work; Q1/S1 holders apply for a
+  foreigner's residence permit within 30 days of entry; no separate
+  medical-treatment category listed:
+  https://se.china-embassy.gov.cn/eng/lsfw_0/swe123/202303/t20230314_11041349.htm
+
+Rendered-Guide text matrix (`tests/guide-country-scope.test.ts`,
+scans process steps in all 4 languages + fees/times/link labels and
+URLs, option cards, visa-ratio card, visit guide; origins Pakistan,
+India, Bangladesh, UAE, UK, USA, Nigeria, Philippines):
+- Family/Spouse FIRST: sample 8 origins x 10 destinations = 80
+  combos, 0 leaks; every destination 8 x 197 = 1,576 combos, 0
+  leaks. Owner exact example (India -> China, Parent, live together
+  long-term): Q1/Q2/S1/S2 + consular.mfa.gov.cn + residence permit
+  within 30 days present; UK/US/Canada/Schengen/gov.uk/
+  travel.state.gov/canada.ca/home-affairs.ec.europa.eu absent.
+- All 8 categories: sample 640 combos, 0 leaks; every destination
+  (Pakistan + India origins) 3,152 combos, 0 leaks; Study/Work/
+  Visit/Hajj option cards 256 combos, 0 leaks; no destination =
+  neutral steps naming no country.
+- Phone-width probe of the exact owner flow (India -> China Family)
+  confirmed rendered Guide: China Q1/Q2/S1/S2 steps, official China
+  links, no other-country text, no console errors.

@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { pick, type Lang, type Quad } from "./i18n";
 import { GUIDES } from "./visa-data";
-import { ProcessSteps, scopeTextToDestination } from "./process-steps";
+import { CHINA_APPLY, ProcessSteps, scopeTextToDestination } from "./process-steps";
 import {
   categoryEligibility, eligibilityBadge, eligibilityBadgeClass, eligibilityBanner,
   loadEligibilityAnswers, type EligibilityState,
@@ -128,8 +128,8 @@ export const CATEGORY_QUESTIONS: Record<CategoryDoor, CatQuestion[]> = {
       q: ["What is your goal?", "Aap ka maqsad kya hai?", "آپ کا مقصد کیا ہے؟", "ما هدفك؟"],
       help: ["Short visit = visitor visa. Living together long-term = family/spouse settlement route with sponsor, income and language rules. Parents' long stay has its own route only where your destination country offers one — the Guide shows only your selected country's route.",
         "Short visit = visitor visa. Long-term saath rehna = family/spouse settlement route jis mein sponsor, income aur language rules hotay hain. Walidain ki lambi stay ka alag route sirf tab hota hai jab aap ka destination mulk woh route deta ho — Guide sirf select kiye mulk ka route dikhata hai.",
-        "مختصر وزٹ = وزٹر ویزا۔ طویل مدتی ساتھ رہنا = خاندان/شریک حیات سیٹلمنٹ راستہ جس میں اسپانسر، آمدنی اور زبان قواعد ہوتے ہیں۔ والدین کی لمبی قیام کے کچھ ممالک میں الگ راستے ہیں (مثلاً کینیڈا سپر ویزا)۔",
-        "الزيارة القصيرة = تأشيرة زائر. العيش معاً طويلاً = مسار استقرار عائلة/زوج بقواعد كفيل ودخل ولغة. لإقامة الوالدين الطويلة مسارات خاصة في بعض الدول (مثل سوبر فيزا كندا)."],
+        "مختصر وزٹ = وزٹر ویزا۔ طویل مدتی ساتھ رہنا = خاندان/شریک حیات سیٹلمنٹ راستہ جس میں اسپانسر، آمدنی اور زبان قواعد ہوتے ہیں۔ والدین کی لمبی قیام کا الگ راستہ صرف تب ہوتا ہے جب آپ کا منزل ملک وہ راستہ دیتا ہو — گائیڈ صرف منتخب ملک کا راستہ دکھاتا ہے۔",
+        "الزيارة القصيرة = تأشيرة زائر. العيش معاً طويلاً = مسار استقرار عائلة/زوج بقواعد كفيل ودخل ولغة. لإقامة الوالدين الطويلة مسار خاص فقط حيث تمنحه دولة وجهتك — يعرض الدليل مسار بلدك المختار فقط."],
       options: [
         { id: "visit", icon: Plane, label: ["Short visit only", "Sirf short visit", "صرف مختصر وزٹ", "زيارة قصيرة فقط"] },
         { id: "live", icon: Users, label: ["Live together long-term", "Long-term saath rehna", "طویل مدتی ساتھ رہنا", "العيش معاً طويلاً"] },
@@ -152,8 +152,8 @@ export const CATEGORY_QUESTIONS: Record<CategoryDoor, CatQuestion[]> = {
       q: ["Who is travelling?", "Kon safar kar raha hai?", "کون سفر کر رہا ہے؟", "من يسافر؟"],
       help: ["The patient needs the hospital letter. A companion/attendant usually gets a linked visa — your destination country sets how many attendants are allowed — the Guide shows only your selected country's rule.",
         "Mareez ko hospital letter chahiye. Saath janay walay ko aam tor par linked visa milta hai — aap ka destination mulk tay karta hai kitne attendant allowed hain — Guide sirf select kiye mulk ka rule dikhata hai.",
-        "مریض کو اسپتال خط چاہیے۔ ساتھ جانے والے کو عام طور پر منسلک ویزا ملتا ہے — کچھ ممالک میں اٹینڈنٹس کی زیادہ سے زیادہ تعداد ہوتی ہے (بھارت: زیادہ سے زیادہ دو)۔",
-        "المريض يحتاج خطاب المستشفى. المرافق يحصل عادة على تأشيرة مرتبطة — بعض الدول تسمح بعدد أقصى من المرافقين (الهند: اثنان كحد أقصى)."],
+        "مریض کو اسپتال خط چاہیے۔ ساتھ جانے والے کو عام طور پر منسلک ویزا ملتا ہے — آپ کا منزل ملک طے کرتا ہے کتنے اٹینڈنٹ جائز ہیں — گائیڈ صرف منتخب ملک کا قاعدہ دکھاتا ہے۔",
+        "المريض يحتاج خطاب المستشفى. المرافق يحصل عادة على تأشيرة مرتبطة — دولة وجهتك تحدد عدد المرافقين المسموح — يعرض الدليل قاعدة بلدك المختار فقط."],
       options: [
         { id: "patient", icon: HeartPulse, label: ["Patient only", "Sirf mareez", "صرف مریض", "المريض فقط"] },
         { id: "companion", icon: Users, label: ["Companion / attendant", "Saath janay wala", "ساتھ جانے والا", "المرافق"] },
@@ -198,8 +198,8 @@ export const CATEGORY_QUESTIONS: Record<CategoryDoor, CatQuestion[]> = {
       q: ["How long is the stop?", "Stop kitni dair ka hai?", "اسٹاپ کتنی دیر کا ہے؟", "كم مدة التوقف؟"],
       help: ["Many transit visas allow under 48 hours only — your selected transit country's official rule decides. Longer stops usually need a visitor visa.",
         "Bohat se transit visas sirf 48 ghantay se kam allow karte hain — select kiye transit mulk ka official rule faisla karta hai. Lambay stops ke liye aam tor par visitor visa chahiye.",
-        "بہت سے ٹرانزٹ ویزے صرف 48 گھنٹے سے کم کی اجازت دیتے ہیں (مثلاً برطانیہ Visitor in Transit اور کینیڈا ٹرانزٹ)۔ لمبے اسٹاپس کے لیے عام طور پر وزٹر ویزا چاہیے۔",
-        "كثير من تأشيرات العبور تسمح بأقل من 48 ساعة فقط (مثل زائر العبور البريطاني وعبور كندا). التوقفات الأطول تحتاج عادة تأشيرة زائر."],
+        "بہت سے ٹرانزٹ ویزے صرف 48 گھنٹے سے کم کی اجازت دیتے ہیں — منتخب ٹرانزٹ ملک کا سرکاری قاعدہ فیصلہ کرتا ہے۔ لمبے اسٹاپس کے لیے عام طور پر وزٹر ویزا چاہیے۔",
+        "كثير من تأشيرات العبور تسمح بأقل من 48 ساعة فقط — قاعدة بلد عبورك المختار الرسمية تقرر. التوقفات الأطول تحتاج عادة تأشيرة زائر."],
       options: [
         { id: "under-24", icon: Plane, label: ["Under 24 hours", "24 ghantay se kam", "24 گھنٹے سے کم", "أقل من 24 ساعة"] },
         { id: "24-48", icon: Plane, label: ["24–48 hours", "24–48 ghantay", "24–48 گھنٹے", "24–48 ساعة"] },
@@ -236,7 +236,7 @@ export const CATEGORY_CHECKLISTS: Record<CategoryDoor, Quad[]> = {
     ["Invitation + host address / accommodation", "Invitation + host address / rehaish", "دعوت + میزبان پتہ / رہائش", "دعوة + عنوان المضيف / السكن"],
     ["Income / funds proof (sponsor and/or you)", "Income / funds saboot (sponsor aur/ya aap)", "آمدنی / فنڈز ثبوت (اسپانسر اور/یا آپ)", "إثبات الدخل / الأموال (الكفيل و/أو أنت)"],
     ["Language test, if the route asks", "Language test, agar route mangay", "زبان ٹیسٹ، اگر راستہ مانگے", "اختبار لغة إن طلب المسار"],
-    ["National ID card copy (CNIC in Pakistan) + photos", "National ID card copy (Pakistan mein CNIC) + photos", "شناختی کارڈ نقل + تصاویر", "نسخة هوية + صور"],
+    ["National ID card copy + photos", "National ID card copy + photos", "شناختی کارڈ نقل + تصاویر", "نسخة هوية + صور"],
   ],
   medical: [
     ["Passport (valid 6+ months)", "Passport (6+ mahinay valid)", "پاسپورٹ (6+ مہینے کارآمد)", "جواز سفر (صالح 6+ أشهر)"],
@@ -245,7 +245,7 @@ export const CATEGORY_CHECKLISTS: Record<CategoryDoor, Quad[]> = {
     ["Funds proof for treatment + stay + return", "Ilaaj + stay + wapsi ke funds saboot", "علاج + قیام + واپسی کے فنڈز ثبوت", "إثبات أموال العلاج + الإقامة + العودة"],
     ["Companion documents, if travelling together", "Saath walay ke documents, agar saath ja rahe hain", "ساتھ والے کی دستاویزات، اگر ساتھ جا رہے ہیں", "مستندات المرافق إن سافر معك"],
     ["Insurance / sponsor letter, if paying that way", "Insurance / sponsor letter, agar us tareeqay se payment hai", "انشورنس / اسپانسر خط، اگر اس طریقے سے ادائیگی ہے", "خطاب التأمين / الكفيل إن كان الدفع هكذا"],
-    ["National ID card copy (CNIC in Pakistan) + photos", "National ID card copy (Pakistan mein CNIC) + photos", "شناختی کارڈ نقل + تصاویر", "نسخة هوية + صور"],
+    ["National ID card copy + photos", "National ID card copy + photos", "شناختی کارڈ نقل + تصاویر", "نسخة هوية + صور"],
   ],
   transit: [
     ["Passport (valid for the whole journey)", "Passport (pooray safar ke liye valid)", "پاسپورٹ (پورے سفر کے لیے کارآمد)", "جواز سفر (صالح طوال الرحلة)"],
@@ -328,7 +328,7 @@ function answerNotes(door: CategoryDoor, answers: Record<string, string>, t: (q:
   if (door === "transit") {
     if (answers.layover === "over-48") missing.push(t(["Over 48 hours usually needs a visitor visa, not a transit visa — check the transit country's official rule for your passport.", "48 ghantay se zyada ke liye aam tor par visitor visa chahiye, transit visa nahi — apne passport ke liye transit mulk ka official rule check karein.", "48 گھنٹے سے زیادہ کے لیے عام طور پر وزٹر ویزا چاہیے، ٹرانزٹ ویزا نہیں — اپنے پاسپورٹ کے لیے ٹرانزٹ ملک کا سرکاری قاعدہ چیک کریں۔", "أكثر من 48 ساعة يحتاج عادة تأشيرة زائر لا عبور — تحقق من قاعدة بلد العبور الرسمية لجوازك."]));
     if (answers.onward !== "both") missing.push(t(["Missing: confirmed onward ticket and destination visa (where required). Airlines can refuse boarding without them.", "Kami: confirmed onward ticket aur manzil ka visa (jahan lazmi ho). Un ke baghair airline boarding rok sakti hai.", "کمی: تصدیق شدہ آگے کا ٹکٹ اور منزل کا ویزا (جہاں لازم ہو)۔ ان کے بغیر ایئرلائن بورڈنگ روک سکتی ہے۔", "الناقص: تذكرة متابعة مؤكدة وتأشيرة وجهة (إن لزمت). قد ترفض شركات الطيران الصعود بدونهما."]));
-    if (/pakistan/i.test(nationality) && (!dest || SCHENGEN.has(dest))) missing.push(t(["Pakistani passport: Schengen airport transit (Type A) is generally required in all Schengen states unless an exemption applies (for example a valid Schengen/US/UK/Canada/Japan visa or residence permit). Confirm for your exact transit country.", "Pakistani passport: Schengen airport transit (Type A) aam tor par tamam Schengen states mein lazmi hai jab tak exemption na ho (masalan valid Schengen/US/UK/Canada/Japan visa ya residence permit). Apne exact transit mulk ke liye confirm karein.", "پاکستانی پاسپورٹ: شینگن ایئرپورٹ ٹرانزٹ (Type A) عام طور پر تمام شینگن ریاستوں میں لازم ہے جب تک چھوٹ نہ ہو (مثلاً کارآمد شینگن/US/UK/کینیڈا/جاپان ویزا یا رہائشی پرمٹ)۔ اپنے درست ٹرانزٹ ملک کے لیے تصدیق کریں۔", "جواز باكستاني: عبور مطار شنغن (Type A) مطلوب عموماً في كل دول شنغن ما لم ينطبق إعفاء (مثل تأشيرة شنغن/أمريكا/بريطانيا/كندا/اليابان صالحة أو إقامة). أكّد لبلد عبورك الدقيق."]));
+    if (/pakistan/i.test(nationality) && dest && SCHENGEN.has(dest)) missing.push(t([`Pakistani passport: ${dest} airport transit (Type A) is generally required unless an exemption applies to you. Confirm your exact exemption on the official ${dest} page and with your airline before you fly.`, `Pakistani passport: ${dest} airport transit (Type A) aam tor par lazmi hai jab tak exemption na lage. Apni exact exemption official ${dest} page aur airline se confirm karein.`, `پاکستانی پاسپورٹ: ${dest} ایئرپورٹ ٹرانزٹ (Type A) عام طور پر لازم ہے جب تک چھوٹ نہ لگے۔`, `جواز باكستاني: عبور مطار ${dest} (Type A) مطلوب عموماً ما لم ينطبق إعفاء.`]));
   }
   return { why, missing };
 }
@@ -338,9 +338,35 @@ interface VerifiedCard { dest: string; title: string; canApply: string; cost: st
 function verifiedCard(door: CategoryDoor, dest: string, answers: Record<string, string>): VerifiedCard | null {
   const guide = GUIDES.find((g) => g.destination === dest);
   const schengen = SCHENGEN.has(dest);
+  if (dest === "China") {
+    /* Verified 27 Dec 2026 on Chinese government pages: MFA consular
+       online application portal + Chinese Embassy visa instructions
+       dated 7 Dec 2026 (Q1/Q2/S1/S2, residence permit in 30 days). */
+    const chinaSource = "Chinese Ministry of Foreign Affairs consular portal + Chinese Embassy visa instructions dated 7 Dec 2026 (official)";
+    if (door === "family") return { dest, title: "China — Family reunion Q1/Q2 · dependant S1/S2",
+      canApply: "First check who is in China. Family member is a Chinese citizen or has Chinese permanent residence: Q1 = family reunion, stay over 180 days; Q2 = visiting relatives, stay up to 180 days. Family member is a foreigner working or studying in China: S1 = spouse, parents, sons/daughters under 18 or parents-in-law, stay over 180 days; S2 = family visit, stay up to 180 days. Documents: invitation letter from your family member in China (your details, purpose, dates, where you will live, relationship, who pays, inviter name/phone/address/signature); relationship proof (marriage certificate, birth certificate or notarised kinship certification); inviter proof — Chinese ID copy or foreign passport + Chinese permanent residence permit copy for Q1/Q2, inviter passport + China residence permit copy for S1/S2. After entry on Q1 or S1, apply for a foreigner's residence permit within 30 days at the local public security exit/entry administration where you will live in China.",
+      cost: "China visa fee depends on your nationality, entries and processing speed and is shown by the official portal / Chinese embassy or consulate for your country of residence — verify there before paying. Pay only the official fee; never pay an agent for a guaranteed China visa.",
+      lastDate: "Apply online first on the official China portal below and upload documents for online review; after approval submit your passport and originals where the portal tells you. Processing time is set by the Chinese embassy/consulate handling your case — check it there and apply early.",
+      url: CHINA_APPLY.url, source: chinaSource, checked: "27 Dec 2026" };
+    if (door === "business") return { dest, title: "China — Business visa (M)",
+      canApply: "M visa is for commercial and trade activities in China. You need documents on the commercial activity from your trade partner in China, or a trade-fair/other invitation letter from the inviting entity or individual in China with your details, visit purpose/dates, relationship and who pays. Paid employment in China needs the Z work route instead.",
+      cost: "China visa fee depends on your nationality, entries and processing speed — verify on the official China portal / Chinese embassy or consulate before paying. Pay only the official fee.",
+      lastDate: "Apply online first on the official China portal below; after online approval submit your passport and originals where the portal tells you. Apply early.",
+      url: CHINA_APPLY.url, source: chinaSource, checked: "27 Dec 2026" };
+    if (door === "transit") return { dest, title: "China — Transit visa (G)",
+      canApply: "G visa is for transiting through China. You need an onward air/train/ship ticket with confirmed date and seat to your destination country or region. Visa-free transit policies exist for some passports and routes — confirm your exact passport and route on the official China pages before you fly; never assume.",
+      cost: "China visa fee depends on your nationality and entries — verify on the official China portal / Chinese embassy or consulate before paying. Pay only the official fee.",
+      lastDate: "Apply online first on the official China portal below, well before your flight. The airline can refuse boarding without the right China transit document.",
+      url: CHINA_APPLY.url, source: chinaSource, checked: "27 Dec 2026" };
+    return { dest, title: "China — Medical treatment (no separate medical category)",
+      canApply: "China's official visa category list has no separate medical-treatment category. Do not guess a category: ask the Chinese embassy/consulate for your country of residence which category fits your treatment trip. Prepare the hospital acceptance letter in China with treatment estimate, your medical records and doctor referral, and funds proof for treatment + stay + return before applying.",
+      cost: "China visa fee depends on your nationality, entries and processing speed — verify with the Chinese embassy/consulate before paying. Hospital treatment cost must be proved with funds documents; pay the hospital only through its official channel.",
+      lastDate: "Confirm the correct category with the Chinese embassy/consulate first, then apply online on the official China portal below. In a true emergency do not wait for paperwork — contact the hospital and your nearest embassy through official channels at once.",
+      url: CHINA_APPLY.url, source: chinaSource, checked: "27 Dec 2026" };
+  }
   if (dest === "United Kingdom") {
     if (door === "family" && answers.goal !== "visit") return { dest, title: "United Kingdom — Family visa (live with family)",
-      canApply: "For living with a family member in the UK for more than 6 months. Partner route generally needs a qualifying sponsor (British/Irish/settled etc.), a recognised relationship, English knowledge and the financial requirement (partner minimum income usually £29,000/year combined, exceptions apply). If your family member is temporarily in the UK on a work/student visa, a dependant route may apply instead.",
+      canApply: "For living with a family member in the UK for more than 6 months. Partner route generally needs a qualifying sponsor (British/settled status etc.), a recognised relationship, English knowledge and the financial requirement (partner minimum income usually £29,000/year combined, exceptions apply). If your family member is temporarily in the UK on a work/student visa, a dependant route may apply instead.",
       cost: "Outside the UK: £2,064 for partner/parent/child and £2,064 per dependant, plus healthcare surcharge where it applies (GOV.UK stated £2,587.50 per adult for 2 years 6 months). Verify on GOV.UK before paying.",
       lastDate: "Apply online before travel; visitor/short-visa holders usually must leave the UK to apply for a family visa. Decision times are on GOV.UK — check before booking travel.",
       url: "https://www.gov.uk/uk-family-visa", source: "GOV.UK — UK family visa (official)", checked: "23 Dec 2026" };
@@ -374,12 +400,12 @@ function verifiedCard(door: CategoryDoor, dest: string, answers: Record<string, 
   }
   if (dest === "Canada") {
     if (door === "transit") return { dest, title: "Canada — Transit visa",
-      canApply: "A fee-exempt temporary resident visa for visa-required nationals not eligible for an eTA who transit through Canada to another country in less than 48 hours. Prove transit between two international flights (or a stopping international flight), a valid destination visa where required, and that the purpose is solely transit. Issued single-entry or two-entry. Transit Without Visa / China Transit programmes exist for certain travellers to/from the US.",
-      cost: "Transit visa processing is fee-exempt; biometrics are required but fee-exempt (subject to the stated US transit exemption). Verify on canada.ca.",
+      canApply: "A fee-exempt temporary resident visa for visa-required nationals not eligible for an eTA who transit through Canada to another country in less than 48 hours. Prove transit between two international flights (or a stopping international flight), a valid destination visa where required, and that the purpose is solely transit. Issued single-entry or two-entry.",
+      cost: "Transit visa processing is fee-exempt; biometrics are required but fee-exempt. Verify on canada.ca.",
       lastDate: "Apply before travel through IRCC; processing times are on canada.ca.",
       url: "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/temporary-residents/foreign-workers/unique-situations/transit-visa.html", source: "IRCC / canada.ca — Transit visa (official)" };
     if (door === "family" && answers.goal !== "visit") return { dest, title: "Canada — Family class / Super Visa",
-      canApply: "Family class covers spouse/common-law/conjugal partner, dependent child, parent, grandparent and specified other relatives. Sponsor is generally a Canadian citizen/permanent resident/registered Indian aged 18+ who signs a support undertaking. Parents/grandparents may use the Super Visa (multiple-entry up to 10 years, stays up to 5 years per entry; host income/support declaration, private medical insurance and medical exam required). Parents/Grandparents permanent-residence intake is limited/periodic — never assume it is open.",
+      canApply: "Family class covers spouse/common-law/conjugal partner, dependent child, parent, grandparent and specified other relatives. Sponsor is generally a Canadian citizen/permanent resident aged 18+ who signs a support undertaking. Parents/grandparents may use the Super Visa (multiple-entry up to 10 years, stays up to 5 years per entry; host income/support declaration, private medical insurance and medical exam required). Parents/Grandparents permanent-residence intake is limited/periodic — never assume it is open.",
       cost: "Sponsorship, processing, biometrics and insurance costs are on canada.ca — verify before paying. Visitor visa alone is CAD 100 + biometrics CAD 85 where they apply.",
       lastDate: "Check intake status and processing times on canada.ca before making plans.",
       url: "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/permanent-residence/non-economic-classes/family-class-persons.html", source: "IRCC / canada.ca — Family class (official)", checked: "23 Dec 2026" };
@@ -401,7 +427,7 @@ function verifiedCard(door: CategoryDoor, dest: string, answers: Record<string, 
       url: "https://www.make-it-in-germany.com/en/visa-recognition/family-reunification/spouses-joining-non-eu-citizens/print",
       source: "Make it in Germany (official German government portal) — Spouses joining non-EU citizens / family reunification", checked: "23 Dec 2026" };
     if (schengen) return { dest, title: `${dest} — Family reunification (long-term residence route)`,
-      canApply: `Living together long-term in ${dest} is family reunification / a family residence permit — NOT a short-stay Schengen (Type C) visitor visa, which only covers visits up to 90 days. Under EU family-reunification rules (25 of 27 EU countries; Denmark and Ireland excluded from that EU guidance), a sponsor who is legally resident with a residence permit of at least one year and reasonable prospects of staying permanently may be joined by their spouse and minor children; dependent parents or an unmarried/registered partner may join only where that country's rules allow. Conditions may include adequate accommodation, health insurance, sufficient regular stable income, and integration/language measures. ${dest === "Denmark" ? "Denmark is excluded from the EU guidance page, so confirm the exact Danish family-reunification rules with the Danish authorities. " : ""}Family members granted reunification get residence permits (at least one year, renewable) and may need an entry visa first, depending on nationality. If your family member is only on a student/short work visa, a dependant route may apply instead.`,
+      canApply: `Living together long-term in ${dest} is family reunification / a family residence permit — NOT a short-stay Schengen (Type C) visitor visa, which only covers visits up to 90 days. Under EU family-reunification rules, a sponsor who is legally resident with a residence permit of at least one year and reasonable prospects of staying permanently may be joined by their spouse and minor children; dependent parents or an unmarried/registered partner may join only where that country's rules allow. Conditions may include adequate accommodation, health insurance, sufficient regular stable income, and integration/language measures. ${dest === "Denmark" ? "Confirm the exact Danish family-reunification rules with the Danish authorities. " : ""}Family members granted reunification get residence permits (at least one year, renewable) and may need an entry visa first, depending on nationality. If your family member is only on a student/short work visa, a dependant route may apply instead.`,
       cost: `Fee and processing time depend on ${dest}'s national rules — check them on the official ${dest} immigration/embassy page linked from the EU Immigration Portal before paying. Never pay an agent for a guaranteed family visa.`,
       lastDate: `Apply through the official ${dest} channel well in advance; decision times are set nationally — check the official ${dest} page. No fixed decision time is promised here.`,
       url: "https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/already-eu_en",
@@ -419,14 +445,14 @@ function verifiedCard(door: CategoryDoor, dest: string, answers: Record<string, 
       : "Valid visa for the next/final destination where required, onward ticket/reservation, and proof/explanation of the onward journey.";
     return { dest, title: `${dest} — Schengen ${door === "transit" ? "airport transit (Type A) / short-stay" : "short-stay visa (Type C)"}`,
       canApply: door === "transit"
-        ? "Type A airport transit visa allows transit through the international airport area without entering Schengen. Pakistani nationals are on the list requiring an airport transit visa in all Schengen states unless an exemption applies (valid Schengen visa/residence, valid EU/EEA/Canada/Japan/US visa, qualifying residence permit, EU family member, diplomatic passport, qualifying crew). Leaving the transit area or travelling through Schengen territory generally needs a Type C short-stay visa. Individual states may add nationalities — check the exact transit country."
+        ? `Type A airport transit visa allows transit through the international airport area of ${dest} without entering Schengen. Whether your nationality needs one, and whether an exemption applies to you, must be confirmed for ${dest} on the official page and with your airline. Leaving the transit area or travelling through Schengen territory generally needs a Type C short-stay visa.`
         : `Schengen short-stay allows up to 90 days in any 180-day period for tourism, business, visiting family, medical treatment and other non-gainful activities. Apply at the consulate of your main destination. Travel medical insurance must cover repatriation, urgent healthcare and emergency hospital treatment throughout Schengen, at least €30,000. ${docs}`,
       cost: "Schengen short-stay fee normally €90 adults, €45 children aged 6–12. Verify the exact fee (and airport-transit fee) with the consulate before paying.",
       lastDate: "Short-stay decisions normally about 15 calendar days after a complete application, longer if more checks are needed. Apply between 6 months and 15 days before travel; appointment waiting time is extra.",
       url: door === "transit"
         ? "https://vm.ee/en/consular-visa-and-travel-information/visa-information/application-schengen-visa"
         : (guide?.links[0]?.url ?? "https://www.exteriores.gob.es/Consulados/losangeles/en/ServiciosConsulares/Paginas/Consular/Visados-Schengen.aspx"),
-      source: door === "transit" ? "Estonian Ministry of Foreign Affairs — Schengen visa application (official)" : (guide?.authority ?? "Schengen consulate (official)") };
+      source: door === "transit" ? `${dest} consulate / Schengen airport transit guidance (official)` : (guide?.authority ?? "Schengen consulate (official)") };
   }
   if (dest === "India" && door === "medical") return { dest, title: "India — Medical visa + Medical Attendant visa",
     canApply: "Medical visa is for travelling to India for medical treatment; Medical Attendant visa is for accompanying a patient, maximum two attendants per patient. Registration is required within 14 days of arrival if visa validity exceeds 180 days. Apply through your own Indian mission/official portal and confirm eligibility for your nationality/residence — do not assume e-Medical eligibility.",
@@ -620,7 +646,7 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-base leading-relaxed">
           {(door === "business" ? [
             "Kya allowed hai: meeting, conference/seminar, contract negotiate/sign, trade fair mein promote (direct sell nahi), site visit/inspection, interview. Local job ya local company ka paid kaam allowed NAHI — woh work visa hai.",
-            "Routes software batata hai: UK Standard Visitor business £135 (Rs 47,582) 6 mahinay tak, USA B-1 US$185 (Rs 51,080), Schengen business €90 (Rs 26,541) — checked 27 Dec 2026, fee refusal par wapas nahi.",
+            "Route aur fee sirf select kiye mulk ki hogi — oopar card aur neeche steps mein usi mulk ki official fee aur link hai, doosray mulk ki nahi. Fee refusal par aam tor par wapas nahi hoti.",
             "Invitation letter mazboot banayein: host company letterhead, aap ka naam/passport, maqsad, exact dates, address, kon pay karega, host ka naam/designation/signature. Jaali invitation = refusal + aindah nuqsan.",
             "Apni company documents: employer letter (role, salary, trip maqsad/dates, kon pay karega), business registration, NTN/tax return, company bank statement, purani business relationship ka saboot (emails/contracts/invoices).",
             "Kharcha: official fee oopar, hotel/ticket apni dates par official/airline se, insurance Schengen €30,000 cover lazmi. Agent extra: guaranteed business visa ya jaali invitation bechna dhoka hai.",
@@ -640,7 +666,7 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
             "Pehle check karein transit visa chahiye ya nahi — ye passport + airport + layover time par hai; kuch mulk airport se bahar na niklein to visa nahi mangtay, kuch mangtay hain.",
             "Aglay mulk ka valid visa + confirmed onward ticket aam tor par lazmi hai.",
             "Layover lamba ho to hotel/entry rules official airline/immigration se confirm karein. Agent ko transit guarantee ke paisay na dein.",
-          ]).map((x) => scopeTextToDestination(x, door, loadGlobalContext().destination)).filter(Boolean).map((x) => <li key={x}>{x}</li>)}
+          ]).map((x) => scopeTextToDestination(x, door, loadGlobalContext().destination, [loadGlobalContext().residence, loadGlobalContext().nationality].filter(Boolean).join(","))).filter(Boolean).map((x) => <li key={x}>{x}</li>)}
         </ul>
       </section>
       <section className="rounded-3xl border-2 border-[#a67c1f]/60 bg-[#a67c1f]/8 p-4 sm:p-5">
@@ -652,7 +678,7 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
               "ہر قدم پر کہاں جانا ہے، کیا کرنا ہے، دستاویزات اور فیس۔ اپلائی و ادائیگی صرف سرکاری لنکس پر خود کریں۔",
               "في كل خطوة أين تذهب وماذا تفعل والمستندات والرسوم. قدّم وادفع بنفسك في الروابط الرسمية فقط."])}
         </p>
-        <ProcessSteps lang={lang} door={door} destination={loadGlobalContext().destination} />
+        <ProcessSteps lang={lang} door={door} destination={loadGlobalContext().destination} origin={[loadGlobalContext().residence, loadGlobalContext().nationality].filter(Boolean).join(",")} />
       </section>
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
         <h3 className="flex items-center gap-2 text-xl font-extrabold"><ListChecks className="text-[var(--gold)]" aria-hidden />

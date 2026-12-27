@@ -142,7 +142,7 @@ export function visaRatioFor(ctx: GlobalContext, door: string, t: (q: Quad) => s
     "یہ بہت سے لوگوں کا پرانا مجموعی تناسب ہے۔ یہ آپ کا ذاتی موقع نہیں اور ضمانت بھی نہیں۔ آپ کی اپنی دستاویزات، فنڈز اور اصل مقصد آپ کا کیس طے کرتے ہیں۔",
     "هذه نسبة إجمالية سابقة لكثير من الناس. ليست فرصتك الشخصية وليست ضماناً. مستنداتك وأموالك وغرضك الحقيقي هي ما يقرر قضيتك.",
   ]);
-  if (dest !== "any" && SCHENGEN.has(dest)) {
+  if (dest !== "any" && SCHENGEN.has(dest) && ["visit", "business", "medical", "transit"].includes(door)) {
     const byResidence = SCHENGEN_REFUSED_2024[ctx.residence];
     return {
       headline: byResidence !== undefined
@@ -186,7 +186,7 @@ export function visaRatioFor(ctx: GlobalContext, door: string, t: (q: Quad) => s
       url: CANADA_URL, official: true,
     };
   }
-  if (dest === "United States") {
+  if (dest === "United States" && ["visit", "business", "medical", "transit"].includes(door)) {
     const byNationality = US_B_REFUSED_FY2025[ctx.nationality];
     return {
       headline: byNationality !== undefined
