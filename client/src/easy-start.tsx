@@ -26,7 +26,7 @@ type GlobalContext,
 import { downloadBlob, mergeToPdf, type MergeEntry } from "./file-tools";
 import { ProcessSteps } from "./process-steps";
 import { CATEGORY_CHECKLISTS, CATEGORY_DOORS, CATEGORY_META, CATEGORY_QUESTIONS, categoryResults, type CategoryDoor } from "./visa-categories";
-import { LEVEL_LABELS, directoryMatchTier, directoryMatchesFieldSelection, fieldGroup, groupDirectoryByField, groupListingsByField, isExactSubfield, listingMatchTier, listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield } from "./field-groups";
+import { LEVEL_LABELS, SUBFIELD_TITLES, directoryMatchTier, directoryMatchedSubfields, directoryMatchesFieldSelection, exactSubfieldsOf, fieldGroup, groupDirectoryByField, groupListingsByField, isExactSubfield, joinSelection, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield, parseSelection } from "./field-groups";
 import {
   eligibilityBadge, eligibilityBadgeClass, hajjEligibility,
   saveEligibilityAnswers, studyEligibility, visitEligibility, workEligibility,
@@ -49,8 +49,14 @@ import { FeeTransparencyCard, SelfTrackingTimeline } from "./certainty";
 
 export type EasyDoor = "study" | "work" | "visit" | "hajj" | CategoryDoor;
 
-interface Option { id: string; icon: LucideIcon; label: Quad; hint?: Quad }
-interface Question { id: string; q: Quad; help: Quad; options: Option[] }
+interface Option { id: string; icon: LucideIcon; label: Quad; hint?: Quad; groupLabel?: Quad }
+interface Question {
+  id: string; q: Quad; help: Quad; options: Option[];
+  /* Multi-select (owner order 27 Dec 2026): tick one or many
+     fields/courses at a time (CS + IT + Software…), then Continue.
+     The answer stores the ticked ids joined with commas. */
+  multi?: boolean;
+}
 
 const DOORS: (Option & { id: EasyDoor })[] = [
   { id: "study", icon: GraduationCap,
@@ -109,12 +115,12 @@ const QUESTIONS: Record<EasyDoor, Question[]> = {
         { id: "all", icon: Globe2, label: ["Show all funding types", "Saari funding types dikhayein", "تمام فنڈنگ اقسام دکھائیں", "أرني كل أنواع التمويل"],
           hint: ["Fully, partial, tuition, discount and self-funded", "Fully, partial, tuition, discount aur self-funded sab", "مکمل، جزوی، ٹیوشن، رعایت اور خود فنڈڈ سب", "الكامل والجزئي والرسوم والخصم والذاتي"] },
       ] },
-    { id: "field",
-      q: ["What do you want to study?", "Aap kya parhna chahte hain?", "آپ کیا پڑھنا چاہتے ہیں؟", "ماذا تريد أن تدرس؟"],
-      help: ["Choose your field. After this, only universities of this field will be shown — no other field. Next we ask your exact field and your level (BS, MS, PhD…).",
-             "Apni field choose karein. Is ke baad sirf isi field ki universities dikhengi — koi doosri field nahi. Aglay pages par exact field aur level (BS, MS, PhD…) poochha jayega.",
-             "یونیورسٹیاں فیلڈ کے حساب سے ترتیب ہیں — کمپیوٹر/آئی ٹی الگ، طبی الگ، اور ہر دوسری فیلڈ الگ۔ اپنی فیلڈ منتخب کریں؛ اگلے صفحات پر درست فیلڈ اور لیول (BS، MS، PhD…) پوچھا جائے گا۔",
-             "الجامعات مرتبة حسب المجال — الحاسوب منفصل، والطب منفصل، وكل مجال آخر منفصل. اختر مجالك؛ في الصفحات التالية نسأل عن مجالك الدقيق ومستواك (BS وMS وPhD…)."],
+    { id: "field", multi: true,
+      q: ["What do you want to study? Tick one or many fields", "Aap kya parhna chahte hain? Ek ya zyada fields tick karein", "آپ کیا پڑھنا چاہتے ہیں؟ ایک یا زیادہ فیلڈز ٹک کریں", "ماذا تريد أن تدرس؟ ضع علامة على مجال واحد أو أكثر"],
+      help: ["Tick one field or many fields together — for example Computer/IT plus Business. Then tick your exact courses (CS, IT, Software…) and your level (BS, MS, PhD…). Your Guide shows universities for ALL ticked fields together, each card labelled with its field. Fields you did not tick are never shown.",
+             "Ek field ya zyada fields ek saath tick karein — maslan Computer/IT ke saath Business bhi. Phir apne exact courses (CS, IT, Software…) aur level (BS, MS, PhD…) tick karein. Guide saari tick ki gayi fields ki universities ek saath dikhayega, har card par us ki field ka label hoga. Jo field tick nahi ki, woh kabhi nahi dikhegi.",
+             "ایک فیلڈ یا زیادہ فیلڈز ایک ساتھ ٹک کریں — مثلاً کمپیوٹر/آئی ٹی کے ساتھ کاروبار بھی۔ پھر اپنے درست کورسز (CS، IT، Software…) اور لیول (BS، MS، PhD…) ٹک کریں۔ گائیڈ ساری ٹک کی گئی فیلڈز کی یونیورسٹیاں ایک ساتھ دکھائے گا، ہر کارڈ پر اس کی فیلڈ کا لیبل ہوگا۔ جو فیلڈ ٹک نہیں کی وہ کبھی نہیں دکھے گی۔",
+             "ضع علامة على مجال واحد أو مجالات كثيرة معاً — مثل الحاسوب مع الأعمال. ثم ضع علامة على برامجك الدقيقة (CS وIT والبرمجيات…) ومستواك (BS وMS وPhD…). سيعرض دليلك جامعات كل المجالات المختارة معاً، وكل بطاقة موسومة بمجالها. المجالات غير المختارة لا تظهر أبداً."],
       options: [
         { id: "computer", icon: Cpu, label: ["Computer / IT / AI", "Computer / IT / AI", "کمپیوٹر / آئی ٹی / اے آئی", "حاسوب / تقنية / ذكاء اصطناعي"],
           hint: ["CS, Software, AI, Data, Cyber Security", "CS, Software, AI, Data, Cyber Security", "سی ایس، سافٹ ویئر، اے آئی، ڈیٹا، سائبر سیکیورٹی", "علوم الحاسوب، البرمجيات، الذكاء الاصطناعي، البيانات"] },
@@ -155,12 +161,12 @@ const QUESTIONS: Record<EasyDoor, Question[]> = {
       ] },
   ],
   work: [
-    { id: "trade",
-      q: ["What work can you do?", "Aap kya kaam kar sakte hain?", "آپ کیا کام کر سکتے ہیں؟", "ما العمل الذي تستطيع القيام به؟"],
-      help: ["Choose your main work. We will show safe, legal job channels for this work. Never pay anyone for a job.",
-             "Apna main kaam choose karein. Hum is kaam ke liye safe, legal job channels dikhayenge. Job ke liye kisi ko paisay kabhi na dein.",
-             "اپنا اصل کام منتخب کریں۔ ہم اس کام کے لیے محفوظ، قانونی جاب چینلز دکھائیں گے۔ نوکری کے لیے کسی کو پیسے کبھی نہ دیں۔",
-             "اختر عملك الرئيسي. سنعرض قنوات وظائف آمنة وقانونية لهذا العمل. لا تدفع لأحد مقابل وظيفة أبداً."],
+    { id: "trade", multi: true,
+      q: ["What work can you do? Tick one or many", "Aap kya kaam kar sakte hain? Ek ya zyada tick karein", "آپ کیا کام کر سکتے ہیں؟ ایک یا زیادہ ٹک کریں", "ما العمل الذي تستطيع القيام به؟ ضع علامة على واحد أو أكثر"],
+      help: ["Tick one kind of work or many together — for example Electrician/Plumber work plus Driver. Then tick your exact work. We show safe, legal job channels for ALL ticked work together, each labelled. Never pay anyone for a job.",
+             "Ek kaam ya zyada kaam ek saath tick karein — maslan Electrician/Plumber ke saath Driver bhi. Phir apna exact kaam tick karein. Hum saaray tick kiye kaamon ke safe, legal job channels ek saath dikhayenge, har ek par label hoga. Job ke liye kisi ko paisay kabhi na dein.",
+             "ایک کام یا زیادہ کام ایک ساتھ ٹک کریں — مثلاً الیکٹریشن/پلمبر کے ساتھ ڈرائیور بھی۔ پھر اپنا درست کام ٹک کریں۔ ہم سارے ٹک کیے کاموں کے محفوظ، قانونی جاب چینلز ایک ساتھ دکھائیں گے، ہر ایک پر لیبل ہوگا۔ نوکری کے لیے کسی کو پیسے کبھی نہ دیں۔",
+             "ضع علامة على نوع عمل واحد أو أنواع كثيرة معاً — مثل الكهربائي/السباك مع السائق. ثم ضع علامة على عملك الدقيق. نعرض قنوات وظائف آمنة وقانونية لكل الأعمال المختارة معاً، وكل واحدة موسومة. لا تدفع لأحد مقابل وظيفة أبداً."],
       options: [
         { id: "construction", icon: HardHat, label: ["Construction / Labour", "Construction / Mazdoor", "تعمیرات / مزدور", "بناء / عامل"] },
         { id: "driver", icon: Car, label: ["Driver", "Driver", "ڈرائیور", "سائق"] },
@@ -402,38 +408,73 @@ const WORK_SUBFIELDS: Record<string, SubOption[]> = {
   ],
 };
 
-/** The exact sub-field question for the broad field already chosen,
- *  or null when no broad field is chosen yet / door has none. */
+/** Exact-course options for EVERY ticked broad field together
+ *  (27 Dec 2026 multi-field): grouped under their field heading,
+ *  so CS + IT + Software (all Computer) or CS + MBA (Computer +
+ *  Business) can be ticked on one page. Duplicate work ids across
+ *  families (Technician…) appear once. */
+function subOptionsFor(door: EasyDoor, parentIds: string[]): Option[] {
+  const seen = new Set<string>();
+  const out: Option[] = [];
+  for (const parent of parentIds) {
+    const subs = door === "study" ? STUDY_SUBFIELDS[parent] : WORK_SUBFIELDS[parent];
+    if (!subs) continue;
+    const parentOpt = QUESTIONS[door].find((q) => q.id === (door === "study" ? "field" : "trade"))
+      ?.options.find((o) => o.id === parent);
+    for (const o of subs) {
+      if (seen.has(o.id)) continue;
+      seen.add(o.id);
+      out.push({
+        id: o.id,
+        icon: door === "study" ? GraduationCap : Briefcase,
+        label: [o.label, o.label, o.labelUr, o.label] as Quad,
+        hint: o.hint ? [o.hint, o.hint, o.hintUr ?? o.hint, o.hint] as Quad : undefined,
+        groupLabel: parentIds.length > 1 ? parentOpt?.label : undefined,
+      });
+    }
+  }
+  return out;
+}
+
+/** Plain label for one ticked exact course / work id, any field. */
+function subLabelFor(door: EasyDoor, id: string, lang: Lang): string {
+  const table = door === "study" ? STUDY_SUBFIELDS : WORK_SUBFIELDS;
+  for (const subs of Object.values(table)) {
+    const hit = subs.find((o) => o.id === id);
+    if (hit) return lang === "ur" ? hit.labelUr : hit.label;
+  }
+  return SUBFIELD_TITLES[id] ?? id;
+}
+
+/** The exact sub-field question for the broad field(s) already
+ *  ticked, or null when none ticked yet / door has none. */
 function subQuestionFor(door: EasyDoor, answers: Record<string, string>): Question | null {
   const parentId = door === "study" ? "field" : door === "work" ? "trade" : "";
   if (!parentId) return null;
-  const parent = answers[parentId];
-  const subs = door === "study" ? (parent ? STUDY_SUBFIELDS[parent] : undefined)
-                               : (parent ? WORK_SUBFIELDS[parent] : undefined);
-  if (!subs) return null;
-  const parentOpt = QUESTIONS[door].find((q) => q.id === parentId)?.options.find((o) => o.id === parent);
-  const parentLabel = parentOpt?.label[0] ?? parent;
-  const parentLabelUr = parentOpt?.label[2] ?? parentLabel;
+  const parents = parseSelection(answers[parentId]).filter((id) => id !== "all");
+  const options = subOptionsFor(door, parents);
+  if (!options.length) return null;
+  const parentOpts = parents
+    .map((id) => QUESTIONS[door].find((q) => q.id === parentId)?.options.find((o) => o.id === id))
+    .filter((o): o is Option => !!o);
+  const parentLabel = parentOpts.map((o) => o.label[0]).join(" + ") || parents.join(" + ");
+  const parentLabelUr = parentOpts.map((o) => o.label[2]).join(" + ") || parentLabel;
   return {
     id: door === "study" ? "subfield" : "subtrade",
+    multi: true,
     q: door === "study"
-      ? [`${parentLabel} — which exact field?`, `${parentLabel} — exact konsi field?`, `${parentLabelUr} — درست کونسی فیلڈ؟`, `${parentLabel} — أي مجال بالضبط؟`]
-      : [`${parentLabel} — which exact work?`, `${parentLabel} — exact konsa kaam?`, `${parentLabelUr} — درست کونسا کام؟`, `${parentLabel} — أي عمل بالضبط؟`],
+      ? [`${parentLabel} — tick your exact courses (one or many)`, `${parentLabel} — apne exact courses tick karein (ek ya zyada)`, `${parentLabelUr} — اپنے درست کورسز ٹک کریں (ایک یا زیادہ)`, `${parentLabel} — ضع علامة على برامجك الدقيقة (واحد أو أكثر)`]
+      : [`${parentLabel} — tick your exact work (one or many)`, `${parentLabel} — apna exact kaam tick karein (ek ya zyada)`, `${parentLabelUr} — اپنا درست کام ٹک کریں (ایک یا زیادہ)`, `${parentLabel} — ضع علامة على عملك الدقيق (واحد أو أكثر)`],
     help: door === "study"
-      ? ["Choose your exact course. Exact-course options show first; if that exact course is not available, every related course in the same field still shows, labelled related — so you can still go abroad in your own field. A broad field name alone is never proof of the exact course.",
-           "Apna exact course choose karein. Exact course walay options pehle dikhte hain; exact course na ho to usi field ke saaray related courses phir bhi dikhte hain, related label ke saath — taake aap apni field mein bahir ja sakain. Sirf broad field ka naam exact course ka saboot nahi hota.",
-           "اپنا درست کورس منتخب کریں۔ درست کورس والے آپشنز پہلے دکھتے ہیں؛ درست کورس نہ ہو تو اسی فیلڈ کے سارے متعلقہ کورسز پھر بھی دکھتے ہیں، متعلقہ لیبل کے ساتھ — تاکہ آپ اپنی فیلڈ میں بیرون ملک جا سکیں۔ صرف بڑی فیلڈ کا نام درست کورس کا ثبوت نہیں ہوتا۔",
-           "اختر برنامجك الدقيق. خيارات البرنامج الدقيق تظهر أولاً؛ وإن لم يتوفر، تظهر كل البرامج المرتبطة في المجال نفسه موسومة بأنها مرتبطة — لتسافر في مجالك نفسه. اسم المجال الواسع وحده ليس دليلاً على البرنامج الدقيق أبداً."]
-      : ["Choose your exact work. Exact-work jobs show first; if your exact work is not listed, related jobs in the same field still show, labelled Related same-field — so you can still go abroad in your own field. A related job is never proof your exact work is offered; check the exact job advert on the official list. Never pay anyone for a job.",
-           "Apna exact kaam choose karein. Exact kaam wali jobs pehle dikhti hain; exact kaam listed na ho to usi field ki related jobs phir bhi dikhti hain, Related same-field label ke saath — taake aap apni field mein bahir ja sakain. Related job saboot nahi ke exact kaam wahan hai; official list par exact job advert check karein. Job ke paisay kabhi na dein.",
-           "اپنا درست کام منتخب کریں۔ درست کام والی نوکریاں پہلے دکھتی ہیں؛ درست کام درج نہ ہو تو اسی فیلڈ کی متعلقہ نوکریاں پھر بھی دکھتی ہیں، متعلقہ ہم فیلڈ لیبل کے ساتھ۔ متعلقہ نوکری ثبوت نہیں کہ درست کام وہاں ہے؛ سرکاری فہرست پر درست نوکری اشتہار چیک کریں۔ نوکری کے پیسے کبھی نہ دیں۔",
-           "اختر عملك الدقيق. وظائف العمل الدقيق تظهر أولاً؛ وإن لم يكن عملك الدقيق مدرجاً، تظهر الوظائف المرتبطة في المجال نفسه موسومة بأنها مرتبطة. الوظيفة المرتبطة ليست دليلاً على أن عملك الدقيق متوفر؛ تحقق من إعلان الوظيفة الدقيق في القائمة الرسمية. لا تدفع لأحد مقابل وظيفة أبداً."],
-    options: subs.map((o) => ({
-      id: o.id,
-      icon: door === "study" ? GraduationCap : Briefcase,
-      label: [o.label, o.label, o.labelUr, o.label] as Quad,
-      hint: o.hint ? [o.hint, o.hint, o.hintUr ?? o.hint, o.hint] as Quad : undefined,
-    })),
+      ? ["Tick one exact course or many together — for example Computer Science + IT + Software Engineering. Universities for ALL ticked courses show together in your Guide, each card labelled with its course; exact-course options first, then related courses in the same field, labelled related. A broad field name alone is never proof of the exact course.",
+           "Ek exact course ya zyada ek saath tick karein — maslan Computer Science + IT + Software Engineering. Guide mein saaray tick kiye courses ki universities ek saath dikhengi, har card par us ke course ka label hoga; exact course walay pehle, phir usi field ke related courses, related label ke saath. Sirf broad field ka naam exact course ka saboot nahi hota.",
+           "ایک درست کورس یا زیادہ ایک ساتھ ٹک کریں — مثلاً کمپیوٹر سائنس + آئی ٹی + سافٹ ویئر انجینئرنگ۔ گائیڈ میں سارے ٹک کیے کورسز کی یونیورسٹیاں ایک ساتھ دکھیں گی، ہر کارڈ پر اس کے کورس کا لیبل ہوگا؛ درست کورس والے پہلے، پھر اسی فیلڈ کے متعلقہ کورسز، متعلقہ لیبل کے ساتھ۔ صرف بڑی فیلڈ کا نام درست کورس کا ثبوت نہیں ہوتا۔",
+           "ضع علامة على برنامج دقيق واحد أو برامج كثيرة معاً — مثل علوم الحاسوب + تقنية المعلومات + هندسة البرمجيات. ستظهر جامعات كل البرامج المختارة معاً في دليلك، وكل بطاقة موسومة ببرنامجها؛ خيارات البرنامج الدقيق أولاً، ثم البرامج المرتبطة في المجال نفسه موسومة بأنها مرتبطة. اسم المجال الواسع وحده ليس دليلاً على البرنامج الدقيق أبداً."]
+      : ["Tick one exact work or many together — for example Electrician + Plumber. Job channels for ALL ticked work show together, each labelled; exact-work jobs first, then related jobs in the same field, labelled Related same-field. A related job is never proof your exact work is offered; check the exact job advert on the official list. Never pay anyone for a job.",
+           "Ek exact kaam ya zyada ek saath tick karein — maslan Electrician + Plumber. Saaray tick kiye kaamon ke job channels ek saath dikhenge, har ek par label hoga; exact kaam wali jobs pehle, phir usi field ki related jobs, Related same-field label ke saath. Related job saboot nahi ke exact kaam wahan hai; official list par exact job advert check karein. Job ke paisay kabhi na dein.",
+           "ایک درست کام یا زیادہ ایک ساتھ ٹک کریں — مثلاً الیکٹریشن + پلمبر۔ سارے ٹک کیے کاموں کے جاب چینلز ایک ساتھ دکھیں گے، ہر ایک پر لیبل ہوگا؛ درست کام والی نوکریاں پہلے، پھر اسی فیلڈ کی متعلقہ نوکریاں۔ متعلقہ نوکری ثبوت نہیں کہ درست کام وہاں ہے؛ سرکاری فہرست پر درست نوکری اشتہار چیک کریں۔ نوکری کے پیسے کبھی نہ دیں۔",
+           "ضع علامة على عمل دقيق واحد أو أعمال كثيرة معاً — مثل كهربائي + سباك. ستظهر قنوات وظائف كل الأعمال المختارة معاً، وكل واحدة موسومة؛ وظائف العمل الدقيق أولاً، ثم الوظائف المرتبطة في المجال نفسه موسومة بأنها مرتبطة. الوظيفة المرتبطة ليست دليلاً على أن عملك الدقيق متوفر؛ تحقق من إعلان الوظيفة الدقيق في القائمة الرسمية. لا تدفع لأحد مقابل وظيفة أبداً."],
+    options,
   };
 }
 
@@ -471,7 +512,7 @@ function questionsFor(door: EasyDoor, answers: Record<string, string>, nationali
        Master/PhD test; GMAT/SAT only for Business or Bachelor. */
     if (q.id === "ieltsPref") return answers.ieltsDone !== "yes";
     if (q.id === "greTest") return answers.level === "master" || answers.level === "phd" || answers.level === "all";
-    if (q.id === "gmatSat") return answers.field === "business" || answers.field === "all" || answers.level === "bachelor" || answers.level === "all";
+    if (q.id === "gmatSat") return parseSelection(answers.field).includes("business") || parseSelection(answers.field).includes("all") || answers.level === "bachelor" || answers.level === "all";
     if (q.id === "hatUsat") return nationality === "Pakistan";
     if (q.id === "hatUsatScore") return nationality === "Pakistan" && (answers.hatUsat === "hat" || answers.hatUsat === "usat");
     if (q.id === "nationalTest") return nationality !== "Pakistan";
@@ -940,6 +981,17 @@ interface EasyResult {
      channels. Absent = no trade selection to tier against. */
   matchTier?: JobMatchTier;
   matchLabel?: string;
+  /* Multi-field (27 Dec 2026): ticked course/work ids this card
+     matches exactly (empty = related same-field only), so the
+     Guide can label each card with its field and filter by one
+     ticked field or all together. */
+  matchFields?: string[];
+  /* Ticked ids this card belongs under for the field filter:
+     exact matches plus ticked fields it is related to. */
+  filterFields?: string[];
+  /* Best Match across ALL ticked fields: the top eligible card
+     that matches the most ticked courses (study/work). */
+  bestMatch?: boolean;
 }
 
 /* Full step-by-step process shown on the separate Guide page for every
@@ -1001,10 +1053,13 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
   // arranged by field, and each route card shows its own levels.
   const field = answers.field ?? "all";
   const subfield = answers.subfield ?? "";
-  const subOpt = isExactSubfield(subfield)
-    ? (STUDY_SUBFIELDS[field] ?? []).find((o) => o.id === subfield) : undefined;
-  const subLabel = lang === "ur" ? (subOpt?.labelUr ?? "") : (subOpt?.label ?? "");
-  const exactSub = (x: StudyListing) => listingMatchesSubfield(x, subfield);
+  /* Multi-field: every ticked exact course (CS + IT + Software…)
+     matches together; each card is labelled with the ticked
+     course(s) it matches, exact first, related after. */
+  const tickedSubs = exactSubfieldsOf(subfield);
+  const subLabel = tickedSubs.map((id) => subLabelFor("study", id, lang)).join(" + ");
+  const matchedSubs = (x: StudyListing) => listingMatchedSubfields(x, subfield);
+  const exactSub = (x: StudyListing) => matchedSubs(x).length > 0;
   const fieldMatch = (s: StudyListing) => listingMatchesFieldSelection(s, field, subfield);
   const dest = ctx.destination !== "any" ? ctx.destination : (answers.country && answers.country !== "any" ? answers.country : "");
   const scored = STUDY
@@ -1034,8 +1089,12 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
       const missing: string[] = [];
       why.push(t([`Level match: you chose ${LEVEL_LABELS[answers.level ?? "all"] ?? "All levels"}; this route states: ${s.level}. Choose the exact programme on the official site.`, `Level match: aap ne ${LEVEL_LABELS[answers.level ?? "all"] ?? "All levels"} choose kiya; is route mein likha hai: ${s.level}. Exact programme official site par choose karein.`, `لیول میل: آپ نے ${LEVEL_LABELS[answers.level ?? "all"] ?? "All levels"} منتخب کیا؛ اس راستے میں لکھا ہے: ${s.level}۔ درست پروگرام سرکاری ویب سائٹ پر منتخب کریں۔`, `تطابق المستوى: اخترت ${LEVEL_LABELS[answers.level ?? "all"] ?? "All levels"}؛ هذا المسار يذكر: ${s.level}. اختر البرنامج الدقيق في الموقع الرسمي.`]));
       const tier = listingMatchTier(s, field, subfield);
-      if (field !== "all" && fieldMatch(s) && tier === "exact") { score += 4; why.push(t(["Your field is available here (checked on the official site).", "Aap ki field yahan mojood hai (official site par check kiya gaya).", "آپ کی فیلڈ یہاں موجود ہے (سرکاری ویب سائٹ پر چیک کیا گیا)۔", "مجالك متوفر هنا (تم التحقق في الموقع الرسمي)."])); }
-      if (subLabel && exactSub(s)) { score += 3; why.push(t([`Your exact course — ${subLabel} — is named in the official programme list for this option. Exact course options are shown first.`, `Aap ka exact course — ${subLabel} — is option ki official programme list mein naam ke saath hai. Exact course walay options sab se pehle dikhaye jatay hain.`, `آپ کا درست کورس — ${subLabel} — اس آپشن کی سرکاری پروگرام فہرست میں نام کے ساتھ ہے۔ درست کورس والے آپشنز سب سے پہلے دکھائے جاتے ہیں۔`, `برنامجك الدقيق — ${subLabel} — مذكور بالاسم في قائمة البرامج الرسمية لهذا الخيار. خيارات البرنامج الدقيق تظهر أولاً.`])); }
+      const matched = matchedSubs(s);
+      const matchedLabel = matched.map((id) => subLabelFor("study", id, lang)).join(" + ");
+      if (!parseSelection(field).includes("all") && fieldMatch(s) && tier === "exact") { score += 4; why.push(t(["Your field is available here (checked on the official site).", "Aap ki field yahan mojood hai (official site par check kiya gaya).", "آپ کی فیلڈ یہاں موجود ہے (سرکاری ویب سائٹ پر چیک کیا گیا)۔", "مجالك متوفر هنا (تم التحقق في الموقع الرسمي)."])); }
+      /* Best Match across ticked fields: matching more of the
+         ticked exact courses ranks higher. */
+      if (subLabel && exactSub(s)) { score += 3 * matched.length; why.push(t([`Your exact course${matched.length > 1 ? "s" : ""} — ${matchedLabel} — ${matched.length > 1 ? "are" : "is"} named in the official programme list for this option. Exact course options are shown first.`, `Aap ka exact course — ${matchedLabel} — is option ki official programme list mein naam ke saath hai. Exact course walay options sab se pehle dikhaye jatay hain.`, `آپ کا درست کورس — ${matchedLabel} — اس آپشن کی سرکاری پروگرام فہرست میں نام کے ساتھ ہے۔ درست کورس والے آپشنز سب سے پہلے دکھائے جاتے ہیں۔`, `برنامجك الدقيق — ${matchedLabel} — مذكور بالاسم في قائمة البرامج الرسمية لهذا الخيار. خيارات البرنامج الدقيق تظهر أولاً.`])); }
       else if (subLabel) { score += 1; why.push(t([`Related course in your same field: the exact ${subLabel} course is not verified for this option, but a related course from the same field family is (see Level / field on this card). If going abroad in your own field matters most, this is a real same-field option — choose the exact programme on the official site.`, `Aap ki usi field ka related course: exact ${subLabel} course is option ke liye verified nahi hai, lekin usi field family ka related course verified hai (is card par Level / field dekhein). Agar apni field mein bahir jana sab se ahem hai to yeh asal same-field option hai — exact programme official site par choose karein.`, `آپ کی اسی فیلڈ کا متعلقہ کورس: درست ${subLabel} کورس اس آپشن کے لیے تصدیق شدہ نہیں، لیکن اسی فیلڈ خاندان کا متعلقہ کورس تصدیق شدہ ہے۔ اگر اپنی فیلڈ میں بیرون ملک جانا سب سے اہم ہے تو یہ اصل ہم فیلڈ آپشن ہے — درست پروگرام سرکاری ویب سائٹ پر منتخب کریں۔`, `برنامج مرتبط في مجالك نفسه: برنامج ${subLabel} الدقيق غير موثّق لهذا الخيار، لكن برنامجاً مرتبطاً من عائلة المجال نفسها موثّق. إن كان السفر في مجالك هو الأهم فهذا خيار حقيقي في المجال نفسه — اختر البرنامج الدقيق في الموقع الرسمي.`]));
         missing.push(t([`This is a related same-field option, not proof that the exact ${subLabel} programme is offered or funded here — confirm the exact programme on the official programme finder before applying.`, `Yeh related same-field option hai, yeh saboot nahi ke exact ${subLabel} programme yahan offered ya funded hai — apply karne se pehle official programme finder par exact programme confirm karein.`, `یہ متعلقہ ہم فیلڈ آپشن ہے، یہ ثبوت نہیں کہ درست ${subLabel} پروگرام یہاں پیش یا فنڈ ہوتا ہے — اپلائی سے پہلے سرکاری پروگرام فائنڈر پر درست پروگرام تصدیق کریں۔`, `هذا خيار مرتبط في المجال نفسه، وليس دليلاً على أن برنامج ${subLabel} الدقيق يُقدَّم أو يُموَّل هنا — أكّد البرنامج الدقيق في مكتشف البرامج الرسمي قبل التقديم.`])); }
       if (answers.funding && answers.funding !== "all") { score += 3; why.push(t([`Funding matches your choice: ${fundingAnswerLabel(answers.funding, t)} (${FUNDING_LABELS[fundingKind(s)]}). Confirm exact coverage on the official call — no scholarship is guaranteed.`, `Funding aap ki choice se match hai: ${fundingAnswerLabel(answers.funding, t)} (${FUNDING_LABELS[fundingKind(s)]}). Exact coverage official call par confirm karein — kisi scholarship ki guarantee nahi.`, `فنڈنگ آپ کی چوائس سے ملتی ہے: ${fundingAnswerLabel(answers.funding, t)} (${FUNDING_LABELS[fundingKind(s)]})۔ درست کوریج سرکاری کال پر تصدیق کریں — کسی اسکالرشپ کی ضمانت نہیں۔`, `التمويل يطابق اختيارك: ${fundingAnswerLabel(answers.funding, t)} (${FUNDING_LABELS[fundingKind(s)]}). أكّد التغطية الدقيقة في الإعلان الرسمي — لا منحة مضمونة.`])); }
@@ -1067,7 +1126,7 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
   // no verified route loaded for it yet (never an invented one).
   const picked = strong;
   const levelLabel = answers.level && answers.level !== "all" ? LEVEL_LABELS[answers.level] ?? "" : "";
-  const fieldLabel = [subLabel || (field !== "all" ? t(fieldGroup(field).label) : ""), levelLabel].filter(Boolean).join(" · ");
+  const fieldLabel = [subLabel || parseSelection(field).filter((id) => id !== "all").map((id) => t(fieldGroup(id).label)).join(" + "), levelLabel].filter(Boolean).join(" · ");
   if (eligActive && picked.length === 0 && scored.length > 0) {
     return [{
       key: "study-eligibility-none",
@@ -1130,7 +1189,18 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
       url: guideLink?.url ?? "", source: guideLink?.label ?? t(["Official university / government channel only", "Sirf official university / government channel", "صرف سرکاری یونیورسٹی / حکومتی چینل", "قناة الجامعة/الحكومة الرسمية فقط"]), checked: guideLink?.checked ?? "20 Dec 2026",
     }];
   }
+  const bestKey = picked.find((x) => x.verdict.state === "yes" && matchedSubs(x.s).length > 0)?.s.id
+    ?? picked.find((x) => matchedSubs(x.s).length > 0)?.s.id;
   return picked.map(({ s, why, missing, verdict }) => ({
+    matchFields: matchedSubs(s),
+    filterFields: tickedSubs.filter((id) =>
+      listingMatchTier(s, field, id) !== "none"),
+    bestMatch: tickedSubs.length > 1 && s.id === bestKey,
+    matchLabel: matchedSubs(s).length
+      ? `${t(["Exact course", "Exact course", "درست کورس", "البرنامج الدقيق"])}: ${matchedSubs(s).map((id) => subLabelFor("study", id, lang)).join(" + ")}`
+      : tickedSubs.length
+        ? t(["Related same-field course", "Related same-field course", "متعلقہ ہم فیلڈ کورس", "برنامج مرتبط في المجال نفسه"])
+        : undefined,
     eligibility: verdict.state,
     key: s.id,
     title: `${s.title} — ${s.country}`,
@@ -1164,13 +1234,22 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
   }));
 }
 
-function workResults(answers: Record<string, string>, t: (q: Quad) => string, ctx: GlobalContext): EasyResult[] {
+function workResults(answers: Record<string, string>, t: (q: Quad) => string, ctx: GlobalContext, lang: Lang = "en"): EasyResult[] {
   /* Work related-field expansion (27 Dec 2026, same rule as
      Study): exact work first, then related jobs in the same work
      family labelled "Related same-field", then general channels.
      Other families never show for the chosen trade. */
-  const familyTrades = WORK_TRADE_FAMILIES[answers.trade ?? "other"] ?? ["All trades"];
-  const exactTrades = (answers.subtrade ? WORK_SUB_TRADE[answers.subtrade] : undefined) ?? familyTrades;
+  /* Multi-work (27 Dec 2026, same pattern as Study fields): every
+     ticked work family + exact work matches together, labelled. */
+  const tickedTrades = parseSelection(answers.trade);
+  const familyTrades = [...new Set((tickedTrades.length ? tickedTrades : ["other"])
+    .flatMap((id) => WORK_TRADE_FAMILIES[id] ?? ["All trades"]))];
+  const tickedSubs = parseSelection(answers.subtrade);
+  const exactTrades = tickedSubs.length
+    ? [...new Set(tickedSubs.flatMap((id) => WORK_SUB_TRADE[id] ?? []))]
+    : familyTrades;
+  const matchedSubsOf = (j: (typeof JOB_CHANNELS)[number]) =>
+    tickedSubs.filter((id) => (WORK_SUB_TRADE[id] ?? []).some((tr) => j.trades.includes(tr)));
   const wanted = familyTrades;
   const dest = ctx.destination !== "any" ? ctx.destination : "";
   const scored = JOB_CHANNELS
@@ -1183,7 +1262,8 @@ function workResults(answers: Record<string, string>, t: (q: Quad) => string, ct
     const why: string[] = [];
     const missing: string[] = [];
     const tier = jobMatchTier(j, exactTrades, familyTrades);
-    if (tier === "exact") { score += 4; why.push(t(["Your exact work is listed here.", "Aap ka exact kaam yahan listed hai.", "آپ کا درست کام یہاں درج ہے۔", "عملك الدقيق مدرج هنا."])); }
+    const matched = matchedSubsOf(j);
+    if (tier === "exact") { score += 4 + 2 * Math.max(0, matched.length - 1); why.push(t([`Your exact work${matched.length ? ` — ${matched.map((id) => subLabelFor("work", id, lang)).join(" + ")}` : ""} — is listed here.`, `Aap ka exact kaam${matched.length ? ` — ${matched.map((id) => subLabelFor("work", id, lang)).join(" + ")}` : ""} — yahan listed hai.`, `آپ کا درست کام${matched.length ? ` — ${matched.map((id) => subLabelFor("work", id, lang)).join(" + ")}` : ""} — یہاں درج ہے۔`, `عملك الدقيق${matched.length ? ` — ${matched.map((id) => subLabelFor("work", id, lang)).join(" + ")}` : ""} — مدرج هنا.`])); }
     else if (tier === "related") { score += 2; why.push(t(["Related same-field work: your exact work is not listed here, but related work in the same field is. Check the exact job advert on the official list — a related job is not proof your exact work is offered.", "Related same-field kaam: aap ka exact kaam yahan listed nahi, lekin usi field ka related kaam hai. Official list par exact job advert check karein — related job saboot nahi ke exact kaam yahan hai.", "متعلقہ ہم فیلڈ کام: آپ کا درست کام یہاں درج نہیں، لیکن اسی فیلڈ کا متعلقہ کام ہے۔ سرکاری فہرست پر درست نوکری اشتہار چیک کریں۔", "عمل مرتبط في المجال نفسه: عملك الدقيق غير مدرج هنا، لكن عملاً مرتبطاً في المجال نفسه مدرج. تحقق من إعلان الوظيفة الدقيق في القائمة الرسمية."])); }
     else if (tier === "general") { score += 1; }
     if (answers.region === "gulf" && j.region === "Gulf") { score += 3; why.push(t(["It is for Gulf countries — your choice.", "Yeh Gulf mulkon ke liye hai — aap ki pasand.", "یہ گلف ممالک کے لیے ہے — آپ کی پسند۔", "هذا لدول الخليج — اختيارك."])); }
@@ -1294,8 +1374,12 @@ function workResults(answers: Record<string, string>, t: (q: Quad) => string, ct
     levelField: j.trades.join(", "),
     deadline: null,
     matchTier: tier,
+    matchFields: matchedSubsOf(j),
+    filterFields: tickedSubs.filter((id) =>
+      jobMatchTier(j, WORK_SUB_TRADE[id] ?? [], familyTrades) !== "none"),
+    bestMatch: tickedSubs.length > 1 && j.id === pickedWork.find((x) => x.tier === "exact")?.j.id,
     matchLabel: tier === "exact"
-      ? t(["Exact work", "Exact kaam", "درست کام", "العمل الدقيق"])
+      ? `${t(["Exact work", "Exact kaam", "درست کام", "العمل الدقيق"])}${matchedSubsOf(j).length ? `: ${matchedSubsOf(j).map((id) => subLabelFor("work", id, lang)).join(" + ")}` : ""}`
       : tier === "related"
         ? t(["Related same-field job", "Related same-field job", "متعلقہ ہم فیلڈ نوکری", "وظيفة مرتبطة في المجال نفسه"])
         : t(["General channel — check exact advert", "General channel — exact advert check karein", "عمومی چینل — درست اشتہار چیک کریں", "قناة عامة — تحقق من الإعلان الدقيق"]),
@@ -1470,10 +1554,15 @@ function DestinationSpotlight(props: {
         architecture: "architecture", education: "education", psychology: "psychology",
         media: "media", tourism: "tourism", hotel: "hospitality", culinary: "culinary",
       };
-      const fieldTerm = (props.subfield && SUB_TERMS[props.subfield])
-        || ({ medical: "medical", computer: "computer", engineering: "technology", business: "business", law: "law", science: "science", agriculture: "agriculture", design: "design", arts: "education", hospitality: "tourism" } as Record<string, string>)[props.field ?? ""]
-        || "";
-      const terms = [...new Set([fieldTerm, "", "medical", "technology", "business", "agriculture", "computer", "law"])];
+      /* Multi-field: search the directory for EVERY ticked exact
+         course and field, so CS + IT + Software universities all
+         come back together (deduped below). */
+      const FIELD_TERMS: Record<string, string> = { medical: "medical", computer: "computer", engineering: "technology", business: "business", law: "law", science: "science", agriculture: "agriculture", design: "design", arts: "education", hospitality: "tourism" };
+      const tickedTerms = [
+        ...exactSubfieldsOf(props.subfield).map((id) => SUB_TERMS[id] ?? ""),
+        ...parseSelection(props.field).map((id) => FIELD_TERMS[id] ?? ""),
+      ].filter(Boolean);
+      const terms = [...new Set([...tickedTerms, "", "medical", "technology", "business", "agriculture", "computer", "law"])].slice(0, 12);
       const pages = await Promise.all(terms.map((term) =>
         api.searchUniversities({ query: term, country: dirCountry ?? "", limit: term ? 8 : 12, offset: 0 })));
       const seen = new Set<string>();
@@ -1507,10 +1596,17 @@ function DestinationSpotlight(props: {
         : studyRouteVerdicts.get(a.id)?.state === "yes" ? -1 : 1;
     });
   const workAnswers = props.answers ?? {};
-  const workFamilyTrades = workAnswers.trade ? (WORK_TRADE_FAMILIES[workAnswers.trade] ?? ["All trades"]) : null;
+  const tickedTradeIds = parseSelection(workAnswers.trade);
+  const workFamilyTrades = tickedTradeIds.length
+    ? [...new Set(tickedTradeIds.flatMap((id) => WORK_TRADE_FAMILIES[id] ?? ["All trades"]))] : null;
+  const tickedSubtradeIds = parseSelection(workAnswers.subtrade);
   const workExactTrades = workFamilyTrades
-    ? ((workAnswers.subtrade ? WORK_SUB_TRADE[workAnswers.subtrade] : undefined) ?? workFamilyTrades)
+    ? (tickedSubtradeIds.length
+        ? [...new Set(tickedSubtradeIds.flatMap((id) => WORK_SUB_TRADE[id] ?? []))]
+        : workFamilyTrades)
     : null;
+  const workMatchedSubs = (j: (typeof JOB_CHANNELS)[number]) =>
+    tickedSubtradeIds.filter((id) => (WORK_SUB_TRADE[id] ?? []).some((tr) => j.trades.includes(tr)));
   const workTierOf = (j: (typeof JOB_CHANNELS)[number]): JobMatchTier =>
     workExactTrades && workFamilyTrades ? jobMatchTier(j, workExactTrades, workFamilyTrades) : "exact";
   const workVerdicts = new Map(JOB_CHANNELS.map((j) => [j.id,
@@ -1534,17 +1630,28 @@ function DestinationSpotlight(props: {
     // Exact-course-named universities first, related same-field after.
     .sort((a, b) => (directoryMatchTier(a.name, props.field, props.subfield) === "exact" ? 0 : 1)
       - (directoryMatchTier(b.name, props.field, props.subfield) === "exact" ? 0 : 1));
-  const exactUniCount = universities.filter((u) =>
-    directoryMatchTier(u.name, props.field, props.subfield) === "exact").length;
-  const exactRouteCount = studyRoutes.filter((s) =>
-    listingMatchTier(s, props.field, props.subfield) === "exact").length;
   const uniTotal = uniQ.data?.totalMatches ?? 0;
-  const fieldSelected = !!props.field && props.field !== "all";
-  const subOpt = isExactSubfield(props.subfield)
-    ? (STUDY_SUBFIELDS[props.field ?? ""] ?? []).find((o) => o.id === props.subfield) : undefined;
-  const subLabel = lang === "ur" ? (subOpt?.labelUr ?? "") : (subOpt?.label ?? "");
+  const tickedFieldIds = parseSelection(props.field).filter((id) => id !== "all");
+  const fieldSelected = tickedFieldIds.length > 0;
+  const tickedSubIds = exactSubfieldsOf(props.subfield);
+  const subLabel = tickedSubIds.map((id) => subLabelFor("study", id, lang)).join(" + ");
   const levelLabel = props.level && props.level !== "all" ? LEVEL_LABELS[props.level] ?? "" : "";
-  const fieldLabel = [subLabel || (fieldSelected ? t(fieldGroup(props.field!).label) : ""), levelLabel].filter(Boolean).join(" · ");
+  const fieldLabel = [subLabel || tickedFieldIds.map((id) => t(fieldGroup(id).label)).join(" + "), levelLabel].filter(Boolean).join(" · ");
+  /* Field filter chips (27 Dec 2026 multi-field): view ALL ticked
+     fields together (default), or only one ticked course. Related
+     same-field items stay visible under their own field's chip,
+     labelled related — never silently mixed. */
+  const [fieldChip, setFieldChip] = useState<string>("all-selected");
+  const chipSubs = fieldChip === "all-selected" ? tickedSubIds : [fieldChip];
+  const chipSubfield = joinSelection(chipSubs);
+  const chipUniversities = fieldChip === "all-selected" ? universities
+    : universities.filter((u) => directoryMatchesFieldSelection(u.name, props.field, chipSubfield));
+  const chipRoutes = fieldChip === "all-selected" ? studyRoutes
+    : studyRoutes.filter((x) => listingMatchesFieldSelection(x, props.field, chipSubfield));
+  const chipExactUniCount = chipUniversities.filter((u) =>
+    directoryMatchTier(u.name, props.field, chipSubfield) === "exact").length;
+  const chipExactRouteCount = chipRoutes.filter((x) =>
+    listingMatchTier(x, props.field, chipSubfield) === "exact").length;
 
   return (
     <section className="mt-4 rounded-3xl border-2 border-[#15803d]/50 bg-[#15803d]/5 p-4 sm:p-5"
@@ -1562,6 +1669,24 @@ function DestinationSpotlight(props: {
 
       {showStudy && (
         <div className="mt-4">
+          {tickedSubIds.length > 1 && (
+            <div className="mb-3" aria-label={t(["Show ticked fields", "Tick ki gayi fields dikhayein", "ٹک کی گئی فیلڈز دکھائیں", "أظهر المجالات المختارة"])}>
+              <p className="text-sm font-bold text-[var(--dim)]">{t([`Your ${tickedSubIds.length} ticked fields together — tap one to see only that field:`, `Aap ki ${tickedSubIds.length} tick ki gayi fields ek saath — sirf ek field dekhne ke liye use dabayein:`, `آپ کی ${tickedSubIds.length} ٹک کی گئی فیلڈز ایک ساتھ — صرف ایک فیلڈ دیکھنے کے لیے اسے دبائیں:`, `مجالاتك الـ${tickedSubIds.length} المختارة معاً — اضغط واحداً لرؤيته فقط:`])}</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <button type="button" aria-pressed={fieldChip === "all-selected"} onClick={() => setFieldChip("all-selected")}
+                  className={`min-h-11 rounded-full border px-3.5 py-1.5 text-sm font-extrabold ${fieldChip === "all-selected" ? "border-[#1d4ed8] bg-[#1d4ed8] text-white" : "border-[var(--border-strong)] bg-[var(--surface)]"}`}>
+                  {t(["All selected fields", "Saari tick ki gayi fields", "ساری ٹک کی گئی فیلڈز", "كل المجالات المختارة"])} ({tickedSubIds.length})
+                </button>
+                {tickedSubIds.map((id) => (
+                  <button key={id} type="button" aria-pressed={fieldChip === id} onClick={() => setFieldChip(id)}
+                    aria-label={`${t(["Show only", "Sirf dikhayein", "صرف دکھائیں", "أظهر فقط"])} ${subLabelFor("study", id, lang)}`}
+                    className={`min-h-11 rounded-full border px-3.5 py-1.5 text-sm font-extrabold ${fieldChip === id ? "border-[#1d4ed8] bg-[#1d4ed8] text-white" : "border-[var(--border-strong)] bg-[var(--surface)]"}`}>
+                    {subLabelFor("study", id, lang)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <h4 className="flex items-center gap-2 text-lg font-extrabold">
             <GraduationCap className="shrink-0 text-[var(--gold)]" aria-hidden />
             {fieldLabel ? t([`${fieldLabel} universities in ${dest} — exact course first, then related same-field`, `${dest} mein ${fieldLabel} universities — exact course pehle, phir related same-field`, `${dest} میں ${fieldLabel} یونیورسٹیاں — درست کورس پہلے، پھر متعلقہ ہم فیلڈ`, `جامعات ${fieldLabel} في ${dest} — البرنامج الدقيق أولاً، ثم المرتبط في المجال نفسه`]) : t([`Universities in ${dest}`, `${dest} ki universities`, `${dest} کی یونیورسٹیاں`, `جامعات ${dest}`])}
@@ -1570,14 +1695,14 @@ function DestinationSpotlight(props: {
             <p role="status" className="mt-2 text-base font-semibold text-[var(--dim)]">
               {t(["Loading universities for this country… please wait.", "Is mulk ki universities load ho rahi hain… baraye meharbani intezar karein.", "اس ملک کی یونیورسٹیاں لوڈ ہو رہی ہیں… برائے مہربانی انتظار کریں۔", "جارٍ تحميل جامعات هذا البلد… يرجى الانتظار."])}
             </p>
-          ) : universities.length > 0 ? (
+          ) : chipUniversities.length > 0 ? (
             <>
               <p className="mt-1.5 text-base leading-relaxed">
                 {fieldLabel
-                  ? t([`Showing ${universities.length} universities in your field family for ${dest} (${exactUniCount} named for your exact course, ${universities.length - exactUniCount} related same-field), found by field words in the university name, out of ${uniTotal} in our directory. Exact-course universities come first; if the exact course is not there, every related course university in the same field still shows — other fields and general universities stay hidden. A related university is not proof your exact programme is offered: open the official university website and confirm the exact ${fieldLabel} programme and level there yourself.`,
-                       `${dest} ke liye aap ki field family ki ${universities.length} universities dikh rahi hain (${exactUniCount} exact course ke naam wali, ${universities.length - exactUniCount} related same-field), university ke naam ke field alfaz se mili, directory ki kul ${uniTotal} mein se. Exact course wali universities pehle aati hain; exact course na ho to usi field ki related course universities sab dikhti hain — doosri fields aur general universities chhupi rehti hain. Related university yeh saboot nahi ke exact programme wahan hai: official university website khol kar exact ${fieldLabel} programme aur level khud confirm karein.`,
-                       `صرف ${fieldLabel} یونیورسٹیاں دکھائی جا رہی ہیں (${universities.length} ملیں، یونیورسٹی کے نام کے فیلڈ الفاظ سے) — ${dest} کی ڈائریکٹری کی کل ${uniTotal} میں سے۔ دوسری فیلڈز اور عمومی یونیورسٹیاں چھپائی گئی ہیں کیونکہ آپ نے ${fieldLabel} منتخب کیا۔ سرکاری یونیورسٹی ویب سائٹ کھول کر درست ${fieldLabel} پروگرام خود تصدیق کریں۔`,
-                       `تظهر جامعات ${fieldLabel} فقط (${universities.length} وُجدت بكلمات المجال في اسم الجامعة) من أصل ${uniTotal} في دليلنا لـ${dest}. المجالات الأخرى والجامعات العامة مخفية لأنك اخترت ${fieldLabel}. افتح موقع الجامعة الرسمي وأكّد برنامج ${fieldLabel} الدقيق بنفسك.`])
+                  ? t([`Showing ${chipUniversities.length} universities in your field family for ${dest} (${chipExactUniCount} named for your exact course, ${chipUniversities.length - chipExactUniCount} related same-field), found by field words in the university name, out of ${uniTotal} in our directory. Exact-course universities come first; if the exact course is not there, every related course university in the same field still shows — other fields and general universities stay hidden. A related university is not proof your exact programme is offered: open the official university website and confirm the exact ${fieldLabel} programme and level there yourself.`,
+                       `${dest} ke liye aap ki field family ki ${chipUniversities.length} universities dikh rahi hain (${chipExactUniCount} exact course ke naam wali, ${chipUniversities.length - chipExactUniCount} related same-field), university ke naam ke field alfaz se mili, directory ki kul ${uniTotal} mein se. Exact course wali universities pehle aati hain; exact course na ho to usi field ki related course universities sab dikhti hain — doosri fields aur general universities chhupi rehti hain. Related university yeh saboot nahi ke exact programme wahan hai: official university website khol kar exact ${fieldLabel} programme aur level khud confirm karein.`,
+                       `صرف ${fieldLabel} یونیورسٹیاں دکھائی جا رہی ہیں (${chipUniversities.length} ملیں، یونیورسٹی کے نام کے فیلڈ الفاظ سے) — ${dest} کی ڈائریکٹری کی کل ${uniTotal} میں سے۔ دوسری فیلڈز اور عمومی یونیورسٹیاں چھپائی گئی ہیں کیونکہ آپ نے ${fieldLabel} منتخب کیا۔ سرکاری یونیورسٹی ویب سائٹ کھول کر درست ${fieldLabel} پروگرام خود تصدیق کریں۔`,
+                       `تظهر جامعات ${fieldLabel} فقط (${chipUniversities.length} وُجدت بكلمات المجال في اسم الجامعة) من أصل ${uniTotal} في دليلنا لـ${dest}. المجالات الأخرى والجامعات العامة مخفية لأنك اخترت ${fieldLabel}. افتح موقع الجامعة الرسمي وأكّد برنامج ${fieldLabel} الدقيق بنفسك.`])
                   : t([`${uniTotal} universities in our directory for ${dest}. Open the official university website and find Admissions / Apply there yourself.`,
                     `${dest} ke liye hamari directory mein ${uniTotal} universities hain. Official university website khol kar Admissions / Apply khud dhoondhein.`,
                     `${dest} کے لیے ہماری ڈائریکٹری میں ${uniTotal} یونیورسٹیاں ہیں۔ سرکاری یونیورسٹی ویب سائٹ کھول کر داخلہ/اپلائی خود تلاش کریں۔`,
@@ -1590,8 +1715,8 @@ function DestinationSpotlight(props: {
                     "مرتبة حسب المجال من كلمات في اسم كل جامعة (طبية، تقنية، أعمال…)؛ والجامعات العامة منفصلة. الدليل لا يذكر مجالاً أو تمويلاً — أكّد برنامجك الدقيق في الموقع الرسمي."])}
               </p>
               {(fieldSelected
-                ? [{ group: fieldGroup(props.field!), items: universities }]
-                : groupDirectoryByField(universities)).map(({ group, items }) => {
+                ? [{ group: fieldGroup(tickedFieldIds[0] ?? "all"), items: chipUniversities }]
+                : groupDirectoryByField(chipUniversities)).map(({ group, items }) => {
                 const Icon = group.icon;
                 const colour = FIELD_COLOURS[group.id] ?? "#38505c";
                 return (
@@ -1611,8 +1736,8 @@ function DestinationSpotlight(props: {
                             <span className={`mt-1.5 inline-block ${eligibilityBadgeClass("check")}`}>{eligibilityBadge("check", t)}</span>
                             {fieldLabel && (
                               <span className="ml-1.5 mt-1.5 inline-block rounded-full bg-[#1d4ed8]/10 px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">
-                                {directoryMatchTier(u.name, props.field, props.subfield) === "exact"
-                                  ? t(["Exact course field in the name", "Exact course field naam mein hai", "درست کورس فیلڈ نام میں ہے", "مجال البرنامج الدقيق في الاسم"])
+                                {directoryMatchedSubfields(u.name, props.subfield).length
+                                  ? `${t(["Exact course field in the name", "Exact course field naam mein hai", "درست کورس فیلڈ نام میں ہے", "مجال البرنامج الدقيق في الاسم"])}: ${directoryMatchedSubfields(u.name, props.subfield).map((id) => subLabelFor("study", id, lang)).join(" + ")}`
                                   : t(["Related same-field university — exact course not proven", "Related same-field university — exact course proven nahi", "متعلقہ ہم فیلڈ یونیورسٹی — درست کورس ثابت نہیں", "جامعة مرتبطة في المجال نفسه — البرنامج الدقيق غير مثبت"])}
                               </span>
                             )}
@@ -1662,11 +1787,11 @@ function DestinationSpotlight(props: {
 
           <h4 className="mt-5 flex items-center gap-2 text-lg font-extrabold">
             <Sparkles className="shrink-0 text-[var(--gold)]" aria-hidden />
-            {fieldLabel ? t([`${fieldLabel} study routes & scholarships in ${dest} — exact course first (${exactRouteCount}), then related same-field (${studyRoutes.length - exactRouteCount})`, `${dest} mein ${fieldLabel} study routes aur scholarships — exact course pehle (${exactRouteCount}), phir related same-field (${studyRoutes.length - exactRouteCount})`, `${dest} میں ${fieldLabel} اسٹڈی راستے اور اسکالرشپس — درست کورس پہلے (${exactRouteCount})، پھر متعلقہ ہم فیلڈ (${studyRoutes.length - exactRouteCount})`, `مسارات ومنح ${fieldLabel} في ${dest} — البرنامج الدقيق أولاً (${exactRouteCount})، ثم المرتبط في المجال نفسه (${studyRoutes.length - exactRouteCount})`]) : t([`Study routes & scholarships in ${dest}, arranged by field`, `${dest} mein study routes aur scholarships, field ke hisab se arrange`, `${dest} میں اسٹڈی راستے اور اسکالرشپس، فیلڈ کے حساب سے ترتیب`, `مسارات الدراسة والمنح في ${dest}، مرتبة حسب المجال`])}
+            {fieldLabel ? t([`${fieldLabel} study routes & scholarships in ${dest} — exact course first (${chipExactRouteCount}), then related same-field (${chipRoutes.length - chipExactRouteCount})`, `${dest} mein ${fieldLabel} study routes aur scholarships — exact course pehle (${chipExactRouteCount}), phir related same-field (${chipRoutes.length - chipExactRouteCount})`, `${dest} میں ${fieldLabel} اسٹڈی راستے اور اسکالرشپس — درست کورس پہلے (${chipExactRouteCount})، پھر متعلقہ ہم فیلڈ (${chipRoutes.length - chipExactRouteCount})`, `مسارات ومنح ${fieldLabel} في ${dest} — البرنامج الدقيق أولاً (${chipExactRouteCount})، ثم المرتبط في المجال نفسه (${chipRoutes.length - chipExactRouteCount})`]) : t([`Study routes & scholarships in ${dest}, arranged by field`, `${dest} mein study routes aur scholarships, field ke hisab se arrange`, `${dest} میں اسٹڈی راستے اور اسکالرشپس، فیلڈ کے حساب سے ترتیب`, `مسارات الدراسة والمنح في ${dest}، مرتبة حسب المجال`])}
           </h4>
-          {studyRoutes.length > 0 ? (fieldSelected
-            ? [{ group: fieldGroup(props.field!), items: studyRoutes }]
-            : groupListingsByField(studyRoutes)).map(({ group, items }) => {
+          {chipRoutes.length > 0 ? (fieldSelected
+            ? [{ group: fieldGroup(tickedFieldIds[0] ?? "all"), items: chipRoutes }]
+            : groupListingsByField(chipRoutes)).map(({ group, items }) => {
             const Icon = group.icon;
             const colour = FIELD_COLOURS[group.id] ?? "#1d4ed8";
             return (
@@ -1686,8 +1811,8 @@ function DestinationSpotlight(props: {
                           <span className={eligibilityBadgeClass(studyRouteVerdicts.get(s.id)?.state ?? "check")}>{eligibilityBadge(studyRouteVerdicts.get(s.id)?.state ?? "check", t)}</span>
                           {fieldLabel && (
                             <span className="rounded-full bg-[#1d4ed8]/10 px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">
-                              {listingMatchTier(s, props.field, props.subfield) === "exact"
-                                ? t(["Exact course", "Exact course", "درست کورس", "البرنامج الدقيق"])
+                              {listingMatchedSubfields(s, props.subfield).length
+                                ? `${t(["Exact course", "Exact course", "درست کورس", "البرنامج الدقيق"])}: ${listingMatchedSubfields(s, props.subfield).map((id) => subLabelFor("study", id, lang)).join(" + ")}`
                                 : t(["Related same-field course", "Related same-field course", "متعلقہ ہم فیلڈ کورس", "برنامج مرتبط في المجال نفسه"])}
                             </span>
                           )}
@@ -1747,7 +1872,7 @@ function DestinationSpotlight(props: {
                   {workFamilyTrades && (
                     <span className="ml-1.5 mt-1.5 inline-block rounded-full bg-[#1d4ed8]/10 px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">
                       {workTierOf(j) === "exact"
-                        ? t(["Exact work", "Exact kaam", "درست کام", "العمل الدقيق"])
+                        ? `${t(["Exact work", "Exact kaam", "درست کام", "العمل الدقيق"])}${workMatchedSubs(j).length ? `: ${workMatchedSubs(j).map((id) => subLabelFor("work", id, lang)).join(" + ")}` : ""}`
                         : workTierOf(j) === "related"
                           ? t(["Related same-field job", "Related same-field job", "متعلقہ ہم فیلڈ نوکری", "وظيفة مرتبطة في المجال نفسه"])
                           : t(["General channel — check exact advert", "General channel — exact advert check karein", "عمومی چینل — درست اشتہار چیک کریں", "قناة عامة — تحقق من الإعلان الدقيق"])}
@@ -1995,6 +2120,11 @@ export function EasyResultGuide(props: {
      three change routes live behind it, not as three rival buttons. */
   const [showChange, setShowChange] = useState(false);
   const [chip, setChip] = useState<ChipId | null>(null);
+  /* Multi-field filter (27 Dec 2026): all ticked fields together,
+     or only one ticked course/work. */
+  const [guideFieldChip, setGuideFieldChip] = useState<string>("all-selected");
+  const guideTickedIds = door === "study" ? exactSubfieldsOf(answers.subfield)
+    : door === "work" ? parseSelection(answers.subtrade) : [];
   /* Keep these answers on this device so catalogue,
      universities and category pages hide ineligible routes too. */
   useEffect(() => { saveEligibilityAnswers(door, answers); }, [door, answers]);
@@ -2005,7 +2135,7 @@ export function EasyResultGuide(props: {
   const [pdfNote, setPdfNote] = useState("");
   const results = useMemo<EasyResult[]>(() => {
     const base = door === "study" ? studyResults(answers, t, lang, gctx)
-      : door === "work" ? workResults(answers, t, gctx)
+      : door === "work" ? workResults(answers, t, gctx, lang)
       : door === "visit" ? visitResults(answers, t, gctx)
       : door === "hajj" ? hajjResults(answers, t)
       : categoryResults(door, answers, t, gctx);
@@ -2029,11 +2159,14 @@ export function EasyResultGuide(props: {
     return notes.length ? shown.map((r) => ({ ...r, missing: [...notes, ...r.missing] })) : shown;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [door, answers, lang, gctx]);
+  const fieldFiltered = guideFieldChip === "all-selected" || guideTickedIds.length < 2
+    ? results
+    : results.filter((r) => (r.filterFields ?? r.matchFields ?? []).includes(guideFieldChip));
   const shownResults = chip
-    ? results.filter((r) => chipMatches(r, chip))
+    ? fieldFiltered.filter((r) => chipMatches(r, chip))
         .sort((a, b) => chip === "deadline"
           ? String(a.deadline).localeCompare(String(b.deadline)) : 0)
-    : results;
+    : fieldFiltered;
   const destRegion = REGIONS.find((r) => r.id === gctx.destinationRegion);
   const destLabel = gctx.destination !== "any"
     ? gctx.destination
@@ -2044,8 +2177,12 @@ export function EasyResultGuide(props: {
     destRegion ? `${t(["Destination region", "Jane wala region", "جانے والا خطہ", "منطقة الوجهة"])}: ${t(destRegion.label)}` : "",
     `${t(["Destination country", "Jane wala mulk", "جانے والا ملک", "بلد الوجهة"])}: ${destLabel}`,
     ...questionsFor(door, answers, gctx.nationality).flatMap((q) => {
-      const opt = q.options.find((o) => o.id === answers[q.id]);
-      return opt ? [t(opt.label)] : [];
+      const ids = parseSelection(answers[q.id]);
+      const labels = ids
+        .map((id) => q.options.find((o) => o.id === id))
+        .filter((o): o is Option => !!o)
+        .map((o) => t(o.label));
+      return labels.length ? [labels.join(" + ")] : [];
     }),
   ].filter(Boolean);
   const roadmap: string[] = [
@@ -2245,6 +2382,24 @@ export function EasyResultGuide(props: {
                   "تريد المقارنة؟ اضغط «قارن» على خيارين أو ثلاثة أدناه — ستظهر الدولة والتمويل والموعد والأيام المتبقية والرسوم ومتطلب الإنجليزية جنباً إلى جنب. الشريحة على كل بطاقة توضح الأيام المتبقية، فقدّم أولاً حيث الوقت أقصر."])}
             </p>
           )}
+          {results.length > 0 && guideTickedIds.length > 1 && (
+            <div aria-label={t(["Show ticked fields", "Tick ki gayi fields dikhayein", "ٹک کی گئی فیلڈز دکھائیں", "أظهر المجالات المختارة"])}>
+              <p className="text-sm font-bold text-[var(--dim)]">{t([`Your ${guideTickedIds.length} ticked ${door === "work" ? "work types" : "fields"} together — tap one to see only that ${door === "work" ? "work" : "field"}:`, `Aap ki ${guideTickedIds.length} tick ki gayi ${door === "work" ? "work types" : "fields"} ek saath — sirf ek dekhne ke liye use dabayein:`, `آپ کی ${guideTickedIds.length} ٹک کی گئی فیلڈز ایک ساتھ — صرف ایک دیکھنے کے لیے اسے دبائیں:`, `مجالاتك الـ${guideTickedIds.length} المختارة معاً — اضغط واحداً لرؤيته فقط:`])}</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <button type="button" aria-pressed={guideFieldChip === "all-selected"} onClick={() => setGuideFieldChip("all-selected")}
+                  className={`min-h-11 rounded-full border px-3.5 py-1.5 text-sm font-extrabold ${guideFieldChip === "all-selected" ? "border-[#1d4ed8] bg-[#1d4ed8] text-white" : "border-[var(--border-strong)] bg-[var(--surface)]"}`}>
+                  {t(["All selected fields", "Saari tick ki gayi fields", "ساری ٹک کی گئی فیلڈز", "كل المجالات المختارة"])} ({guideTickedIds.length})
+                </button>
+                {guideTickedIds.map((id) => (
+                  <button key={id} type="button" aria-pressed={guideFieldChip === id} onClick={() => setGuideFieldChip(id)}
+                    aria-label={`${t(["Show only", "Sirf dikhayein", "صرف دکھائیں", "أظهر فقط"])} ${subLabelFor(door === "work" ? "work" : "study", id, lang)}`}
+                    className={`min-h-11 rounded-full border px-3.5 py-1.5 text-sm font-extrabold ${guideFieldChip === id ? "border-[#1d4ed8] bg-[#1d4ed8] text-white" : "border-[var(--border-strong)] bg-[var(--surface)]"}`}>
+                    {subLabelFor(door === "work" ? "work" : "study", id, lang)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {results.length > 0 && (
             <FilterChips lang={lang} active={chip} onChange={setChip}
               countText={`${t(["Showing", "Dikh rahay hain", "دکھ رہے ہیں", "عرض"])} ${shownResults.length} / ${results.length} ${t(["options", "options", "آپشنز", "خيارات"])}`} />
@@ -2263,6 +2418,9 @@ export function EasyResultGuide(props: {
                 <h3 className="min-w-0 flex-1 text-xl font-extrabold leading-tight">{r.title}</h3>
                 <span className="flex flex-wrap items-center gap-1.5">
                   {r.eligibility && <span className={eligibilityBadgeClass(r.eligibility)}>{eligibilityBadge(r.eligibility, t)}</span>}
+                  {r.bestMatch && (
+                    <span className="rounded-full bg-[#15803d] px-3 py-1.5 text-xs font-extrabold text-white">{t(["★ Best Match for your ticked fields", "★ Aap ki tick ki gayi fields ke liye Best Match", "★ آپ کی ٹک کی گئی فیلڈز کے لیے بہترین میل", "★ أفضل تطابق لمجالاتك المختارة"])}</span>
+                  )}
                   {r.matchLabel && (
                     <span className="rounded-full bg-[#1d4ed8]/10 px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">{r.matchLabel}</span>
                   )}
@@ -2826,21 +2984,46 @@ export function EasyStart(props: {
       go("region");
     }
   };
-  const chooseAnswer = (q: Question, id: string) => {
-    const nextAnswers = { ...answers, [q.id]: id };
-    // Changing the broad field clears the old exact sub-field, so the
-    // next page always asks the sub-fields of the NEW field.
-    if (q.id === "field" && answers.field !== id) delete nextAnswers.subfield;
-    if (q.id === "trade" && answers.trade !== id) delete nextAnswers.subtrade;
+  const advanceFrom = (nextAnswers: Record<string, string>) => {
     setAnswers(nextAnswers);
     setHelpOpen(false);
-    // Study order: funding -> field -> exact sub-field -> level -> Guide.
+    // Study order: funding -> fields (tick many) -> exact courses
+    // (tick many) -> level -> Guide.
     const nextQuestions = door
       ? questionsFor(door, nextAnswers, gctx.nationality).filter((x) =>
           !(gctx.destination !== "any" && (x.id === "country" || x.id === "region")))
       : [];
     if (door && qIndex >= nextQuestions.length - 1) { props.onComplete(door, nextAnswers, gctx); return; }
     setQIndex((i) => i + 1);
+  };
+  const chooseAnswer = (q: Question, id: string) => {
+    if (q.multi) { toggleAnswer(q, id); return; }
+    advanceFrom({ ...answers, [q.id]: id });
+  };
+  /* Multi-select tick (27 Dec 2026): tapping ticks/unticks without
+     leaving the page; Continue moves on. "All fields" is exclusive.
+     Unticking a broad field removes only that field's exact
+     courses — other ticked fields keep theirs, and Back returns
+     here with every tick preserved. */
+  const toggleAnswer = (q: Question, id: string) => {
+    const current = parseSelection(answers[q.id]);
+    let next: string[];
+    if (id === "all") next = current.includes("all") ? [] : ["all"];
+    else if (current.includes(id)) next = current.filter((x) => x !== id);
+    else next = [...current.filter((x) => x !== "all"), id];
+    const nextAnswers = { ...answers, [q.id]: joinSelection(next) };
+    if (q.id === "field" || q.id === "trade") {
+      const subId = q.id === "field" ? "subfield" : "subtrade";
+      const allowed = new Set(subOptionsFor(door ?? "study", next.filter((x) => x !== "all")).map((o) => o.id));
+      const kept = parseSelection(answers[subId]).filter((x) => allowed.has(x));
+      if (kept.length) nextAnswers[subId] = joinSelection(kept);
+      else delete nextAnswers[subId];
+    }
+    setAnswers(nextAnswers);
+  };
+  const continueMulti = (q: Question) => {
+    if (!parseSelection(answers[q.id]).length) return;
+    advanceFrom({ ...answers });
   };
   const back = () => {
     setHelpOpen(false);
@@ -3031,9 +3214,14 @@ export function EasyStart(props: {
         if (gctx.destination !== "any") chips.push(destLabel);
         if (door) chips.push(t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label));
         if (door === "study" && answers.funding && answers.funding !== "all") chips.push(fundingAnswerLabel(answers.funding, t));
-        if (door === "study" && answers.field && answers.field !== "all") {
-          const sub = (STUDY_SUBFIELDS[answers.field] ?? []).find((o) => o.id === answers.subfield);
-          chips.push(sub ? (lang === "ur" ? sub.labelUr : sub.label) : t(fieldGroup(answers.field).label));
+        if (door === "study" && answers.field && !parseSelection(answers.field).includes("all")) {
+          const subs = parseSelection(answers.subfield);
+          if (subs.length) for (const id of subs) chips.push(subLabelFor("study", id, lang));
+          else for (const id of parseSelection(answers.field)) chips.push(t(fieldGroup(id).label));
+        }
+        if (door === "work" && answers.trade) {
+          const subs = parseSelection(answers.subtrade);
+          if (subs.length) for (const id of subs) chips.push(subLabelFor("work", id, lang));
         }
         if (door === "study" && answers.level && answers.level !== "all") chips.push(LEVEL_LABELS[answers.level] ?? answers.level);
         if (!chips.length) return null;
@@ -3471,28 +3659,84 @@ export function EasyStart(props: {
             </div>
           </div>
           <h2 className="mt-5 text-[28px] font-bold leading-tight tracking-tight sm:text-[32px]">{t(question.q)}</h2>
+          {question.multi && (() => {
+            const ticked = parseSelection(answers[question.id]);
+            const tickedLabels = ticked
+              .map((id) => question.options.find((o) => o.id === id))
+              .filter((o): o is Option => !!o)
+              .map((o) => t(o.label));
+            return (
+              <p role="status" className="mt-2 rounded-2xl bg-[var(--surface2)] px-4 py-3 text-base font-bold leading-relaxed">
+                {ticked.length
+                  ? t([`${ticked.length} selected: ${tickedLabels.join(" + ")}. Tick more, or press Continue below.`,
+                       `${ticked.length} select ho gaye: ${tickedLabels.join(" + ")}. Aur tick karein, ya neeche Continue dabayein.`,
+                       `${ticked.length} منتخب ہو گئے: ${tickedLabels.join(" + ")}۔ اور ٹک کریں، یا نیچے جاری رکھیں دبائیں۔`,
+                       `تم اختيار ${ticked.length}: ${tickedLabels.join(" + ")}. ضع علامة على المزيد، أو اضغط تابع أدناه.`])
+                  : t(["Tick one or many, then press Continue. Example: Computer Science + IT + Software Engineering together.",
+                       "Ek ya zyada tick karein, phir Continue dabayein. Maslan: Computer Science + IT + Software Engineering ek saath.",
+                       "ایک یا زیادہ ٹک کریں، پھر جاری رکھیں دبائیں۔ مثلاً: کمپیوٹر سائنس + آئی ٹی + سافٹ ویئر انجینئرنگ ایک ساتھ۔",
+                       "ضع علامة على واحد أو أكثر، ثم اضغط تابع. مثال: علوم الحاسوب + تقنية المعلومات + هندسة البرمجيات معاً."])}
+              </p>
+            );
+          })()}
           <div className={`mt-4 grid gap-3 ${question.options.length > 4 ? "sm:grid-cols-2" : ""}`}>
-            {question.options.map((o) => {
+            {question.options.map((o, idx) => {
               const Icon = o.icon;
-              const selected = answers[question.id] === o.id;
+              const selected = question.multi
+                ? parseSelection(answers[question.id]).includes(o.id)
+                : answers[question.id] === o.id;
+              const showGroup = !!o.groupLabel
+                && (idx === 0 || question.options[idx - 1]?.groupLabel !== o.groupLabel);
               return (
-                <button key={o.id} type="button" onClick={() => chooseAnswer(question, o.id)} aria-label={t(o.label)} aria-pressed={selected}
-                  className={`${bigOption} ${selected ? "bg-[#a67c1f]/10" : ""}`}
-                  style={selected ? { borderColor: cTheme.primary } : undefined}>
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: cTheme.soft, color: cTheme.primary }}>
-                    <Icon size={30} aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xl font-extrabold leading-tight">{t(o.label)}</span>
-                    {o.hint && <span className="mt-0.5 block text-base leading-snug text-[var(--dim)]">{t(o.hint)}</span>}
-                  </span>
-                  {selected && (
-                    <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#15803d] text-base font-bold text-white">✓</span>
+                <div key={o.id} className="contents">
+                  {showGroup && (
+                    <h3 className="mt-2 text-base font-extrabold uppercase tracking-wide text-[var(--dim)] sm:col-span-2">
+                      {t(o.groupLabel!)}
+                    </h3>
                   )}
-                </button>
+                  <button type="button" onClick={() => chooseAnswer(question, o.id)}
+                    aria-label={question.multi
+                      ? `${selected ? t(["Untick", "Tick hatayein", "ٹک ہٹائیں", "أزل العلامة"]) : t(["Tick", "Tick karein", "ٹک کریں", "ضع علامة"])}: ${t(o.label)}`
+                      : t(o.label)}
+                    aria-pressed={selected}
+                    className={`door-card flex min-h-[72px] w-full items-center gap-4 rounded-2xl border bg-[var(--surface)] p-4 text-left shadow-sm hover:border-[var(--border-strong)] active:bg-[var(--surface2)] sm:p-5 ${selected ? "border-2" : "border-[var(--border)]"}`}
+                    style={selected ? { borderColor: "#15803d", backgroundColor: "rgba(21,128,61,0.10)" } : undefined}>
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: cTheme.soft, color: cTheme.primary }}>
+                      <Icon size={30} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-xl font-extrabold leading-tight">{t(o.label)}</span>
+                      {o.hint && <span className="mt-0.5 block text-base leading-snug text-[var(--dim)]">{t(o.hint)}</span>}
+                    </span>
+                    {question.multi ? (
+                      <span aria-hidden className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 text-lg font-bold ${selected ? "border-[#15803d] bg-[#15803d] text-white" : "border-[var(--border-strong)] bg-[var(--surface)] text-transparent"}`}>✓</span>
+                    ) : selected ? (
+                      <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#15803d] text-base font-bold text-white">✓</span>
+                    ) : (
+                      <span aria-hidden className="shrink-0 text-xl font-semibold text-[var(--dim)]">→</span>
+                    )}
+                  </button>
+                </div>
               );
             })}
           </div>
+          {question.multi && (() => {
+            const ticked = parseSelection(answers[question.id]);
+            return (
+              <div className="sticky bottom-safe-offset-3 z-10 mt-4">
+                <button type="button" disabled={!ticked.length} onClick={() => continueMulti(question)}
+                  aria-label={ticked.length
+                    ? t([`Continue with ${ticked.length} selected`, `${ticked.length} select ke saath Continue karein`, `${ticked.length} منتخب کے ساتھ جاری رکھیں`, `تابع مع ${ticked.length} مختار`])
+                    : t(["Tick at least one to continue", "Continue ke liye kam az kam ek tick karein", "جاری رکھنے کے لیے کم از کم ایک ٹک کریں", "ضع علامة على واحد على الأقل للمتابعة"])}
+                  className="flex min-h-[64px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 text-lg font-extrabold text-white shadow-md disabled:cursor-not-allowed disabled:opacity-45"
+                  style={{ backgroundColor: "#1d4ed8" }}>
+                  {ticked.length
+                    ? t([`Continue with ${ticked.length} selected →`, `${ticked.length} select ke saath Continue →`, `${ticked.length} منتخب کے ساتھ جاری رکھیں ←`, `تابع مع ${ticked.length} مختار ←`])
+                    : t(["Tick at least one to continue", "Continue ke liye kam az kam ek tick karein", "جاری رکھنے کے لیے کم از کم ایک ٹک کریں", "ضع علامة على واحد على الأقل للمتابعة"])}
+                </button>
+              </div>
+            );
+          })()}
         </div>
       )}
     </section>

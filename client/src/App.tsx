@@ -314,7 +314,15 @@ export function App() {
           purpose: pending.door,
           destination: pending.ctx.destination === "any" ? "" : pending.ctx.destination,
           homeCountry: pending.ctx.nationality || pending.ctx.residence || "",
-          detailsJson: JSON.stringify({ answers: pending.answers, context: pending.ctx }),
+          detailsJson: JSON.stringify({
+            answers: pending.answers, context: pending.ctx,
+            /* Multi-field (27 Dec 2026): every ticked field/course
+               saved with the interest, as lists + the raw answers. */
+            selectedFields: (pending.answers.field ?? "").split(",").filter(Boolean),
+            selectedCourses: (pending.answers.subfield ?? "").split(",").filter(Boolean),
+            selectedWork: (pending.answers.trade ?? "").split(",").filter(Boolean),
+            selectedExactWork: (pending.answers.subtrade ?? "").split(",").filter(Boolean),
+          }),
           alertConsent,
         });
         interestSaved = saved.ok === true;

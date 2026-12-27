@@ -236,16 +236,44 @@ export const SUBFIELD_LABELS: Record<string, string[]> = {
   culinary: ["Culinary Arts"],
 };
 
-/** True when the user picked a real exact sub-field (not "Other…"). */
-export const isExactSubfield = (subfield?: string): boolean =>
-  !!subfield && !subfield.startsWith("other") && subfield in SUBFIELD_LABELS;
+/* Multi-field selection (owner order 27 Dec 2026: "at a time hum
+   different fields bhi select kar sakte hain, jaise CS aur IT ya
+   Software — in sab ke related universities bhi dikhen"). A field
+   or sub-field answer may hold several ids joined with commas
+   ("computer,business" / "cs,itnetworks,software"); every helper
+   below understands both the old single id and the multi list, so
+   saved answers, search pre-fills and interest records keep
+   working. Matching is a UNION: a route/university for ANY
+   selected field shows, labelled with the field(s) it matches;
+   exact-course matches for any selected course rank first, then
+   related courses from the selected field families — never an
+   unselected field without a label. */
+export const parseSelection = (value?: string): string[] =>
+  (value ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+export const joinSelection = (ids: string[]): string =>
+  [...new Set(ids.filter(Boolean))].join(",");
 
-/** Verified route belongs to the exact sub-field (verified labels only). */
+/** Exact sub-field ids inside a (possibly multi) selection. */
+export const exactSubfieldsOf = (subfield?: string): string[] =>
+  parseSelection(subfield).filter((id) => !id.startsWith("other") && id in SUBFIELD_LABELS);
+
+/** True when the user picked at least one real exact sub-field
+ *  (not only "Other…"). */
+export const isExactSubfield = (subfield?: string): boolean =>
+  exactSubfieldsOf(subfield).length > 0;
+
+/** Selected exact sub-fields this verified route belongs to
+ *  (verified labels only) — used for per-card field labels. */
+export function listingMatchedSubfields(s: StudyListing, subfield?: string): string[] {
+  const verified = verifiedFields(s);
+  return exactSubfieldsOf(subfield).filter((id) =>
+    (SUBFIELD_LABELS[id] ?? []).some((l) => verified.includes(l)));
+}
+
+/** Verified route belongs to at least one selected exact sub-field. */
 export function listingMatchesSubfield(s: StudyListing, subfield?: string): boolean {
   if (!isExactSubfield(subfield)) return true;
-  const labels = SUBFIELD_LABELS[subfield!] ?? [];
-  const verified = verifiedFields(s);
-  return labels.some((l) => verified.includes(l));
+  return listingMatchedSubfields(s, subfield).length > 0;
 }
 
 /** Plain title for an exact sub-field id (banners / headings). */
@@ -279,22 +307,32 @@ export const SUBFIELD_TITLES: Record<string, string> = {
 /** The one label that names the user's field selection, or "" when
  *  no specific field is selected ("all" = user asked for everything). */
 export function selectedFieldTitle(field?: string, subfield?: string): string {
-  if (isExactSubfield(subfield)) return SUBFIELD_TITLES[subfield!] ?? subfield!;
-  if (!field || field === "all") return "";
-  return fieldGroup(field).label[0];
+  const exact = exactSubfieldsOf(subfield);
+  if (exact.length) return exact.map((id) => SUBFIELD_TITLES[id] ?? id).join(" + ");
+  const fields = parseSelection(field).filter((id) => id !== "all");
+  if (!fields.length) return "";
+  return fields.map((id) => fieldGroup(id).label[0]).join(" + ");
+}
+
+/** Broad field families of every selected exact sub-field. */
+export function parentFieldsForSubfields(field?: string, subfield?: string): string[] {
+  const parents = parseSelection(field).filter((id) => id !== "all");
+  if (parents.length) return parents;
+  const out: string[] = [];
+  for (const id of exactSubfieldsOf(subfield)) {
+    for (const label of SUBFIELD_LABELS[id] ?? []) {
+      const g = groupIdForFieldLabel(label);
+      if (g && !out.includes(g)) out.push(g);
+    }
+  }
+  return out;
 }
 
 /** Broad field family a sub-field belongs to (cs -> computer,
  *  dentist -> medical, civil -> engineering…), from its verified
  *  labels; the flow's own field choice wins when given. */
 export function parentFieldForSubfield(field?: string, subfield?: string): string {
-  if (field && field !== "all") return field;
-  if (!isExactSubfield(subfield)) return "";
-  for (const label of SUBFIELD_LABELS[subfield!] ?? []) {
-    const g = groupIdForFieldLabel(label);
-    if (g) return g;
-  }
-  return "";
+  return parentFieldsForSubfields(field, subfield)[0] ?? "";
 }
 
 /** Match tier for the user's selection: "exact" = verified for the
@@ -305,19 +343,27 @@ export function parentFieldForSubfield(field?: string, subfield?: string): strin
 export function listingMatchTier(
   s: StudyListing, field?: string, subfield?: string,
 ): "exact" | "related" | "none" {
-  if (isExactSubfield(subfield)) {
-    if (listingMatchesSubfield(s, subfield)) return "exact";
-    const parent = parentFieldForSubfield(field, subfield);
+  const exact = exactSubfieldsOf(subfield);
+  if (exact.length) {
+    if (listingMatchedSubfields(s, subfield).length > 0) return "exact";
+    const parents = parentFieldsForSubfields(field, subfield);
     const labels = [...s.subjects, ...verifiedFields(s)];
-    if (parent && labels.some((label) => groupIdForFieldLabel(label) === parent)) return "related";
+    if (parents.length && labels.some((label) => {
+      const g = groupIdForFieldLabel(label);
+      return !!g && parents.includes(g);
+    })) return "related";
     // Same taxonomy family even when the broad group differs
     // (e.g. Computer Engineering <-> Computer Science).
-    return (SUBFIELD_LABELS[subfield!] ?? []).some(
-      (label) => listingFieldTier(s, label) === "related") ? "related" : "none";
+    return exact.some((id) => (SUBFIELD_LABELS[id] ?? []).some(
+      (label) => listingFieldTier(s, label) === "related")) ? "related" : "none";
   }
-  if (!field || field === "all") return "exact";
+  const fields = parseSelection(field);
+  if (!fields.length || fields.includes("all")) return "exact";
   const labels = [...s.subjects, ...verifiedFields(s)];
-  return labels.some((label) => groupIdForFieldLabel(label) === field) ? "exact" : "none";
+  return labels.some((label) => {
+    const g = groupIdForFieldLabel(label);
+    return !!g && fields.includes(g);
+  }) ? "exact" : "none";
 }
 
 /** Verified route belongs to the selected field family — STRICT
@@ -396,25 +442,33 @@ const SUBFIELD_NAME_WORDS: Record<string, RegExp> = {
  *  and labelled related, never claimed to offer the exact course.
  *  General universities (no field word) are always "none" under a
  *  selected field, because nothing proves they offer it. */
+/** Selected exact sub-fields named in this university's own name. */
+export function directoryMatchedSubfields(name: string, subfield?: string): string[] {
+  return exactSubfieldsOf(subfield).filter((id) => SUBFIELD_NAME_WORDS[id]?.test(name));
+}
+
 export function directoryMatchTier(
   name: string, field?: string, subfield?: string,
 ): "exact" | "related" | "none" {
-  if (isExactSubfield(subfield)) {
-    const words = SUBFIELD_NAME_WORDS[subfield!];
-    if (words?.test(name)) return "exact";
-    const parent = parentFieldForSubfield(field, subfield);
-    if (!parent) return "none";
-    if (directoryFieldId(name) === parent) return "related";
+  const exact = exactSubfieldsOf(subfield);
+  if (exact.length) {
+    if (directoryMatchedSubfields(name, subfield).length > 0) return "exact";
+    const parents = parentFieldsForSubfields(field, subfield);
+    if (!parents.length) return "none";
+    if (parents.includes(directoryFieldId(name))) return "related";
     // Technology/technical/polytechnic universities are the related
     // home of Computer/IT courses even though their name classifies
     // as Engineering; likewise any same-family name word counts.
-    const familyWords = parent === "computer"
-      ? /computer|informatics|information|software|data|cyber|technolog|technical|polytechnic/i
-      : fieldGroup(parent).nameWords;
-    return familyWords?.test(name) ? "related" : "none";
+    return parents.some((parent) => {
+      const familyWords = parent === "computer"
+        ? /computer|informatics|information|software|data|cyber|technolog|technical|polytechnic/i
+        : fieldGroup(parent).nameWords;
+      return !!familyWords?.test(name);
+    }) ? "related" : "none";
   }
-  if (!field || field === "all") return "exact";
-  return directoryFieldId(name) === field ? "exact" : "none";
+  const fields = parseSelection(field);
+  if (!fields.length || fields.includes("all")) return "exact";
+  return fields.includes(directoryFieldId(name)) ? "exact" : "none";
 }
 
 /** Directory university belongs to the selected field family

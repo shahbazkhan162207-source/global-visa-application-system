@@ -90,18 +90,48 @@ function detectDoor(q: string): SearchDoor | null {
   return null;
 }
 
+const FIELD_WORDS: [string, string[]][] = [
+  ["computer", ["computer", "software", "artificial intelligence", "data science", "cyber", "information technology", "cs", "ai", "it"]],
+  ["medical", ["mbbs", "bds", "doctor", "dentist", "nursing", "nurse", "pharmacy", "pharmd", "medical field"]],
+  ["engineering", ["engineering", "civil", "electrical", "mechanical", "chemical engineer"]],
+  ["business", ["mba", "accounting", "finance", "marketing", "management", "economics"]],
+  ["law", ["law", "llb", "llm", "legal"]],
+  ["science", ["physics", "chemistry", "biology", "maths", "mathematics", "science"]],
+  ["agriculture", ["agriculture", "farming", "food science"]],
+  ["design", ["architecture", "design", "graphic"]],
+  ["arts", ["education", "teacher", "arts", "media", "psychology", "social"]],
+  ["hospitality", ["hospitality", "hotel management", "tourism management"]],
+];
 function detectField(q: string): string | null {
-  if (has(q, ["computer", "software", "artificial intelligence", "data science", "cyber", "information technology", "cs", "ai", "it"])) return "computer";
-  if (has(q, ["mbbs", "bds", "doctor", "dentist", "nursing", "nurse", "pharmacy", "pharmd", "medical field"])) return "medical";
-  if (has(q, ["engineering", "civil", "electrical", "mechanical", "chemical engineer"])) return "engineering";
-  if (has(q, ["mba", "accounting", "finance", "marketing", "management", "economics"])) return "business";
-  if (has(q, ["law", "llb", "llm", "legal"])) return "law";
-  if (has(q, ["physics", "chemistry", "biology", "maths", "mathematics", "science"])) return "science";
-  if (has(q, ["agriculture", "farming", "food science"])) return "agriculture";
-  if (has(q, ["architecture", "design", "graphic"])) return "design";
-  if (has(q, ["education", "teacher", "arts", "media", "psychology", "social"])) return "arts";
-  if (has(q, ["hospitality", "hotel management", "tourism management"])) return "hospitality";
-  return null;
+  return FIELD_WORDS.find(([, words]) => has(q, words))?.[0] ?? null;
+}
+/* Multi-field search (27 Dec 2026): "CS IT software" or
+   "computer and business" pre-ticks every named field + exact
+   course, exactly like ticking them on the question pages. */
+function detectFields(q: string): string[] {
+  return FIELD_WORDS.filter(([, words]) => has(q, words)).map(([id]) => id);
+}
+const SUBFIELD_WORDS: [string, string[]][] = [
+  ["cs", ["computer science", "cs"]],
+  ["software", ["software engineering", "software"]],
+  ["ai", ["artificial intelligence", "ai"]],
+  ["data", ["data science"]],
+  ["cyber", ["cyber security", "cybersecurity", "cyber"]],
+  ["itnetworks", ["information technology", "information systems", "it", "networks"]],
+  ["dentist", ["dentist", "bds", "dentistry"]],
+  ["doctor", ["doctor", "mbbs"]],
+  ["nurse", ["nursing", "nurse"]],
+  ["pharmacy", ["pharmacy", "pharmd"]],
+  ["management", ["mba", "management"]],
+  ["accounting", ["accounting"]],
+  ["finance", ["finance"]],
+  ["marketing", ["marketing"]],
+  ["civil", ["civil"]],
+  ["electrical", ["electrical"]],
+  ["mechanical", ["mechanical"]],
+];
+function detectSubfields(q: string): string[] {
+  return SUBFIELD_WORDS.filter(([, words]) => has(q, words)).map(([id]) => id);
 }
 
 function detectAnswers(q: string, door: SearchDoor): Record<string, string> {
@@ -111,20 +141,24 @@ function detectAnswers(q: string, door: SearchDoor): Record<string, string> {
     else if (has(q, ["partial", "partially funded"])) a.funding = "partial";
     else if (has(q, ["tuition free", "tuition-free", "no tuition"])) a.funding = "tuition";
     else if (has(q, ["self funded", "self-funded", "apne paisay", "own money"])) a.funding = "self-funded";
-    const field = detectField(q);
-    if (field) a.field = field;
+    const fields = detectFields(q);
+    if (fields.length) a.field = fields.join(",");
+    const subs = detectSubfields(q);
+    if (subs.length && fields.length) a.subfield = subs.join(",");
     if (has(q, ["phd", "doctorate"])) a.level = "phd";
     else if (has(q, ["master", "masters", "mba", "mphil", "ms"])) a.level = "master";
     else if (has(q, ["bachelor", "bs", "undergraduate"])) a.level = "bachelor";
     else if (has(q, ["diploma", "certificate"])) a.level = "diploma";
   }
   if (door === "work") {
-    if (has(q, ["driver"])) a.trade = "driver";
-    else if (has(q, ["electrician", "plumber", "welder"])) a.trade = "skilled";
-    else if (has(q, ["nurse", "doctor"])) a.trade = "medical";
-    else if (has(q, ["chef", "hotel", "cook"])) a.trade = "chef";
-    else if (has(q, ["computer", "engineer", "it"])) a.trade = "it";
-    else if (has(q, ["construction", "labour", "labor", "mazdoor"])) a.trade = "construction";
+    const trades: string[] = [];
+    if (has(q, ["driver"])) trades.push("driver");
+    if (has(q, ["electrician", "plumber", "welder"])) trades.push("skilled");
+    if (has(q, ["nurse", "doctor"])) trades.push("medical");
+    if (has(q, ["chef", "hotel", "cook"])) trades.push("chef");
+    if (has(q, ["computer", "engineer", "it"])) trades.push("it");
+    if (has(q, ["construction", "labour", "labor", "mazdoor"])) trades.push("construction");
+    if (trades.length) a.trade = trades.join(",");
   }
   if (door === "visit" && has(q, ["tourist", "holiday", "ghoomna", "sair", "sightseeing"])) a.purpose = "holiday";
   if (door === "hajj") a.journey = has(q, ["umrah"]) ? "umrah" : "hajj";
@@ -179,7 +213,12 @@ export function HomeSearch(props: {
       if (c) parts.push(c === "Turkey (Türkiye)" ? "Türkiye" : c);
       parts.push(t(DOOR_LABEL[d]));
       if (answers.funding && FUNDING_LABEL[answers.funding]) parts.push(t(FUNDING_LABEL[answers.funding]!));
-      if (answers.field && FIELD_LABEL[answers.field]) parts.push(t(FIELD_LABEL[answers.field]!));
+      if (answers.field) {
+        const labels = answers.field.split(",")
+          .filter((id) => FIELD_LABEL[id])
+          .map((id) => t(FIELD_LABEL[id]!));
+        if (labels.length) parts.push(labels.join(" + "));
+      }
       return parts.join(" — ");
     };
 

@@ -11,7 +11,7 @@ import { downloadBlob, textDocumentPdf } from "./file-tools";
 import { GUIDES } from "./visa-data";
 import { directoryCountryFor } from "./global-flow";
 import { ListingWarning } from "./compare";
-import { SUBFIELD_LABELS, directoryMatchTier, fieldGroup, groupDirectoryByField, groupIdForFieldLabel, groupListingsByField, listingMatchTier, listingMatchesFieldSelection, listingMatchesLevel, selectedFieldTitle } from "./field-groups";
+import { SUBFIELD_LABELS, SUBFIELD_TITLES, directoryMatchTier, directoryMatchedSubfields, fieldGroup, groupDirectoryByField, groupIdForFieldLabel, groupListingsByField, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, listingMatchesLevel, parseSelection, selectedFieldTitle } from "./field-groups";
 import {
   eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, hajjEligibility,
   loadEligibilityAnswers, studyEligibility, visitEligibility, workEligibility,
@@ -246,7 +246,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
               </p>
               <div className="mt-4 space-y-5">
                 {(activeFieldTitle
-                  ? [{ group: fieldGroup(fieldLock?.field ?? fieldGroupId ?? "all"), items: directoryResults }]
+                  ? [{ group: fieldGroup(parseSelection(fieldLock?.field)[0] ?? fieldGroupId ?? "all"), items: directoryResults }]
                   : groupDirectoryByField(directoryResults)).map(({ group, items }) => {
                   const Icon = group.icon;
                   return (
@@ -268,7 +268,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         <span className={eligibilityBadgeClass("check")}>{eligibilityBadge("check", P)}</span>
-                        {activeFieldTitle && <span className={`${chip} bg-[#1d4ed8]/10 text-[#1d4ed8] dark:text-[#93c5fd]`}>{directoryTierOf(u.name) === "exact" ? L("Exact course field in the name", "Exact course field naam mein hai") : L("Related same-field university — exact course not proven", "Related same-field university — exact course proven nahi")}</span>}
+                        {activeFieldTitle && <span className={`${chip} bg-[#1d4ed8]/10 text-[#1d4ed8] dark:text-[#93c5fd]`}>{fieldLock && directoryMatchedSubfields(u.name, fieldLock.subfield).length ? `${L("Exact course field in the name", "Exact course field naam mein hai")}: ${directoryMatchedSubfields(u.name, fieldLock.subfield).map((id) => SUBFIELD_TITLES[id] ?? id).join(" + ")}` : directoryTierOf(u.name) === "exact" ? L("Exact course field in the name", "Exact course field naam mein hai") : L("Related same-field university — exact course not proven", "Related same-field university — exact course proven nahi")}</span>}
                         <span className={`${chip} bg-[#1d4ed8] text-white dark:bg-[#a67c1f] dark:text-[#0b1220]`}>{u.country}</span>
                         {u.stateProvince && <span className={chip}>{u.stateProvince}</span>}
                         {u.domains.map((d) => <span key={d} className={chip}><bdi dir="ltr">{d}</bdi></span>)}
@@ -382,7 +382,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
         ) : (
           <div className="mt-3 space-y-5">
             {(activeFieldTitle
-              ? [{ group: fieldGroup(fieldLock?.field ?? fieldGroupId ?? "all"), items: verified }]
+              ? [{ group: fieldGroup(parseSelection(fieldLock?.field)[0] ?? fieldGroupId ?? "all"), items: verified }]
               : groupListingsByField(verified)).map(({ group, items }) => {
               const Icon = group.icon;
               return (
@@ -402,7 +402,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <span className={eligibilityBadgeClass(savedAnswers ? (verdicts.get(s.id)?.state ?? "check") : "check")}>{eligibilityBadge(savedAnswers ? (verdicts.get(s.id)?.state ?? "check") : "check", P)}</span>
                   <span className={`${chip} bg-[#1d4ed8] text-white dark:bg-[#a67c1f] dark:text-[#0b1220]`}>{studySector(s) === "private" ? L("Private university", "Private university") : L("Government / public", "Government / public")}</span>
-                  {activeFieldTitle && <span className={`${chip} bg-[#1d4ed8]/10 text-[#1d4ed8] dark:text-[#93c5fd]`}>{verifiedTierOf(s) === "exact" ? L("Exact course", "Exact course") : L("Related same-field course", "Related same-field course")}</span>}
+                  {activeFieldTitle && <span className={`${chip} bg-[#1d4ed8]/10 text-[#1d4ed8] dark:text-[#93c5fd]`}>{fieldLock && listingMatchedSubfields(s, fieldLock.subfield).length ? `${L("Exact course", "Exact course")}: ${listingMatchedSubfields(s, fieldLock.subfield).map((id) => SUBFIELD_TITLES[id] ?? id).join(" + ")}` : verifiedTierOf(s) === "exact" ? L("Exact course", "Exact course") : L("Related same-field course", "Related same-field course")}</span>}
                   <span className={chip}>{s.country}</span><span className={chip}>{s.level}</span>
                   <span className={`${chip} bg-[#a67c1f]/20 text-[var(--amber)]`}>{FUNDING_LABELS[fundingKind(s)]}</span>
                   {fundingTags(s).map((t) => <span key={t} className={chip}>{t}</span>)}

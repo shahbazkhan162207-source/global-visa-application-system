@@ -18,7 +18,7 @@ import {
   type JobChannel, type StudyListing,
 } from "./catalogue";
 import { requirementFor } from "./requirements";
-import { listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield } from "./field-groups";
+import { exactSubfieldsOf, listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield, parseSelection } from "./field-groups";
 
 export type EligibilityState = "yes" | "check" | "no";
 export interface EligibilityVerdict { state: EligibilityState; notes: string[] }
@@ -104,7 +104,7 @@ export function studyEligibility(
      a related course in the same field, 27 Dec 2026), level and
      funding type must match what the person chose. */
   if (opts?.preferences) {
-    if (answers.field && answers.field !== "all" && !listingMatchesFieldSelection(s, answers.field, answers.subfield)) {
+    if (answers.field && !parseSelection(answers.field).includes("all") && !listingMatchesFieldSelection(s, answers.field, answers.subfield)) {
       return fail(q("Not your chosen field.", "Aap ki chosen field nahi hai."));
     }
     if (answers.level && answers.level !== "all" && !listingMatchesLevel(s, answers.level)) {
@@ -147,25 +147,26 @@ export function studyEligibility(
   /* FSc subjects vs field (Bachelor entry). */
   const subjects = answers.fscSubjects ?? "";
   const subfield = answers.subfield ?? "";
+  const tickedSubs = exactSubfieldsOf(subfield);
   if (subjects && level === "bachelor") {
-    const clinical = ["doctor", "dentist", "pharmacy"].includes(subfield) || (s.medicalFields?.length ?? 0) > 0;
+    const clinical = tickedSubs.some((id) => ["doctor", "dentist", "pharmacy"].includes(id)) || (s.medicalFields?.length ?? 0) > 0;
     if (clinical && subjects !== "pre-medical") {
       // Exact clinical course chosen: a route verified for that exact
       // course needs Pre-Medical. A related same-field route (27 Dec
       // 2026 expansion) is judged on its own criteria, not hidden
       // just because the exact course would need Pre-Medical.
-      if (opts?.preferences && ["doctor", "dentist", "pharmacy"].includes(subfield)
+      if (opts?.preferences && tickedSubs.some((id) => ["doctor", "dentist", "pharmacy"].includes(id))
         && listingMatchesSubfield(s, subfield)) {
         return fail(q("MBBS/BDS/PharmD normally requires Pre-Medical (Biology, Chemistry, Physics) in FSc — your subjects do not match. Confirm any exception on the official programme page before spending money.", "MBBS/BDS/PharmD ke liye aam tor par FSc mein Pre-Medical (Biology, Chemistry, Physics) chahiye — aap ke subjects match nahi karte. Paisay lagane se pehle koi exception official programme page par confirm karein."));
       }
       downgrade("check");
       notes.push(t(q("Medical programmes normally need Pre-Medical subjects — check the official programme page for your subjects.", "Medical programmes ke liye aam tor par Pre-Medical chahiye — apne subjects official programme page par check karein.")));
     }
-    if (answers.field === "engineering" && listingMatchesFieldSelection(s, "engineering") && (subjects === "commerce" || subjects === "arts")) {
+    if (parseSelection(answers.field).includes("engineering") && listingMatchesFieldSelection(s, "engineering") && (subjects === "commerce" || subjects === "arts")) {
       downgrade("check");
       notes.push(t(q("Engineering Bachelor programmes normally need Pre-Engineering / Maths subjects — your FSc subjects may not qualify. Check the official programme page (some routes allow a bridging/foundation year).", "Engineering Bachelor ke liye aam tor par Pre-Engineering / Maths subjects chahiye — aap ke FSc subjects qualify na karein. Official programme page check karein (kuch routes mein bridging/foundation saal hota hai).")));
     }
-    if (answers.field === "computer" && listingMatchesFieldSelection(s, "computer") && subjects === "arts") {
+    if (parseSelection(answers.field).includes("computer") && listingMatchesFieldSelection(s, "computer") && subjects === "arts") {
       downgrade("check");
       notes.push(t(q("Computer Bachelor programmes often need Maths in FSc — check the official programme page for your subjects.", "Computer Bachelor mein aksar FSc Maths chahiye — apne subjects official programme page par check karein.")));
     }
@@ -190,7 +191,7 @@ export function studyEligibility(
       // Computer/Business/etc. applicant because it also lists
       // medical programmes (found 27 Dec 2026: Türkiye IsDB route
       // hidden from a CS applicant by the 90% medical minimum).
-      if (/medicine|dentistry|pharmacy/i.test(req.minMarks) && answers.field === "medical" && level === "bachelor") statedMarks = Math.max(...pcts);
+      if (/medicine|dentistry|pharmacy/i.test(req.minMarks) && parseSelection(answers.field).includes("medical") && level === "bachelor") statedMarks = Math.max(...pcts);
       else if ((level === "master" || level === "phd") && /master|phd/i.test(req.minMarks)) statedMarks = pcts.find((p) => p >= 70 && p <= 80) ?? null;
       else if (level === "bachelor") statedMarks = Math.min(...pcts);
     }

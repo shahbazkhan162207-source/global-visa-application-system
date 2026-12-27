@@ -28,7 +28,7 @@ import {
   eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, loadEligibilityAnswers,
   studyEligibility, visitEligibility, workEligibility,
 } from "./eligibility";
-import { listingMatchTier, listingMatchesFieldSelection, selectedFieldTitle } from "./field-groups";
+import { SUBFIELD_TITLES, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, selectedFieldTitle } from "./field-groups";
 import type { Quad } from "./i18n";
 const quadT = (L: LFn) => (q: Quad) => L(q[0], q[1]);
 import { designedCvPdf, downloadBlob, pdfPageCount } from "./file-tools";
@@ -615,7 +615,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
                 {effectiveStatus(s) === "not-open-pakistan" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{L("NOT OPEN TO PAKISTAN", "PAKISTAN KE LIYE OPEN NAHI")}</span>}
                 {effectiveStatus(s) === "discontinued" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{L("DISCONTINUED — CLOSED", "DISCONTINUED — BAND")}</span>}
                 {s.scholarship && s.status !== "not-open-pakistan" && s.status !== "discontinued" && <span className="rounded-full bg-[#15803d]/15 px-3 py-1 text-xs font-extrabold text-[var(--teal)]">{L("SCHOLARSHIP", "SCHOLARSHIP")}</span>}
-                {(fieldLock || activeField) && <span className="rounded-full bg-[#1d4ed8]/10 px-3 py-1 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">{(fieldLock ? listingMatchTier(s, fieldLock.field, fieldLock.subfield) : listingFieldTier(s, activeField!)) === "exact" ? L("EXACT COURSE", "EXACT COURSE") : L("RELATED SAME-FIELD COURSE", "RELATED SAME-FIELD COURSE")}</span>}
+                {(fieldLock || activeField) && <span className="rounded-full bg-[#1d4ed8]/10 px-3 py-1 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">{fieldLock && listingMatchedSubfields(s, fieldLock.subfield).length ? `${L("EXACT COURSE", "EXACT COURSE")}: ${listingMatchedSubfields(s, fieldLock.subfield).map((id) => SUBFIELD_TITLES[id] ?? id).join(" + ")}` : (fieldLock ? listingMatchTier(s, fieldLock.field, fieldLock.subfield) : listingFieldTier(s, activeField!)) === "exact" ? L("EXACT COURSE", "EXACT COURSE") : L("RELATED SAME-FIELD COURSE", "RELATED SAME-FIELD COURSE")}</span>}
                 <button type="button" aria-label={`Filter by ${studySector(s)}`} onClick={() => setSector(studySector(s))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#1d4ed8] px-3 py-2 text-left text-xs font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">{studySector(s) === "private" ? L("PRIVATE UNIVERSITY", "PRIVATE UNIVERSITY") : L("GOVERNMENT / PUBLIC", "GOVERNMENT / PUBLIC")}</button>
                 <button type="button" aria-label={`Filter by funding ${FUNDING_LABELS[fundingKind(s)]}`} onClick={() => setFunding(fundingKind(s))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#a67c1f]/20 px-3 py-2 text-left text-xs font-extrabold leading-snug text-[var(--amber)]">{FUNDING_LABELS[fundingKind(s)]}</button>
               </span>
