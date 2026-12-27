@@ -1852,3 +1852,46 @@ daily — new verified official profiles, accepting-status changes,
 dead profile links, expand universities/fields, report meaningful
 additions. Never invent supervisors/emails.
 - Business visitor permitted activities/invitation checked 27 Dec 2026: https://envoyatlas.com/en/visa-guide/united-kingdom/business-visa/ ; https://ukvisa.blog/business-visitor-visa-uk/
+
+## 27 Dec 2026 (evening) — Country-mismatch AGAIN + easy country change + catalogue corrections
+Shahbaz video: Family Guide still showed UK Family visa /
+travel.state.gov / canada.ca links, Canada Super Visa text, gov.uk
+fee sources. Cause: first fix only hid links when a destination was
+saved; step TEXT/fees/sources were never scoped, and with no saved
+destination every country's links showed. Live GitHub Pages bundle
+was the same as local (not cache). Fix: Guide process steps, links,
+fees, times, sources strictly scoped to selected destination
+(sentence/clause-level removal of other-country mentions in all 4
+languages); no destination = neutral steps, no country examples;
+no verified link = honest empty state. Generic roadmap removed
+from Guide. Visa-ratio card no longer links European Commission
+for non-Schengen destinations. Matrix test: 197 countries + any x
+8 categories = 1,584 combos, 0 leaks. Country count fixed: COUNTRIES
+194 -> 197 (Côte d'Ivoire, Hong Kong, Kosovo added), matching
+ALL_COUNTRIES_SORTED 197 everywhere.
+Easy country change (owner verbatim same evening): always-visible
+sticky bar "Main yahan hoon | Passport | Jana hai" in flow + Guide;
+tap a chip changes only that country on the same screen, answers
+preserved, Cancel changes nothing; Back is one simple step.
+Catalogue corrections verified 27 Dec 2026, official sources only
+(URLs verbatim):
+- Australia Awards Pakistan CLOSED (opened 1 Feb 2026 09:00 AEDT,
+  closed 30 Apr 2026 14:00 AEST; next intake not yet announced):
+  https://www.dfat.gov.au/people-to-people/australia-awards/australia-awards-scholarships-opening-and-closing-dates
+- Fulbright Pakistan 2027 CLOSED, deadline was 1 Apr 2026, next
+  cycle not yet announced: https://www.usefp.org/scholarships/fulbright-degree.cfm
+- Romania MFA 2026-2027 CLOSED (16 Feb-31 Mar 2026, results around
+  15 Jul 2026), 2027-2028 not yet announced; non-EU, online only,
+  medicine/dental/pharmacy not awarded, apostilled documents:
+  https://studyinromania.gov.ro/mfa_2026-2027 and https://www.mae.ro/en/node/10251
+- JJ/WBGSP 2027 re-verified unchanged (Window #1 18 Jan-26 Feb
+  2027, Window #2 29 Mar-21 May 2027; admission-first: form link
+  only to unconditionally admitted + shortlisted candidates, 44
+  programmes / 24 universities): https://www.worldbank.org/en/programs/scholarships/jj-wbgsp
+- Korea GKS Graduate 2027 still UPCOMING, guidelines February,
+  submission Feb-Mar, no exact date announced:
+  https://www.studyinkorea.go.kr/ko/plan/scholarship.do
+- Eiffel old Updates row merges into current verified row
+  (programme alias in topicKey); Updates UI always shows
+  institution-only/internal-deadline-earlier chip + warning for any
+  Eiffel row, never a false student countdown.

@@ -795,6 +795,7 @@ export function App() {
                 onOpenUniversities={() => goTab("universities")}
                 onChangeAnswers={() => { setEasyResume((prev) => ({  door: guideEntry.door, answers: guideEntry.answers, gStep: -1, qIndex: 99, nonce: prev.nonce + 1 })); goTab("start"); }}
                 onChangeDestination={() => { setEasyResume((prev) => ({  door: guideEntry.door, answers: guideEntry.answers, gStep: 3, nonce: prev.nonce + 1 })); goTab("start"); }}
+                onContextChange={(ctx) => { saveGlobalContext(ctx); setGlobalCtx(ctx); setGuideEntry((prev) => prev ? { ...prev, ctx } : prev); }}
                 onRestart={() => { setEasyResume((prev) => ({ door: null, answers: {}, gStep: 0, nonce: prev.nonce + 1 })); goTab("start"); }} />
             ) : (
               <div className="mt-5 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
@@ -1848,7 +1849,8 @@ function Updates(props: {
     const eff = effective(u);
     // Same honest days-left chip as the Study cards, from the matched
     // catalogue listing's verified deadline/status (official URL match).
-    const matchedStudy = STUDY.find((x) => x.url === u.url && x.deadline);
+    const matchedStudy = STUDY.find((x) => x.url === u.url && x.deadline)
+      ?? (/eiffel/i.test(`${u.title} ${u.url}`) ? STUDY.find((x) => x.id === "eiffel-france") : undefined);
     /* Country this update belongs to (owner order 27 Dec 2026): flag +
        country name first on every card, so a university/scholarship/job
        update always says which country it is for. Multi-country

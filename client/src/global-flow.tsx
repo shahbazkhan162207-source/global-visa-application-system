@@ -248,7 +248,7 @@ export function visaRatioFor(ctx: GlobalContext, door: string, t: (q: Quad) => s
       "كثير من الحكومات لا تنشر نسب قبول/رفض حسب الجنسية. من يعطيك نسبة دقيقة دون مصدر رسمي يخمّن أو يبيع شيئاً. نعرض النسبة فقط عندما تنشرها حكومة.",
     ])} ${caveat}`,
     source: t(["No official ratio loaded — honest empty state", "Official ratio load nahi — sachhi khaali halat", "سرکاری تناسب لوڈ نہیں — سچی خالی حالت", "لا نسبة رسمية محمّلة — حالة فارغة صادقة"]),
-    url: EC_STATS_URL, official: false,
+    url: "", official: false,
   };
 }
 
@@ -267,7 +267,7 @@ export function VisaRatioCard(props: { lang: Lang; ctx: GlobalContext; door: str
         <TriangleAlert size={20} className="mt-0.5 shrink-0 text-[var(--amber)]" aria-hidden />
         <span>{ratio.detail}</span>
       </p>
-      <a href={ratio.url} target="_blank" rel="noreferrer"
+      {ratio.url && (<a href={ratio.url} target="_blank" rel="noreferrer"
         aria-label={`${t(["Open official statistics source", "Official statistics source kholein", "سرکاری شماریات ماخذ کھولیں", "افتح مصدر الإحصاءات الرسمي"])}: ${ratio.url.replace(/^https?:\/\//, "")}`}
         className="mt-3 flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border-2 border-[#1d4ed8] px-4 py-3 font-extrabold dark:border-[#a67c1f]">
         <span>
@@ -275,7 +275,7 @@ export function VisaRatioCard(props: { lang: Lang; ctx: GlobalContext; door: str
           <span className="block text-sm font-bold text-[var(--dim)]" dir="ltr">{ratio.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}</span>
         </span>
         <ExternalLink size={22} className="shrink-0" aria-hidden />
-      </a>
+      </a>)}
       <p className="mt-2 text-sm text-[var(--dim)]">{ratio.source}</p>
     </section>
   );
@@ -380,6 +380,139 @@ export function CountryPicker(props: {
     </div>
   );
 }
+
+
+/* ------------------------------------------------------------------
+   Easy country change (27 Dec 2026, owner: "kisi be country ko
+   select kar dia chay current jis ma hum hain or passport wali ya
+   jidr jana ha to agr un ma sa kisi ko be change krna ha to easily
+   ho ska ya both confusing ha back ma confuse kr raha ha").
+   One always-visible bar with the three countries. Tap a chip ->
+   picker opens for THAT country only -> pick -> done, same screen,
+   every other answer preserved. Back is never needed to change a
+   country, and Cancel changes nothing.
+   ------------------------------------------------------------------ */
+export type CountrySlot = "residence" | "passport" | "destination";
+
+export function CountryChangeBar(props: {
+  lang: Lang;
+  ctx: GlobalContext;
+  onChange: (next: GlobalContext) => void;
+  /* Hajj/Umrah destination is Saudi Arabia — that chip is shown but
+     not changeable there; residence/passport still are. */
+  lockDestination?: boolean;
+  sticky?: boolean;
+}) {
+  const t = (q: Quad) => pick(props.lang, q);
+  const [open, setOpen] = useState<CountrySlot | null>(null);
+  const [done, setDone] = useState("");
+  /* Confirmation shows briefly, then clears so it never lingers on
+     later screens. */
+  useEffect(() => {
+    if (!done) return;
+    const id = setTimeout(() => setDone(""), 6000);
+    return () => clearTimeout(id);
+  }, [done]);
+  const { ctx } = props;
+  const slots: { id: CountrySlot; label: Quad; value: string; search: Quad }[] = [
+    { id: "residence",
+      label: ["I live in", "Main yahan hoon", "میں یہاں ہوں", "أقيم في"],
+      value: ctx.residence,
+      search: ["Search country you live in…", "Rehne wala mulk search karein…", "رہنے والا ملک تلاش کریں…", "ابحث عن بلد إقامتك…"] },
+    { id: "passport",
+      label: ["Passport", "Passport", "پاسپورٹ", "الجواز"],
+      value: ctx.nationality,
+      search: ["Search passport country…", "Passport wala mulk search karein…", "پاسپورٹ والا ملک تلاش کریں…", "ابحث عن بلد الجواز…"] },
+    { id: "destination",
+      label: ["Going to", "Jana hai", "جانا ہے", "أذهب إلى"],
+      value: ctx.destination === "any" ? "" : ctx.destination,
+      search: ["Search destination country…", "Jana wala mulk search karein…", "جانے والا ملک تلاش کریں…", "ابحث عن بلد الوجهة…"] },
+  ];
+  const pickCountry = (slot: CountrySlot, country: string) => {
+    const next: GlobalContext = slot === "residence"
+      ? { ...ctx, residence: country, region: regionOf(country)?.id ?? ctx.region }
+      : slot === "passport"
+      ? { ...ctx, nationality: country }
+      : { ...ctx, destination: country, destinationRegion: regionOf(country)?.id ?? "" };
+    props.onChange(next);
+    setOpen(null);
+    const slotLabel = t(slots.find((s) => s.id === slot)?.label ?? slots[0]!.label);
+    const shown = country === "any" ? t(["Any country", "Koi bhi mulk", "کوئی بھی ملک", "أي بلد"]) : country;
+    setDone(t([`Done: ${slotLabel} is now ${shown}. Your other answers are unchanged.`,
+      `Ho gaya: ${slotLabel} ab ${shown} hai. Baaki jawab wohi hain.`,
+      `ہو گیا: ${slotLabel} اب ${shown} ہے۔ باقی جواب وہی ہیں۔`,
+      `تم: ${slotLabel} الآن ${shown}. إجاباتك الأخرى كما هي.`]));
+  };
+  const openSlot = slots.find((s) => s.id === open);
+  return (
+    <div className={props.sticky ? "app-topbar rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-sm" : ""}>
+      <div className="grid grid-cols-3 gap-1.5" role="group"
+        aria-label={t(["Your countries — tap one to change only that country", "Aap ke mulk — sirf wohi mulk badalne ke liye us par tap karein", "آپ کے ملک — صرف وہی ملک بدلنے کے لیے اس پر ٹیپ کریں", "بلدانك — اضغط واحداً لتغيير ذلك البلد فقط"])}>
+        {slots.map((s) => {
+          const locked = s.id === "destination" && props.lockDestination;
+          return (
+            <button key={s.id} type="button" disabled={locked}
+              aria-expanded={open === s.id}
+              aria-label={locked
+                ? `${t(s.label)}: ${s.value} — ${t(["fixed for Hajj/Umrah", "Hajj/Umrah ke liye fixed hai", "حج/عمرہ کے لیے مقرر ہے", "ثابت للحج/العمرة"])}`
+                : `${t(["Change", "Badlein", "بدلیں", "غيّر"])} — ${t(s.label)}: ${s.value || t(["not chosen yet", "abhi choose nahi kiya", "ابھی منتخب نہیں کیا", "لم يُختر بعد"])}`}
+              onClick={() => { setDone(""); setOpen(open === s.id ? null : s.id); }}
+              className={`flex min-h-[56px] min-w-0 flex-col items-start justify-center gap-0.5 rounded-xl border-2 px-2 py-1.5 text-left ${open === s.id ? "border-[#a67c1f] bg-[#a67c1f]/10" : "border-[var(--border)] bg-[var(--surface)]"} ${locked ? "opacity-70" : ""}`}>
+              <span className="flex w-full items-center gap-1 text-[11px] font-extrabold uppercase tracking-wide text-[var(--dim)]">
+                <span className="min-w-0 flex-1 truncate">{t(s.label)}</span>
+                {!locked && <span aria-hidden className="shrink-0 text-[13px] font-extrabold text-[var(--accent)]">✎</span>}
+              </span>
+              <span className="flex w-full min-w-0 items-center gap-1.5">
+                {s.value && <FlagCircle iso={countryIso(s.value)} fallback={flagEmoji(s.value)} size={18} className="shrink-0 ring-1 ring-[var(--border)]" />}
+                <span className="min-w-0 flex-1 truncate text-[13px] font-extrabold leading-tight">
+                  {s.value || (s.id === "destination"
+                    ? t(["Any country", "Koi bhi mulk", "کوئی بھی ملک", "أي بلد"])
+                    : t(["Choose", "Choose karein", "منتخب کریں", "اختر"]))}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {done && !open && (
+        <p role="status" className="mt-1.5 rounded-xl bg-[#15803d]/10 px-3 py-2 text-sm font-extrabold">✓ {done}</p>
+      )}
+      {openSlot && (
+        <div className="mt-2 rounded-2xl border-2 border-[#a67c1f]/60 bg-[var(--surface)] p-3">
+          <p className="text-base font-extrabold leading-snug">
+            {t([`Change only this: ${t(openSlot.label)}`, `Sirf ye badlein: ${t(openSlot.label)}`, `صرف یہ بدلیں: ${t(openSlot.label)}`, `غيّر هذا فقط: ${t(openSlot.label)}`])}
+            {openSlot.value ? ` — ${openSlot.value}` : ""}
+          </p>
+          <p className="mt-0.5 text-sm font-semibold text-[var(--dim)]">
+            {t(["Pick the new country below. Nothing else changes — your other answers stay as they are.",
+              "Neeche naya mulk choose karein. Aur kuch nahi badlega — baaki jawab wohi rahenge.",
+              "نیچے نیا ملک منتخب کریں۔ اور کچھ نہیں بدلے گا — باقی جواب وہی رہیں گے۔",
+              "اختر البلد الجديد أدناه. لن يتغير شيء آخر — إجاباتك الأخرى تبقى كما هي."])}
+          </p>
+          {openSlot.id === "destination" && ctx.destination !== "any" && (
+            <button type="button" onClick={() => pickCountry("destination", "any")}
+              aria-label={t(["Going to: any country", "Jana hai: koi bhi mulk", "جانا ہے: کوئی بھی ملک", "أذهب إلى: أي بلد"])}
+              className="mt-2 flex min-h-[52px] w-full items-center gap-3 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-left text-base font-extrabold">
+              <span aria-hidden className="text-2xl">🌍</span>
+              {t(["Any country — show me all options", "Koi bhi mulk — saaray options dikhayein", "کوئی بھی ملک — سارے آپشنز دکھائیں", "أي بلد — أرني كل الخيارات"])}
+            </button>
+          )}
+          <div className="mt-2">
+            <CountryPicker lang={props.lang} value={openSlot.value} countries={ALL_COUNTRIES_SORTED}
+              searchLabel={openSlot.search}
+              onPick={(c) => pickCountry(openSlot.id, c)} />
+          </div>
+          <button type="button" onClick={() => setOpen(null)}
+            aria-label={t(["Cancel — change nothing", "Cancel — kuch na badlein", "منسوخ — کچھ نہ بدلیں", "إلغاء — لا تغيّر شيئاً"])}
+            className="mt-2 flex min-h-[52px] w-full items-center justify-center rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2.5 text-base font-extrabold">
+            {t(["Cancel — change nothing", "Cancel — kuch na badlein", "منسوخ — کچھ نہ بدلیں", "إلغاء — لا تغيّر شيئاً"])}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 
 /** The university directory (Hipo list) names some countries differently
  *  from our country list (e.g. "Turkey", "Czech Republic",
