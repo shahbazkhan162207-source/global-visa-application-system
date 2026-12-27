@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import {
-AlertTriangle, Baby, CircleHelp, Volume2, BedDouble, Calculator, CalendarClock, CheckCircle2, Download,
-ExternalLink, HeartHandshake, Minus, MoonStar, Plus, ShieldAlert, ShieldCheck, TrainFront,
-Users, Wallet, X,
+  AlertTriangle, Baby, CircleHelp, Volume2, BedDouble, Calculator, CalendarClock, CheckCircle2, Download,
+  ExternalLink, HeartHandshake, Minus, MoonStar, Plus, ShieldAlert, ShieldCheck, TrainFront, Wallet, X
 } from "lucide-react";
 import { fmtDate, fmtMoney, localeForLang, pick, profileFor, type Lang, type Quad, speechLangFor } from "./i18n";
 import { CompareButton, CompareTray, useCompare, type CompareItem, type CompareLabels } from "./compare";
@@ -687,10 +686,10 @@ function PackagesExpenses({ lang, currency, locale }: { lang: Lang; currency: st
         <Badge kind="estimate" lang={lang} />{" "}
         {t(["= market/airline estimate — check before paying. ", "= market/airline estimate hai — pay karne se pehle check karein. ", "= مارکیٹ/ایئرلائن تخمینہ ہے — ادائیگی سے پہلے چیک کریں۔ ", "= تقدير سوق/طيران — تحقق قبل الدفع. "])}
         <Badge kind="quote" lang={lang} />{" "}
-        {t(["= rate you type yourself in the calculator. We invent no package prices and we never book or collect money.",
-            "= woh rate jo aap khud calculator mein likhtay hain. Hum package prices invent nahi karte aur kabhi booking ya paisa collect nahi karte.",
-            "= وہ نرخ جو آپ خود کیلکولیٹر میں لکھتے ہیں۔ ہم پیکج قیمتیں ایجاد نہیں کرتے اور کبھی بکنگ یا رقم جمع نہیں کرتے۔",
-            "= السعر الذي تكتبه بنفسك في الحاسبة. لا نخترع أسعار باقات ولا نحجز ولا نجمع مالاً أبداً."])}
+        {t(["= only if you yourself typed a rate in the calculator (optional small link). Rates software khud batata hai — aap ko kuch likhna nahi. We never book or collect money.",
+            "= sirf tab jab aap ne khud calculator mein koi rate likha ho (optional chota link). Rates software khud batata hai — aap ko kuch likhna nahi. Hum kabhi booking ya paisa collect nahi karte.",
+            "= صرف تب جب آپ نے خود کیلکولیٹر میں کوئی نرخ لکھا ہو (اختیاری چھوٹا لنک)۔ نرخ سافٹ ویئر خود بتاتا ہے — آپ کو کچھ لکھنا نہیں۔",
+            "= فقط إن كتبت سعراً بنفسك في الحاسبة (رابط صغير اختياري). البرنامج يخبرك بالأسعار — لا تحتاج كتابة شيء."])}
       </p>
 
       <h4 className="mt-5 text-base font-extrabold">{t(["Umrah packages (durations: 7, 12, 15 or 21 nights)", "Umrah packages (duration: 7, 12, 15 ya 21 raatein)", "عمرہ پیکجز (مدت: 7، 12، 15 یا 21 راتیں)", "باقات العمرة (المدة: 7 أو 12 أو 15 أو 21 ليلة)"])}</h4>
@@ -743,11 +742,11 @@ function PackagesExpenses({ lang, currency, locale }: { lang: Lang; currency: st
         </article>
         <article className="rounded-2xl border border-[var(--border)] p-4 sm:col-span-2">
           <h5 className="flex flex-wrap items-center gap-2 font-extrabold">
-            {t(["Private Hajj — Simple / Standard / VIP", "Private Hajj — Simple / Standard / VIP", "پرائیویٹ حج — سادہ / معیاری / وی آئی پی", "الحج الخاص — بسيط / قياسي / VIP"])} <Badge kind="quote" lang={lang} />
+            {t(["Private Hajj — Simple / Standard / VIP", "Private Hajj — Simple / Standard / VIP", "پرائیویٹ حج — سادہ / معیاری / وی آئی پی", "الحج الخاص — بسيط / قياسي / VIP"])} <Badge kind="estimate" lang={lang} />
           </h5>
           <p className="mt-1.5 text-sm leading-relaxed">
-            {t(["Private prices are operator quotes only, never official. Simple = farther hotel, quad sharing, basic maktab. Standard = walkable hotel, triple sharing. VIP = hotel near Haram, double sharing, better Mina maktab zone, buffet food, private transport, shorter duration. The package must appear inside the Pak Hajj app; confirm with your regional Hajj Directorate and pay only through the official digital system — never directly to an operator (MoRA alert). Type the operator's per-person quote into the calculator to see your family total; check whether qurbani is included.",
-                "Private prices sirf operator quotes hain, official kabhi nahi. Simple = door hotel, quad sharing, saada maktab. Standard = paidal hotel, triple sharing. VIP = Haram ke qareeb hotel, double sharing, Mina mein behtar maktab zone, buffet khana, private transport, kam duration. Package Pak Hajj app ke andar nazar aana chahiye; apni regional Hajj Directorate se confirm karein aur payment sirf official digital system se karein — operator ko direct kabhi nahi (MoRA alert). Operator ka per-person quote calculator mein likhein taake family total nazar aye; check karein qurbani shamil hai ya nahi.",
+            {t(["Private prices are operator indicative rates only, never official. Software andaza: Simple Rs 13,75,000–16,50,000, Standard Rs 18,50,000–19,50,000, VIP Rs 27,50,000–29,15,000 per person (checked 27 Dec 2026). Simple = farther hotel, quad sharing, basic maktab. Standard = walkable hotel, triple sharing. VIP = hotel near Haram, double sharing, better Mina maktab zone, buffet food, private transport, shorter duration. The package must appear inside the Pak Hajj app; confirm with your regional Hajj Directorate and pay only through the official digital system — never directly to an operator (MoRA alert). Calculator mein sirf log aur package choose karein — software family total khud batayega. Check karein qurbani/airfare shamil hai ya nahi.",
+                "Private prices sirf operator ke andaza rates hain, official kabhi nahi. Software andaza: Simple Rs 13,75,000–16,50,000, Standard Rs 18,50,000–19,50,000, VIP Rs 27,50,000–29,15,000 per person (checked 27 Dec 2026). Simple = door hotel, quad sharing, saada maktab. Standard = paidal hotel, triple sharing. VIP = Haram ke qareeb hotel, double sharing, Mina mein behtar maktab zone, buffet khana, private transport, kam duration. Package Pak Hajj app ke andar nazar aana chahiye; apni regional Hajj Directorate se confirm karein aur payment sirf official digital system se karein — operator ko direct kabhi nahi (MoRA alert). Calculator mein sirf log aur package choose karein — software family total khud batayega. Check karein qurbani/airfare shamil hai ya nahi.",
                 "پرائیویٹ قیمتیں صرف آپریٹر کوٹس ہیں، سرکاری کبھی نہیں۔ سادہ = دور ہوٹل، کواڈ شیئرنگ، سادہ مکتب۔ معیاری = پیدل ہوٹل، ٹرپل شیئرنگ۔ وی آئی پی = حرم کے قریب ہوٹل، ڈبل شیئرنگ، منیٰ میں بہتر مکتب زون، بوفے کھانا، پرائیویٹ ٹرانسپورٹ، کم مدت۔ پیکج پاک حج ایپ میں نظر آنا چاہیے؛ اپنے علاقائی حج ڈائریکٹوریٹ سے تصدیق کریں اور ادائیگی صرف سرکاری ڈیجیٹل نظام سے کریں — آپریٹر کو براہ راست کبھی نہیں (وزارت کا انتباہ)۔ آپریٹر کا فی فرد کوٹ کیلکولیٹر میں لکھیں تاکہ خاندانی کل نظر آئے؛ چیک کریں قربانی شامل ہے یا نہیں۔",
                 "الأسعار الخاصة عروض مشغّلين فقط، ليست رسمية أبداً. البسيط = فندق أبعد، مشاركة رباعية، مكتب بسيط. القياسي = فندق يُمشى إليه، مشاركة ثلاثية. VIP = فندق قرب الحرم، مشاركة مزدوجة، منطقة مكتب أفضل في منى، بوفيه، نقل خاص، مدة أقصر. يجب أن تظهر الباقة داخل تطبيق Pak Hajj؛ أكّد مع مديرية الحج الإقليمية وادفع فقط عبر النظام الرقمي الرسمي — لا للمشغّل مباشرة أبداً (تنبيه الوزارة). اكتب عرض المشغّل للشخص في الحاسبة لترى إجمالي عائلتك؛ وتحقق هل الأضحية مشمولة."])}
           </p>
@@ -778,38 +777,77 @@ function PackagesExpenses({ lang, currency, locale }: { lang: Lang; currency: st
   );
 }
 
-/* ---------------- Family expense calculator ---------------- */
+/* ---------------- Family expense calculator ----------------
+   27 Dec 2026 fix (Shahbaz: "ye to hamara software ko batana chahiye,
+   un se kyun pooch rahe ho?"): the software itself tells the rates.
+   The user only answers easy choices about themselves (Umrah/Hajj,
+   how many people, children ages, nights, hotel near/far, sharing).
+   Every rate is a dated range labelled OFFICIAL or ESTIMATE with its
+   source — never a fake-exact price, never invented. Typing your own
+   rate is an optional small link on the result screen only.
+   Rates (checked 27 Dec 2026):
+   - Umrah visa US$101/person OFFICIAL (ksavisa.sa: $80 + $10.50 +
+     $10.50, checked 25 Dec 2026); medical insurance SAR 87–180
+     ESTIMATE (insurer/age decides; Wego/UmrahDIY guides 2026).
+   - Flight Pakistan–Saudi return PKR 110,000–220,000 ESTIMATE
+     (Bonita Travels guide updated 24 Dec 2026; live lowest Jeddah
+     return PKR 152,040 / Madinah PKR 172,330 found 27 Dec 2026).
+   - Hotel per room/night SAR by distance ESTIMATE (EasyNusuk ranges
+     checked Nov 2026): Makkah simple 150–350, standard 350–700,
+     VIP 900–2,500; Madinah simple 120–280, standard 300–600,
+     VIP 800–1,800. Ramadan last 10 nights can be several times more.
+   - Transport SAR 200–400/person whole trip ESTIMATE (shared
+     transfers + Makkah–Madinah + Ziyarat; car Jeddah→Makkah
+     SAR 200–240/vehicle, Makkah→Madinah SAR 340–456/vehicle,
+     shared bus SAR 60/seat — operator rate lists 24–27 Dec 2026).
+   - Food SAR/day ESTIMATE (StayNearHaram checked 23 Nov 2026):
+     simple 30–60, standard 60–120, VIP 120–200.
+   - Qurbani (Adahi) SAR 706–720 OFFICIAL (Nusuk Hajj 2027 listings
+     SAR 705.87 read 24 Dec 2026; Hajj 2026 unified SAR 720).
+   - Private Hajj per person ESTIMATE, operator indicative all-in
+     (Raahi Group Hajj 2027, checked 27 Dec 2026): economy
+     ~PKR 1,450,000, standard ~PKR 1,850,000, premium ~PKR 2,750,000;
+     ranges below also cover Kimi.pk basic-from-PKR 1,375,000 and
+     Country Club premium up to PKR 2,915,000 (excl. airfare there) —
+     inclusion of airfare/qurbani must be checked in writing.
+   - Government Hajj Rs 1,200,000 long / Rs 1,300,000 short OFFICIAL
+     (MoRA, Hajj 2027 cycle) — unchanged.
+   - Conversion: US$1 ≈ Rs 276 (SBP interbank close 24 Dec 2026,
+     checked 27 Dec 2026); SAR 1 ≈ Rs 75 (open-market approx.,
+     24 Dec 2026). Bank/open-market dealing rates differ a little. */
+const USD_PKR = 276.11;
+const SAR_PKR = 75;
+type Range = [number, number];
+const HOTEL_SAR: Record<"simple" | "standard" | "vip", { makkah: Range; madinah: Range }> = {
+  simple: { makkah: [150, 350], madinah: [120, 280] },
+  standard: { makkah: [350, 700], madinah: [300, 600] },
+  vip: { makkah: [900, 2500], madinah: [800, 1800] },
+};
+const FOOD_SAR: Record<"simple" | "standard" | "vip", Range> = { simple: [30, 60], standard: [60, 120], vip: [120, 200] };
+const PRIVATE_HAJJ_PKR: Record<"simple" | "standard" | "vip", Range> = {
+  simple: [1375000, 1650000], standard: [1850000, 1950000], vip: [2750000, 2915000],
+};
+
 function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: string; locale: string }) {
+  void currency; // Rates are Pakistan rates, always shown in Rs + US$ clearly.
   const t = (q: Quad) => pick(lang, q);
   const [journey, setJourney] = useState<"umrah" | "hajj-govt" | "hajj-private">("umrah");
-  /* Wizard step (27 Dec 2026 UX redesign): one easy question at a
-     time; Back keeps every answer; result summary at the end. */
   const [step, setStep] = useState(0);
   const [tier, setTier] = useState<"simple" | "standard" | "vip">("standard");
   const [govtPkg, setGovtPkg] = useState<"long" | "short">("long");
-  const [adults, setAdults] = useState(2);
+  const [adults, setAdults] = useState(1);
   const [childrenAges, setChildrenAges] = useState<string[]>([]);
   const [sharing, setSharing] = useState(3);
   const [hotelMode, setHotelMode] = useState<"share" | "room">("share");
   const [childBed, setChildBed] = useState(false);
   const [nightsM, setNightsM] = useState("7");
   const [nightsD, setNightsD] = useState("5");
-  const [hotelM, setHotelM] = useState("");
-  const [hotelD, setHotelD] = useState("");
-  const [flight, setFlight] = useState("");
-  const [infantPct, setInfantPct] = useState("10");
-  const [childPct, setChildPct] = useState("75");
-  const [transport, setTransport] = useState("");
-  const [foodDay, setFoodDay] = useState("");
-  const [childFoodPct, setChildFoodPct] = useState("50");
-  const [insurance, setInsurance] = useState("");
-  const [usdRate, setUsdRate] = useState("");
-  const [privateQuote, setPrivateQuote] = useState("");
-  const [qurbani, setQurbani] = useState("");
   const [qurbaniIncluded, setQurbaniIncluded] = useState(true);
-  const [other, setOther] = useState("");
-  const [quote, setQuote] = useState("");
-  const num = (s: string) => Number(s.replace(/[^0-9.]/g, "")) || 0;
+  /* Optional own rates — small link on the result only, never asked. */
+  const [showOwn, setShowOwn] = useState(false);
+  const [own, setOwn] = useState<Record<string, string>>({});
+  const setOwnRate = (k: string, v: string) => setOwn((o) => ({ ...o, [k]: v }));
+  const num = (s: string) => Number((s ?? "").replace(/[^0-9.]/g, "")) || 0;
   const ages = childrenAges.map((a) => Math.min(17, Math.max(0, num(a))));
   const infants = ages.filter((a) => a < 2).length;
   const kids = ages.filter((a) => a >= 2 && a < 12).length;
@@ -820,48 +858,76 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
   const nights = num(nightsM) + num(nightsD);
   const beds = adults + teens + (childBed ? kids : 0);
   const rooms = Math.max(1, Math.ceil(beds / sharing));
-  const hotelPerNight = (rate: number) => hotelMode === "room" ? rate * rooms : (rate / sharing) * beds;
-  const money = (v: number) => fmtMoney(v, currency, locale);
-  /* Visa is priced in US$: in USD no conversion is needed (rate 1);
-     in another currency the user types their bank rate — we never
-     invent a live rate, so a blank rate honestly shows 0 + warning. */
-  const effRate = num(usdRate) || (currency === "USD" ? 1 : 0);
+  const rs = (v: number) => fmtMoney(Math.round(v), "PKR", locale);
+  const rsRange = (r: Range) => r[0] === r[1] ? rs(r[0]) : `${rs(r[0])} – ${rs(r[1])}`;
+  const scale = (r: Range, f: number): Range => [r[0] * f, r[1] * f];
+  const ownRange = (key: string, fallback: Range, count: number): { range: Range; kind: "estimate" | "quote" } =>
+    num(own[key] ?? "") > 0
+      ? { range: [num(own[key] ?? "") * count, num(own[key] ?? "") * count], kind: "quote" }
+      : { range: scale(fallback, count), kind: "estimate" };
 
-  const rows: { label: string; kind: "official" | "estimate" | "quote"; value: number; show: boolean }[] = journey === "umrah" ? [
-    { label: t([`Official Umrah visa US$101 × ${travellers} traveller(s) (insurance extra)`, `Official Umrah visa US$101 × ${travellers} traveller (insurance alag)`, `سرکاری عمرہ ویزا 101 ڈالر × ${travellers} مسافر (انشورنس الگ)`, `تأشيرة العمرة الرسمية 101 دولار × ${travellers} مسافر (التأمين إضافي)`]), kind: "official", value: 101 * effRate * travellers, show: true },
-    { label: t([`Medical insurance × ${travellers} (your entered price)`, `Medical insurance × ${travellers} (aap ki likhi price)`, `طبی انشورنس × ${travellers} (آپ کی درج قیمت)`, `التأمين الطبي × ${travellers} (السعر الذي أدخلته)`]), kind: "quote", value: num(insurance) * travellers, show: true },
-    { label: t([`Flights — ${adults + teens} adult, ${kids} child (${childPct || 0}%), ${infants} infant (${infantPct || 0}%)`, `Flights — ${adults + teens} adult, ${kids} bacha (${childPct || 0}%), ${infants} infant (${infantPct || 0}%)`, `پروازیں — ${adults + teens} بالغ، ${kids} بچہ (${childPct || 0}٪)، ${infants} انفنٹ (${infantPct || 0}٪)`, `الطيران — ${adults + teens} بالغ، ${kids} طفل (${childPct || 0}٪)، ${infants} رضيع (${infantPct || 0}٪)`]), kind: "estimate", value: num(flight) * ((adults + teens) + kids * num(childPct) / 100 + infants * num(infantPct) / 100), show: true },
-    { label: t([`Hotel Makkah ${num(nightsM)} night(s), ${hotelMode === "room" ? `${rooms} room(s)` : `${beds} bed share(s) of ${sharing}`}`, `Hotel Makkah ${num(nightsM)} raat, ${hotelMode === "room" ? `${rooms} room` : `${sharing} mein ${beds} bed share`}`, `ہوٹل مکہ ${num(nightsM)} رات، ${hotelMode === "room" ? `${rooms} کمرے` : `${sharing} میں ${beds} بستر حصے`}`, `فندق مكة ${num(nightsM)} ليلة، ${hotelMode === "room" ? `${rooms} غرفة` : `${beds} حصة سرير من ${sharing}`}`]), kind: "quote", value: hotelPerNight(num(hotelM)) * num(nightsM), show: true },
-    { label: t([`Hotel Madinah ${num(nightsD)} night(s), ${hotelMode === "room" ? `${rooms} room(s)` : `${beds} bed share(s) of ${sharing}`}`, `Hotel Madinah ${num(nightsD)} raat, ${hotelMode === "room" ? `${rooms} room` : `${sharing} mein ${beds} bed share`}`, `ہوٹل مدینہ ${num(nightsD)} رات، ${hotelMode === "room" ? `${rooms} کمرے` : `${sharing} میں ${beds} بستر حصے`}`, `فندق المدينة ${num(nightsD)} ليلة، ${hotelMode === "room" ? `${rooms} غرفة` : `${beds} حصة سرير من ${sharing}`}`]), kind: "quote", value: hotelPerNight(num(hotelD)) * num(nightsD), show: true },
-    { label: t([`Transport × ${adults + teens + kids} seat(s) (infant on lap = no seat)`, `Transport × ${adults + teens + kids} seat (infant godi mein = seat nahi)`, `ٹرانسپورٹ × ${adults + teens + kids} نشست (انفنٹ گود میں = نشست نہیں)`, `النقل × ${adults + teens + kids} مقعد (الرضيع على الحضن = بلا مقعد)`]), kind: "quote", value: num(transport) * (adults + teens + kids), show: true },
-    { label: t([`Food ${nights} day(s) — adults full, children ${childFoodPct || 0}%, infant 0`, `Khana ${nights} din — adult poora, bachay ${childFoodPct || 0}%, infant 0`, `کھانا ${nights} دن — بالغ پورا، بچے ${childFoodPct || 0}٪، انفنٹ 0`, `الطعام ${nights} يوم — البالغ كامل، الأطفال ${childFoodPct || 0}٪، الرضيع 0`]), kind: "estimate", value: num(foodDay) * nights * ((adults + teens) + kids * num(childFoodPct) / 100), show: true },
-    { label: t([`Other / shopping / Ziyarat × ${travellers}`, `Deegar / shopping / Ziyarat × ${travellers}`, `دیگر / خریداری / زیارت × ${travellers}`, `أخرى / تسوق / زيارات × ${travellers}`]), kind: "estimate", value: num(other) * travellers, show: num(other) > 0 },
+  type Row = { label: string; kind: "official" | "estimate" | "quote"; range: Range; source: string };
+  const hotelNight = (city: "makkah" | "madinah", ownKey: string): { range: Range; kind: "estimate" | "quote" } => {
+    const perRoom: Range = scale(HOTEL_SAR[tier][city], SAR_PKR);
+    const factor = hotelMode === "room" ? rooms : beds / sharing;
+    return num(own[ownKey] ?? "") > 0
+      ? { range: scale([num(own[ownKey] ?? ""), num(own[ownKey] ?? "")], factor), kind: "quote" }
+      : { range: scale(perRoom, factor), kind: "estimate" };
+  };
+  const flightUnits = (adults + teens) + kids * 0.75 + infants * 0.1;
+  const foodUnits = (adults + teens) + kids * 0.5;
+  const seats = adults + teens + kids;
+  const rows: Row[] = journey === "umrah" ? [
+    { label: t([`Umrah visa US$101 × ${travellers} person(s) — child also full`, `Umrah visa US$101 × ${travellers} banday — bachay ka bhi poora`, `عمرہ ویزا 101 ڈالر × ${travellers} افراد — بچے کا بھی مکمل`, `تأشيرة العمرة 101 دولار × ${travellers} شخص — الطفل كاملة أيضاً`]),
+      kind: "official", range: scale([101 * USD_PKR, 101 * USD_PKR], travellers),
+      source: "ksavisa.sa (official) · checked 25 Dec 2026 · US$1 ≈ Rs 276" },
+    { label: t([`Medical insurance × ${travellers}`, `Medical insurance × ${travellers}`, `طبی انشورنس × ${travellers}`, `التأمين الطبي × ${travellers}`]),
+      ...ownRange("insurance", scale([87, 180], SAR_PKR), travellers),
+      source: t(["SAR 87–180 per person, insurer/age decides · guides checked Dec 2026", "SAR 87–180 per person, insurer/age tay karta hai · Dec 2026 guides", "87–180 ریال فی فرد، انشورر/عمر طے کرتی ہے · دسمبر 2026 گائیڈز", "87–180 ريالاً للشخص، شركة التأمين/العمر تحسم · أدلة ديسمبر 2026"]) },
+    { label: t([`Flight Pakistan ⇄ Saudi return — ${adults + teens} adult, ${kids} child (75%), ${infants} baby (10%)`, `Flight Pakistan ⇄ Saudi return — ${adults + teens} adult, ${kids} bacha (75%), ${infants} baby (10%)`, `پرواز پاکستان ⇄ سعودی واپسی — ${adults + teens} بالغ، ${kids} بچہ (75٪)، ${infants} بچہ (10٪)`, `الطيران باكستان ⇄ السعودية ذهاب وعودة — ${adults + teens} بالغ، ${kids} طفل (75٪)، ${infants} رضيع (10٪)`]),
+      ...ownRange("flight", [110000, 220000], flightUnits),
+      source: t(["Rs 1,10,000–2,20,000 adult return, city/date decides (Karachi sasta) · fare guide updated 24 Dec 2026, live lowest Jeddah Rs 1,52,040 on 27 Dec 2026", "Rs 1,10,000–2,20,000 adult return, sheher/date tay karti hai (Karachi sasta) · fare guide 24 Dec 2026 update, 27 Dec 2026 live sab se kam Jeddah Rs 1,52,040", "1,10,000–2,20,000 روپے بالغ واپسی، شہر/تاریخ طے کرتی ہے · کرایہ گائیڈ 24 دسمبر 2026، جدہ کم ترین 1,52,040 (27 دسمبر 2026)", "110,000–220,000 روبية عودة البالغ، المدينة/التاريخ تحسم · دليل 24 ديسمبر 2026، أدنى جدة 152,040 في 27 ديسمبر 2026"]) },
+    { label: t([`Hotel Makkah ${num(nightsM)} night(s) — ${tier.toUpperCase()}, ${hotelMode === "room" ? `${rooms} room(s)` : `${sharing} sharing, ${beds} bed(s)`}`, `Hotel Makkah ${num(nightsM)} raat — ${tier.toUpperCase()}, ${hotelMode === "room" ? `${rooms} room` : `${sharing} sharing, ${beds} bed`}`, `ہوٹل مکہ ${num(nightsM)} رات — ${tier.toUpperCase()}`, `فندق مكة ${num(nightsM)} ليلة — ${tier.toUpperCase()}`]),
+      range: scale(hotelNight("makkah", "hotelM").range, num(nightsM)), kind: hotelNight("makkah", "hotelM").kind,
+      source: `SAR ${HOTEL_SAR[tier].makkah[0]}–${HOTEL_SAR[tier].makkah[1]} / room / night · EasyNusuk ranges checked Nov 2026 · SAR 1 ≈ Rs 75` },
+    { label: t([`Hotel Madinah ${num(nightsD)} night(s) — ${tier.toUpperCase()}, ${hotelMode === "room" ? `${rooms} room(s)` : `${sharing} sharing, ${beds} bed(s)`}`, `Hotel Madinah ${num(nightsD)} raat — ${tier.toUpperCase()}, ${hotelMode === "room" ? `${rooms} room` : `${sharing} sharing, ${beds} bed`}`, `ہوٹل مدینہ ${num(nightsD)} رات — ${tier.toUpperCase()}`, `فندق المدينة ${num(nightsD)} ليلة — ${tier.toUpperCase()}`]),
+      range: scale(hotelNight("madinah", "hotelD").range, num(nightsD)), kind: hotelNight("madinah", "hotelD").kind,
+      source: `SAR ${HOTEL_SAR[tier].madinah[0]}–${HOTEL_SAR[tier].madinah[1]} / room / night · EasyNusuk ranges checked Nov 2026 · SAR 1 ≈ Rs 75` },
+    { label: t([`Transport poora safar × ${seats} seat(s) — airport, Makkah–Madinah, Ziyarat (shared)`, `Transport poora safar × ${seats} seat — airport, Makkah–Madinah, Ziyarat (shared)`, `ٹرانسپورٹ پورا سفر × ${seats} نشست — ایئرپورٹ، مکہ–مدینہ، زیارت (مشترکہ)`, `النقل كامل الرحلة × ${seats} مقعد — المطار، مكة–المدينة، الزيارات (مشترك)`]),
+      ...ownRange("transport", scale([200, 400], SAR_PKR), seats),
+      source: t(["SAR 200–400 per person shared · operator rate lists 24–27 Dec 2026 (car Jeddah→Makkah SAR 200–240, Makkah→Madinah SAR 340–456 per vehicle)", "SAR 200–400 per person shared · operator rate lists 24–27 Dec 2026 (car Jeddah→Makkah SAR 200–240, Makkah→Madinah SAR 340–456 per vehicle)", "200–400 ریال فی فرد مشترکہ · آپریٹر نرخ 24–27 دسمبر 2026", "200–400 ريال للشخص مشترك · قوائم مشغّلين 24–27 ديسمبر 2026"]) },
+    { label: t([`Khana ${nights} din — adult poora, bacha aadha`, `Khana ${nights} din — adult poora, bacha aadha`, `کھانا ${nights} دن — بالغ پورا، بچہ آدھا`, `الطعام ${nights} يوم — البالغ كامل، الطفل نصف`]),
+      ...ownRange("food", scale(FOOD_SAR[tier], SAR_PKR), foodUnits * nights),
+      source: `SAR ${FOOD_SAR[tier][0]}–${FOOD_SAR[tier][1]} / person / day · StayNearHaram checked 23 Nov 2026` },
+    ...(num(own["shopping"] ?? "") > 0 ? [{ label: t([`Shopping / extra × ${travellers} (aap ka likha)`, `Shopping / extra × ${travellers} (aap ka likha)`, `خریداری / اضافی × ${travellers}`, `تسوق / إضافي × ${travellers}`]),
+      kind: "quote" as const, range: scale([num(own["shopping"] ?? ""), num(own["shopping"] ?? "")], travellers), source: t(["Aap ka apna andaza", "Aap ka apna andaza", "آپ کا اپنا اندازہ", "تقديرك الخاص"]) }] : []),
   ] : journey === "hajj-govt" ? [
-    { label: t([`Government Hajj ${govtPkg === "long" ? "long (38–42 days)" : "short (20–25 days)"} × ${eligibleHajj} person(s) aged 12+`, `Government Hajj ${govtPkg === "long" ? "long (38–42 din)" : "short (20–25 din)"} × ${eligibleHajj} banday (12+)`, `سرکاری حج ${govtPkg === "long" ? "طویل (38–42 دن)" : "مختصر (20–25 دن)"} × ${eligibleHajj} افراد (12+)`, `الحج الحكومي ${govtPkg === "long" ? "الطويل (38–42 يوماً)" : "القصير (20–25 يوماً)"} × ${eligibleHajj} شخص (12+)`]), kind: "official", value: (govtPkg === "long" ? 1200000 : 1300000) * eligibleHajj, show: true },
-    { label: t([`Other / shopping × ${eligibleHajj}`, `Deegar / shopping × ${eligibleHajj}`, `دیگر / خریداری × ${eligibleHajj}`, `أخرى / تسوق × ${eligibleHajj}`]), kind: "estimate", value: num(other) * eligibleHajj, show: num(other) > 0 },
+    { label: t([`Government Hajj ${govtPkg === "long" ? "long (38–42 days)" : "short (20–25 days)"} × ${eligibleHajj} person(s) aged 12+ — flight, hotel, khana, transport, qurbani shamil`, `Government Hajj ${govtPkg === "long" ? "long (38–42 din)" : "short (20–25 din)"} × ${eligibleHajj} banday (12+) — flight, hotel, khana, transport, qurbani shamil`, `سرکاری حج ${govtPkg === "long" ? "طویل (38–42 دن)" : "مختصر (20–25 دن)"} × ${eligibleHajj} افراد (12+)`, `الحج الحكومي ${govtPkg === "long" ? "الطويل (38–42 يوماً)" : "القصير (20–25 يوماً)"} × ${eligibleHajj} شخص (12+)`]),
+      kind: "official", range: scale(govtPkg === "long" ? [1200000, 1200000] : [1300000, 1300000], eligibleHajj),
+      source: "mora.gov.pk (official) · Hajj 2027 cycle · checked 21 Dec 2026" },
+    ...(num(own["shopping"] ?? "") > 0 ? [{ label: t([`Shopping / extra × ${eligibleHajj} (aap ka likha)`, `Shopping / extra × ${eligibleHajj} (aap ka likha)`, `خریداری / اضافی × ${eligibleHajj}`, `تسوق / إضافي × ${eligibleHajj}`]),
+      kind: "quote" as const, range: scale([num(own["shopping"] ?? ""), num(own["shopping"] ?? "")], eligibleHajj), source: t(["Aap ka apna andaza", "Aap ka apna andaza", "آپ کا اپنا اندازہ", "تقديرك الخاص"]) }] : []),
   ] : [
-    { label: t([`Private Hajj operator quote × ${eligibleHajj} person(s) aged 12+`, `Private Hajj operator quote × ${eligibleHajj} banday (12+)`, `پرائیویٹ حج آپریٹر کوٹ × ${eligibleHajj} افراد (12+)`, `عرض مشغّل الحج الخاص × ${eligibleHajj} شخص (12+)`]), kind: "quote", value: num(privateQuote) * eligibleHajj, show: true },
-    { label: t([`Qurbani × ${eligibleHajj} (not included in quote)`, `Qurbani × ${eligibleHajj} (quote mein shamil nahi)`, `قربانی × ${eligibleHajj} (کوٹ میں شامل نہیں)`, `الأضحية × ${eligibleHajj} (غير مشمولة في العرض)`]), kind: "quote", value: qurbaniIncluded ? 0 : num(qurbani) * eligibleHajj, show: !qurbaniIncluded },
-    { label: t([`Other / shopping × ${eligibleHajj}`, `Deegar / shopping × ${eligibleHajj}`, `دیگر / خریداری × ${eligibleHajj}`, `أخرى / تسوق × ${eligibleHajj}`]), kind: "estimate", value: num(other) * eligibleHajj, show: num(other) > 0 },
+    { label: t([`Private Hajj ${tier.toUpperCase()} package × ${eligibleHajj} person(s) aged 12+`, `Private Hajj ${tier.toUpperCase()} package × ${eligibleHajj} banday (12+)`, `پرائیویٹ حج ${tier.toUpperCase()} پیکج × ${eligibleHajj} افراد (12+)`, `باقة الحج الخاص ${tier.toUpperCase()} × ${eligibleHajj} شخص (12+)`]),
+      ...ownRange("privateQuote", PRIVATE_HAJJ_PKR[tier], eligibleHajj),
+      source: t(["Operator indicative rates Hajj 2027, checked 27 Dec 2026 — official price nahi. Airfare/qurbani shamil hai ya nahi, likh kar confirm karein.", "Operator indicative rates Hajj 2027, checked 27 Dec 2026 — official price nahi. Airfare/qurbani shamil hai ya nahi, likh kar confirm karein.", "آپریٹر اشاراتی نرخ حج 2027، تصدیق 27 دسمبر 2026 — سرکاری قیمت نہیں۔", "أسعار مشغّلين إرشادية لحج 2027، تحقق 27 ديسمبر 2026 — ليست رسمية."]) },
+    ...(!qurbaniIncluded ? [{ label: t([`Qurbani (Adahi) × ${eligibleHajj}`, `Qurbani (Adahi) × ${eligibleHajj}`, `قربانی (اضاحی) × ${eligibleHajj}`, `الأضحية × ${eligibleHajj}`]),
+      ...ownRange("qurbani", scale([706, 720], SAR_PKR), eligibleHajj),
+      source: t(["SAR 706–720 official Adahi/Nusuk · Hajj 2027 listing SAR 705.87 read 24 Dec 2026; 2026 SAR 720", "SAR 706–720 official Adahi/Nusuk · Hajj 2027 listing SAR 705.87 (24 Dec 2026); 2026 SAR 720", "706–720 ریال سرکاری اضاحی/نسک · حج 2027 فہرست 705.87 (24 دسمبر 2026)", "706–720 ريالاً رسمي أضاحي/نسك · قائمة حج 2027 ‏705.87 (24 ديسمبر 2026)"]) }] : []),
+    ...(num(own["shopping"] ?? "") > 0 ? [{ label: t([`Shopping / extra × ${eligibleHajj} (aap ka likha)`, `Shopping / extra × ${eligibleHajj} (aap ka likha)`, `خریداری / اضافی × ${eligibleHajj}`, `تسوق / إضافي × ${eligibleHajj}`]),
+      kind: "quote" as const, range: scale([num(own["shopping"] ?? ""), num(own["shopping"] ?? "")], eligibleHajj), source: t(["Aap ka apna andaza", "Aap ka apna andaza", "آپ کا اپنا اندازہ", "تقديرك الخاص"]) }] : []),
   ];
-  const visible = rows.filter((r) => r.show);
-  const total = visible.reduce((s, r) => s + r.value, 0);
-  const perTraveller = travellers > 0 ? total / (journey === "umrah" ? travellers : Math.max(1, eligibleHajj)) : 0;
-  const extra = num(quote) > 0 ? Math.max(0, num(quote) - total) : 0;
+  const total: Range = [rows.reduce((s, r) => s + r.range[0], 0), rows.reduce((s, r) => s + r.range[1], 0)];
+  const perCount = journey === "umrah" ? Math.max(1, travellers) : Math.max(1, eligibleHajj);
+  const perPerson: Range = [total[0] / perCount, total[1] / perCount];
+  const usdRange = (r: Range) => `US$${Math.round(r[0] / USD_PKR).toLocaleString("en-PK")} – US$${Math.round(r[1] / USD_PKR).toLocaleString("en-PK")}`;
   const pickTier = (x: "simple" | "standard" | "vip") => {
     setTier(x);
     setSharing(x === "simple" ? 4 : x === "standard" ? 3 : 2);
   };
-  const field = (label: string, value: string, set: (v: string) => void, ph = "0") => (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold">{label}</span>
-      <input aria-label={label} inputMode="numeric" className={inputCls} value={value} onChange={(e) => set(e.target.value)} placeholder={ph} />
-    </label>
-  );
-  /* ---- Wizard (27 Dec 2026): one question at a time ---- */
   const steps = journey === "hajj-govt"
-    ? ["journey", "people", "stay", "rates", "result"] as const
-    : ["journey", "people", "stay", "sharing", "rates", "result"] as const;
+    ? ["journey", "people", "stay", "result"] as const
+    : ["journey", "people", "stay", "sharing", "result"] as const;
   const stepId = steps[Math.min(step, steps.length - 1)]!;
   const goStep = (id: string) => setStep(Math.max(0, steps.indexOf(id as never)));
   const journeyLabel = journey === "umrah" ? "Umrah"
@@ -875,23 +941,24 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
        `${adults} بالغ${ages.length ? ` + ${ages.length} طفل (الأعمار ${ages.join("، ")})` : ""}`]),
     ...(journey === "umrah" ? [t([`${nights} nights (${num(nightsM)} Makkah + ${num(nightsD)} Madinah) · ${tier.toUpperCase()} · ${sharing === 2 ? "Double" : sharing === 3 ? "Triple" : "Quad"} sharing`,
       `${nights} raatein (${num(nightsM)} Makkah + ${num(nightsD)} Madinah) · ${tier.toUpperCase()} · ${sharing === 2 ? "Double" : sharing === 3 ? "Triple" : "Quad"} sharing`,
-      `${nights} راتیں (${num(nightsM)} مکہ + ${num(nightsD)} مدینہ) · ${tier.toUpperCase()} · ${sharing === 2 ? "ڈبل" : sharing === 3 ? "ٹرپل" : "کواڈ"} شیئرنگ`,
-      `${nights} ليلة (${num(nightsM)} مكة + ${num(nightsD)} المدينة) · ${tier.toUpperCase()} · مشاركة ${sharing}`])] : []),
+      `${nights} راتیں (${num(nightsM)} مکہ + ${num(nightsD)} مدینہ) · ${tier.toUpperCase()}`,
+      `${nights} ليلة (${num(nightsM)} مكة + ${num(nightsD)} المدينة) · ${tier.toUpperCase()}`])] : []),
     ...(journey === "hajj-govt" ? [t([govtPkg === "long" ? "Government long 38–42 days" : "Government short 20–25 days",
       govtPkg === "long" ? "Government long 38–42 din" : "Government short 20–25 din",
       govtPkg === "long" ? "سرکاری طویل 38–42 دن" : "سرکاری مختصر 20–25 دن",
       govtPkg === "long" ? "الحكومي الطويل 38–42 يوماً" : "الحكومي القصير 20–25 يوماً"])] : []),
+    ...(journey === "hajj-private" ? [tier.toUpperCase()] : []),
   ];
   const summaryText = [
     `Viyora — ${t(["Hajj/Umrah expense summary", "Hajj/Umrah kharcha summary", "حج/عمرہ اخراجات خلاصہ", "ملخص مصاريف الحج/العمرة"])}`,
     ...summaryLines,
-    ...visible.map((r) => `${r.label} [${r.kind.toUpperCase()}]: ${journey === "hajj-govt" && r.kind === "official" ? fmtMoney(r.value, "PKR", locale) : money(r.value)}`),
-    `${t(["Total", "Kul kharcha", "کل خرچ", "الإجمالي"])}: ${journey === "hajj-govt" ? fmtMoney(total, "PKR", locale) : money(total)}`,
-    `${t(["Average per person", "Per person average", "فی فرد اوسط", "المتوسط للشخص"])}: ${journey === "hajj-govt" ? fmtMoney(perTraveller, "PKR", locale) : money(perTraveller)}`,
-    t(["Guidance only — no booking/payment here. Official = government figure; Estimate/Your quote = check before paying. Verify on mora.gov.pk / nusuk.sa.",
-       "Sirf guidance hai — yahan booking/payment nahi. Official = sarkari figure; Estimate/Aap ka quote = pay karne se pehle check karein. mora.gov.pk / nusuk.sa par verify karein.",
-       "صرف رہنمائی ہے — یہاں بکنگ/ادائیگی نہیں۔ سرکاری = حکومتی اعداد؛ تخمینہ/آپ کا کوٹ = ادائیگی سے پہلے چیک کریں۔ mora.gov.pk / nusuk.sa پر تصدیق کریں۔",
-       "إرشاد فقط — لا حجز/دفع هنا. الرسمي = رقم حكومي؛ التقدير/عرضك = تحقق قبل الدفع. تحقق على mora.gov.pk / nusuk.sa."]),
+    ...rows.map((r) => `${r.label} [${r.kind.toUpperCase()}]: ${rsRange(r.range)} (${r.source})`),
+    `${t(["Total (range)", "Kul kharcha (range)", "کل خرچ (رینج)", "الإجمالي (نطاق)"])}: ${rsRange(total)} · ${usdRange(total)}`,
+    `${t(["Average per person", "Per person average", "فی فرد اوسط", "المتوسط للشخص"])}: ${rsRange(perPerson)}`,
+    t(["Guidance only — no booking/payment here. OFFICIAL = government figure; ESTIMATE = dated market range, check before paying. Verify on mora.gov.pk / nusuk.sa / ksavisa.sa.",
+       "Sirf guidance hai — yahan booking/payment nahi. OFFICIAL = sarkari figure; ESTIMATE = date ke saath market range, pay karne se pehle check karein. mora.gov.pk / nusuk.sa / ksavisa.sa par verify karein.",
+       "صرف رہنمائی ہے — یہاں بکنگ/ادائیگی نہیں۔ سرکاری = حکومتی اعداد؛ تخمینہ = تاریخ کے ساتھ مارکیٹ رینج۔",
+       "إرشاد فقط — لا حجز/دفع هنا. الرسمي = رقم حكومي؛ التقدير = نطاق سوق مؤرخ."]),
   ].join("\n");
   const shareSummary = async () => {
     try {
@@ -927,18 +994,25 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
       </span>
     </div>
   );
+  const ownField = (key: string, label: string) => (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-semibold">{label}</span>
+      <input aria-label={label} inputMode="numeric" className={inputCls} value={own[key] ?? ""}
+        onChange={(e) => setOwnRate(key, e.target.value)} placeholder={t(["Khali = software ka rate", "Khali = software ka rate", "خالی = سافٹ ویئر کا نرخ", "فارغ = سعر البرنامج"])} />
+    </label>
+  );
 
   return (
     <section id="hajj-calculator" className={`${card} scroll-mt-[132px] lg:scroll-mt-[76px]`}>
       <h3 className="flex items-center gap-2 text-xl font-extrabold">
         <Calculator className="text-[var(--gold)]" aria-hidden />
-        {t(["Hajj / Umrah kharcha — asaan calculator", "Hajj / Umrah kharcha — asaan calculator", "حج / عمرہ خرچ — آسان کیلکولیٹر", "مصاريف الحج / العمرة — حاسبة سهلة"])}
+        {t(["Hajj / Umrah kharcha — software rates khud batayega", "Hajj / Umrah kharcha — software rates khud batayega", "حج / عمرہ خرچ — سافٹ ویئر نرخ خود بتائے گا", "مصاريف الحج / العمرة — البرنامج يخبرك بالأسعار"])}
       </h3>
       <p className="mt-1.5 text-base leading-relaxed text-[var(--dim)]">
-        {t(["One easy question at a time. At the end: total cost, per person, and every item on its own line. We never book or take money.",
-            "Ek waqt mein ek asaan sawal. Aakhir mein: kul kharcha, per person, aur har cheez alag line mein. Hum kabhi booking ya paisa nahi lete.",
-            "ایک وقت میں ایک آسان سوال۔ آخر میں: کل خرچ، فی فرد، اور ہر چیز الگ لائن میں۔ ہم کبھی بکنگ یا رقم نہیں لیتے۔",
-            "سؤال سهل واحد في كل مرة. في النهاية: التكلفة الكلية، للشخص، وكل بند في سطر منفصل. لا نحجز ولا نأخذ مالاً أبداً."])}
+        {t(["Aap ko koi rate likhna nahi hai. Sirf asaan sawalon ke jawab dein — kitne log, kitni raatein, hotel qareeb ya door. Rates, kul kharcha aur per person software khud batayega, Rs aur US$ dono mein, source aur date ke saath. Hum kabhi booking ya paisa nahi lete.",
+            "Aap ko koi rate likhna nahi hai. Sirf asaan sawalon ke jawab dein — kitne log, kitni raatein, hotel qareeb ya door. Rates, kul kharcha aur per person software khud batayega, Rs aur US$ dono mein, source aur date ke saath. Hum kabhi booking ya paisa nahi lete.",
+            "آپ کو کوئی نرخ لکھنا نہیں ہے۔ صرف آسان سوالوں کے جواب دیں — کتنے لوگ، کتنی راتیں، ہوٹل قریب یا دور۔ نرخ، کل خرچ اور فی فرد سافٹ ویئر خود بتائے گا، روپے اور ڈالر دونوں میں، ماخذ اور تاریخ کے ساتھ۔",
+            "لا تحتاج كتابة أي سعر. أجب فقط عن أسئلة سهلة — كم شخصاً، كم ليلة، الفندق قريب أم بعيد. البرنامج يخبرك بالأسعار والإجمالي وللشخص، بالروبية والدولار، مع المصدر والتاريخ."])}
       </p>
       <p className="mt-3 text-sm font-bold text-[var(--dim)]" aria-live="polite">
         {t([`Step ${Math.min(step, steps.length - 1) + 1} of ${steps.length}`, `Step ${Math.min(step, steps.length - 1) + 1} of ${steps.length}`, `قدم ${Math.min(step, steps.length - 1) + 1} از ${steps.length}`, `الخطوة ${Math.min(step, steps.length - 1) + 1} من ${steps.length}`])}
@@ -949,19 +1023,33 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
           <span key={id} className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: i <= step ? "#15803d" : "var(--surface2)" }} />
         ))}
       </div>
+      {/* Live example/preview on every step — result is never a surprise. */}
+      <div className="mt-3 rounded-2xl bg-[#0b3d2e] p-4 text-white" aria-live="polite">
+        <p className="text-sm font-bold text-white/85">
+          {t(["Masalan isi selection par andaza (rates software ke):", "Masalan isi selection par andaza (rates software ke):", "مثال اسی انتخاب پر اندازہ (نرخ سافٹ ویئر کے):", "مثال على هذا الاختيار (الأسعار من البرنامج):"])}
+        </p>
+        <p className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
+          <strong className="text-lg">{t(["Kul kharcha", "Kul kharcha", "کل خرچ", "الإجمالي"])}</strong>
+          <strong className="text-2xl">{rsRange(total)}</strong>
+        </p>
+        <p className="mt-0.5 flex flex-wrap justify-between gap-2 text-white/90">
+          <span>{t(["Per person", "Per person", "فی فرد", "للشخص"])} {rsRange(perPerson)}</span>
+          <span dir="ltr">{usdRange(total)}</span>
+        </p>
+      </div>
 
       {stepId === "journey" && (
         <div className="mt-5">
           <h4 className="text-2xl font-extrabold leading-tight">{t(["Umrah or Hajj?", "Umrah ya Hajj?", "عمرہ یا حج؟", "عمرة أم حج؟"])}</h4>
           <div className="mt-3 grid gap-3">
             {bigCard(journey === "umrah", () => setJourney("umrah"), "Umrah",
-              t(["Visa + flight + hotel + khana — apne quotes se hisaab", "Visa + flight + hotel + khana — apne quotes se hisaab", "ویزا + پرواز + ہوٹل + کھانا — اپنے کوٹس سے حساب", "تأشيرة + طيران + فندق + طعام — من عروضك"]))}
+              t(["Visa + flight + hotel + khana — rates software batayega", "Visa + flight + hotel + khana — rates software batayega", "ویزا + پرواز + ہوٹل + کھانا — نرخ سافٹ ویئر بتائے گا", "تأشيرة + طيران + فندق + طعام — البرنامج يخبرك بالأسعار"]))}
             {bigCard(journey === "hajj-govt", () => setJourney("hajj-govt"),
               t(["Hajj — Government (sarkari)", "Hajj — Government (sarkari)", "حج — سرکاری", "الحج — الحكومي"]),
               t(["Official price: long Rs 12,00,000 · short Rs 13,00,000 per person (Hajj 2027)", "Official price: long Rs 12,00,000 · short Rs 13,00,000 per person (Hajj 2027)", "سرکاری قیمت: طویل 12,00,000 روپے · مختصر 13,00,000 روپے فی فرد (حج 2027)", "السعر الرسمي: الطويل 1,200,000 · القصير 1,300,000 روبية للشخص (حج 2027)"]))}
             {bigCard(journey === "hajj-private", () => setJourney("hajj-private"),
               t(["Hajj — Private operator", "Hajj — Private operator", "حج — پرائیویٹ آپریٹر", "الحج — مشغّل خاص"]),
-              t(["Operator ka quote likhein — official price nahi hai", "Operator ka quote likhein — official price nahi hai", "آپریٹر کا کوٹ لکھیں — سرکاری قیمت نہیں ہے", "اكتب عرض المشغّل — ليس سعراً رسمياً"]))}
+              t(["Software andaza rate batayega — official price nahi hai", "Software andaza rate batayega — official price nahi hai", "سافٹ ویئر اندازہ نرخ بتائے گا — سرکاری قیمت نہیں ہے", "البرنامج يخبرك بسعر تقديري — ليس سعراً رسمياً"]))}
           </div>
         </div>
       )}
@@ -975,12 +1063,12 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
               className="flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#0b3d2e] px-4 py-3 text-lg font-extrabold">
               <Baby size={22} aria-hidden /> {t(["Add a child", "Bacha jorein", "بچہ جوڑیں", "أضف طفلاً"])}
             </button>
-            {childrenAges.map((age, i) => {
+            {childrenAges.map((_age, i) => {
               const a = ages[i] ?? 0;
               const band = a < 2
-                ? t(["Baby (under 2): godi flight, bed share, visa poora", "Baby (2 se chota): godi flight, bed share, visa poora", "بچہ (2 سے چھوٹا): گود پرواز، بستر شریک، ویزا مکمل", "رضيع (دون 2): طيران على الحضن، يشارك السرير، تأشيرة كاملة"])
+                ? t(["Baby (under 2): godi flight (10%), bed share, visa poora", "Baby (2 se chota): godi flight (10%), bed share, visa poora", "بچہ (2 سے چھوٹا): گود پرواز (10٪)، بستر شریک، ویزا مکمل", "رضيع (دون 2): طيران على الحضن (10٪)، يشارك السرير، تأشيرة كاملة"])
                 : a < 12
-                  ? t(["Child: apni seat, visa poora, 5+ ho to Nusuk permit free", "Bacha: apni seat, visa poora, 5+ ho to Nusuk permit free", "بچہ: اپنی نشست، ویزا مکمل، 5+ ہو تو نسک پرمٹ مفت", "طفل: مقعد خاص، تأشيرة كاملة، تصريح نسك مجاني إن فوق 5"])
+                  ? t(["Child: apni seat (75%), visa poora, 5+ ho to Nusuk permit free", "Bacha: apni seat (75%), visa poora, 5+ ho to Nusuk permit free", "بچہ: اپنی نشست (75٪)، ویزا مکمل، 5+ ہو تو نسک پرمٹ مفت", "طفل: مقعد خاص (75٪)، تأشيرة كاملة، تصريح نسك مجاني إن فوق 5"])
                   : t(["12+ : price mein adult; Hajj allowed", "12+ : price mein adult; Hajj allowed", "12+ : قیمت میں بالغ؛ حج اجازت", "12+ : بالغ في السعر؛ الحج مسموح"]);
               return (
                 <div key={i} className="rounded-2xl bg-[var(--surface2)] p-4">
@@ -999,12 +1087,6 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
                         {lab} {t(["years", "saal", "سال", "سنة"])}
                       </button>
                     ))}
-                    <label className="col-span-2 flex items-center gap-2 text-sm font-semibold">
-                      {t(["Exact age", "Exact age", "درست عمر", "العمر الدقيق"])}
-                      <input aria-label={`Child ${i + 1} exact age in years`} inputMode="numeric" value={age}
-                        onChange={(e) => setChildrenAges(childrenAges.map((x, j) => j === i ? e.target.value : x))}
-                        className="w-16 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2.5 text-base outline-none focus:border-[#a67c1f]" />
-                    </label>
                   </div>
                   <p className="mt-2 text-sm font-semibold text-[var(--dim)]">{band}</p>
                 </div>
@@ -1041,18 +1123,24 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
             {stepper(t(["Nights in Makkah", "Makkah mein raatein", "مکہ میں راتیں", "ليالي مكة"]), num(nightsM), (v) => setNightsM(String(v)), 0, 60)}
             {stepper(t(["Nights in Madinah", "Madinah mein raatein", "مدینہ میں راتیں", "ليالي المدينة"]), num(nightsD), (v) => setNightsD(String(v)), 0, 60)}
           </div>
-          <h5 className="mt-5 text-lg font-extrabold">{t(["Hotel — Haram se kitna qareeb?", "Hotel — Haram se kitna qareeb?", "ہوٹل — حرم سے کتنا قریب؟", "الفندق — كم قرب الحرم؟"])}</h5>
+          <h5 className="mt-5 text-lg font-extrabold">{t(["Hotel — Haram se kitna qareeb? (rate software batayega)", "Hotel — Haram se kitna qareeb? (rate software batayega)", "ہوٹل — حرم سے کتنا قریب؟ (نرخ سافٹ ویئر بتائے گا)", "الفندق — كم قرب الحرم؟ (البرنامج يخبرك بالسعر)"])}</h5>
           <div className="mt-2 grid gap-3">
             {bigCard(tier === "simple", () => pickTier("simple"),
               t(["Simple — sasta, hotel door", "Simple — sasta, hotel door", "سادہ — سستا، ہوٹل دور", "بسيط — اقتصادي، فندق بعيد"]),
-              t(["700 m–1.5 km walk ya shuttle · quad sharing (4/room)", "700 m–1.5 km paidal ya shuttle · quad sharing (room mein 4)", "700 میٹر–1.5 کلومیٹر پیدل یا شٹل · کواڈ شیئرنگ (کمرے میں 4)", "مشي 700 م–1.5 كم أو نقل ترددي · مشاركة رباعية (4/غرفة)"]))}
+              t([`700 m–1.5 km walk ya shuttle · Makkah hotel SAR 150–350/room/night · khana SAR 30–60/din`, `700 m–1.5 km paidal ya shuttle · Makkah hotel SAR 150–350/room/raat · khana SAR 30–60/din`, `700 میٹر–1.5 کلومیٹر پیدل یا شٹل · مکہ ہوٹل 150–350 ریال/کمرہ/رات · کھانا 30–60 ریال/دن`, `مشي 700 م–1.5 كم أو نقل · فندق مكة 150–350 ريالاً/غرفة/ليلة · طعام 30–60/يوم`]))}
             {bigCard(tier === "standard", () => pickTier("standard"),
               t(["Standard — darmiyana", "Standard — darmiyana", "معیاری — درمیانہ", "قياسي — متوسط"]),
-              t(["150–700 m walk · triple sharing (3/room)", "150–700 m paidal · triple sharing (room mein 3)", "150–700 میٹر پیدل · ٹرپل شیئرنگ (کمرے میں 3)", "مشي 150–700 م · مشاركة ثلاثية (3/غرفة)"]))}
+              t([`150–700 m walk · Makkah hotel SAR 350–700/room/night · khana SAR 60–120/din`, `150–700 m paidal · Makkah hotel SAR 350–700/room/raat · khana SAR 60–120/din`, `150–700 میٹر پیدل · مکہ ہوٹل 350–700 ریال/کمرہ/رات · کھانا 60–120 ریال/دن`, `مشي 150–700 م · فندق مكة 350–700 ريالاً/غرفة/ليلة · طعام 60–120/يوم`]))}
             {bigCard(tier === "vip", () => pickTier("vip"),
               t(["VIP — Haram ke bilkul paas", "VIP — Haram ke bilkul paas", "وی آئی پی — حرم کے بالکل پاس", "VIP — قرب الحرم تماماً"]),
-              t(["0–150 m (Clock Tower / Jabal Omar) · double sharing (2/room)", "0–150 m (Clock Tower / Jabal Omar) · double sharing (room mein 2)", "0–150 میٹر (کلاک ٹاور / جبل عمر) · ڈبل شیئرنگ (کمرے میں 2)", "0–150 م (برج الساعة / جبل عمر) · مشاركة مزدوجة (2/غرفة)"]))}
+              t([`0–150 m (Clock Tower / Jabal Omar) · Makkah hotel SAR 900–2,500/room/night · khana SAR 120–200/din`, `0–150 m (Clock Tower / Jabal Omar) · Makkah hotel SAR 900–2,500/room/raat · khana SAR 120–200/din`, `0–150 میٹر (کلاک ٹاور / جبل عمر) · مکہ ہوٹل 900–2,500 ریال/کمرہ/رات · کھانا 120–200 ریال/دن`, `0–150 م (برج الساعة / جبل عمر) · فندق مكة 900–2,500 ريالاً/غرفة/ليلة · طعام 120–200/يوم`]))}
           </div>
+          <p className="mt-2 text-sm font-semibold text-[var(--amber)]">
+            {t(["Ramadan ki aakhri 10 raaton mein hotel kai guna mehenga ho sakta hai — woh dates hon to package quote likh kar lein.",
+                "Ramadan ki aakhri 10 raaton mein hotel kai guna mehenga ho sakta hai — woh dates hon to package quote likh kar lein.",
+                "رمضان کی آخری 10 راتوں میں ہوٹل کئی گنا مہنگا ہو سکتا ہے — وہ تاریخیں ہوں تو پیکج کوٹ لکھ کر لیں۔",
+                "في العشر الأواخر من رمضان قد يكون الفندق أغلى بعدة مرات — خذ عرض الباقة كتابة لتلك التواريخ."])}
+          </p>
         </div>
       )}
       {stepId === "stay" && journey === "hajj-govt" && (
@@ -1076,20 +1164,20 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
       )}
       {stepId === "stay" && journey === "hajj-private" && (
         <div className="mt-5">
-          <h4 className="text-2xl font-extrabold leading-tight">{t(["Package kaisa chahiye?", "Package kaisa chahiye?", "پیکج کیسا چاہیے؟", "أي باقة تريد؟"])}</h4>
+          <h4 className="text-2xl font-extrabold leading-tight">{t(["Package kaisa chahiye? (rate software batayega)", "Package kaisa chahiye? (rate software batayega)", "پیکج کیسا چاہیے؟ (نرخ سافٹ ویئر بتائے گا)", "أي باقة تريد؟ (البرنامج يخبرك بالسعر)"])}</h4>
           <div className="mt-3 grid gap-3">
             {bigCard(tier === "simple", () => pickTier("simple"), t(["Simple — sasta", "Simple — sasta", "سادہ — سستا", "بسيط — اقتصادي"]),
-              t(["Door hotel, quad sharing, saada maktab", "Door hotel, quad sharing, saada maktab", "دور ہوٹل، کواڈ شیئرنگ، سادہ مکتب", "فندق بعيد، مشاركة رباعية، مكتب بسيط"]))}
+              t([`Door hotel, quad sharing · andaza ${rsRange(PRIVATE_HAJJ_PKR.simple)} per person`, `Door hotel, quad sharing · andaza ${rsRange(PRIVATE_HAJJ_PKR.simple)} per person`, `دور ہوٹل، کواڈ شیئرنگ · اندازہ ${rsRange(PRIVATE_HAJJ_PKR.simple)} فی فرد`, `فندق بعيد، مشاركة رباعية · تقدير ${rsRange(PRIVATE_HAJJ_PKR.simple)} للشخص`]))}
             {bigCard(tier === "standard", () => pickTier("standard"), t(["Standard — darmiyana", "Standard — darmiyana", "معیاری — درمیانہ", "قياسي — متوسط"]),
-              t(["Paidal hotel, triple sharing", "Paidal hotel, triple sharing", "پیدل ہوٹل، ٹرپل شیئرنگ", "فندق يُمشى إليه، مشاركة ثلاثية"]))}
+              t([`Paidal hotel, triple sharing · andaza ${rsRange(PRIVATE_HAJJ_PKR.standard)} per person`, `Paidal hotel, triple sharing · andaza ${rsRange(PRIVATE_HAJJ_PKR.standard)} per person`, `پیدل ہوٹل، ٹرپل شیئرنگ · اندازہ ${rsRange(PRIVATE_HAJJ_PKR.standard)} فی فرد`, `فندق يُمشى إليه، مشاركة ثلاثية · تقدير ${rsRange(PRIVATE_HAJJ_PKR.standard)} للشخص`]))}
             {bigCard(tier === "vip", () => pickTier("vip"), t(["VIP — Haram ke paas", "VIP — Haram ke paas", "وی آئی پی — حرم کے پاس", "VIP — قرب الحرم"]),
-              t(["Qareeb hotel, double sharing, buffet, private transport", "Qareeb hotel, double sharing, buffet, private transport", "قریب ہوٹل، ڈبل شیئرنگ، بوفے، پرائیویٹ ٹرانسپورٹ", "فندق قريب، مشاركة مزدوجة، بوفيه، نقل خاص"]))}
+              t([`Qareeb hotel, double sharing, buffet · andaza ${rsRange(PRIVATE_HAJJ_PKR.vip)} per person`, `Qareeb hotel, double sharing, buffet · andaza ${rsRange(PRIVATE_HAJJ_PKR.vip)} per person`, `قریب ہوٹل، ڈبل شیئرنگ، بوفے · اندازہ ${rsRange(PRIVATE_HAJJ_PKR.vip)} فی فرد`, `فندق قريب، مشاركة مزدوجة، بوفيه · تقدير ${rsRange(PRIVATE_HAJJ_PKR.vip)} للشخص`]))}
           </div>
           <p className="mt-3 text-base font-semibold text-[var(--amber)]">
-            {t(["Private price operator ka quote hai, official nahi. Package Pak Hajj app mein nazar aana chahiye.",
-                "Private price operator ka quote hai, official nahi. Package Pak Hajj app mein nazar aana chahiye.",
-                "پرائیویٹ قیمت آپریٹر کا کوٹ ہے، سرکاری نہیں۔ پیکج پاک حج ایپ میں نظر آنا چاہیے۔",
-                "السعر الخاص عرض مشغّل، ليس رسمياً. يجب أن تظهر الباقة في تطبيق Pak Hajj."])}
+            {t(["Ye operator ke andaza rates hain (checked 27 Dec 2026), official nahi. Package Pak Hajj app mein nazar aana chahiye; airfare/qurbani shamil hai ya nahi likh kar confirm karein.",
+                "Ye operator ke andaza rates hain (checked 27 Dec 2026), official nahi. Package Pak Hajj app mein nazar aana chahiye; airfare/qurbani shamil hai ya nahi likh kar confirm karein.",
+                "یہ آپریٹر کے اندازہ نرخ ہیں (تصدیق 27 دسمبر 2026)، سرکاری نہیں۔ پیکج پاک حج ایپ میں نظر آنا چاہیے۔",
+                "هذه أسعار مشغّلين تقديرية (تحقق 27 ديسمبر 2026)، ليست رسمية. يجب أن تظهر الباقة في تطبيق Pak Hajj."])}
           </p>
         </div>
       )}
@@ -1132,140 +1220,108 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
       {stepId === "sharing" && journey === "hajj-private" && (
         <div className="mt-5">
           <h4 className="text-2xl font-extrabold leading-tight">{t(["Qurbani package mein shamil hai?", "Qurbani package mein shamil hai?", "قربانی پیکج میں شامل ہے؟", "هل الأضحية مشمولة في الباقة؟"])}</h4>
+          <p className="mt-1.5 text-base text-[var(--dim)]">
+            {t(["Nahi pata to “Nahi” dabayein — software qurbani ka official rate (SAR 706–720) khud jod dega.",
+                "Nahi pata to “Nahi” dabayein — software qurbani ka official rate (SAR 706–720) khud jod dega.",
+                "نہیں پتا تو ”نہیں“ دبائیں — سافٹ ویئر قربانی کا سرکاری نرخ (706–720 ریال) خود جوڑ دے گا۔",
+                "إن لم تعرف اضغط «لا» — البرنامج يضيف سعر الأضحية الرسمي (706–720 ريالاً) بنفسه."])}
+          </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {bigCard(qurbaniIncluded, () => setQurbaniIncluded(true),
               t(["Haan, shamil hai", "Haan, shamil hai", "ہاں، شامل ہے", "نعم، مشمولة"]),
               t(["Alag paisa nahi lagega", "Alag paisa nahi lagega", "الگ پیسہ نہیں لگے گا", "لا مال إضافي"]))}
             {bigCard(!qurbaniIncluded, () => setQurbaniIncluded(false),
-              t(["Nahi, alag hai", "Nahi, alag hai", "نہیں، الگ ہے", "لا، منفصلة"]),
-              t(["Agli screen par qurbani ka rate likhenge", "Agli screen par qurbani ka rate likhenge", "اگلی اسکرین پر قربانی کا نرخ لکھیں گے", "ستكتب سعر الأضحية في الشاشة التالية"]))}
-          </div>
-        </div>
-      )}
-
-      {stepId === "rates" && (
-        <div className="mt-5">
-          <h4 className="text-2xl font-extrabold leading-tight">
-            {journey === "hajj-govt"
-              ? t(["Bas ek cheez aur — apna extra kharcha?", "Bas ek cheez aur — apna extra kharcha?", "بس ایک چیز اور — اپنا اضافی خرچ؟", "شيء أخير — مصاريفك الإضافية؟"])
-              : t(["Ab apne quotes ke rates likhein", "Ab apne quotes ke rates likhein", "اب اپنے کوٹس کے نرخ لکھیں", "الآن اكتب أسعار عروضك"])}
-          </h4>
-          <p className="mt-1.5 text-base leading-relaxed text-[var(--dim)]">
-            {t([`Rates in ${currency}. Jo rate nahi pata, khali chor dein — woh line 0 rahegi, hum price invent nahi karte. Kuch save/send nahi hota.`,
-                `Rates ${currency} mein likhein. Jo rate nahi pata, khali chor dein — woh line 0 rahegi, hum price invent nahi karte. Kuch save/send nahi hota.`,
-                `نرخ ${currency} میں لکھیں۔ جو نرخ نہیں پتا، خالی چھوڑ دیں — وہ لائن 0 رہے گی، ہم قیمت ایجاد نہیں کرتے۔ کچھ محفوظ/بھیجا نہیں جاتا۔`,
-                `الأسعار بـ${currency}. ما لا تعرفه اتركه فارغاً — يبقى ذلك السطر 0، لا نخترع سعراً. لا يُحفظ ولا يُرسل شيء.`])}
-          </p>
-          {journey === "umrah" && (
-            <div className="mt-4 grid gap-4">
-              <fieldset className="rounded-2xl border border-[var(--border)] p-4">
-                <legend className="px-1 text-base font-extrabold">✈ {t(["Flight", "Flight", "پرواز", "الطيران"])}</legend>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {field(t([`Adult flight return (${currency})`, `Adult flight return (${currency})`, `بالغ واپسی پرواز (${currency})`, `طيران بالغ ذهاب وعودة (${currency})`]), flight, setFlight)}
-                  {field(t([`Transport per seat (${currency})`, `Transport per seat (${currency})`, `ٹرانسپورٹ فی نشست (${currency})`, `النقل للمقعد (${currency})`]), transport, setTransport)}
-                </div>
-              </fieldset>
-              <fieldset className="rounded-2xl border border-[var(--border)] p-4">
-                <legend className="px-1 text-base font-extrabold">🏨 {t(["Hotel — per room, per night", "Hotel — per room, per night", "ہوٹل — فی کمرہ، فی رات", "الفندق — للغرفة، لليلة"])}</legend>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {field(t([`Makkah hotel (${currency})`, `Makkah hotel (${currency})`, `مکہ ہوٹل (${currency})`, `فندق مكة (${currency})`]), hotelM, setHotelM)}
-                  {field(t([`Madinah hotel (${currency})`, `Madinah hotel (${currency})`, `مدینہ ہوٹل (${currency})`, `فندق المدينة (${currency})`]), hotelD, setHotelD)}
-                </div>
-              </fieldset>
-              <fieldset className="rounded-2xl border border-[var(--border)] p-4">
-                <legend className="px-1 text-base font-extrabold">🍽 {t(["Khana + visa/insurance", "Khana + visa/insurance", "کھانا + ویزا/انشورنس", "الطعام + التأشيرة/التأمين"])}</legend>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {field(t([`Khana per adult, per day (${currency})`, `Khana per adult, per day (${currency})`, `کھانا فی بالغ، فی دن (${currency})`, `الطعام للبالغ، لليوم (${currency})`]), foodDay, setFoodDay)}
-                  {field(t([`Insurance per person (${currency})`, `Insurance per person (${currency})`, `انشورنس فی فرد (${currency})`, `التأمين للشخص (${currency})`]), insurance, setInsurance)}
-                  {field(t([`US$1 = ${currency} (bank rate)`, `US$1 = ${currency} (bank rate)`, `1 امریکی ڈالر = ${currency} (بینک نرخ)`, `1 دولار = ${currency} (سعر البنك)`]), usdRate, setUsdRate)}
-                </div>
-                <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm font-semibold">
-                  <Badge kind="official" lang={lang} />
-                  {t(["Umrah visa US$101 per person (bacha bhi poora) — bank rate likhne se total mein jud jayega. Nusuk permit FREE hai.",
-                      "Umrah visa US$101 per person (bacha bhi poora) — bank rate likhne se total mein jud jayega. Nusuk permit FREE hai.",
-                      "عمرہ ویزا 101 ڈالر فی فرد (بچہ بھی مکمل) — بینک نرخ لکھنے سے کل میں جڑ جائے گا۔ نسک پرمٹ مفت ہے۔",
-                      "تأشيرة العمرة 101 دولار للشخص (الطفل كاملة أيضاً) — كتابة سعر البنك تضيفها للإجمالي. تصريح نسك مجاني."])}
-                </p>
-              </fieldset>
-              {(kids > 0 || infants > 0) && (
-                <details className="rounded-2xl border border-[var(--border)] p-4">
-                  <summary className="text-base font-extrabold">{t(["Bachon ke rates (estimate — airline se check karein)", "Bachon ke rates (estimate — airline se check karein)", "بچوں کے نرخ (تخمینہ — ایئرلائن سے چیک کریں)", "أسعار الأطفال (تقدير — تحقق من الشركة)"])}</summary>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                    {field(t(["Child flight % (estimate)", "Bacha flight % (estimate)", "بچہ پرواز ٪ (تخمینہ)", "طيران الطفل ٪ (تقدير)"]), childPct, setChildPct, "75")}
-                    {field(t(["Infant flight % (estimate)", "Infant flight % (estimate)", "انفنٹ پرواز ٪ (تخمینہ)", "طيران الرضيع ٪ (تقدير)"]), infantPct, setInfantPct, "10")}
-                    {field(t(["Child khana % (estimate)", "Bacha khana % (estimate)", "بچہ کھانا ٪ (تخمینہ)", "طعام الطفل ٪ (تقدير)"]), childFoodPct, setChildFoodPct, "50")}
-                  </div>
-                </details>
-              )}
-            </div>
-          )}
-          {journey === "hajj-private" && (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {field(t([`Operator quote per person (${currency})`, `Operator quote per person (${currency})`, `آپریٹر کوٹ فی فرد (${currency})`, `عرض المشغّل للشخص (${currency})`]), privateQuote, setPrivateQuote)}
-              {!qurbaniIncluded && field(t([`Qurbani per person (${currency})`, `Qurbani per person (${currency})`, `قربانی فی فرد (${currency})`, `الأضحية للشخص (${currency})`]), qurbani, setQurbani)}
-            </div>
-          )}
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {field(t([`Shopping / extra per person (${currency}, optional)`, `Shopping / extra per person (${currency}, optional)`, `خریداری / اضافی فی فرد (${currency}، اختیاری)`, `تسوق / إضافي للشخص (${currency}، اختياري)`]), other, setOther)}
-            {field(t([`Poora package quote compare ke liye (${currency}, optional)`, `Poora package quote compare ke liye (${currency}, optional)`, `موازنہ کے لیے مکمل پیکج کوٹ (${currency}، اختیاری)`, `عرض باقة كامل للمقارنة (${currency}، اختياري)`]), quote, setQuote)}
+              t(["Nahi / nahi pata", "Nahi / nahi pata", "نہیں / نہیں پتا", "لا / لا أعرف"]),
+              t(["Software official qurbani rate jod dega", "Software official qurbani rate jod dega", "سافٹ ویئر سرکاری قربانی نرخ جوڑ دے گا", "البرنامج يضيف سعر الأضحية الرسمي"]))}
           </div>
         </div>
       )}
 
       {stepId === "result" && (
         <div className="mt-5">
-          <h4 className="text-2xl font-extrabold leading-tight">{t(["Aap ka kharcha — saaf hisaab", "Aap ka kharcha — saaf hisaab", "آپ کا خرچ — صاف حساب", "مصاريفك — حساب واضح"])}</h4>
+          <h4 className="text-2xl font-extrabold leading-tight">{t(["Aap ka kharcha — saaf hisaab, rates software ke", "Aap ka kharcha — saaf hisaab, rates software ke", "آپ کا خرچ — صاف حساب، نرخ سافٹ ویئر کے", "مصاريفك — حساب واضح، الأسعار من البرنامج"])}</h4>
           <div className="mt-3 rounded-3xl bg-[#0b3d2e] p-5 text-white">
             <p className="text-base font-bold text-white/85">{summaryLines.join(" · ")}</p>
             <p className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
               <strong className="text-lg">{t(["Kul kharcha (total)", "Kul kharcha (total)", "کل خرچ", "الإجمالي"])}</strong>
-              <strong className="text-3xl">{journey === "hajj-govt" ? fmtMoney(total, "PKR", locale) : money(total)}</strong>
+              <strong className="text-3xl">{rsRange(total)}</strong>
             </p>
             <p className="mt-1 flex flex-wrap items-baseline justify-between gap-2 text-white/90">
               <span>{t(["Per person average", "Per person average", "فی فرد اوسط", "المتوسط للشخص"])}</span>
-              <strong className="text-xl">{journey === "hajj-govt" ? fmtMoney(perTraveller, "PKR", locale) : money(perTraveller)}</strong>
+              <strong className="text-xl">{rsRange(perPerson)}</strong>
             </p>
-            {journey === "umrah" && ages.length > 0 && (
-              <p className="mt-1 text-sm text-white/80">{t(["Bachon ka flight/khana kam hai, visa poora — is liye average adult cost se kam hai.",
-                "Bachon ka flight/khana kam hai, visa poora — is liye average adult cost se kam hai.",
-                "بچوں کی پرواز/کھانا کم ہے، ویزا مکمل — اس لیے اوسط بالغ لاگت سے کم ہے۔",
-                "طيران/طعام الأطفال أقل، التأشيرة كاملة — لذا المتوسط أقل من تكلفة البالغ."])}</p>
-            )}
-            {journey === "umrah" && effRate === 0 && (
-              <p className="mt-2 font-bold text-[#d9b45c]">{t([`Visa US$101 per person is NOT in this total yet — go Back and write your bank rate (US$1 = ${currency}).`,
-                `Visa US$101 per person abhi total mein NAHI hai — Back ja kar apna bank rate likhein (US$1 = ${currency}).`,
-                `ویزا 101 ڈالر فی فرد ابھی کل میں شامل نہیں — واپس جا کر بینک نرخ لکھیں۔`,
-                `التأشيرة 101 دولار للشخص ليست في الإجمالي بعد — ارجع واكتب سعر البنك.`])}</p>
-            )}
-            {total === 0 && (
-              <p className="mt-2 font-bold text-[#d9b45c]">{t(["Rates abhi khali hain — Back ja kar apne quotes ke rates likhein, total yahan aye ga.",
-                "Rates abhi khali hain — Back ja kar apne quotes ke rates likhein, total yahan aye ga.",
-                "نرخ ابھی خالی ہیں — واپس جا کر اپنے کوٹس کے نرخ لکھیں، کل یہاں آئے گا۔",
-                "الأسعار فارغة بعد — ارجع واكتب أسعار عروضك، وسيظهر الإجمالي هنا."])}</p>
-            )}
+            <p className="mt-1 text-sm text-white/80" dir="ltr">{usdRange(total)} · US$1 ≈ Rs 276 · SAR 1 ≈ Rs 75 (checked 27 Dec 2026)</p>
+            <p className="mt-1 text-sm text-white/80">
+              {t(["Range is liye hai ke flight/hotel date aur sheher se badaltay hain — jhoota exact number nahi diya.",
+                  "Range is liye hai ke flight/hotel date aur sheher se badaltay hain — jhoota exact number nahi diya.",
+                  "رینج اس لیے ہے کہ پرواز/ہوٹل تاریخ اور شہر سے بدلتے ہیں — جھوٹا درست نمبر نہیں دیا۔",
+                  "النطاق لأن الطيران/الفندق يتغيران بالتاريخ والمدينة — لا رقم دقيق مزيف."])}
+            </p>
           </div>
 
           <ul className="mt-4 space-y-1.5" aria-label={t(["Har cheez alag line mein", "Har cheez alag line mein", "ہر چیز الگ لائن میں", "كل بند في سطر منفصل"])}>
-            {visible.map((r) => (
-              <li key={r.label} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface2)] px-3.5 py-3">
-                <span className="flex min-w-0 flex-wrap items-center gap-2 text-base font-semibold">{r.label} <Badge kind={r.kind} lang={lang} /></span>
-                <strong className="text-base">{journey === "hajj-govt" && r.kind === "official" ? fmtMoney(r.value, "PKR", locale) : money(r.value)}</strong>
+            {rows.map((r) => (
+              <li key={r.label} className="rounded-xl bg-[var(--surface2)] px-3.5 py-3">
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex min-w-0 flex-wrap items-center gap-2 text-base font-semibold">{r.label} <Badge kind={r.kind} lang={lang} /></span>
+                  <strong className="text-base">{rsRange(r.range)}</strong>
+                </span>
+                <span className="mt-0.5 block text-xs font-semibold text-[var(--dim)]">{r.source}</span>
               </li>
             ))}
-            {num(quote) > 0 && (
-              <li className="flex flex-wrap justify-between gap-2 rounded-xl bg-[#b3261e]/5 px-3.5 py-3">
-                <span className="text-base font-semibold">{t(["Package quote aap ke hisaab se zyada (service/margin — break-up likh kar mangein)", "Package quote aap ke hisaab se zyada (service/margin — break-up likh kar mangein)", "پیکج کوٹ آپ کے حساب سے زیادہ (سروس/منافع — تفصیل لکھ کر مانگیں)", "عرض الباقة فوق حسابك (خدمة/هامش — اطلب التفصيل كتابة)"])}</span>
-                <strong>{money(extra)}</strong>
-              </li>
-            )}
           </ul>
           <p className="mt-2 text-sm font-semibold text-[var(--dim)]">
             <Badge kind="official" lang={lang} /> {t(["= sarkari figure. ", "= sarkari figure. ", "= سرکاری اعداد۔ ", "= رقم حكومي. "])}
-            <Badge kind="estimate" lang={lang} /> {t(["= andaza, check karein. ", "= andaza, check karein. ", "= اندازہ، چیک کریں۔ ", "= تقدير، تحقق. "])}
-            <Badge kind="quote" lang={lang} /> {t(["= aap ka likha rate.", "= aap ka likha rate.", "= آپ کا لکھا نرخ۔", "= السعر الذي كتبته."])}
+            <Badge kind="estimate" lang={lang} /> {t(["= date ke saath market andaza, check karein. ", "= date ke saath market andaza, check karein. ", "= تاریخ کے ساتھ مارکیٹ اندازہ، چیک کریں۔ ", "= تقدير سوق مؤرخ، تحقق. "])}
+            <Badge kind="quote" lang={lang} /> {t(["= aap ka likha rate (sirf agar aap ne neeche likha ho).", "= aap ka likha rate (sirf agar aap ne neeche likha ho).", "= آپ کا لکھا نرخ۔", "= السعر الذي كتبته."])}
           </p>
 
-          <h5 className="mt-5 text-lg font-extrabold">{t(["Kuch badalna hai? Ek tap mein wapas jayein", "Kuch badalna hai? Ek tap mein wapas jayein", "کچھ بدلنا ہے؟ ایک ٹیپ میں واپس جائیں", "تريد تغيير شيء؟ ارجع بضغطة واحدة"])}</h5>
+          {/* Optional own rate — small link only, never the main flow. */}
+          <button type="button" aria-expanded={showOwn} onClick={() => setShowOwn((v) => !v)}
+            className="mt-4 min-h-11 text-base font-extrabold text-[var(--teal)] underline decoration-2 underline-offset-4">
+            {t(["Mere paas apna rate hai — badalna hai (optional)", "Mere paas apna rate hai — badalna hai (optional)", "میرے پاس اپنا نرخ ہے — بدلنا ہے (اختیاری)", "لدي سعري الخاص — أريد تغييره (اختياري)"])}
+          </button>
+          {showOwn && (
+            <div className="mt-2 rounded-2xl border border-[var(--border)] p-4">
+              <p className="text-sm leading-relaxed text-[var(--dim)]">
+                {t(["Sirf woh rate likhein jo aap ko kisi ne diya ho, Rs mein. Khali chhorne par software ka rate rahega. Kuch save/send nahi hota.",
+                    "Sirf woh rate likhein jo aap ko kisi ne diya ho, Rs mein. Khali chhorne par software ka rate rahega. Kuch save/send nahi hota.",
+                    "صرف وہ نرخ لکھیں جو آپ کو کسی نے دیا ہو، روپوں میں۔ خالی چھوڑنے پر سافٹ ویئر کا نرخ رہے گا۔",
+                    "اكتب فقط السعر الذي أُعطي لك، بالروبية. إن تركته فارغاً يبقى سعر البرنامج."])}
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {journey === "umrah" && <>
+                  {ownField("flight", t(["Flight return per adult (Rs)", "Flight return per adult (Rs)", "پرواز واپسی فی بالغ (روپے)", "الطيران عودة للبالغ (روبية)"]))}
+                  {ownField("hotelM", t(["Makkah hotel per room/night (Rs)", "Makkah hotel per room/raat (Rs)", "مکہ ہوٹل فی کمرہ/رات (روپے)", "فندق مكة للغرفة/ليلة (روبية)"]))}
+                  {ownField("hotelD", t(["Madinah hotel per room/night (Rs)", "Madinah hotel per room/raat (Rs)", "مدینہ ہوٹل فی کمرہ/رات (روپے)", "فندق المدينة للغرفة/ليلة (روبية)"]))}
+                  {ownField("transport", t(["Transport poora safar per seat (Rs)", "Transport poora safar per seat (Rs)", "ٹرانسپورٹ پورا سفر فی نشست (روپے)", "النقل كامل الرحلة للمقعد (روبية)"]))}
+                  {ownField("food", t(["Khana per adult/din (Rs)", "Khana per adult/din (Rs)", "کھانا فی بالغ/دن (روپے)", "الطعام للبالغ/يوم (روبية)"]))}
+                  {ownField("insurance", t(["Insurance per person (Rs)", "Insurance per person (Rs)", "انشورنس فی فرد (روپے)", "التأمين للشخص (روبية)"]))}
+                </>}
+                {journey === "hajj-private" && <>
+                  {ownField("privateQuote", t(["Operator package per person (Rs)", "Operator package per person (Rs)", "آپریٹر پیکج فی فرد (روپے)", "باقة المشغّل للشخص (روبية)"]))}
+                  {!qurbaniIncluded && ownField("qurbani", t(["Qurbani per person (Rs)", "Qurbani per person (Rs)", "قربانی فی فرد (روپے)", "الأضحية للشخص (روبية)"]))}
+                </>}
+                {ownField("shopping", t(["Shopping / extra per person (Rs, optional)", "Shopping / extra per person (Rs, optional)", "خریداری / اضافی فی فرد (روپے، اختیاری)", "تسوق / إضافي للشخص (روبية، اختياري)"]))}
+                {ownField("packageQuote", t(["Kisi agent ka poora package quote compare ke liye (Rs, optional)", "Kisi agent ka poora package quote compare ke liye (Rs, optional)", "کسی ایجنٹ کا مکمل پیکج کوٹ موازنہ کے لیے (روپے، اختیاری)", "عرض باقة وكيل كامل للمقارنة (روبية، اختياري)"]))}
+              </div>
+              {num(own["packageQuote"] ?? "") > 0 && (
+                <p className="mt-3 rounded-xl bg-[#b3261e]/5 p-3.5 font-semibold leading-relaxed" role="status">
+                  {num(own["packageQuote"] ?? "") > total[1]
+                    ? t([`Agent quote ${rs(num(own["packageQuote"] ?? ""))} hamaray andazay ki oopar wali hadd ${rs(total[1])} se bhi zyada hai — break-up likh kar mangein: visa, flight, hotel naam/doori, khana, transport.`,
+                         `Agent quote ${rs(num(own["packageQuote"] ?? ""))} hamaray andazay ki oopar wali hadd ${rs(total[1])} se bhi zyada hai — break-up likh kar mangein: visa, flight, hotel naam/doori, khana, transport.`,
+                         `ایجنٹ کوٹ ${rs(num(own["packageQuote"] ?? ""))} ہمارے اندازے کی اوپر والی حد ${rs(total[1])} سے بھی زیادہ ہے — تفصیل لکھ کر مانگیں۔`,
+                         `عرض الوكيل ${rs(num(own["packageQuote"] ?? ""))} فوق حد تقديرنا العليا ${rs(total[1])} — اطلب التفصيل كتابة.`])
+                    : t([`Agent quote ${rs(num(own["packageQuote"] ?? ""))} hamaray andaza range ${rsRange(total)} ke andar/qareeb hai — phir bhi hotel naam, doori aur inclusions likh kar confirm karein.`,
+                         `Agent quote ${rs(num(own["packageQuote"] ?? ""))} hamaray andaza range ${rsRange(total)} ke andar/qareeb hai — phir bhi hotel naam, doori aur inclusions likh kar confirm karein.`,
+                         `ایجنٹ کوٹ ${rs(num(own["packageQuote"] ?? ""))} ہمارے اندازہ رینج ${rsRange(total)} کے اندر/قریب ہے — پھر بھی ہوٹل نام اور شمولات لکھ کر تصدیق کریں۔`,
+                         `عرض الوكيل ${rs(num(own["packageQuote"] ?? ""))} داخل/قرب نطاق تقديرنا ${rsRange(total)} — أكّد اسم الفندق والمشمولات كتابة.`])}
+                </p>
+              )}
+            </div>
+          )}
+
+          <h5 className="mt-5 text-lg font-extrabold">{t(["Kuch badalna hai? Ek tap mein wapas jayein — jawab mehfooz rahenge", "Kuch badalna hai? Ek tap mein wapas jayein — jawab mehfooz rahenge", "کچھ بدلنا ہے؟ ایک ٹیپ میں واپس جائیں — جواب محفوظ رہیں گے", "تريد تغيير شيء؟ ارجع بضغطة واحدة — تبقى الإجابات محفوظة"])}</h5>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {steps.slice(0, -1).map((id) => (
               <button key={id} type="button" onClick={() => goStep(id)}
@@ -1274,8 +1330,7 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
                 {id === "journey" ? journeyLabel
                   : id === "people" ? t([`${travellers} log`, `${travellers} log`, `${travellers} لوگ`, `${travellers} شخص`])
                   : id === "stay" ? (journey === "umrah" ? t([`${nights} raatein · ${tier.toUpperCase()}`, `${nights} raatein · ${tier.toUpperCase()}`, `${nights} راتیں · ${tier.toUpperCase()}`, `${nights} ليلة · ${tier.toUpperCase()}`]) : t(["Stay", "Stay", "قیام", "الإقامة"]))
-                  : id === "sharing" ? (journey === "umrah" ? t([`${sharing} sharing`, `${sharing} sharing`, `${sharing} شیئرنگ`, `مشاركة ${sharing}`]) : t(["Qurbani", "Qurbani", "قربانی", "الأضحية"]))
-                  : t(["Rates", "Rates", "نرخ", "الأسعار"])} ✎
+                  : journey === "umrah" ? t([`${sharing} sharing`, `${sharing} sharing`, `${sharing} شیئرنگ`, `مشاركة ${sharing}`]) : t(["Qurbani", "Qurbani", "قربانی", "الأضحية"])} ✎
               </button>
             ))}
           </div>
@@ -1285,18 +1340,12 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
             <Download size={22} aria-hidden />
             {t(["Summary share / download karein", "Summary share / download karein", "خلاصہ شیئر / ڈاؤن لوڈ کریں", "شارك / نزّل الملخص"])}
           </button>
-          <p className="mt-2 text-sm text-[var(--dim)]">
-            {t(["Print chahiye to summary download karke print kar lein, ya browser se is page ko print karein — summary card saaf print hota hai.",
-                "Print chahiye to summary download karke print kar lein, ya browser se is page ko print karein — summary card saaf print hota hai.",
-                "پرنٹ چاہیے تو خلاصہ ڈاؤن لوڈ کر کے پرنٹ کر لیں، یا براؤزر سے اس صفحے کو پرنٹ کریں — خلاصہ کارڈ صاف پرنٹ ہوتا ہے۔",
-                "للطباعة نزّل الملخص واطبعه، أو اطبع هذه الصفحة من المتصفح — بطاقة الملخص تُطبع بوضوح."])}
-          </p>
 
           <p className="mt-4 text-base leading-relaxed text-[var(--dim)]">
             {t(["Pay karne se pehle: hotel naam, Haram se doori, sharing, khana, transport aur qurbani (Hajj) likh kar lein. Hajj package Pak Hajj app mein, Umrah Nusuk/MoRA par verify karein. Payment sirf official system se. Nusuk permit ke paisay ya “guaranteed seat” = dhoka.",
                 "Pay karne se pehle: hotel naam, Haram se doori, sharing, khana, transport aur qurbani (Hajj) likh kar lein. Hajj package Pak Hajj app mein, Umrah Nusuk/MoRA par verify karein. Payment sirf official system se. Nusuk permit ke paisay ya “guaranteed seat” = dhoka.",
-                "ادائیگی سے پہلے: ہوٹل نام، حرم سے فاصلہ، شیئرنگ، کھانا، ٹرانسپورٹ اور قربانی (حج) لکھ کر لیں۔ حج پیکج پاک حج ایپ میں، عمرہ نسک/وزارت پر تصدیق کریں۔ ادائیگی صرف سرکاری نظام سے۔ نسک پرمٹ کے پیسے یا ”گارنٹی شدہ سیٹ“ = دھوکا۔",
-                "قبل الدفع: خذ اسم الفندق والبُعد عن الحرم والمشاركة والطعام والنقل والأضحية (الحج) كتابة. تحقق من باقة الحج في Pak Hajj والعمرة على نسك/الوزارة. الدفع عبر النظام الرسمي فقط. مال مقابل تصريح نسك أو «مقعد مضمون» = احتيال."])}
+                "ادائیگی سے پہلے: ہوٹل نام، حرم سے فاصلہ، شیئرنگ، کھانا، ٹرانسپورٹ اور قربانی (حج) لکھ کر لیں۔ حج پیکج پاک حج ایپ میں، عمرہ نسک/وزارت پر تصدیق کریں۔ ادائیگی صرف سرکاری نظام سے۔",
+                "قبل الدفع: خذ اسم الفندق والبُعد عن الحرم والمشاركة والطعام والنقل والأضحية كتابة. تحقق من باقة الحج في Pak Hajj والعمرة على نسك/الوزارة. الدفع عبر النظام الرسمي فقط."])}
           </p>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             <OfficialLink href={SRC.ksaVisaUmrah}>{t(["KSA Visa — Umrah visa fees & rules", "KSA Visa — Umrah visa fees aur rules", "KSA Visa — عمرہ ویزا فیس اور قواعد", "KSA Visa — رسوم وقواعد تأشيرة العمرة"])}</OfficialLink>
@@ -1304,7 +1353,7 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
             <OfficialLink href={SRC.nusukUmrahVisa}>{t(["Nusuk — Umrah visa & free permits", "Nusuk — Umrah visa aur free permits", "نسک — عمرہ ویزا اور مفت پرمٹ", "نسك — تأشيرة العمرة والتصاريح المجانية"])}</OfficialLink>
             <OfficialLink href={SRC.moraApply}>{t(["Government Hajj online registration", "Sarkari Hajj online registration", "سرکاری حج آن لائن رجسٹریشن", "التسجيل الحكومي للحج عبر الإنترنت"])}</OfficialLink>
           </div>
-          <FactMeta source="ksavisa.sa · haj.gov.sa · mora.gov.pk" url={SRC.ksaVisaUmrah} checked="18 Dec 2026" lang={lang} />
+          <FactMeta source="ksavisa.sa · mora.gov.pk · nusuk.sa" url={SRC.ksaVisaUmrah} checked="27 Dec 2026" lang={lang} />
         </div>
       )}
 
@@ -1319,11 +1368,11 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
         )}
         {stepId !== "result" ? (
           <button type="button" onClick={() => setStep(Math.min(step + 1, steps.length - 1))}
-            aria-label={stepId === "rates"
+            aria-label={step === steps.length - 2
               ? t(["See my total kharcha", "Mera kul kharcha dekhein", "میرا کل خرچ دیکھیں", "شاهد إجمالي مصاريفي"])
               : t(["Next", "Agla sawal", "اگلا سوال", "التالي"])}
             className="flex min-h-[60px] flex-[2] items-center justify-center rounded-2xl bg-[#0b3d2e] px-4 py-3.5 text-lg font-extrabold text-white shadow-md">
-            {stepId === "rates"
+            {step === steps.length - 2
               ? t(["Mera kul kharcha dekhein →", "Mera kul kharcha dekhein →", "میرا کل خرچ دیکھیں ←", "شاهد إجمالي مصاريفي ←"])
               : t(["Next →", "Agla sawal →", "اگلا سوال ←", "التالي ←"])}
           </button>
@@ -1338,6 +1387,7 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
     </section>
   );
 }
+
 
 /* ---------------- Preparation / packing checklist ---------------- */
 function PrepChecklist({ lang }: { lang: Lang }) {
