@@ -10,7 +10,7 @@ import {
   categoryEligibility, eligibilityBadge, eligibilityBadgeClass, eligibilityBanner,
   loadEligibilityAnswers, type EligibilityState,
 } from "./eligibility";
-import type { GlobalContext } from "./global-flow";
+import { loadGlobalContext, type GlobalContext } from "./global-flow";
 
 /* New visa categories (owner order 22 Dec 2026): Business, Family/Spouse,
    Medical and Transit join Study / Job / Visit behind "More visa types"
@@ -539,7 +539,11 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
       ...(door === "medical" ? ["India"] : []), ...(door === "business" ? ["United Arab Emirates"] : []),
       "Australia", "Thailand", "Singapore", "Turkey (Türkiye)"];
     const answers: Record<string, string> = savedAnswers ?? (door === "family" ? { goal: "live" } : {});
-    return dests.map((d) => verifiedCard(door, d, answers)).filter((c): c is VerifiedCard => !!c)
+    /* Country-mismatch fix (27 Dec 2026): selected destination
+       strictly controls cards — China selected means no UK card. */
+    const selected = loadGlobalContext().destination;
+    const scoped = selected && selected !== "any" ? dests.filter((d) => d === selected) : dests;
+    return scoped.map((d) => verifiedCard(door, d, answers)).filter((c): c is VerifiedCard => !!c)
       .filter((c) => !query.trim() || `${c.dest} ${c.title}`.toLowerCase().includes(query.trim().toLowerCase()));
   }, [door, query, savedAnswers]);
   return (
