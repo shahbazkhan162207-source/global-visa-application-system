@@ -609,6 +609,36 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
         </article>
       ))}
       </>)}
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
+        <h3 className="text-xl font-extrabold">{t([door === "business" ? "Business visa — poori help, step by step" : door === "family" ? "Family — poori help, step by step" : door === "medical" ? "Medical — poori help, step by step" : "Transit — poori help, step by step",
+          door === "business" ? "Business visa — poori help, step by step" : door === "family" ? "Family — poori help, step by step" : door === "medical" ? "Medical — poori help, step by step" : "Transit — poori help, step by step",
+          "مکمل رہنمائی — قدم بہ قدم", "مساعدة كاملة — خطوة بخطوة"])}</h3>
+        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-base leading-relaxed">
+          {(door === "business" ? [
+            "Kya allowed hai: meeting, conference/seminar, contract negotiate/sign, trade fair mein promote (direct sell nahi), site visit/inspection, interview. Local job ya local company ka paid kaam allowed NAHI — woh work visa hai.",
+            "Routes software batata hai: UK Standard Visitor business £135 (Rs 47,582) 6 mahinay tak, USA B-1 US$185 (Rs 51,080), Schengen business €90 (Rs 26,541) — checked 27 Dec 2026, fee refusal par wapas nahi.",
+            "Invitation letter mazboot banayein: host company letterhead, aap ka naam/passport, maqsad, exact dates, address, kon pay karega, host ka naam/designation/signature. Jaali invitation = refusal + aindah nuqsan.",
+            "Apni company documents: employer letter (role, salary, trip maqsad/dates, kon pay karega), business registration, NTN/tax return, company bank statement, purani business relationship ka saboot (emails/contracts/invoices).",
+            "Kharcha: official fee oopar, hotel/ticket apni dates par official/airline se, insurance Schengen €30,000 cover lazmi. Agent extra: guaranteed business visa ya jaali invitation bechna dhoka hai.",
+            "Refusal wajahen: officer ko laga aap wahan kaam karein ge, funds/ties kamzor, maqsad saaf nahi, invitation kamzor/jaali. Sachha maqsad + mazboot kagaz hi rasta hai.",
+            "Apply: oopar card ke official link se khud, appointment/biometrics khud, Save + tracker/alerts on karein taake dates yaad rahein.",
+          ] : door === "family" ? [
+            "Pehle maqsad saaf karein: family se milna (visit) ya wahan rehna (spouse/family residence) — dono ke route, fee aur documents alag hain, software sawalon mein alag karta hai.",
+            "Rishta saboot: marriage/birth certificate, family registration, photos/communication jahan official list mange — jaali rishta kabhi nahi.",
+            "Sponsor ki income/housing proof aksar lazmi hota hai residence route mein; exact rakam official site batati hai, software andaza nahi deta.",
+            "Kharcha har banday ka alag; bachon ke documents + consent jahan mange. Agent guarantee dhoka hai.",
+          ] : door === "medical" ? [
+            "Pehle hospital se official appointment/estimate letter lein — ilaaj, dates, kharcha likha ho. Baghair hospital letter medical visa kamzor hota hai.",
+            "Apni medical reports, doctor referral, funds proof (ilaaj + stay + wapsi), attendant ka alag form/fee jahan allowed ho.",
+            "Kharcha: visa fee card par, ilaaj ka kharcha sirf hospital ke official estimate se — software andaza nahi deta. Jaali hospital letter dhoka hai.",
+            "Emergency mein pehle hospital/embassy ki official helpline; software booking ya payment nahi leta.",
+          ] : [
+            "Pehle check karein transit visa chahiye ya nahi — ye passport + airport + layover time par hai; kuch mulk airport se bahar na niklein to visa nahi mangtay, kuch mangtay hain.",
+            "Aglay mulk ka valid visa + confirmed onward ticket aam tor par lazmi hai.",
+            "Layover lamba ho to hotel/entry rules official airline/immigration se confirm karein. Agent ko transit guarantee ke paisay na dein.",
+          ]).map((x) => <li key={x}>{x}</li>)}
+        </ul>
+      </section>
       <section className="rounded-3xl border-2 border-[#a67c1f]/60 bg-[#a67c1f]/8 p-4 sm:p-5">
         <h3 className="flex items-center gap-2 text-xl font-extrabold"><ListChecks className="text-[var(--gold)]" aria-hidden />
           {t(["Full process — step by step, with official links", "Poora process — step by step, official links ke saath", "مکمل عمل — قدم بہ قدم، سرکاری لنکس کے ساتھ", "العملية الكاملة — خطوة بخطوة، مع روابط رسمية"])}</h3>
