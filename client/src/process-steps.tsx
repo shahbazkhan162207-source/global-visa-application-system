@@ -5,7 +5,7 @@
 // in DATA-PLAN.md. Guidance only — apply and pay yourself officially.
 import { ExternalLink } from "lucide-react";
 import { pick, type Lang, type Quad } from "./i18n";
-import { loadGlobalContext, regionOf } from "./global-flow";
+import { loadGlobalContext } from "./global-flow";
 
 export interface ProcessStep { text: Quad; links?: { label: string; url: string }[]; fee?: Quad; time?: Quad }
 
@@ -218,50 +218,182 @@ export const PROCESS: Record<string, ProcessStep[]> = {
   ],
 };
 
-/* Country-mismatch fix (27 Dec 2026, Shahbaz video: China selected,
-   UK links below): when a destination is selected, ONLY that
-   country's official links show. Other-country links/fees are
-   hidden, never leaked. */
+
+/* ------------------------------------------------------------------
+   Destination-strict scoping (27 Dec 2026, Shahbaz video AGAIN:
+   Family Guide still showed UK Family visa / travel.state.gov /
+   canada.ca green links, Canada Super Visa text and gov.uk fee
+   sources). The first fix only hid links when a destination was
+   saved, and never touched the step TEXT — so UK income rules,
+   Canada Super Visa and multi-country fees still showed for every
+   selected country, and with no saved destination every link showed.
+
+   Rule now, no exceptions: the Guide process shows ONLY the
+   selected destination country — its steps, links, fees, times and
+   sources. Any sentence/clause naming another country (or its
+   currency/domain) is removed. No destination chosen = neutral
+   steps with no country examples at all. No verified link for the
+   selected country + category = honest empty state, never another
+   country's link as an "example".
+   ------------------------------------------------------------------ */
 const LINK_COUNTRY: [RegExp, string][] = [
   [/gov\.uk/, "United Kingdom"], [/travel\.state\.gov/, "United States"],
   [/canada\.ca/, "Canada"], [/u\.ae/, "United Arab Emirates"],
   [/indiaingreece|gov\.in/, "India"], [/nusuk\.sa/, "Saudi Arabia"],
   [/mora\.gov\.pk/, "Pakistan"],
 ];
-const SCHENGEN_DESTS = new Set(["Germany","France","Spain","Italy","Netherlands","Portugal","Hungary","Austria","Belgium","Czechia","Denmark","Estonia","Finland","Greece","Latvia","Lithuania","Luxembourg","Malta","Poland","Slovakia","Slovenia","Sweden","Croatia","Iceland","Norway","Switzerland","Liechtenstein"]);
+const SCHENGEN_DESTS = new Set(["Germany","France","Spain","Italy","Netherlands","Portugal","Hungary","Austria","Belgium","Czechia","Denmark","Estonia","Finland","Greece","Latvia","Lithuania","Luxembourg","Malta","Poland","Slovakia","Slovenia","Sweden","Croatia","Iceland","Norway","Switzerland","Liechtenstein","Bulgaria","Romania"]);
 function linkBelongs(url: string, dest: string): boolean {
+  if (!dest || dest === "any") return false;
   if (/exteriores\.gob\.es|vm\.ee/.test(url)) return SCHENGEN_DESTS.has(dest);
   const hit = LINK_COUNTRY.find(([re]) => re.test(url));
   return hit ? hit[1] === dest : false;
 }
 
-export function ProcessSteps({ lang, door }: { lang: Lang; door: string }) {
-  const steps = PROCESS[door];
-  const dest = loadGlobalContext().destination;
+/* Country mentions in step text, all four languages + currency and
+   official-domain tokens. A fragment may stay only when every
+   country it mentions is allowed for the selected destination. */
+const COUNTRY_TOKENS: { country: string; re: RegExp }[] = [
+  { country: "United Kingdom", re: /\bUK\b|United Kingdom|British|gov\.uk|£|برطانیہ|بريطانيا/i },
+  { country: "United States", re: /\bUSA?\b|United States|travel\.state\.gov|US\$|I-130|B-1|B-2|امریکا|أمريكا/i },
+  { country: "Canada", re: /Canada|Canadian|canada\.ca|\bCAD\b|Super Visa|کینیڈا|كندا/i },
+  { country: "Schengen", re: /Schengen|€|\bEU\b|EEA|شینگن|شنغن/i },
+  { country: "India", re: /\bIndia\b|Indian|بھارت|الهند/i },
+  { country: "United Arab Emirates", re: /\bUAE\b|United Arab Emirates|u\.ae|متحدہ عرب امارات|الإمارات/i },
+  { country: "Saudi Arabia", re: /Saudi|nusuk\.sa|Nusuk|سعودی|السعودية/i },
+  { country: "Pakistan", re: /Pakistan|Pak Hajj|mora\.gov\.pk|1LINK|PSID|MoRA|پاکستان|باكستان/i },
+  { country: "Japan", re: /Japan|جاپان|اليابان/i },
+  { country: "Germany", re: /Germany|German|جرمنی|ألمانيا/i },
+];
+
+function allowedCountries(door: string, dest: string): Set<string> {
+  const allowed = new Set<string>();
+  if (!dest || dest === "any") return allowed;
+  allowed.add(dest);
+  if (SCHENGEN_DESTS.has(dest)) allowed.add("Schengen");
+  /* Hajj is inherently Saudi Arabia, applied for from Pakistan in
+     the verified route we hold — both may show ONLY when one of
+     them is the selected destination, never for e.g. China. */
+  if (door === "hajj" && (dest === "Saudi Arabia" || dest === "Pakistan")) {
+    allowed.add("Saudi Arabia");
+    allowed.add("Pakistan");
+  }
+  return allowed;
+}
+
+function fragmentOk(text: string, allowed: Set<string>): boolean {
+  return COUNTRY_TOKENS.every(({ country, re }) => !re.test(text) || allowed.has(country));
+}
+
+/** Remove other-country clauses inside parentheses first, so a
+ *  generic sentence with a country example in brackets survives
+ *  without the example. */
+function cleanParentheticals(text: string, allowed: Set<string>): string {
+  return text.replace(/\(([^()]*)\)/g, (_m, inner: string) => {
+    const kept = inner.split(/;\s+|\s+\/\s+/).filter((f) => fragmentOk(f, allowed));
+    return kept.length ? `(${kept.join("; ")})` : "";
+  });
+}
+
+/** Keep only sentences/clauses that mention no other country. */
+export function scopeTextToDestination(text: string, door: string, dest: string): string {
+  const allowed = allowedCountries(door, dest);
+  /* Semicolons outside parentheses separate clauses that may belong
+     to different countries — turn them into sentence breaks so the
+     kept text still reads as proper sentences. */
+  let depth = 0;
+  const cleaned = [...cleanParentheticals(text, allowed)].map((ch, i, arr) => {
+    if (ch === "(") depth++;
+    if (ch === ")") depth = Math.max(0, depth - 1);
+    return ch === ";" && depth === 0 && arr[i + 1] === " " ? "." : ch;
+  }).join("");
+  const fragments = cleaned
+    .split(/(?<=[.!?؟۔])\s+/)
+    .map((f) => f.trim())
+    .filter((f) => f.length > 0 && fragmentOk(f, allowed));
+  return fragments.join(" ").replace(/\s+([.,;:!?؟۔])/g, "$1").replace(/\s{2,}/g, " ")
+    .replace(/\. ([a-z])/g, (_m, c: string) => `. ${c.toUpperCase()}`).trim();
+}
+
+function scopeChipToDestination(text: string, door: string, dest: string): string {
+  const allowed = allowedCountries(door, dest);
+  return text.split(/\s*·\s*/).filter((seg) => fragmentOk(seg, allowed)).join(" · ").trim();
+}
+
+export interface ScopedStep {
+  text: Quad;
+  links: { label: string; url: string }[];
+  fee?: Quad;
+  time?: Quad;
+}
+
+/** The exact steps the Guide renders for a destination — exported
+ *  so the all-countries × all-categories matrix test checks the
+ *  same output the user sees, not a copy of the logic. */
+export function scopedProcessSteps(door: string, dest: string): ScopedStep[] {
+  const steps = PROCESS[door] ?? [];
+  const scoped: ScopedStep[] = [];
+  for (const s of steps) {
+    const text = s.text.map((entry) => scopeTextToDestination(entry, door, dest)) as Quad;
+    /* Drop a step that was entirely another country's route
+       (e.g. Canada Super Visa when China is selected). */
+    if ((text[0] ?? "").replace(/^(Step|قدم|الخطوة)\s*\d+\s*—?\s*/i, "").trim().length < 15) continue;
+    /* Orphan remainder of another country's step (its Step label
+       sentence was removed) is dropped, never shown label-less. */
+    if (!/^(Step|قدم|الخطوة)\s*\d+/i.test(text[0] ?? "")) continue;
+    const fee = s.fee
+      ? (s.fee.map((entry) => scopeChipToDestination(entry, door, dest)) as Quad)
+      : undefined;
+    const time = s.time
+      ? (s.time.map((entry) => scopeChipToDestination(entry, door, dest)) as Quad)
+      : undefined;
+    scoped.push({
+      text,
+      links: (s.links ?? []).filter((l) => linkBelongs(l.url, dest)),
+      ...(fee && fee[0] ? { fee } : {}),
+      ...(time && time[0] ? { time } : {}),
+    });
+  }
+  /* Renumber after drops so steps always read 1, 2, 3… */
+  scoped.forEach((s, i) => {
+    s.text = s.text.map((entry) =>
+      entry.replace(/^(Step|قدم|الخطوة)\s*\d+/i, (_m, word: string) => `${word} ${i + 1}`),
+    ) as Quad;
+  });
+  return scoped;
+}
+
+export function ProcessSteps({ lang, door, destination }: { lang: Lang; door: string; destination?: string }) {
+  const dest = destination ?? loadGlobalContext().destination;
   const hasDest = !!dest && dest !== "any";
-  if (!steps?.length) return null;
+  const steps = scopedProcessSteps(door, hasDest ? dest : "any");
+  if (!steps.length) return null;
+  const hasVerifiedLink = steps.some((s) => s.links.length > 0);
   return (
     <ol className="mt-3 space-y-3">
-      {hasDest && (
-        <li className="rounded-2xl bg-[#15803d]/10 p-3 text-sm font-extrabold" role="status">
-          {pick(lang, [`Selected country: ${dest} — only ${dest} official links show below. Other countries' links are hidden.`,
-            `Select kiya mulk: ${dest} — neeche sirf ${dest} ke official links hain. Doosray mulkon ke links chhupaye gaye hain.`,
-            `منتخب ملک: ${dest} — نیچے صرف اسی کے سرکاری لنکس ہیں۔`,
-            `البلد المختار: ${dest} — تظهر روابطه الرسمية فقط أدناه.`])}
-        </li>
-      )}
+      <li className="rounded-2xl bg-[#15803d]/10 p-3 text-sm font-extrabold" role="status">
+        {hasDest
+          ? pick(lang, [`Selected country: ${dest} — the steps, links and fees below are for ${dest} only. No other country's route, link or fee is shown here.`,
+              `Select kiya mulk: ${dest} — neeche steps, links aur fees sirf ${dest} ke hain. Doosray mulk ka route, link ya fees yahan nahi dikhaya jata.`,
+              `منتخب ملک: ${dest} — نیچے قدم، لنکس اور فیس صرف اسی ملک کے ہیں۔ کسی دوسرے ملک کا راستہ، لنک یا فیس یہاں نہیں دکھایا جاتا۔`,
+              `البلد المختار: ${dest} — الخطوات والروابط والرسوم أدناه لـ${dest} فقط. لا يظهر هنا مسار أو رابط أو رسم لأي بلد آخر.`])
+          : pick(lang, ["No country selected yet — these are neutral steps with no country's links or fees. Choose your destination country and only that country's official links and fees will show.",
+              "Abhi koi mulk select nahi — ye neutral steps hain, kisi mulk ke links ya fees nahi. Apna destination mulk choose karein, phir sirf usi mulk ke official links aur fees dikhenge.",
+              "ابھی کوئی ملک منتخب نہیں — یہ غیر جانبدار قدم ہیں، کسی ملک کے لنکس یا فیس نہیں۔ اپنا منزل ملک منتخب کریں، پھر صرف اسی کے سرکاری لنکس اور فیس دکھیں گے۔",
+              "لم يُختر بلد بعد — هذه خطوات محايدة بلا روابط أو رسوم لأي بلد. اختر بلد وجهتك وستظهر روابطه ورسومه الرسمية فقط."])}
+      </li>
       {steps.map((s, i) => (
         <li key={i} className="flex gap-3 text-base leading-relaxed">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#15803d] text-sm font-extrabold text-white">{i + 1}</span>
           <span className="min-w-0 pt-0.5">
             {pick(lang, s.text)}
-            {!hasDest && (s.fee || s.time) && (
+            {(s.fee || s.time) && (
               <span className="mt-2 flex flex-wrap gap-2">
                 {s.fee && <span className="rounded-full bg-[#a67c1f]/15 px-3 py-1.5 text-sm font-extrabold">💷 {pick(lang, s.fee)}</span>}
                 {s.time && <span className="rounded-full bg-[#15803d]/12 px-3 py-1.5 text-sm font-extrabold">⏱ {pick(lang, s.time)}</span>}
               </span>
             )}
-            {(hasDest ? (s.links ?? []).filter((l) => linkBelongs(l.url, dest)) : s.links)?.map((l) => (
+            {s.links.map((l) => (
               <a key={l.url} href={l.url} target="_blank" rel="noreferrer"
                 className="mt-1.5 flex min-h-[48px] items-center gap-2 rounded-xl border-2 border-[#15803d]/50 bg-[#15803d]/5 px-3 py-2 text-sm font-extrabold text-[#0f5a34] dark:text-emerald-300">
                 <ExternalLink size={18} aria-hidden className="shrink-0" />
@@ -271,11 +403,24 @@ export function ProcessSteps({ lang, door }: { lang: Lang; door: string }) {
           </span>
         </li>
       ))}
+      {hasDest && !hasVerifiedLink && (
+        <li className="rounded-2xl border-2 border-[#b3261e]/40 bg-[#b3261e]/5 p-3.5 text-base font-bold leading-relaxed" role="status">
+          {pick(lang, [`No verified official link for ${dest} in this category is loaded in these steps yet — so we show none, rather than another country's link. Use the official ${dest} government / embassy website (type its address yourself, or open it from your option card below if one is shown there) and confirm the route, fee and documents there before paying anyone.`,
+            `${dest} ke liye is category ka verified official link in steps mein abhi load nahi hai — is liye koi link nahi dikhaya, doosray mulk ka link bhi nahi. Official ${dest} government / embassy website use karein (address khud type karein, ya neeche option card mein ho to wahan se kholein) aur kisi ko pay karne se pehle route, fees aur documents wahin confirm karein.`,
+            `${dest} کے لیے اس زمرے کا تصدیق شدہ سرکاری لنک ان قدموں میں ابھی لوڈ نہیں ہے — اس لیے کوئی لنک نہیں دکھایا، کسی دوسرے ملک کا بھی نہیں۔ سرکاری ${dest} حکومت / سفارت خانہ ویب سائٹ استعمال کریں اور کسی کو ادائیگی سے پہلے راستہ، فیس اور دستاویزات وہیں تصدیق کریں۔`,
+            `لا رابط رسمي موثّق لـ${dest} في هذه الفئة محمّل في هذه الخطوات بعد — لذا لا نعرض أي رابط، ولا رابط بلد آخر. استخدم موقع حكومة/سفارة ${dest} الرسمي وأكّد المسار والرسوم والمستندات هناك قبل الدفع لأي أحد.`])}
+        </li>
+      )}
       <li className="pt-1 text-sm font-semibold leading-relaxed text-[var(--dim)]">
-        {pick(lang, ["Any fees shown are official figures checked 22 Dec 2026 (sources: gov.uk, travel.state.gov, canada.ca, Schengen consulate pages). Fees and times change — always verify on the official link at that step before paying. Guidance only, no guarantee.",
-          "Jo fees dikhai gayi hain wo official figures hain, 22 Dec 2026 check ki gayi (sources: gov.uk, travel.state.gov, canada.ca, Schengen consulate pages). Fees aur time badalte hain — pay karne se pehle us step ke official link par hamesha verify karein. Sirf guidance, guarantee nahi.",
-          "اوپر فیس سرکاری اعداد ہیں، 22 دسمبر 2026 جانچے گئے۔ فیس و وقت بدلتے ہیں — ادائیگی سے پہلے سرکاری لنک پر تصدیق کریں۔ صرف رہنمائی، ضمانت نہیں۔",
-          "الرسوم أعلاه أرقام رسمية فُحصت في 22 ديسمبر 2026. الرسوم والأوقات تتغير — تحقق دائماً في الرابط الرسمي قبل الدفع. إرشاد فقط، لا ضمان."])}
+        {hasDest
+          ? pick(lang, [`Fees and times change — always verify them on the official ${dest} page for this route before paying. Guidance only, no guarantee.`,
+              `Fees aur time badalte hain — pay karne se pehle is route ke liye official ${dest} page par hamesha verify karein. Sirf guidance, guarantee nahi.`,
+              `فیس اور وقت بدلتے ہیں — ادائیگی سے پہلے اس راستے کے لیے سرکاری ${dest} صفحے پر ہمیشہ تصدیق کریں۔ صرف رہنمائی، ضمانت نہیں۔`,
+              `الرسوم والأوقات تتغير — تحقق دائماً في صفحة ${dest} الرسمية لهذا المسار قبل الدفع. إرشاد فقط، لا ضمان.`])
+          : pick(lang, ["Fees and times depend on the destination country — choose your country to see only its official figures. Guidance only, no guarantee.",
+              "Fees aur time destination mulk par depend karte hain — apna mulk choose karein taake sirf usi ke official figures dikhen. Sirf guidance, guarantee nahi.",
+              "فیس اور وقت منزل ملک پر منحصر ہیں — اپنا ملک منتخب کریں تاکہ صرف اسی کے سرکاری اعداد دکھیں۔ صرف رہنمائی، ضمانت نہیں۔",
+              "الرسوم والأوقات تعتمد على بلد الوجهة — اختر بلدك لترى أرقامه الرسمية فقط. إرشاد فقط، لا ضمان."])}
       </li>
     </ol>
   );
