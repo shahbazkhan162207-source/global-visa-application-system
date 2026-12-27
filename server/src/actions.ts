@@ -33,7 +33,12 @@ interface UniversityRecord {
   domains: string[];
   webPages: string[];
 }
-let universityCache: { records: UniversityRecord[]; countries: string[]; fetchedAt: number } | null = null;
+/* Search index built ONCE when the directory loads (performance pass
+   27 Dec 2026): lowercase haystack per record + records pre-sorted by
+   country/name, so each search is a fast scan + score sort of matches
+   only — not 10k string rebuilds and a full localeCompare sort. */
+interface UniversityIndexEntry { r: UniversityRecord; hay: string; nameLower: string; countryLower: string }
+let universityCache: { records: UniversityRecord[]; index: UniversityIndexEntry[]; countries: string[]; fetchedAt: number } | null = null;
 const UNIVERSITY_TTL_MS = 24 * 60 * 60 * 1000;
 
 function asStringArray(v: unknown): string[] {
@@ -41,7 +46,7 @@ function asStringArray(v: unknown): string[] {
   return v.filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.trim());
 }
 
-async function loadUniversities(force: boolean): Promise<{ records: UniversityRecord[]; countries: string[]; fetchedAt: number; stale: boolean }> {
+async function loadUniversities(force: boolean): Promise<{ records: UniversityRecord[]; index: UniversityIndexEntry[]; countries: string[]; fetchedAt: number; stale: boolean }> {
   const now = Date.now();
   if (!force && universityCache && now - universityCache.fetchedAt < UNIVERSITY_TTL_MS) {
     return { ...universityCache, stale: false };
@@ -75,7 +80,14 @@ async function loadUniversities(force: boolean): Promise<{ records: UniversityRe
     }
     if (records.length < 1000) throw new Error("University directory source returned too few records");
     const countries = [...new Set(records.map((r) => r.country))].sort((a, b) => a.localeCompare(b));
-    universityCache = { records, countries, fetchedAt: now };
+    records.sort((a, b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name));
+    const index = records.map((r) => ({
+      r,
+      hay: `${r.name} ${r.country} ${r.stateProvince} ${r.domains.join(" ")} ${r.webPages.join(" ")}`.toLowerCase(),
+      nameLower: r.name.toLowerCase(),
+      countryLower: r.country.toLowerCase(),
+    }));
+    universityCache = { records, index, countries, fetchedAt: now };
     return { ...universityCache, stale: false };
   } catch (e) {
     if (universityCache) return { ...universityCache, stale: true };
@@ -466,21 +478,36 @@ export const Actions = {
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
       const accountId = await resolveAccountId(ctx, args.token);
-      const apps = accountId === null ? [] : await db
-        .select()
-        .from(schema.applications)
-        .where(eq(schema.applications.accountId, accountId))
-        .orderBy(desc(schema.applications.updatedAt));
-      const items = accountId === null ? [] : await db
-        .select()
-        .from(schema.checklistItems)
-        .where(eq(schema.checklistItems.accountId, accountId))
-        .orderBy(asc(schema.checklistItems.sortOrder));
-      const updates = await db
-        .select()
-        .from(schema.visaUpdates)
-        .orderBy(desc(schema.visaUpdates.id))
-        .limit(110);
+      /* Performance (27 Dec 2026): all dashboard reads run in parallel
+         (was 8 sequential round-trips, profile fetched twice), so the
+         first screen waits for the slowest single query, not the sum.
+         Guests skip every personal query entirely. */
+      const empty = Promise.resolve([]);
+      const [apps, items, updates, profileRows, savedRows, fileRows, scamRows, vaultRows, status] =
+        await Promise.all([
+          accountId === null ? empty : db.select().from(schema.applications)
+            .where(eq(schema.applications.accountId, accountId))
+            .orderBy(desc(schema.applications.updatedAt)),
+          accountId === null ? empty : db.select().from(schema.checklistItems)
+            .where(eq(schema.checklistItems.accountId, accountId))
+            .orderBy(asc(schema.checklistItems.sortOrder)),
+          db.select().from(schema.visaUpdates)
+            .orderBy(desc(schema.visaUpdates.id)).limit(110),
+          accountId === null ? empty : db.select().from(schema.userProfile)
+            .where(eq(schema.userProfile.accountId, accountId)),
+          accountId === null ? empty : db.select().from(schema.savedItems)
+            .where(eq(schema.savedItems.accountId, accountId))
+            .orderBy(desc(schema.savedItems.id)),
+          accountId === null ? empty : db.select().from(schema.fileItems)
+            .where(eq(schema.fileItems.accountId, accountId))
+            .orderBy(asc(schema.fileItems.sortOrder), asc(schema.fileItems.id)),
+          accountId === null ? empty : db.select().from(schema.scamChecks)
+            .where(eq(schema.scamChecks.accountId, accountId))
+            .orderBy(desc(schema.scamChecks.id)).limit(20),
+          accountId === null ? empty : db.select().from(schema.userVault)
+            .where(eq(schema.userVault.accountId, accountId)),
+          refreshStatus(ctx, UPDATES_KEY),
+        ]);
       return {
         applications: apps.map((a) => toApplication(a, items)),
         updates: updates.map((u) => ({
@@ -501,19 +528,13 @@ export const Actions = {
           publishedAt: u.publishedAt ? u.publishedAt.toISOString() : null,
           changeNote: u.changeNote,
         })),
-        status: await refreshStatus(ctx, UPDATES_KEY),
-        profileJson: accountId === null ? "{}" :
-          (await db.select().from(schema.userProfile).where(eq(schema.userProfile.accountId, accountId)))[0]?.dataJson ?? "{}",
-        cvJson: accountId === null ? "{}" :
-          (await db.select().from(schema.userProfile).where(eq(schema.userProfile.accountId, accountId)))[0]?.cvJson ?? "{}",
-        saved: accountId === null ? [] :
-          (await db.select().from(schema.savedItems).where(eq(schema.savedItems.accountId, accountId)).orderBy(desc(schema.savedItems.id))).map((x) => ({ id: x.id, kind: x.kind, refId: x.refId, title: x.title, deadline: x.deadline })),
-        fileItems: accountId === null ? [] :
-          (await db.select().from(schema.fileItems).where(eq(schema.fileItems.accountId, accountId)).orderBy(asc(schema.fileItems.sortOrder), asc(schema.fileItems.id))).map((x) => ({ id: x.id, name: x.name, category: x.category, status: x.status, expiryDate: x.expiryDate, note: x.note })),
-        scamChecks: accountId === null ? [] :
-          (await db.select().from(schema.scamChecks).where(eq(schema.scamChecks.accountId, accountId)).orderBy(desc(schema.scamChecks.id)).limit(20)).map((x) => ({ id: x.id, title: x.title, verdict: x.verdict, createdAt: x.createdAt.toISOString() })),
-        vaultCiphertext: accountId === null ? "" :
-          (await db.select().from(schema.userVault).where(eq(schema.userVault.accountId, accountId)))[0]?.ciphertext ?? "",
+        status,
+        profileJson: profileRows[0]?.dataJson ?? "{}",
+        cvJson: profileRows[0]?.cvJson ?? "{}",
+        saved: savedRows.map((x) => ({ id: x.id, kind: x.kind, refId: x.refId, title: x.title, deadline: x.deadline })),
+        fileItems: fileRows.map((x) => ({ id: x.id, name: x.name, category: x.category, status: x.status, expiryDate: x.expiryDate, note: x.note })),
+        scamChecks: scamRows.map((x) => ({ id: x.id, title: x.title, verdict: x.verdict, createdAt: x.createdAt.toISOString() })),
+        vaultCiphertext: vaultRows[0]?.ciphertext ?? "",
         authenticated: accountId !== null,
       };
     },
@@ -680,16 +701,16 @@ export const Actions = {
       const country = args.country.trim().toLowerCase();
       const terms = q.split(/\s+/).filter(Boolean);
       const scored: { r: UniversityRecord; score: number }[] = [];
-      for (const r of data.records) {
-        if (country && r.country.toLowerCase() !== country) continue;
-        if (terms.length === 0) { scored.push({ r, score: 1 }); continue; }
-        const hay = `${r.name} ${r.country} ${r.stateProvince} ${r.domains.join(" ")} ${r.webPages.join(" ")}`.toLowerCase();
-        if (!terms.every((t) => hay.includes(t))) continue;
-        const name = r.name.toLowerCase();
-        const score = name === q ? 100 : name.startsWith(q) ? 80 : name.includes(q) ? 60 : r.domains.some((d) => d.toLowerCase().includes(q)) ? 50 : 20;
-        scored.push({ r, score });
+      for (const e of data.index) {
+        if (country && e.countryLower !== country) continue;
+        if (terms.length === 0) { scored.push({ r: e.r, score: 1 }); continue; }
+        if (!terms.every((t) => e.hay.includes(t))) continue;
+        const score = e.nameLower === q ? 100 : e.nameLower.startsWith(q) ? 80 : e.nameLower.includes(q) ? 60 : e.r.domains.some((d) => d.toLowerCase().includes(q)) ? 50 : 20;
+        scored.push({ r: e.r, score });
       }
-      scored.sort((a, b) => b.score - a.score || a.r.country.localeCompare(b.r.country) || a.r.name.localeCompare(b.r.name));
+      /* Index is pre-sorted by country/name and Array.sort is stable,
+         so sorting by score alone keeps that order within each score. */
+      scored.sort((a, b) => b.score - a.score);
       return {
         totalInstitutions: data.records.length,
         totalCountries: data.countries.length,

@@ -51,7 +51,9 @@ Detail-entry forms open in popups, so pages stay clean and to the point.
 ## Repository structure
 
 ```text
-index.html      Built single-file system served by GitHub Pages (do not edit by hand)
+index.html      Small shell served by GitHub Pages (do not edit by hand);
+                assets/app-*.js/css = the app, assets/gv-*.js = country
+                photos/flags streamed in after first paint
 client/src/     React app (screens, flow, catalogue data, languages, theme)
 server/src/     Typed server actions, account auth, database schema
 drizzle/        SQLite migrations
@@ -62,7 +64,7 @@ package.json    Dependencies and build scripts
 
 ## Running it
 
-**GitHub Pages (live):** https://shahbazkhan162207-source.github.io/global-visa-application-system/ — the root `index.html` is the complete built system in one file, so the link opens the system directly.
+**GitHub Pages (live):** https://shahbazkhan162207-source.github.io/global-visa-application-system/ — a small `index.html` shell loads the hashed app JS/CSS from `assets/` (browser-cached between visits); country photos/flags stream in afterwards from `assets/gv-*.js`, so the home page opens fast even on slow connections.
 
 GitHub Pages has no server, so on that link the system runs its action contract inside the visitor's own browser (`client/src/local-api.ts`):
 
@@ -71,7 +73,7 @@ GitHub Pages has no server, so on that link the system runs its action contract 
 - Official updates shows the fixed official watchlist as direct links to the official pages (browsers cannot read most government pages directly), so fees/dates/rules are confirmed on the official page itself — no unverified NEW/CHANGED/CLOSED marks.
 - Related research matches this system's own verified catalogue (official links only) and says so.
 
-The same source also runs as a Muse web artifact, where the typed server actions (`server/src/actions.ts`), database and twice-daily official-updates engine run on the Muse space runtime. To rebuild the GitHub Pages file after changing the client: build the client, then run `node scripts/build-github-pages.mjs` (it inlines the country-card photos and flag images into the single `index.html`; the source photo files under `client/src/assets/` are binary and are not stored in this repository, so a fresh clone needs them restored before rebuilding the client).
+The same source also runs as a Muse web artifact, where the typed server actions (`server/src/actions.ts`), database and twice-daily official-updates engine run on the Muse space runtime. To rebuild the GitHub Pages files after changing the client: build the client, then run `node scripts/build-github-pages.mjs` (it writes the shell `index.html`, hashed `assets/app-*.js/css`, and photo/flag data-URI chunks `assets/gv-*.js` that stream in after first paint; the source photo files under `client/src/assets/` are binary and are not stored in this repository, so a fresh clone needs them restored before rebuilding the client).
 
 No user data is in this repository: no database, no accounts, no uploaded documents and no secrets. Visa, scholarship and job information is taken from official sources and each listing carries its source link and last-checked date; rules change, so always verify on the official website.
 

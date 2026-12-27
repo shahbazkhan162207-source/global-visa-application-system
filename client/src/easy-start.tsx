@@ -3293,7 +3293,7 @@ export function EasyStart(props: {
                   }}
                   className={`${bigOption} ${gctx.destinationRegion === r.id ? "border-[#a67c1f] bg-[#a67c1f]/10" : ""}`}>
                   {REGION_PHOTOS[r.id] ? (
-                    <img src={REGION_PHOTOS[r.id]} alt="" aria-hidden decoding="async" className="h-16 w-16 shrink-0 rounded-2xl bg-[var(--surface2)] object-cover" />
+                    <img src={REGION_PHOTOS[r.id]} alt="" aria-hidden loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-2xl bg-[var(--surface2)] object-cover" />
                   ) : (
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white" style={{ backgroundColor: th.primary }}>
                       <Globe2 size={30} aria-hidden />

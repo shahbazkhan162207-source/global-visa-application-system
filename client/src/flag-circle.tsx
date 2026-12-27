@@ -24,7 +24,7 @@ export function FlagCircle(props: {
         {props.fallback}
       </span>
       {src && (
-        <img src={src} alt="" decoding="async"
+        <img src={src} alt="" loading="lazy" decoding="async"
           onError={(e) => { e.currentTarget.style.display = "none"; }}
           className="absolute inset-0 h-full w-full rounded-full object-cover" />
       )}

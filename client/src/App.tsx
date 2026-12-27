@@ -46,6 +46,34 @@ type Profile, type Purpose,
 } from "./visa-data";
 
 const FIELDS = actionFields<typeof Actions>();
+
+/* Script fonts on demand (performance pass 27 Dec 2026): English and
+   Roman Urdu use the phone's system font with zero download. A script
+   font stylesheet is added only when that language is chosen, once. */
+const SCRIPT_FONTS: Partial<Record<Lang, string>> = {
+  ur: "Noto+Nastaliq+Urdu:wght@400;600;700",
+  ar: "Noto+Naskh+Arabic:wght@400;600;700",
+  ps: "Noto+Naskh+Arabic:wght@400;600;700",
+  sd: "Noto+Naskh+Arabic:wght@400;600;700",
+  fa: "Noto+Naskh+Arabic:wght@400;600;700",
+  bn: "Noto+Sans+Bengali:wght@400;600;700",
+  hi: "Noto+Sans+Devanagari:wght@400;600;700",
+  pa: "Noto+Sans+Gurmukhi:wght@400;600;700",
+  ja: "Noto+Sans+JP:wght@400;600;700",
+  zh: "Noto+Sans+SC:wght@400;600;700",
+  ko: "Noto+Sans+KR:wght@400;600;700",
+  th: "Noto+Sans+Thai:wght@400;600;700",
+};
+const loadedScriptFonts = new Set<string>();
+function ensureScriptFont(lang: Lang) {
+  const family = SCRIPT_FONTS[lang];
+  if (!family || loadedScriptFonts.has(family) || typeof document === "undefined") return;
+  loadedScriptFonts.add(family);
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
+  document.head.appendChild(link);
+}
 type Dashboard = ApiResponse<typeof api, "getDashboard">;
 type Application = Dashboard["applications"][number];
 const purposeLabel = (id: string, L: (en: string, ur: string) => string): string => {
@@ -59,6 +87,72 @@ const EMPTY_PROFILE: Profile = {
   purposeProof: "", ties: "", language: "", documents: "", sponsor: "", duration: "",
 };
 
+/* Hero purpose + country search with its OWN state (performance pass
+   27 Dec 2026): typing here used to re-render the whole home page
+   (doors, country cards, footer) on every keystroke. Now only this
+   small card re-renders; the rest of the page stays untouched. */
+function HeroSearch(props: {
+  lang: Lang;
+  onPickCountry: (country: string, door: EasyDoor) => void;
+  onGoTab: (tab: Tab) => void;
+}) {
+  const { lang } = props;
+  const [heroTab, setHeroTab] = useState<Tab>("study");
+  const [heroQuery, setHeroQuery] = useState("");
+  const suggestions = heroQuery.trim().length >= 2
+    ? ALL_COUNTRIES_SORTED.filter((c) => c.toLowerCase().includes(heroQuery.trim().toLowerCase())).slice(0, 6)
+    : [];
+  return (
+            <div className="viyora-glass mt-5">
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label={pick(lang, ["Your purpose", "Aap ka purpose", "آپ کا مقصد", "هدفك"])}>
+                {([["study", GraduationCap, "#4338ca", ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", Briefcase, "#0f766e", ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", Plane, "#0369a1", ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", MoonStar, "#15803d", ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]]] as [Tab, typeof Plane, string, Quad][]).map(([id, Icon, color, label]) => (
+                  <button key={id} type="button" aria-pressed={heroTab === id} onClick={() => setHeroTab(id)}
+                    style={heroTab === id
+                      ? { backgroundColor: color, color: "#ffffff", boxShadow: `0 8px 20px ${color}55` }
+                      : { backgroundColor: `${color}14`, color }}
+                    className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-[14px] font-bold leading-tight sm:text-[15px]">
+                    <Icon size={17} aria-hidden />{pick(lang, label)}
+                  </button>
+                ))}
+              </div>
+              <form className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] gap-2" onSubmit={(e) => {
+                e.preventDefault();
+                const q = heroQuery.trim().toLowerCase();
+                const hit = q ? ALL_COUNTRIES_SORTED.find((c) => c.toLowerCase() === q) ?? ALL_COUNTRIES_SORTED.find((c) => c.toLowerCase().includes(q)) : undefined;
+                if (hit) { if (heroTab === "hajj") { props.onGoTab("hajj"); return; } props.onPickCountry(hit, heroTab as EasyDoor); return; }
+                props.onGoTab(heroTab);
+              }}>
+                <label className="flex min-h-12 min-w-0 items-center gap-2 rounded-xl border border-[#cbd5e1] bg-white px-3.5">
+                  <Search size={19} aria-hidden className="shrink-0 text-[#475569]" />
+                  <span className="sr-only">{pick(lang, ["Search country", "Mulk search karein", "ملک تلاش کریں", "ابحث عن بلد"])}</span>
+                  <input value={heroQuery} onChange={(e) => setHeroQuery(e.target.value)}
+                    placeholder={pick(lang, ["e.g. Germany", "maslan Germany", "مثلاً Germany", "مثل Germany"])}
+                    className="country-search-input w-full min-w-0 text-[16px] text-[#0f172a]" autoComplete="off" />
+                </label>
+                <button type="submit" className="hero-search-btn min-h-12 shrink-0 rounded-xl px-4 py-2 text-[15px] font-extrabold sm:px-6">
+                  {pick(lang, ["Search", "Search", "تلاش", "بحث"])}
+                </button>
+              </form>
+              {suggestions.length > 0 && (
+                <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                  {suggestions.map((c) => (
+                    <button key={c} type="button" onClick={() => { if (heroTab === "hajj") { props.onGoTab("hajj"); return; } props.onPickCountry(c, heroTab as EasyDoor); }}
+                      className="min-h-11 min-w-0 rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-center text-[14px] font-semibold leading-tight text-[#0f2a5c]">
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="mt-2.5 text-[13px] font-medium leading-relaxed text-[#334155]">
+                {pick(lang, ["Choose a purpose, search a country — eligibility questions come first, only eligible options show.",
+                             "Purpose chunein, mulk search karein — pehle eligibility sawal, sirf eligible options dikhenge.",
+                             "مقصد چنیں، ملک تلاش کریں — پہلے اہلیت کے سوال، صرف اہل آپشنز دکھیں گے۔",
+                             "اختر هدفاً وابحث عن بلد — أسئلة الأهلية أولاً، وتظهر الخيارات المؤهلة فقط."])}
+              </p>
+            </div>
+  );
+}
+
 export function App() {
   const queryClient = useQueryClient();
   const [lang, setLang] = useState<Lang>(() => {
@@ -69,8 +163,6 @@ export function App() {
   });
   const [tab, setTab] = useState<Tab>("start");
   const [showMore, setShowMore] = useState(false);
-  const [heroTab, setHeroTab] = useState<Tab>("study");
-  const [heroQuery, setHeroQuery] = useState("");
   const [openPopup, setOpenPopup] = useState<string | null>(null);
   const [history, setHistory] = useState<Tab[]>([]);
   const [scanEntry, setScanEntry] = useState<{ goal: "study" | "work"; nonce: number; ctx: GlobalContext } | null>(null);
@@ -88,6 +180,17 @@ export function App() {
   const L = makeL(lang);
   const changeLang = (v: Lang) => { setLang(v); localStorage.setItem("lang", v); trackUsage(`lang:${v}`); };
   useEffect(() => { trackUsage(`tab:${tab}`); }, [tab]);
+  useEffect(() => { ensureScriptFont(lang); }, [lang]);
+  /* GitHub Pages copy: country photos/flags stream in AFTER first
+     paint (they used to block the whole page — ~10 MB before anything
+     showed). Each chunk arrival re-renders once so photos fade in;
+     in the Muse space images are real files and this never fires. */
+  const [, setPhotosTick] = useState(0);
+  useEffect(() => {
+    const onReady = () => setPhotosTick((n) => n + 1);
+    window.addEventListener("gv-photos-ready", onReady);
+    return () => window.removeEventListener("gv-photos-ready", onReady);
+  }, []);
 
   // Open system (owner order 24 Dec 2026): no login required or
   // prompted anywhere. Personal saved data lives on this device; the
@@ -97,6 +200,12 @@ export function App() {
   const dashboard = useQuery({
     queryKey: ["dashboard"],
     queryFn: () => api.getDashboard({ token: getSessionToken() || undefined }),
+    /* Cache-first (performance pass): reopening/returning shows the
+       last data instantly and revalidates in the background instead
+       of refetching on every focus/tap. Saves invalidate explicitly. */
+    staleTime: 60_000,
+    gcTime: 30 * 60_000,
+    refetchOnWindowFocus: false,
   });
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   const refresh = useMutation({
@@ -297,9 +406,10 @@ export function App() {
             straight into the eligibility flow; trust strip below. */}
         <section className="viyora-hero mt-3">
           <div className="viyora-hero-photos" aria-hidden="true">
-            {["France", "United States", "India", "Italy", "Egypt", "United Arab Emirates"].map((c) => {
+            {["France", "United States", "India", "Italy", "Egypt", "United Arab Emirates"].map((c, i) => {
               const photo = countryPhoto(c);
-              return photo ? <img key={c} src={photo} alt="" loading="eager" decoding="async" /> : null;
+              return photo ? <img key={c} src={photo} alt="" decoding="async"
+                loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "low"} /> : null;
             })}
           </div>
           <div className="viyora-hero-shade" aria-hidden="true" />
@@ -313,53 +423,9 @@ export function App() {
                            "ہر ملک کے لیے اسٹڈی، جابز، وزٹ اور حج/عمرہ — پہلے اہلیت چیک کریں، صرف وہی آپشنز دیکھیں جن کے لیے آپ واقعی اپلائی کر سکتے ہیں، پھر سرکاری ویب سائٹ پر خود اپلائی اور ادائیگی کریں۔",
                            "الدراسة والوظائف والزيارة والحج/العمرة لكل بلد — تحقق من أهليتك أولاً، وشاهد فقط الخيارات التي يمكنك التقديم عليها فعلاً، ثم قدّم وادفع بنفسك في الموقع الرسمي."])}
             </p>
-            <div className="viyora-glass mt-5">
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label={pick(lang, ["Your purpose", "Aap ka purpose", "آپ کا مقصد", "هدفك"])}>
-                {([["study", GraduationCap, "#4338ca", ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", Briefcase, "#0f766e", ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", Plane, "#0369a1", ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", MoonStar, "#15803d", ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]]] as [Tab, typeof Plane, string, Quad][]).map(([id, Icon, color, label]) => (
-                  <button key={id} type="button" aria-pressed={heroTab === id} onClick={() => setHeroTab(id)}
-                    style={heroTab === id
-                      ? { backgroundColor: color, color: "#ffffff", boxShadow: `0 8px 20px ${color}55` }
-                      : { backgroundColor: `${color}14`, color }}
-                    className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-[14px] font-bold leading-tight sm:text-[15px]">
-                    <Icon size={17} aria-hidden />{pick(lang, label)}
-                  </button>
-                ))}
-              </div>
-              <form className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] gap-2" onSubmit={(e) => {
-                e.preventDefault();
-                const q = heroQuery.trim().toLowerCase();
-                const hit = q ? ALL_COUNTRIES_SORTED.find((c) => c.toLowerCase() === q) ?? ALL_COUNTRIES_SORTED.find((c) => c.toLowerCase().includes(q)) : undefined;
-                if (hit) { if (heroTab === "hajj") { goTab("hajj"); return; } pickCountry(hit, heroTab as EasyDoor); return; }
-                goTab(heroTab);
-              }}>
-                <label className="flex min-h-12 min-w-0 items-center gap-2 rounded-xl border border-[#cbd5e1] bg-white px-3.5">
-                  <Search size={19} aria-hidden className="shrink-0 text-[#475569]" />
-                  <span className="sr-only">{pick(lang, ["Search country", "Mulk search karein", "ملک تلاش کریں", "ابحث عن بلد"])}</span>
-                  <input value={heroQuery} onChange={(e) => setHeroQuery(e.target.value)}
-                    placeholder={pick(lang, ["e.g. Germany", "maslan Germany", "مثلاً Germany", "مثل Germany"])}
-                    className="country-search-input w-full min-w-0 text-[16px] text-[#0f172a]" autoComplete="off" />
-                </label>
-                <button type="submit" className="hero-search-btn min-h-12 shrink-0 rounded-xl px-4 py-2 text-[15px] font-extrabold sm:px-6">
-                  {pick(lang, ["Search", "Search", "تلاش", "بحث"])}
-                </button>
-              </form>
-              {heroQuery.trim().length >= 2 && (
-                <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                  {ALL_COUNTRIES_SORTED.filter((c) => c.toLowerCase().includes(heroQuery.trim().toLowerCase())).slice(0, 6).map((c) => (
-                    <button key={c} type="button" onClick={() => { if (heroTab === "hajj") { goTab("hajj"); return; } pickCountry(c, heroTab as EasyDoor); }}
-                      className="min-h-11 min-w-0 rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-center text-[14px] font-semibold leading-tight text-[#0f2a5c]">
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <p className="mt-2.5 text-[13px] font-medium leading-relaxed text-[#334155]">
-                {pick(lang, ["Choose a purpose, search a country — eligibility questions come first, only eligible options show.",
-                             "Purpose chunein, mulk search karein — pehle eligibility sawal, sirf eligible options dikhenge.",
-                             "مقصد چنیں، ملک تلاش کریں — پہلے اہلیت کے سوال، صرف اہل آپشنز دکھیں گے۔",
-                             "اختر هدفاً وابحث عن بلد — أسئلة الأهلية أولاً، وتظهر الخيارات المؤهلة فقط."])}
-              </p>
-            </div>
+            <HeroSearch lang={lang}
+              onPickCountry={(c, door) => pickCountry(c, door)}
+              onGoTab={(t) => goTab(t)} />
             <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 lg:grid-cols-4">
               {([[BadgeCheck, ["Free guidance", "Free guidance", "مفت رہنمائی", "إرشاد مجاني"]], [Landmark, ["Official links only", "Sirf official links", "صرف سرکاری لنکس", "روابط رسمية فقط"]], [ShieldCheck, ["No agent fee", "Agent fee nahi", "ایجنٹ فیس نہیں", "لا رسوم وكيل"]], [ListChecks, ["No login needed", "Login nahi chahiye", "لاگ ان نہیں چاہیے", "لا حاجة لتسجيل الدخول"]]] as [typeof BadgeCheck, Quad][]).map(([Icon, label]) => (
                 <span key={label[0]} className="trust-pill flex min-w-0 items-center gap-1.5 text-[13.5px] font-bold leading-snug text-white">
@@ -399,11 +465,13 @@ export function App() {
         </section>
         ) : null}
 
-        {dashboard.isPending && (
-          <div role="status" aria-live="polite" aria-label={L("Loading… please wait.", "Load ho raha hai… baraye meharbani intezar karein.")} className="mt-6 space-y-3">
-            <div aria-hidden className="h-24 animate-pulse rounded-2xl bg-[var(--surface2)]" />
-            <div aria-hidden className="grid gap-3 sm:grid-cols-2"><div className="h-[88px] animate-pulse rounded-2xl bg-[var(--surface2)]" /><div className="h-[88px] animate-pulse rounded-2xl bg-[var(--surface2)]" /></div>
-          </div>
+        {dashboard.isPending && tab !== "start" && (
+          /* Slim status only: the page itself renders instantly from
+             built-in data; a big skeleton used to push content down
+             and make the page feel slow (performance pass). */
+          <p role="status" aria-live="polite" className="mt-4 text-sm font-semibold text-[var(--dim)]">
+            {L("Loading your saved data…", "Aap ka saved data load ho raha hai…")}
+          </p>
         )}
         {dashboard.error && (
           <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
@@ -1450,6 +1518,13 @@ function Updates(props: {
   const { L, data } = props;
   const [cat, setCat] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  /* Performance (27 Dec 2026): render the feed in chunks — 80+ full
+     cards at once janked scrolling on cheap phones. Filters reset
+     the chunk; "Show more" reveals the next chunk. */
+  const [shownMain, setShownMain] = useState(20);
+  const [shownArchived, setShownArchived] = useState(20);
+  const [archivedOpen, setArchivedOpen] = useState(false);
+  useEffect(() => { setShownMain(20); setShownArchived(20); }, [cat, statusFilter]);
   const all = data?.updates ?? [];
   const dayMs = 24 * 3600 * 1000;
   // Effective mark shown to the user. Legacy "closed" rows (from before
@@ -1479,7 +1554,7 @@ function Updates(props: {
       : slug.split("-").map((w) => w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
     return `${u.title.trim()} — ${country}`;
   };
-  const effective = (u: Dashboard["updates"][number]): string => {
+  const effectiveRaw = (u: Dashboard["updates"][number]): string => {
     if (u.status === "closed" && !/official page itself says/i.test(u.changeNote)) return "archived";
     // Standing fee/statistics reference pages (e.g. per-country child
     // visitor fee tables) are background, never announcements.
@@ -1494,6 +1569,14 @@ function Updates(props: {
     }
     return u.status;
   };
+  const effMap = useMemo(() => {
+    const m = new Map<number, string>();
+    for (const u of all) m.set(u.id, effectiveRaw(u));
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.updates]);
+  const effective = (u: Dashboard["updates"][number]): string =>
+    effMap.get(u.id) ?? effectiveRaw(u);
   const statusRank = (st: string) =>
     st === "changed" ? 0 : st === "new" ? 1 : st === "first-seen" ? 2 : st === "current" ? 3 : st === "archived" ? 4 : 5;
   const list = all.filter((u) =>
@@ -1582,7 +1665,7 @@ function Updates(props: {
       university: "bg-[#6d28d9]/10 text-[#5b21b6] dark:bg-[#6d28d9]/25 dark:text-[#c4b5fd]",
     } as Record<string, string>)[u.category] ?? "bg-[var(--surface2)]";
     return (
-          <article key={u.id} className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5 ${eff === "archived" || eff === "closed" ? "opacity-80" : ""}`}>
+          <article key={u.id} className={`cv-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5 ${eff === "archived" || eff === "closed" ? "opacity-80" : ""}`}>
             <div className="flex flex-wrap items-center gap-1.5">
               {uc.country ? (
                 <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#c9a227]/70 bg-gradient-to-r from-[#0b2a5b] to-[#1d4ed8] py-1.5 pe-4 ps-1.5 text-sm font-extrabold text-white shadow-sm">
@@ -1697,7 +1780,13 @@ function Updates(props: {
         ))}
       </div>
       <div className="mt-4 space-y-3">
-        {mainList.map(renderUpdate)}
+        {mainList.slice(0, shownMain).map(renderUpdate)}
+        {mainList.length > shownMain && (
+          <button type="button" onClick={() => setShownMain((n) => n + 20)}
+            className="flex min-h-[52px] w-full items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-base font-extrabold">
+            {L("Show more updates", "Aur updates dikhayein")} ({shownMain} / {mainList.length})
+          </button>
+        )}
         {mainList.length === 0 && (
           <p className="rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">
             {L("Nothing in this category yet. Tap “Refresh now” to check official sources — this also runs automatically every day.",
@@ -1706,14 +1795,23 @@ function Updates(props: {
         )}
       </div>
       {archivedList.length > 0 && (
-        <details className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface2)]/50 p-4">
+        <details className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface2)]/50 p-4"
+          onToggle={(e) => setArchivedOpen((e.currentTarget as HTMLDetailsElement).open)}>
           <summary className="cursor-pointer font-extrabold">
             {L(`Older / not in latest check (${archivedList.length}) — kept separate so they never mix with current announcements. Not in the latest check does NOT mean closed.`,
                `Purani / aakhri check mein nahi (${archivedList.length}) — alag rakhi hain taake current announcements se mix na hon. Aakhri check mein na honay ka matlab band hona NAHI hai.`)}
           </summary>
+          {archivedOpen && (
           <div className="mt-3 space-y-3">
-            {archivedList.map(renderUpdate)}
+            {archivedList.slice(0, shownArchived).map(renderUpdate)}
+            {archivedList.length > shownArchived && (
+              <button type="button" onClick={() => setShownArchived((n) => n + 20)}
+                className="flex min-h-[52px] w-full items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-base font-extrabold">
+                {L("Show more", "Aur dikhayein")} ({shownArchived} / {archivedList.length})
+              </button>
+            )}
           </div>
+          )}
         </details>
       )}
     </section>

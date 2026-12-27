@@ -6,7 +6,10 @@ import { pick, type Lang } from "./i18n";
    On every open the whole screen shows our mark forming line by
    line — gold ring, blue tile, plane — then "Viyora / Apply
    yourself" rises under it and the overlay fades smoothly into the
-   home page after ~2.5s (no tap-skip: it must be seen).
+   home page after ~1s. Performance order 27 Dec 2026 ("kisi cheez
+   mein 0.01 sec ka bhi time na lage") shortened the hold from 2.5s
+   to ~1s and a tap anywhere skips straight in — the brand still
+   shows on EVERY open/reopen, it just never makes anyone wait.
 
    Owner 25 Dec evening: "nhi a raha na" — it was not showing. Two
    causes fixed: (1) phones with animations turned off
@@ -29,7 +32,7 @@ import { pick, type Lang } from "./i18n";
    shown is the current site name; the final brand name is still the
    owner's decision. */
 
-const BRAND_MS = 2500;
+const BRAND_MS = 1000;
 // A return sooner than this after leaving is a flicker (keyboard,
 // permission sheet), not a close-and-reopen.
 const AWAY_MIN_MS = 350;
@@ -41,7 +44,8 @@ export function BrandIntro({ lang }: { lang: Lang }) {
   const [phase, setPhase] = useState<"show" | "leaving" | "gone">("show");
   // First-paint splash handover: index.html already shows the same
   // logo before JS runs; remove that copy now (this overlay replaces
-  // it pixel-for-pixel) and count the 2.5s from when it first painted.
+  // it pixel-for-pixel) and count the ~1s from when it first painted,
+  // so a slow download never adds a second wait on top.
   const splashAt = useRef<number>(Date.now());
   useEffect(() => {
     const w = window as unknown as { __brandSplashAt?: number; __brandSplashTaken?: boolean };
@@ -117,7 +121,7 @@ export function BrandIntro({ lang }: { lang: Lang }) {
     const elapsed = run === 0 ? Date.now() - splashAt.current : 0;
     const leave = window.setTimeout(
       () => setPhase("leaving"),
-      Math.max(900, BRAND_MS - elapsed),
+      Math.max(0, BRAND_MS - elapsed),
     );
     // Cleanup runs when the intro starts leaving (timer or skip), so
     // scrolling is restored and the key listener removed right then —
@@ -131,7 +135,7 @@ export function BrandIntro({ lang }: { lang: Lang }) {
   // After the fade, unmount the overlay.
   useEffect(() => {
     if (phase !== "leaving") return;
-    const gone = window.setTimeout(() => setPhase("gone"), 450);
+    const gone = window.setTimeout(() => setPhase("gone"), 240);
     return () => window.clearTimeout(gone);
   }, [phase]);
 
@@ -140,6 +144,7 @@ export function BrandIntro({ lang }: { lang: Lang }) {
   return (
     <div
       aria-hidden="true"
+      onPointerDown={() => { if (phase === "show") setPhase("leaving"); }}
       data-brand-intro={phase}
       data-brand-run={run}
       className={`brand-intro${phase === "leaving" ? " brand-intro-leaving" : ""}`}

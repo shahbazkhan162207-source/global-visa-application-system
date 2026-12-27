@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, Globe2, Search, TriangleAlert } from "lucide-react";
 import { pick, type Lang, type Quad } from "./i18n";
 import { COUNTRIES } from "./visa-data";
@@ -319,6 +319,14 @@ export function CountryPicker(props: {
     return { pinned: pinnedList, rest: restList };
   }, [props.countries, props.value, query]);
   const list = [...pinned, ...rest];
+  /* Performance (27 Dec 2026): render the first chunk only — 197
+     photo+flag buttons at once made typing/scrolling jank on cheap
+     phones. Search narrows instantly; "Show more" reveals the rest
+     in chunks. Nothing is removed, every country stays reachable. */
+  const PAGE = 48;
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => { setShown(PAGE); }, [query, props.countries]);
+  const visible = list.slice(0, shown);
   return (
     <div>
       <label className="flex min-h-[60px] items-center gap-3 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3">
@@ -335,10 +343,10 @@ export function CountryPicker(props: {
           </p>
         )}
         <div className="grid gap-2 sm:grid-cols-2">
-        {list.map((c) => (
+        {visible.map((c) => (
           <button key={c} type="button" role="option" aria-selected={props.value === c}
             onClick={() => props.onPick(c)} aria-label={c}
-            className={`flex min-h-[60px] items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-lg font-extrabold ${props.value === c ? "border-[#a67c1f] bg-[#a67c1f]/12" : "border-[var(--border)] bg-[var(--surface)]"}`}>
+            className={`cv-auto-sm flex min-h-[60px] items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-lg font-extrabold ${props.value === c ? "border-[#a67c1f] bg-[#a67c1f]/12" : "border-[var(--border)] bg-[var(--surface)]"}`}>
             {/* Every country shows its famous-place photo (region photo
                 only as a never-blank fallback for an unknown name). */}
             <img src={countryPhoto(c) ?? REGION_PHOTOS[regionOf(c)?.id ?? ""] ?? ""} alt="" aria-hidden loading="lazy" decoding="async"
@@ -355,6 +363,13 @@ export function CountryPicker(props: {
           </button>
         ))}
         </div>
+        {list.length > visible.length && (
+          <button type="button" onClick={() => setShown((n) => n + PAGE * 2)}
+            className="mt-2 flex min-h-[52px] w-full items-center justify-center rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-base font-extrabold">
+            {t(["Show more countries", "Aur mulk dikhayein", "مزید ملک دکھائیں", "إظهار المزيد من الدول"])}
+            {" "}({visible.length} / {list.length})
+          </button>
+        )}
         {list.length === 0 && (
           <p className="p-3 text-base font-semibold text-[var(--dim)]">
             {t(["No country with that name. Check the spelling, or clear the search.", "Is naam ka koi mulk nahi. Spelling check karein, ya search saaf karein.", "اس نام کا کوئی ملک نہیں۔ املا چیک کریں، یا سرچ صاف کریں۔", "لا بلد بهذا الاسم. تحقق من الإملاء، أو امسح البحث."])}

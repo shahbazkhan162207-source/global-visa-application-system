@@ -1,7 +1,12 @@
-import {
-PDFDocument, StandardFonts, clip, degrees, endPath, popGraphicsState,
-pushGraphicsState, rectangle, rgb, setCharacterSpacing,
-} from "pdf-lib";
+/* pdf-lib is loaded ONLY when a PDF is actually built (performance
+   pass 27 Dec 2026): it is one of the heaviest libraries in the app
+   and nobody needs it to open the home page, check eligibility or
+   read a Guide. First PDF action loads it once, then it is cached. */
+let pdfLibPromise: Promise<typeof import("pdf-lib")> | null = null;
+function loadPdfLib(): Promise<typeof import("pdf-lib")> {
+  pdfLibPromise ??= import("pdf-lib");
+  return pdfLibPromise;
+}
 
 // Everything in this module runs ONLY in the user's browser.
 // No function here makes a network call or uploads anything.
@@ -147,6 +152,7 @@ export async function mergeToPdf(
   entries: MergeEntry[],
   opts: { coverTitle?: string; coverLines?: string[]; onProgress?: (done: number, total: number) => void; cancelled?: () => boolean },
 ): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts, degrees, rgb } = await loadPdfLib();
   const out = await PDFDocument.create();
   out.setTitle(opts.coverTitle ?? "Visa Application File");
   out.setProducer("Local File Builder (documents never left this device)");
@@ -198,17 +204,20 @@ export async function mergeToPdf(
 }
 
 export async function pdfPageCount(bytes: Uint8Array): Promise<number> {
+  const { PDFDocument } = await loadPdfLib();
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: false });
   return doc.getPageCount();
 }
 
 /** Re-save a PDF with object streams; sometimes smaller. Returns new bytes. */
 export async function recompressPdf(bytes: Uint8Array): Promise<Uint8Array> {
+  const { PDFDocument } = await loadPdfLib();
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: false });
   return doc.save({ useObjectStreams: true });
 }
 
 export async function rotatePdf(bytes: Uint8Array, degreesToAdd: number): Promise<Uint8Array> {
+  const { PDFDocument, degrees } = await loadPdfLib();
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: false });
   for (const p of doc.getPages()) p.setRotation(degrees((p.getRotation().angle + degreesToAdd) % 360));
   return doc.save({ useObjectStreams: true });
@@ -216,6 +225,7 @@ export async function rotatePdf(bytes: Uint8Array, degreesToAdd: number): Promis
 
 /** Split a PDF into one PDF per page, locally. */
 export async function splitPdfPages(bytes: Uint8Array): Promise<Uint8Array[]> {
+  const { PDFDocument } = await loadPdfLib();
   const src = await PDFDocument.load(bytes, { ignoreEncryption: false });
   const out: Uint8Array[] = [];
   for (let i = 0; i < src.getPageCount(); i++) {
@@ -297,6 +307,7 @@ export async function makeZip(files: { name: string; bytes: Uint8Array }[], chec
 
 /** Print-friendly checklist as a clean local PDF. */
 export async function checklistPdf(title: string, lines: { text: string; done: boolean }[]): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts, rgb } = await loadPdfLib();
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.HelveticaBold);
   const regular = await doc.embedFont(StandardFonts.Helvetica);
@@ -322,6 +333,7 @@ export async function checklistPdf(title: string, lines: { text: string; done: b
  *  Standard PDF fonts cannot draw Urdu/Arabic script — unsupported characters
  *  are replaced with "?" and the caller should offer the .txt export too. */
 export async function textDocumentPdf(title: string, body: string, opts?: { testMark?: boolean }): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts, rgb } = await loadPdfLib();
   const doc = await PDFDocument.create();
   doc.setTitle(title);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -504,6 +516,8 @@ export interface CvPdfData {
   footerNote: string; photoBytes?: Uint8Array | null; photoKind?: "jpg" | "png" | null; testMark?: boolean;
 }
 export async function designedCvPdf(cv: CvPdfData): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts, clip, endPath, popGraphicsState,
+    pushGraphicsState, rectangle, rgb, setCharacterSpacing } = await loadPdfLib();
   const doc = await PDFDocument.create();
   doc.setTitle(`${cv.testMark ? "TEST SAMPLE - " : ""}CV - ${cv.name || "Applicant"}`);
   doc.setAuthor(cleanAuthor(cv.name));

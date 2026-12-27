@@ -1,4 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&family=Noto+Sans+JP:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Sans+Thai:wght@400;600;700&display=swap');
+/* Performance (27 Dec 2026, owner: "bilkul smooth fluent, kisi cheez
+   mein time na lage"): NO web-font @import here. The old line pulled
+   10 font families from Google on EVERY load before first paint,
+   even for English/Roman Urdu which use the phone's own system font.
+   Script fonts (Urdu/Arabic/Bengali/…) now load only when that
+   language is actually chosen — see ensureScriptFont in App.tsx. */
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -770,7 +775,7 @@ main h2, main h3 { letter-spacing: -0.015em; }
   padding: 1.5rem;
   background-color: var(--bg);
   opacity: 1;
-  transition: opacity 0.45s ease;
+  transition: opacity 0.22s ease;
 }
 .brand-intro-leaving { opacity: 0; pointer-events: none; }
 .brand-intro-inner {
@@ -793,7 +798,7 @@ main h2, main h3 { letter-spacing: -0.015em; }
   stroke-dashoffset: 100;
   transform: rotate(-90deg);
   transform-origin: 80px 80px;
-  animation: brand-draw 0.85s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: brand-draw 0.45s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 .brand-tile {
   fill: none;
@@ -801,12 +806,12 @@ main h2, main h3 { letter-spacing: -0.015em; }
   stroke-width: 3;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  animation: brand-draw 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.1s forwards;
+  animation: brand-draw 0.42s cubic-bezier(0.4, 0, 0.2, 1) 0.05s forwards;
 }
 .brand-tile-fill {
   fill: #1d4ed8;
   opacity: 0;
-  animation: brand-fill 0.45s ease 0.75s forwards;
+  animation: brand-fill 0.25s ease 0.38s forwards;
 }
 .brand-plane {
   fill: none;
@@ -817,8 +822,8 @@ main h2, main h3 { letter-spacing: -0.015em; }
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
   animation:
-    brand-draw 0.75s cubic-bezier(0.4, 0, 0.2, 1) 0.3s forwards,
-    brand-plane-white 0.45s ease 0.75s forwards;
+    brand-draw 0.4s cubic-bezier(0.4, 0, 0.2, 1) 0.15s forwards,
+    brand-plane-white 0.25s ease 0.38s forwards;
 }
 @keyframes brand-draw { to { stroke-dashoffset: 0; } }
 @keyframes brand-fill { to { opacity: 1; } }
@@ -833,7 +838,7 @@ main h2, main h3 { letter-spacing: -0.015em; }
   color: var(--text);
   opacity: 0;
   transform: translateY(12px);
-  animation: brand-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) 0.55s forwards;
+  animation: brand-rise 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) 0.28s forwards;
 }
 .brand-intro-line {
   display: block;
@@ -843,7 +848,7 @@ main h2, main h3 { letter-spacing: -0.015em; }
   border-radius: 999px;
   background-color: #c39a3b;
   transform: scaleX(0);
-  animation: brand-line 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) 0.8s forwards;
+  animation: brand-line 0.3s cubic-bezier(0.22, 0.61, 0.36, 1) 0.42s forwards;
 }
 @keyframes brand-line { to { transform: scaleX(1); } }
 .brand-intro-tag {
@@ -853,7 +858,7 @@ main h2, main h3 { letter-spacing: -0.015em; }
   color: var(--dim);
   opacity: 0;
   transform: translateY(10px);
-  animation: brand-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) 0.85s forwards;
+  animation: brand-rise 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) 0.45s forwards;
 }
 @keyframes brand-rise { to { opacity: 1; transform: translateY(0); } }
 @media (prefers-color-scheme: dark) {
@@ -895,30 +900,30 @@ main h2, main h3 { letter-spacing: -0.015em; }
 @media (prefers-reduced-motion: no-preference) {
   .brand-ring {
     stroke-dasharray: 100; stroke-dashoffset: 100;
-    animation: brand-draw 0.85s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: brand-draw 0.45s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   }
   .brand-tile {
     stroke-dasharray: 100; stroke-dashoffset: 100;
-    animation: brand-draw 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.1s forwards;
+    animation: brand-draw 0.42s cubic-bezier(0.4, 0, 0.2, 1) 0.05s forwards;
   }
-  .brand-tile-fill { opacity: 0; animation: brand-fill 0.45s ease 0.75s forwards; }
+  .brand-tile-fill { opacity: 0; animation: brand-fill 0.25s ease 0.38s forwards; }
   .brand-plane {
     stroke: #1d4ed8; stroke-dasharray: 100; stroke-dashoffset: 100;
     animation:
-      brand-draw 0.75s cubic-bezier(0.4, 0, 0.2, 1) 0.3s forwards,
-      brand-plane-white 0.45s ease 0.75s forwards;
+      brand-draw 0.4s cubic-bezier(0.4, 0, 0.2, 1) 0.15s forwards,
+      brand-plane-white 0.25s ease 0.38s forwards;
   }
   .brand-intro-name {
     opacity: 0; transform: translateY(12px);
-    animation: brand-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) 0.55s forwards;
+    animation: brand-rise 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) 0.28s forwards;
   }
   .brand-intro-line {
     transform: scaleX(0);
-    animation: brand-line 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) 0.8s forwards;
+    animation: brand-line 0.3s cubic-bezier(0.22, 0.61, 0.36, 1) 0.42s forwards;
   }
   .brand-intro-tag {
     opacity: 0; transform: translateY(10px);
-    animation: brand-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) 0.85s forwards;
+    animation: brand-rise 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) 0.45s forwards;
   }
 }
 
@@ -1343,4 +1348,34 @@ main footer {
     border-radius: 8px;
     border: 2px solid var(--bg);
   }
+}
+
+/* =====================================================================
+   Performance pass (27 Dec 2026, owner: "software bilkul smooth
+   fluent chalna chahiye, koi kisi cheez mein 0.01 sec ka bhi time na
+   lage, jitna bhi traffic ho").
+   - No tap delay / grey flash: manipulation + transparent highlight,
+     instant pressed feedback on every button (opacity/transform only).
+   - Long lists: off-screen cards skip layout/paint until near the
+     viewport (content-visibility), so 197-country and updates lists
+     scroll without jank on cheap phones. Intrinsic size keeps the
+     scrollbar honest; `auto` remembers the real size once seen.
+   - Images never cause layout jump: they fill fixed-ratio boxes.
+   ===================================================================== */
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  button, [role="button"], a, summary, select, input, label {
+    touch-action: manipulation;
+  }
+  button:active, [role="button"]:active, summary:active {
+    opacity: 0.82;
+  }
+}
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+}
+.cv-auto-sm {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
 }

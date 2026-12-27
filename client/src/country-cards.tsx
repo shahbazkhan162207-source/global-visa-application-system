@@ -107,6 +107,9 @@ export function CountryPhotoCard(props: {
   selected?: boolean;
   opp?: CountryOpportunity;
   onPick: (country: string) => void;
+  /* Position in its grid: only the first row loads eagerly, the rest
+     lazy-load as the person scrolls (performance pass 27 Dec 2026). */
+  index?: number;
 }) {
   const t = (q: Quad) => pick(props.lang, q);
   /* Every country has its own famous-place photo; the region photo is
@@ -123,13 +126,14 @@ export function CountryPhotoCard(props: {
   };
   const display = props.country === "Turkey (Türkiye)" ? "Türkiye" : props.country;
   return (
-    <div className="min-w-0">
+    <div className="cv-auto min-w-0">
       <button type="button" onClick={() => props.onPick(props.country)}
         aria-label={`${props.country} — ${t(["check my eligibility", "meri eligibility check karein", "میری اہلیت چیک کریں", "تحقق من أهليتي"])}`}
         aria-pressed={!!props.selected}
         className={`group relative block aspect-[3/5] w-full overflow-hidden rounded-[1.4rem] bg-[#1e293b] text-left shadow-md transition-transform active:scale-[0.99] sm:aspect-[2/3] lg:aspect-[3/4] ${props.selected ? "ring-4 ring-[var(--accent)]" : ""}`}>
         {photo && (
           <img src={photo} alt={`${display} — famous place`} decoding="async"
+            loading={(props.index ?? 99) < 4 ? "eager" : "lazy"}
             onError={(e) => {
               const img = e.currentTarget;
               const fallback = REGION_PHOTOS[regionOf(props.country)?.id ?? ""];
@@ -315,8 +319,8 @@ export function PopularCountryCards(props: {
         </p>
       )}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-        {shownList.map((c) => (
-          <CountryPhotoCard key={c} lang={props.lang} country={c} opp={oppByCountry.get(c)}
+        {shownList.map((c, i) => (
+          <CountryPhotoCard key={c} index={i} lang={props.lang} country={c} opp={oppByCountry.get(c)}
             selected={props.selected === c} onPick={props.onPick} />
         ))}
       </div>

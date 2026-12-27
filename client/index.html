@@ -12,7 +12,7 @@
          frame, before the JS bundle downloads and runs. No animation is
          required to see it: the fully-drawn logo is the default state. -->
     <style>
-      #brand-splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:#f8fafc;opacity:1;transition:opacity .45s ease}
+      #brand-splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:#f8fafc;opacity:1;transition:opacity .22s ease}
       #brand-splash.brand-splash-leaving{opacity:0;pointer-events:none}
       #brand-splash .bs-inner{display:flex;flex-direction:column;align-items:center;text-align:center;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
       #brand-splash svg{width:min(58vw,208px);height:auto;display:block}
@@ -33,7 +33,7 @@
     <!-- Brand splash (25 Dec 2026, owner: "logo nhi show ho raha").
          Static HTML, fully drawn, no JS/animation/session needed: on
          screen from the first paint. React BrandIntro takes over once
-         mounted and keeps the brand up ~2.5s total; the inline script
+         mounted and keeps the brand up ~1s total (tap skips); the inline script
          is only a safety net fading it after 6s if the app never mounts. -->
     <div id="brand-splash" aria-hidden="true">
       <div class="bs-inner">
@@ -56,7 +56,7 @@
         var s = document.getElementById("brand-splash");
         if (s && !window.__brandSplashTaken) {
           s.classList.add("brand-splash-leaving");
-          window.setTimeout(function () { s.remove(); }, 500);
+          window.setTimeout(function () { s.remove(); }, 260);
         }
       }, 6000);
     </script>
