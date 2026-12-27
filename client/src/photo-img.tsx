@@ -12,7 +12,7 @@ import { useEffect, useState, type ImgHTMLAttributes } from "react";
  * re-reads the reference as a string, so the real photo fades in.
  * In the Muse space images are real files, the event never fires,
  * and this behaves exactly like a plain <img>. */
-export function usePhotoSrc(src: string | undefined | null): string | undefined {
+export function usePhotoSrc(src: unknown): string | undefined {
   const [, setTick] = useState(0);
   useEffect(() => {
     const onReady = () => setTick((n) => n + 1);
@@ -23,6 +23,8 @@ export function usePhotoSrc(src: string | undefined | null): string | undefined 
 }
 
 export function PhotoImg(props: ImgHTMLAttributes<HTMLImageElement>) {
-  const src = usePhotoSrc(typeof props.src === "string" ? props.src : undefined);
+  // props.src may be a lazy reference object on the Pages copy —
+  // String() inside the hook resolves it fresh on every chunk arrival.
+  const src = usePhotoSrc(props.src);
   return <img {...props} src={src} />;
 }
