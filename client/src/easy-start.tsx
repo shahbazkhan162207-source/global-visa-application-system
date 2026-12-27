@@ -8,7 +8,7 @@ RotateCcw, Scale, ScanSearch, ShieldAlert, ShieldCheck, Sparkles, Stethoscope, U
 Volume2, Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
 import { fmtDate, isRtl, localeForLang, pick, type Lang, type Quad, speechLangFor } from "./i18n";
-import { FUNDING_LABELS, JOB_CHANNELS, STUDY, effectiveStatus, fundingKind, fundingTags, isExpired, type FundingKind, type StudyListing } from "./catalogue";
+import { FUNDING_LABELS, JOB_CHANNELS, STUDY, WORK_SUB_TRADE, WORK_TRADE_FAMILIES, effectiveStatus, fundingKind, fundingTags, isExpired, jobMatchTier, type FundingKind, type JobMatchTier, type StudyListing } from "./catalogue";
 import { CompareButton, CompareTray, DaysLeftChip, ListingWarning, quadCompareLabels, useCompare, type CompareItem } from "./compare";
 import { api, getSessionToken } from "./api";
 import { trackUsage } from "./quality";
@@ -417,10 +417,15 @@ function subQuestionFor(door: EasyDoor, answers: Record<string, string>): Questi
     q: door === "study"
       ? [`${parentLabel} — which exact field?`, `${parentLabel} — exact konsi field?`, `${parentLabelUr} — درست کونسی فیلڈ؟`, `${parentLabel} — أي مجال بالضبط؟`]
       : [`${parentLabel} — which exact work?`, `${parentLabel} — exact konsa kaam?`, `${parentLabelUr} — درست کونسا کام؟`, `${parentLabel} — أي عمل بالضبط؟`],
-    help: ["Choose your exact course. Exact-course options show first; if that exact course is not available, every related course in the same field still shows, labelled related — so you can still go abroad in your own field. A broad field name alone is never proof of the exact course.",
+    help: door === "study"
+      ? ["Choose your exact course. Exact-course options show first; if that exact course is not available, every related course in the same field still shows, labelled related — so you can still go abroad in your own field. A broad field name alone is never proof of the exact course.",
            "Apna exact course choose karein. Exact course walay options pehle dikhte hain; exact course na ho to usi field ke saaray related courses phir bhi dikhte hain, related label ke saath — taake aap apni field mein bahir ja sakain. Sirf broad field ka naam exact course ka saboot nahi hota.",
            "اپنا درست کورس منتخب کریں۔ درست کورس والے آپشنز پہلے دکھتے ہیں؛ درست کورس نہ ہو تو اسی فیلڈ کے سارے متعلقہ کورسز پھر بھی دکھتے ہیں، متعلقہ لیبل کے ساتھ — تاکہ آپ اپنی فیلڈ میں بیرون ملک جا سکیں۔ صرف بڑی فیلڈ کا نام درست کورس کا ثبوت نہیں ہوتا۔",
-           "اختر برنامجك الدقيق. خيارات البرنامج الدقيق تظهر أولاً؛ وإن لم يتوفر، تظهر كل البرامج المرتبطة في المجال نفسه موسومة بأنها مرتبطة — لتسافر في مجالك نفسه. اسم المجال الواسع وحده ليس دليلاً على البرنامج الدقيق أبداً."],
+           "اختر برنامجك الدقيق. خيارات البرنامج الدقيق تظهر أولاً؛ وإن لم يتوفر، تظهر كل البرامج المرتبطة في المجال نفسه موسومة بأنها مرتبطة — لتسافر في مجالك نفسه. اسم المجال الواسع وحده ليس دليلاً على البرنامج الدقيق أبداً."]
+      : ["Choose your exact work. Exact-work jobs show first; if your exact work is not listed, related jobs in the same field still show, labelled Related same-field — so you can still go abroad in your own field. A related job is never proof your exact work is offered; check the exact job advert on the official list. Never pay anyone for a job.",
+           "Apna exact kaam choose karein. Exact kaam wali jobs pehle dikhti hain; exact kaam listed na ho to usi field ki related jobs phir bhi dikhti hain, Related same-field label ke saath — taake aap apni field mein bahir ja sakain. Related job saboot nahi ke exact kaam wahan hai; official list par exact job advert check karein. Job ke paisay kabhi na dein.",
+           "اپنا درست کام منتخب کریں۔ درست کام والی نوکریاں پہلے دکھتی ہیں؛ درست کام درج نہ ہو تو اسی فیلڈ کی متعلقہ نوکریاں پھر بھی دکھتی ہیں، متعلقہ ہم فیلڈ لیبل کے ساتھ۔ متعلقہ نوکری ثبوت نہیں کہ درست کام وہاں ہے؛ سرکاری فہرست پر درست نوکری اشتہار چیک کریں۔ نوکری کے پیسے کبھی نہ دیں۔",
+           "اختر عملك الدقيق. وظائف العمل الدقيق تظهر أولاً؛ وإن لم يكن عملك الدقيق مدرجاً، تظهر الوظائف المرتبطة في المجال نفسه موسومة بأنها مرتبطة. الوظيفة المرتبطة ليست دليلاً على أن عملك الدقيق متوفر؛ تحقق من إعلان الوظيفة الدقيق في القائمة الرسمية. لا تدفع لأحد مقابل وظيفة أبداً."],
     options: subs.map((o) => ({
       id: o.id,
       icon: door === "study" ? GraduationCap : Briefcase,
@@ -925,6 +930,11 @@ interface EasyResult {
   /* Required tests check (25 Dec 2026): which tests this option
      requires / may require / does not require, nationality-aware. */
   requiredTests?: RequiredTest[];
+  /* Work related-field tier (27 Dec 2026): exact work first, then
+     related same-field jobs labelled as such, then general
+     channels. Absent = no trade selection to tier against. */
+  matchTier?: JobMatchTier;
+  matchLabel?: string;
 }
 
 /* Full step-by-step process shown on the separate Guide page for every
@@ -1147,32 +1157,13 @@ function studyResults(answers: Record<string, string>, t: (q: Quad) => string, l
 }
 
 function workResults(answers: Record<string, string>, t: (q: Quad) => string, ctx: GlobalContext): EasyResult[] {
-  const tradeMap: Record<string, string[]> = {
-    construction: ["Construction Worker", "Steel Fixer", "Mason", "Scaffolder", "Cleaner", "Painter", "Manufacturing Worker", "Agriculture Worker"],
-    driver: ["Driver"],
-    skilled: ["Electrician", "Plumber", "Welder", "Technician", "Mechanic"],
-    medical: ["Nurse", "Doctor"],
-    it: ["IT", "Engineer"],
-    chef: ["Chef", "Housekeeping"],
-    other: ["All trades"],
-  };
-  const SUB_TRADE: Record<string, string[]> = {
-    mason: ["Mason"], "steel-fixer": ["Steel Fixer"], scaffolder: ["Scaffolder"],
-    painter: ["Painter"], labour: ["Construction Worker", "Manufacturing Worker"],
-    cleaner: ["Cleaner"], agriculture: ["Agriculture Worker"],
-    electrician: ["Electrician"], plumber: ["Plumber"], welder: ["Welder"],
-    mechanic: ["Mechanic"], technician: ["Technician"], hvac: ["Technician"],
-    nurse: ["Nurse"], doctor: ["Doctor"], dentist: ["Doctor"],
-    "lab-tech": ["Technician"], pharmacist: ["Doctor"], care: ["Nurse", "Housekeeping"],
-    software: ["IT"], engineer: ["Engineer"], "data-ai": ["IT"],
-    chef: ["Chef"], waiter: ["Housekeeping"], housekeeping: ["Housekeeping"],
-    "hotel-desk": ["Housekeeping"], "car-driver": ["Driver"], "truck-driver": ["Driver"],
-    "bus-driver": ["Driver"], delivery: ["Driver"],
-    sales: ["All trades"], office: ["All trades"], security: ["All trades"],
-    tailor: ["All trades"], beauty: ["All trades"], "other-work": ["All trades"],
-  };
-  const wanted = (answers.subtrade ? SUB_TRADE[answers.subtrade] : undefined)
-    ?? tradeMap[answers.trade ?? "other"] ?? ["All trades"];
+  /* Work related-field expansion (27 Dec 2026, same rule as
+     Study): exact work first, then related jobs in the same work
+     family labelled "Related same-field", then general channels.
+     Other families never show for the chosen trade. */
+  const familyTrades = WORK_TRADE_FAMILIES[answers.trade ?? "other"] ?? ["All trades"];
+  const exactTrades = (answers.subtrade ? WORK_SUB_TRADE[answers.subtrade] : undefined) ?? familyTrades;
+  const wanted = familyTrades;
   const dest = ctx.destination !== "any" ? ctx.destination : "";
   const scored = JOB_CHANNELS
     // Pakistan-government channels (BEOE/OEC) are for Pakistani workers;
@@ -1183,31 +1174,38 @@ function workResults(answers: Record<string, string>, t: (q: Quad) => string, ct
     let score = 0;
     const why: string[] = [];
     const missing: string[] = [];
-    if (j.trades.some((tr) => wanted.includes(tr))) { score += 4; why.push(t(["Your work is listed here.", "Aap ka kaam yahan listed hai.", "آپ کا کام یہاں درج ہے۔", "عملك مدرج هنا."])); }
-    if (j.trades.includes("All trades")) { score += 1; }
+    const tier = jobMatchTier(j, exactTrades, familyTrades);
+    if (tier === "exact") { score += 4; why.push(t(["Your exact work is listed here.", "Aap ka exact kaam yahan listed hai.", "آپ کا درست کام یہاں درج ہے۔", "عملك الدقيق مدرج هنا."])); }
+    else if (tier === "related") { score += 2; why.push(t(["Related same-field work: your exact work is not listed here, but related work in the same field is. Check the exact job advert on the official list — a related job is not proof your exact work is offered.", "Related same-field kaam: aap ka exact kaam yahan listed nahi, lekin usi field ka related kaam hai. Official list par exact job advert check karein — related job saboot nahi ke exact kaam yahan hai.", "متعلقہ ہم فیلڈ کام: آپ کا درست کام یہاں درج نہیں، لیکن اسی فیلڈ کا متعلقہ کام ہے۔ سرکاری فہرست پر درست نوکری اشتہار چیک کریں۔", "عمل مرتبط في المجال نفسه: عملك الدقيق غير مدرج هنا، لكن عملاً مرتبطاً في المجال نفسه مدرج. تحقق من إعلان الوظيفة الدقيق في القائمة الرسمية."])); }
+    else if (tier === "general") { score += 1; }
     if (answers.region === "gulf" && j.region === "Gulf") { score += 3; why.push(t(["It is for Gulf countries — your choice.", "Yeh Gulf mulkon ke liye hai — aap ki pasand.", "یہ گلف ممالک کے لیے ہے — آپ کی پسند۔", "هذا لدول الخليج — اختيارك."])); }
     if (answers.region === "europe" && (j.region === "Europe" || j.countries.includes("Germany") || j.countries.includes("Italy"))) { score += 3; why.push(t(["It is for Europe — your choice.", "Yeh Europe ke liye hai — aap ki pasand.", "یہ یورپ کے لیے ہے — آپ کی پسند۔", "هذا لأوروبا — اختيارك."])); }
     if (answers.region === "korea" && j.countries.includes("South Korea")) { score += 4; why.push(t(["It is for South Korea — your choice.", "Yeh South Korea ke liye hai — aap ki pasand.", "یہ جنوبی کوریا کے لیے ہے — آپ کی پسند۔", "هذا لكوريا الجنوبية — اختيارك."])); }
     if (answers.experience === "none") missing.push(t(["You have no experience yet. Some jobs need experience — check each job carefully, and never pay to “buy” experience papers.", "Aap ko abhi tajurba nahi. Kuch jobs mein tajurba chahiye — har job ghaur se check karein, aur tajurbay ke jhoote papers kabhi na khareedein.", "آپ کو ابھی تجربہ نہیں۔ کچھ نوکریوں میں تجربہ چاہیے — ہر نوکری غور سے چیک کریں، اور تجربے کے جھوٹے کاغذات کبھی نہ خریدیں۔", "لا خبرة لديك بعد. بعض الوظائف تحتاج خبرة — تحقق من كل وظيفة، ولا تشترِ أوراق خبرة مزورة أبداً."]));
     missing.push(firstSentence(j.scamCheck));
-    return { j, score, why, missing };
+    return { j, score, why, missing, tier };
   }).sort((a, b) => b.score - a.score);
   /* Eligibility gate: channels whose stated requirements (trade,
      degree/professional qualification) do not match are hidden;
      offer/language/experience gaps are labelled check-official.
      Eligible first, then check-official. Never fall back to
      ineligible channels to fill the screen. */
+  const tierRank = (tier: JobMatchTier) => tier === "exact" ? 0 : tier === "related" ? 1 : 2;
   const gatedWork = scored
     .map((x) => {
       const verdict = workEligibility(x.j, answers, t, { wantedTrades: wanted, nationality: ctx.nationality });
-      const generalOnly = x.j.trades.includes("All trades") && !x.j.trades.some((tr) => wanted.includes(tr));
-      return { ...x, verdict: generalOnly && verdict.state === "yes"
-        ? { state: "check" as const, notes: [...verdict.notes, t(["General channel — the exact job advert must match your trade and qualification. Check it before applying.", "General channel hai — exact job advert aap ke hunar aur qualification se match hona chahiye. Apply se pehle check karein.", "عمومی چینل ہے — درست نوکری اشتہار آپ کے ہنر اور تعلیم سے ملنا چاہیے۔", "قناة عامة — يجب أن يطابق إعلان الوظيفة الدقيق مهنتك ومؤهلك."])] }
+      const generalOnly = x.tier === "general";
+      const relatedOnly = x.tier === "related";
+      return { ...x, verdict: (generalOnly || relatedOnly) && verdict.state === "yes"
+        ? { state: "check" as const, notes: [...verdict.notes, relatedOnly
+            ? t(["Related same-field job — your exact work is not listed in this channel, related work in the same field is. The exact job advert must match your trade and qualification; check it on the official list before applying.", "Related same-field job hai — aap ka exact kaam is channel mein listed nahi, usi field ka related kaam hai. Exact job advert aap ke hunar aur qualification se match hona chahiye; apply se pehle official list par check karein.", "متعلقہ ہم فیلڈ نوکری ہے — آپ کا درست کام اس چینل میں درج نہیں، اسی فیلڈ کا متعلقہ کام ہے۔ درست نوکری اشتہار آپ کے ہنر اور تعلیم سے ملنا چاہیے۔", "وظيفة مرتبطة في المجال نفسه — عملك الدقيق غير مدرج في هذه القناة، وعمل مرتبط في المجال نفسه مدرج. يجب أن يطابق إعلان الوظيفة الدقيق مهنتك ومؤهلك."])
+            : t(["General channel — the exact job advert must match your trade and qualification. Check it before applying.", "General channel hai — exact job advert aap ke hunar aur qualification se match hona chahiye. Apply se pehle check karein.", "عمومی چینل ہے — درست نوکری اشتہار آپ کے ہنر اور تعلیم سے ملنا چاہیے۔", "قناة عامة — يجب أن يطابق إعلان الوظيفة الدقيق مهنتك ومؤهلك."])] }
         : verdict };
     })
-    .filter((x) => x.verdict.state !== "no" && x.score >= 1)
-    .sort((a, b) => (a.verdict.state === b.verdict.state ? b.score - a.score : a.verdict.state === "yes" ? -1 : 1));
-  const pickedWork = gatedWork.slice(0, 4);
+    .filter((x) => x.verdict.state !== "no" && x.tier !== "none" && x.score >= 1)
+    .sort((a, b) => tierRank(a.tier) - tierRank(b.tier)
+      || (a.verdict.state === b.verdict.state ? b.score - a.score : a.verdict.state === "yes" ? -1 : 1));
+  const pickedWork = gatedWork.slice(0, 6);
   if (pickedWork.length === 0 && scored.length > 0) {
     return [{
       key: "work-eligibility-none", eligibility: "no" as const,
@@ -1270,7 +1268,7 @@ function workResults(answers: Record<string, string>, t: (q: Quad) => string, ct
       url: guideLink?.url ?? "", source: guideLink?.label ?? t(["Official government immigration/labour channel only", "Sirf official government immigration/labour channel", "صرف سرکاری حکومتی امیگریشن/لیبر چینل", "قناة الحكومة الرسمية للهجرة/العمل فقط"]), checked: guideLink?.checked ?? "20 Dec 2026",
     }];
   }
-  return pickedWork.map(({ j, why, missing, verdict }) => ({
+  return pickedWork.map(({ j, why, missing, verdict, tier }) => ({
     eligibility: verdict.state,
     key: j.id,
     title: j.title,
@@ -1287,6 +1285,12 @@ function workResults(answers: Record<string, string>, t: (q: Quad) => string, ct
     fee: j.costNote ?? t(["Check official page — government fees only by official challan/receipt where stated.", "Official page check karein — government fees sirf official challan/receipt se, jahan likhi hon.", "سرکاری صفحہ دیکھیں — حکومتی فیس صرف سرکاری چالان/رسید سے، جہاں لکھی ہو۔", "تحقق من الصفحة الرسمية — رسوم حكومية بإيصال رسمي فقط حيث تُذكر."]),
     levelField: j.trades.join(", "),
     deadline: null,
+    matchTier: tier,
+    matchLabel: tier === "exact"
+      ? t(["Exact work", "Exact kaam", "درست کام", "العمل الدقيق"])
+      : tier === "related"
+        ? t(["Related same-field job", "Related same-field job", "متعلقہ ہم فیلڈ نوکری", "وظيفة مرتبطة في المجال نفسه"])
+        : t(["General channel — check exact advert", "General channel — exact advert check karein", "عمومی چینل — درست اشتہار چیک کریں", "قناة عامة — تحقق من الإعلان الدقيق"]),
     requiredTests: jobRequiredTests(j, ctx.nationality),
   }));
 }
@@ -1494,14 +1498,27 @@ function DestinationSpotlight(props: {
       return studyRouteVerdicts.get(a.id)?.state === studyRouteVerdicts.get(b.id)?.state ? 0
         : studyRouteVerdicts.get(a.id)?.state === "yes" ? -1 : 1;
     });
-  const workVerdicts = new Map(JOB_CHANNELS.map((j) => [j.id, workEligibility(j, props.answers ?? {}, t)]));
+  const workAnswers = props.answers ?? {};
+  const workFamilyTrades = workAnswers.trade ? (WORK_TRADE_FAMILIES[workAnswers.trade] ?? ["All trades"]) : null;
+  const workExactTrades = workFamilyTrades
+    ? ((workAnswers.subtrade ? WORK_SUB_TRADE[workAnswers.subtrade] : undefined) ?? workFamilyTrades)
+    : null;
+  const workTierOf = (j: (typeof JOB_CHANNELS)[number]): JobMatchTier =>
+    workExactTrades && workFamilyTrades ? jobMatchTier(j, workExactTrades, workFamilyTrades) : "exact";
+  const workVerdicts = new Map(JOB_CHANNELS.map((j) => [j.id,
+    workEligibility(j, workAnswers, t, workFamilyTrades ? { wantedTrades: workFamilyTrades } : undefined)]));
   const workChannels = JOB_CHANNELS
     .filter((j) => ctx.nationality === "Pakistan" || !/beoe|oec|pakistan/i.test(`${j.id} ${j.title} ${j.source}`))
     .filter((j) => j.countries.includes(dest))
+    .filter((j) => workTierOf(j) !== "none")
     .filter((j) => workVerdicts.get(j.id)?.state !== "no")
-    .sort((a, b) => (workVerdicts.get(a.id)?.state === workVerdicts.get(b.id)?.state ? 0
-      : workVerdicts.get(a.id)?.state === "yes" ? -1 : 1))
-    .slice(0, 4);
+    .sort((a, b) => {
+      const rank = (j: (typeof JOB_CHANNELS)[number]) => workTierOf(j) === "exact" ? 0 : workTierOf(j) === "related" ? 1 : 2;
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
+      return workVerdicts.get(a.id)?.state === workVerdicts.get(b.id)?.state ? 0
+        : workVerdicts.get(a.id)?.state === "yes" ? -1 : 1;
+    })
+    .slice(0, 6);
   const uniLoading = showStudy && (countriesQ.isPending || (!!dirCountry && uniQ.isPending));
   const allUniversities = uniQ.data?.merged ?? [];
   const universities = allUniversities
@@ -1709,7 +1726,9 @@ function DestinationSpotlight(props: {
         <div className="mt-5">
           <h4 className="flex items-center gap-2 text-lg font-extrabold">
             <Briefcase className="shrink-0 text-[var(--gold)]" aria-hidden />
-            {t([`Work channels for ${dest}`, `${dest} ke liye work channels`, `${dest} کے لیے ورک چینلز`, `قنوات العمل لـ${dest}`])}
+            {workFamilyTrades
+              ? t([`Work channels for ${dest} — exact work first, then related same-field`, `${dest} ke liye work channels — exact kaam pehle, phir related same-field`, `${dest} کے لیے ورک چینلز — درست کام پہلے، پھر متعلقہ ہم فیلڈ`, `قنوات العمل لـ${dest} — العمل الدقيق أولاً، ثم المرتبط في المجال نفسه`])
+              : t([`Work channels for ${dest}`, `${dest} ke liye work channels`, `${dest} کے لیے ورک چینلز`, `قنوات العمل لـ${dest}`])}
           </h4>
           {workChannels.length > 0 ? (
             <ul className="mt-2.5 space-y-2">
@@ -1717,6 +1736,15 @@ function DestinationSpotlight(props: {
                 <li key={j.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
                   <p className="text-base font-extrabold leading-snug">{j.title}</p>
                   <span className={`mt-1.5 inline-block ${eligibilityBadgeClass(workVerdicts.get(j.id)?.state ?? "check")}`}>{eligibilityBadge(workVerdicts.get(j.id)?.state ?? "check", t)}</span>
+                  {workFamilyTrades && (
+                    <span className="ml-1.5 mt-1.5 inline-block rounded-full bg-[#1d4ed8]/10 px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">
+                      {workTierOf(j) === "exact"
+                        ? t(["Exact work", "Exact kaam", "درست کام", "العمل الدقيق"])
+                        : workTierOf(j) === "related"
+                          ? t(["Related same-field job", "Related same-field job", "متعلقہ ہم فیلڈ نوکری", "وظيفة مرتبطة في المجال نفسه"])
+                          : t(["General channel — check exact advert", "General channel — exact advert check karein", "عمومی چینل — درست اشتہار چیک کریں", "قناة عامة — تحقق من الإعلان الدقيق"])}
+                    </span>
+                  )}
                   {(workVerdicts.get(j.id)?.notes.length ?? 0) > 0 && (
                     <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm leading-relaxed text-[var(--dim)]">
                       {workVerdicts.get(j.id)!.notes.slice(0, 3).map((n) => <li key={n}>{n}</li>)}
@@ -2224,6 +2252,9 @@ export function EasyResultGuide(props: {
                 <h3 className="min-w-0 flex-1 text-xl font-extrabold leading-tight">{r.title}</h3>
                 <span className="flex flex-wrap items-center gap-1.5">
                   {r.eligibility && <span className={eligibilityBadgeClass(r.eligibility)}>{eligibilityBadge(r.eligibility, t)}</span>}
+                  {r.matchLabel && (
+                    <span className="rounded-full bg-[#1d4ed8]/10 px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">{r.matchLabel}</span>
+                  )}
                   {r.deadline !== undefined && (
                     <DaysLeftChip deadline={r.deadline} status={r.deadlineStatus} labels={compareLabels} />
                   )}

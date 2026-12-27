@@ -83,7 +83,7 @@ const SOURCE_COUNTRY: [RegExp, string][] = [
   [/immigration\.govt\.nz/, "New Zealand"],
   [/mfa\.gov\.bn/, "Brunei"],
   [/studyinitaly\.esteri\.it|universitaly\.it/, "Italy"],
-  [/erasmus-plus\.ec\.europa\.eu/, "Multiple countries (Erasmus+)"],
+  [/erasmus-plus\.ec\.europa\.eu|eacea\.ec\.europa\.eu|mundusjournalism\.com/, "Multiple countries (Erasmus+)"],
   [/home-affairs\.ec\.europa\.eu/, "Schengen / European Union (multiple countries)"],
   [/worldbank\.org/, "Multiple countries (World Bank)"],
   [/adb\.org/, "Multiple countries (Japan + Asia-Pacific)"],
