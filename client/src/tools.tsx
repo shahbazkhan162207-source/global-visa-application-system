@@ -16,6 +16,7 @@ import {
   loadEligibilityAnswers, studyEligibility,
 } from "./eligibility";
 import type { Quad } from "./i18n";
+import { FX_CHECKED, FX_SOURCE, PKR_PER, pkrPer } from "./fx-rates";
 
 type LFn = (en: string, ur: string) => string;
 
@@ -109,7 +110,7 @@ function IeltsTool({ L }: { L: LFn }) {
 
 /* ---------- 2. Marks / GPA ---------- */
 function MarksTool({ L }: { L: LFn }) {
-  const [obtained, setObtained] = useState("");
+  const [obtained, setObtained] = useState("880"); // MASALAN example — user badal de
   const [total, setTotal] = useState("1100");
   const [pass, setPass] = useState("33");
   const o = num(obtained), t = num(total), p = num(pass);
@@ -240,8 +241,8 @@ function AgeTool({ L }: { L: LFn }) {
 /* ---------- 4. Currency ---------- */
 function CurrencyTool({ L }: { L: LFn }) {
   const [amount, setAmount] = useState("90");
-  const [rate, setRate] = useState("");
   const [code, setCode] = useState("EUR");
+  const [rate, setRate] = useState(String(pkrPer("EUR"))); // software ka rate, user badal sakta hai
   const [feePct, setFeePct] = useState("2");
   const a = num(amount), r = num(rate);
   const pkr = a * r;
@@ -249,15 +250,15 @@ function CurrencyTool({ L }: { L: LFn }) {
   return (
     <div>
       <p className="text-sm leading-relaxed text-[var(--dim)]">
-        {L("We do not show a made-up live rate. Type today's rate from your bank/exchange (1 unit = how many PKR), then every official fee becomes clear in rupees — like Wise shows the real cost.",
-           "Hum banaya hua live rate nahi dikhatay. Aaj ka rate apne bank/exchange se likhein (1 unit = kitnay PKR), phir har official fee rupay mein saaf ho jayegi — Wise ki tarah asal kharcha.")}
+        {L(`Rate software khud batata hai: ${FX_SOURCE}. Ye indicative hai, bank/open-market rate kuch rupay mukhtalif ho sakta hai — chahen to apna bank rate likh kar badal dein.`,
+           `Rate software khud batata hai: SBP interbank close 24 Dec 2026, checked ${FX_CHECKED}. Ye indicative hai, bank/open-market rate kuch rupay mukhtalif ho sakta hai — chahen to apna bank rate likh kar badal dein.`)}
       </p>
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div><label htmlFor="cur-amt" className={labelCls}>{L("Amount", "Amount")}</label>
           <input id="cur-amt" aria-label="Foreign amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputCls} /></div>
         <div><label htmlFor="cur-code" className={labelCls}>{L("Currency", "Currency")}</label>
-          <select id="cur-code" aria-label="Currency" value={code} onChange={(e) => setCode(e.target.value)} className={inputCls}>
-            {["EUR", "GBP", "USD", "AED", "SAR", "TRY", "CAD", "AUD", "QAR", "KWD", "KRW"].map((c) => <option key={c} value={c}>{c}</option>)}
+          <select id="cur-code" aria-label="Currency" value={code} onChange={(e) => { setCode(e.target.value); setRate(String(pkrPer(e.target.value))); }} className={inputCls}>
+            {Object.keys(PKR_PER).filter((c) => c !== "PKR").map((c) => <option key={c} value={c}>{c}</option>)}
           </select></div>
         <div><label htmlFor="cur-rate" className={labelCls}>1 {code} = PKR</label>
           <input id="cur-rate" aria-label="Rate in PKR" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder={L("today's rate", "aaj ka rate")} className={inputCls} /></div>
@@ -268,14 +269,14 @@ function CurrencyTool({ L }: { L: LFn }) {
         <div className={resultCls} role="status">
           <p className="text-sm">{fmt(a, 2)} {code} × {fmt(r, 2)} = </p>
           <p className="text-3xl font-extrabold">Rs {fmt(pkr * 0.99)} – {fmt(pkr * 1.01)}</p>
-          <p className="mt-1 text-xs text-[var(--dim)]">{L("Range (±1%) because rates move during the day — never trust a single fake-exact figure. Rate you entered today; source: your bank/exchange.", "Range (±1%) kyunke rate din mein badalta rehta hai — ek fake-exact figure par kabhi bharosa na karein. Rate aaj aap ne likha; source: aap ka bank/exchange.")}</p>
+          <p className="mt-1 text-xs text-[var(--dim)]">{L(`Range (±1%) because rates move. Software rate: ${FX_SOURCE}. Apna bank rate likhein to woh use hoga.`, `Range (±1%) kyunke rate badalta rehta hai. Software rate: SBP 24 Dec 2026, checked ${FX_CHECKED}. Apna bank rate likhein to woh use hoga.`)}</p>
           <p className="mt-1 text-sm">{L("With bank/card fee", "Bank/card fee ke saath")}: <strong>Rs {fmt(withFee)}</strong> · {L("Reverse", "Ulta hisaab")}: Rs 100,000 = {fmt(100000 / r, 2)} {code}</p>
           <p className="mt-2 text-sm font-semibold text-[var(--amber)]">
             {L("If an agent asks much more than this for the same official fee, ask where the extra goes — in writing, with a government receipt.",
                "Agar agent isi official fee ke is se bohat zyada mangay, poochein extra kahan jata hai — likh kar, government receipt ke saath.")}
           </p>
         </div>
-      ) : <p className="mt-3 text-sm text-[var(--dim)]">{L("Enter today's rate to see the rupee amount.", "Rupay ki amount dekhne ke liye aaj ka rate likhein.")}</p>}
+      ) : <p className="mt-3 text-sm text-[var(--dim)]">{L("Amount likhein — rate software ne de diya hai, result khud aye ga.", "Amount likhein — rate software ne de diya hai, result khud aye ga.")}</p>}
     </div>
   );
 }
@@ -292,7 +293,7 @@ function FundsTool({ L }: { L: LFn }) {
   const [custom, setCustom] = useState("");
   const [have, setHave] = useState("");
   const [monthly, setMonthly] = useState("");
-  const [rate, setRate] = useState("");
+  const [rate, setRate] = useState(String(pkrPer("EUR"))); // software ka rate
   const preset = FUND_TARGETS.find((f) => f.id === targetId) ?? FUND_TARGETS[0]!;
   const target = targetId === "custom" ? num(custom) : preset.amount;
   const shortfall = Math.max(0, target - num(have));
@@ -533,12 +534,13 @@ function CompareTool({ L }: { L: LFn }) {
 
 /* ---------- 9. Salary vs living ---------- */
 function SalaryTool({ L }: { L: LFn }) {
-  const [salary, setSalary] = useState("");
-  const [rent, setRent] = useState("");
-  const [food, setFood] = useState("");
-  const [transport, setTransport] = useState("");
-  const [other, setOther] = useState("");
-  const [remit, setRemit] = useState("");
+  // MASALAN example numbers taake result pehle se nazar aye — apne offer letter ke numbers likhein.
+  const [salary, setSalary] = useState("2500");
+  const [rent, setRent] = useState("600");
+  const [food, setFood] = useState("400");
+  const [transport, setTransport] = useState("150");
+  const [other, setOther] = useState("150");
+  const [remit, setRemit] = useState("1000");
   const s = num(salary);
   const costs = num(rent) + num(food) + num(transport) + num(other);
   const left = s - costs;
@@ -552,8 +554,8 @@ function SalaryTool({ L }: { L: LFn }) {
   ];
   return (
     <div>
-      <p className="text-sm text-[var(--dim)]">{L("Use numbers from your real offer letter and real rents you checked — we invent no salary or cost data. Same currency for all boxes. Cost-of-living websites use crowdsourced data that can be wrong for your city — treat them as a rough guide only, and confirm rent/food from real listings or people living there.",
-        "Apne asal offer letter aur khud check kiye kirayon ke numbers use karein — hum koi salary ya kharcha invent nahi karte. Sab boxes mein ek hi currency.")}</p>
+      <p className="text-sm text-[var(--dim)]">{L("Neeche MASALAN numbers hain taake hisaab samajh aye — apne asal offer letter aur check kiye kiraye ke numbers likhein. Sab boxes mein ek hi currency (masalan AED ya SAR). Hum salary/kharcha invent nahi karte.",
+        "Neeche MASALAN numbers hain taake hisaab samajh aye — apne asal offer letter aur check kiye kiraye ke numbers likhein. Sab boxes mein ek hi currency (masalan AED ya SAR). Hum salary/kharcha invent nahi karte.")}</p>
       <div className="mt-3 grid grid-cols-2 gap-3">
         {fields.map(([label, value, set]) => (
           <div key={label}><label htmlFor={`sal-${label}`} className={labelCls}>{label}</label>
@@ -983,7 +985,17 @@ function CostTool({ L }: { L: LFn }) {
   const agentNum = num(agent);
   return (
     <div>
-      <p className="text-sm leading-relaxed text-[var(--dim)]">{L("Type amounts in PKR from official pages. Official fees stay separate from your own costs — and an agent's extra charge is shown separately, never hidden in the total.", "Official pages se PKR amounts likhen. Official fees aap ke apnay kharchon se alag rehti hain — aur agent ka extra charge alag dikhta hai, total mein chhupa nahi.")}</p>
+      <p className="text-sm leading-relaxed text-[var(--dim)]">{L("Official fee software batata hai — neeche chip dabayein, rakam khud bhar jayegi. Baaki kharchay nahi pata to 0 chhor dein, total mein shamil nahi honge. Agent ka extra alag dikhta hai.", "Official fee software batata hai — neeche chip dabayein, rakam khud bhar jayegi. Baaki kharchay nahi pata to 0 chhor dein, total mein shamil nahi honge. Agent ka extra alag dikhta hai.")}</p>
+      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Official fee quick fill">
+        {([["Schengen visit €90", 90 * pkrPer("EUR")], ["Germany study €75", 75 * pkrPer("EUR")], ["UK visitor £135", 135 * pkrPer("GBP")], ["Umrah visa US$101", 101 * pkrPer("USD")]] as [string, number][]).map(([lab, v]) => (
+          <button key={lab} type="button" aria-label={`${lab} — Rs ${Math.round(v).toLocaleString()} official fee bharein`}
+            onClick={() => setVals((x) => ({ ...x, official: String(Math.round(v)) }))}
+            className="min-h-11 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm font-extrabold">
+            {lab} ≈ Rs {Math.round(v).toLocaleString()}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-xs font-semibold text-[var(--dim)]">{L(`Conversion software rate par hai (${FX_SOURCE}). Pay karne se pehle official site par exact fee verify karein.`, `Conversion software rate par hai (SBP 24 Dec 2026, checked ${FX_CHECKED}). Pay karne se pehle official site par exact fee verify karein.`)}</p>
       <div className="mt-4 space-y-3">
         {rows.map(([id, label, hint]) => (
           <div key={id}>
@@ -1024,7 +1036,7 @@ export function ToolsHub({ L, lang, saved = [], invalidate }: { L: LFn; lang?: s
     { id: "ielts", icon: Languages, title: L("IELTS Band Calculator", "IELTS Band Calculator"), desc: L("Overall band with official rounding + target gap", "Official rounding ke saath overall band + target gap"), render: () => <IeltsTool L={L} /> },
     { id: "marks", icon: GraduationCap, title: L("Marks % / GPA / German Grade", "Marks % / GPA / German Grade"), desc: L("Percentage, CGPA and German grade estimate", "Percentage, CGPA aur German grade estimate"), render: () => <MarksTool L={L} /> },
     { id: "age", icon: Timer, title: L("Age + Passport Validity", "Umar + Passport Validity"), desc: L("Exact age on any date; 6-month passport rule", "Kisi date par exact umar; 6-month passport rule"), render: () => <AgeTool L={L} /> },
-    { id: "currency", icon: Coins, title: L("PKR Currency Converter", "PKR Currency Converter"), desc: L("Official fees in rupees, with bank fee — your rate", "Official fees rupay mein, bank fee ke saath — aap ka rate"), render: () => <CurrencyTool L={L} /> },
+    { id: "currency", icon: Coins, title: L("PKR Currency Converter", "PKR Currency Converter"), desc: L("Official fees rupay mein — rate software batata hai", "Official fees rupay mein — rate software batata hai"), render: () => <CurrencyTool L={L} /> },
     { id: "funds", icon: Wallet, title: L("Proof-of-Funds Planner", "Proof-of-Funds Planner"), desc: L("Blocked account target, shortfall, saving months", "Blocked account target, kami, saving mahinay"), render: () => <FundsTool L={L} /> },
     { id: "chancenkarte", icon: BadgeEuro, title: L("Germany Chancenkarte Points", "Germany Chancenkarte Points"), desc: L("Official 6-point checker, step by step", "Official 6-point checker, step by step"), render: () => <ChancenkarteTool L={L} /> },
     { id: "deadlines", icon: CalendarDays, title: L("Deadline Calendar", "Deadline Calendar"), desc: L("Verified scholarship deadlines with countdowns", "Verified scholarship deadlines countdown ke saath"), render: () => <DeadlinesTool L={L} /> },
