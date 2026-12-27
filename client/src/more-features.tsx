@@ -15,6 +15,7 @@ import {
 } from "./eligibility";
 
 type LFn = (en: string, ur: string) => string;
+import { pkrPer } from "./fx-rates";
 const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-base outline-none focus:border-[#a67c1f]";
 const labelCls = "mb-1.5 block text-sm font-bold";
 const cardCls = "rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6";
@@ -156,7 +157,7 @@ export function OfficialWebsites({ L, lang }: { L: LFn; lang?: string }) {
           {L("Only real official government, university and employer websites. The full domain is shown on every button so you can check it before you tap. Apply and pay only on the official site. Fake look-alike sites and agents copy official names — always compare the domain letter by letter.",
              "Sirf asal official government, university aur employer websites. Har button par poora domain likha hai taake tap se pehle check kar saken. Apply aur payment sirf official site par karein. Jaali look-alike sites aur agents official naam copy karte hain — domain hamesha harf ba harf milayein.")}
         </p>
-        <div className="mt-4 flex flex-wrap items-start gap-2">
+      <div className="mt-4 flex flex-wrap items-start gap-2">
           <div className="relative min-w-0 flex-1 basis-64">
             <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/60" aria-hidden />
             <input aria-label={L("Search official websites by country or purpose", "Official websites mulk ya purpose se search karein")}
@@ -244,16 +245,16 @@ export function OfficialWebsites({ L, lang }: { L: LFn; lang?: string }) {
 export function PracticeFormTool({ L }: { L: LFn }) {
   const [f, setF] = useState<Record<string, string>>({});
   const [checked, setChecked] = useState(false);
-  const fields: [string, string, string][] = [
-    ["name", "Full name (exactly as on passport)", "Poora naam (bilkul passport jaisa)"],
-    ["dob", "Date of birth (practice only)", "Date of birth (sirf practice)"],
-    ["nationality", "Nationality", "Nationality"],
-    ["destination", "Country you want to go to", "Kis mulk jana hai"],
-    ["purpose", "Purpose: study / work / visit / Hajj-Umrah", "Purpose: study / work / visit / Hajj-Umrah"],
-    ["travel", "Planned travel or start date", "Safar ya start ki planned date"],
-    ["funds", "How will you pay fees and living costs?", "Fees aur rehne ka kharcha kaisay dein ge?"],
-    ["family", "Spouse / children travelling with you?", "Spouse / bachay saath ja rahe hain?"],
-    ["history", "Previous visas or refusals (be honest)", "Pehle visa ya refusal (sach likhein)"],
+  const fields: [string, string, string, string][] = [
+    ["name", "Full name (exactly as on passport)", "Poora naam (bilkul passport jaisa)", "masalan: Muhammad Ahmad Khan"],
+    ["dob", "Date of birth (practice only)", "Date of birth (sirf practice)", "masalan: 16 Oct 2005"],
+    ["nationality", "Nationality", "Nationality", "masalan: Pakistan"],
+    ["destination", "Country you want to go to", "Kis mulk jana hai", "masalan: Germany"],
+    ["purpose", "Purpose: study / work / visit / Hajj-Umrah", "Purpose: study / work / visit / Hajj-Umrah", "masalan: Study — MS Computer Science"],
+    ["travel", "Planned travel or start date", "Safar ya start ki planned date", "masalan: Sep 2027"],
+    ["funds", "How will you pay fees and living costs?", "Fees aur rehne ka kharcha kaisay dein ge?", "masalan: Apni savings + walid ki support"],
+    ["family", "Spouse / children travelling with you?", "Spouse / bachay saath ja rahe hain?", "masalan: Nahi, akela"],
+    ["history", "Previous visas or refusals (be honest)", "Pehle visa ya refusal (sach likhein)", "masalan: Koi refusal nahi"],
   ];
   const missing = fields.filter(([k]) => !(f[k] ?? "").trim());
   return (
@@ -263,10 +264,10 @@ export function PracticeFormTool({ L }: { L: LFn }) {
         <span className="block text-sm font-bold">{L("This only helps you rehearse. Nothing is sent anywhere. Do not type passport numbers, bank details, passwords or OTP codes here.", "Yeh sirf practice ke liye hai. Kuch kahin send nahi hota. Yahan passport number, bank details, password ya OTP na likhein.")}</span>
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        {fields.map(([k, en, ur]) => (
+        {fields.map(([k, en, ur, eg]) => (
           <div key={k}>
             <label htmlFor={`practice-${k}`} className={labelCls}>{L(en, ur)}</label>
-            <input id={`practice-${k}`} aria-label={L(en, ur)} className={inputCls} value={f[k] ?? ""}
+            <input id={`practice-${k}`} aria-label={L(en, ur)} placeholder={eg} className={inputCls} value={f[k] ?? ""}
               onChange={(e) => setF({ ...f, [k]: e.target.value })} />
           </div>
         ))}
@@ -292,9 +293,10 @@ export function SavingsPlanTool({ L }: { L: LFn }) {
   /* Currency follows the user's own choice (25 Dec 2026 global
      audit) — never assumed PKR. */
   const CUR = (() => { try { return localStorage.getItem("currency") ?? "USD"; } catch { return "USD"; } })();
-  const [total, setTotal] = useState("1500000");
-  const [saved, setSaved] = useState("200000");
-  const [monthly, setMonthly] = useState("80000");
+  const big = CUR === "PKR"; // MASALAN numbers currency ke hisab se
+  const [total, setTotal] = useState(big ? "1500000" : "5500");
+  const [saved, setSaved] = useState(big ? "200000" : "700");
+  const [monthly, setMonthly] = useState(big ? "80000" : "300");
   const [months, setMonths] = useState("12");
   const remaining = Math.max(0, num(total) - num(saved));
   const monthsNeeded = num(monthly) > 0 ? Math.ceil(remaining / num(monthly)) : 0;
@@ -335,26 +337,32 @@ export function FamilyPlanTool({ L }: { L: LFn }) {
   const [door, setDoor] = useState("Study");
   const [spouse, setSpouse] = useState("1");
   const [children, setChildren] = useState("2");
-  const [feeEach, setFeeEach] = useState("0");
+  // Software official fee khud batata hai (Rs, FX checked 27 Dec 2026) — user badal sakta hai.
+  const FEE_PRESET: Record<string, number> = {
+    Study: Math.round(75 * pkrPer("EUR")), Visit: Math.round(90 * pkrPer("EUR")),
+    "Hajj & Umrah": Math.round(101 * pkrPer("USD")), Work: 0,
+  };
+  const [feeEach, setFeeEach] = useState(String(Math.round(75 * pkrPer("EUR"))));
   const people = 1 + num(spouse) + num(children);
   return (
     <div>
       <p className="leading-relaxed text-[var(--dim)]">{L("Family rules are different for every country and visa. Spouse work rights are never automatic, children need their own visa, and income, housing, marriage/birth certificates and per-person fees are checked by the official authority. Always confirm on the official website for your exact route.", "Family rules har mulk aur visa ke liye alag hain. Spouse ko kaam ka haq khud-ba-khud nahi milta, bachon ko apna visa chahiye, aur income, rehaish, marriage/birth certificates aur har shakhs ki fee official authority check karti hai. Apne exact route ke liye hamesha official website par confirm karein.")}</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div><label htmlFor="family-door" className={labelCls}>{L("Your route", "Aap ka route")}</label>
-          <select id="family-door" aria-label={L("Your route", "Aap ka route")} className={inputCls} value={door} onChange={(e) => setDoor(e.target.value)}>
+          <select id="family-door" aria-label={L("Your route", "Aap ka route")} className={inputCls} value={door} onChange={(e) => { setDoor(e.target.value); setFeeEach(String(FEE_PRESET[e.target.value] ?? 0)); }}>
             <option>Study</option><option>Work</option><option>Visit</option><option>Hajj & Umrah</option>
           </select></div>
         <div><label htmlFor="family-spouse" className={labelCls}>{L("Spouse travelling (0 or 1)", "Spouse saath (0 ya 1)")}</label>
           <input id="family-spouse" aria-label={L("Spouse travelling", "Spouse saath")} type="number" min="0" max="1" className={inputCls} value={spouse} onChange={(e) => setSpouse(e.target.value)} /></div>
         <div><label htmlFor="family-children" className={labelCls}>{L("Children travelling", "Bachay saath")}</label>
           <input id="family-children" aria-label={L("Children travelling", "Bachay saath")} type="number" min="0" className={inputCls} value={children} onChange={(e) => setChildren(e.target.value)} /></div>
-        <div><label htmlFor="family-fee" className={labelCls}>{L("Official fee per person (from official site)", "Har shakhs ki official fee (official site se)")}</label>
+        <div><label htmlFor="family-fee" className={labelCls}>{L("Official fee per person (Rs) — software ne bhari hai, badal sakte hain", "Har shakhs ki official fee (Rs) — software ne bhari hai, badal sakte hain")}</label>
+          <p className="mb-1.5 text-xs font-semibold text-[var(--dim)]">{door === "Study" ? "Masalan Germany study €75" : door === "Visit" ? "Masalan Schengen visit €90" : door === "Hajj & Umrah" ? "Umrah visa US$101 (Govt Hajj Rs 12,00,000 alag hai)" : L("Work fee mulk/employer par hai — official site par check karein, yahan apni fee likhein", "Work fee mulk/employer par hai — official site par check karein, yahan apni fee likhein")} · rate checked 27 Dec 2026</p>
           <input id="family-fee" aria-label={L("Official fee per person", "Har shakhs ki official fee")} type="number" min="0" className={inputCls} value={feeEach} onChange={(e) => setFeeEach(e.target.value)} /></div>
       </div>
       <div role="status" className="mt-4 space-y-2 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
         <p><strong>{L("People in this plan:", "Is plan mein log:")}</strong> <strong>{people}</strong> ({L("you + spouse + children", "aap + spouse + bachay")})</p>
-        <p><strong>{L("Official fees estimate:", "Official fees estimate:")}</strong> <strong>{fmt(people * num(feeEach))}</strong> {L("(your typed per-person fee × people; confirm the real fee officially)", "(aap ki likhi per-person fee × log; asal fee officially confirm karein)")}</p>
+        <p><strong>{L("Official fees estimate (Rs):", "Official fees estimate (Rs):")}</strong> <strong>Rs {fmt(people * num(feeEach))}</strong> {L("(software ki official fee × log; pay karne se pehle official site par confirm karein)", "(software ki official fee × log; pay karne se pehle official site par confirm karein)")}</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>{L("Documents usually needed: marriage certificate, children birth certificates, family registration, passports for everyone — attested/translated where the official list says so.", "Aam documents: marriage certificate, bachon ke birth certificates, family registration, sab ke passports — jahan official list kahe wahan attested/translated.")}</li>
           <li>{door === "Study" ? L("Study: some countries allow spouse/children, many do not. Check dependant rules and extra proof-of-funds before admission.", "Study: kuch mulk spouse/bachon ko ijazat dete hain, bohat se nahi. Admission se pehle dependant rules aur extra proof-of-funds check karein.")
@@ -475,13 +483,13 @@ export function FinalCheckTool({ L }: { L: LFn }) {
       results.push({ ok: v === "ready", text: `${L(en, ur)} — ${v === "ready" ? L("Ready", "Ready") : v === "fix" ? L("Fix this: replace / re-scan / edit in File Builder, then re-check.", "Fix this: File Builder mein replace / re-scan / edit karein, phir dobara check karein.") : L("Not checked yet.", "Abhi check nahi hua.")}` });
     }
   }
-  const field = (id: string, en: string, ur: string, v: string, set: (x: string) => void, type = "text") => (
+  const field = (id: string, en: string, ur: string, v: string, set: (x: string) => void, type = "text", eg = "") => (
     <div><label htmlFor={id} className={labelCls}>{L(en, ur)}</label>
-      <input id={id} aria-label={L(en, ur)} type={type} className={inputCls} value={v} onChange={(e) => set(e.target.value)} /></div>
+      <input id={id} aria-label={L(en, ur)} type={type} placeholder={eg} className={inputCls} value={v} onChange={(e) => set(e.target.value)} /></div>
   );
   return (
     <div>
-      <p className="leading-relaxed text-[var(--dim)]">{L("Last check before you submit yourself on the official portal: deadline, passport expiry, name spelling, file size, fee and official link — plus document-by-document Ready / Fix this. We never claim a document is genuine or guaranteed accepted; the official authority decides.", "Official portal par khud submit karne se pehle aakhri check: deadline, passport expiry, naam spelling, file size, fee aur official link — aur har document ke liye Ready / Fix this. Hum kabhi nahi kehte ke document genuine hai ya lazmi accept hoga; faisla official authority ka hai.")}</p>
+      <p className="leading-relaxed text-[var(--dim)]">{L("Deadline aur fee software Guide/Updates mein batata hai — yahan wohi likh kar aakhri check karein. Masalan fee €90 (Rs 26,541), portal limit 5 MB. ", "Deadline aur fee software Guide/Updates mein batata hai — yahan wohi likh kar aakhri check karein. Masalan fee €90 (Rs 26,541), portal limit 5 MB. ")}{L("Last check before you submit yourself on the official portal: deadline, passport expiry, name spelling, file size, fee and official link — plus document-by-document Ready / Fix this. We never claim a document is genuine or guaranteed accepted; the official authority decides.", "Official portal par khud submit karne se pehle aakhri check: deadline, passport expiry, naam spelling, file size, fee aur official link — aur har document ke liye Ready / Fix this. Hum kabhi nahi kehte ke document genuine hai ya lazmi accept hoga; faisla official authority ka hai.")}</p>
       <p role="alert" className="mt-3 rounded-2xl bg-[#b3261e]/5 p-3.5 font-bold leading-relaxed">
         {L("Never paste passwords, OTP codes or bank/card details here or anywhere except the official portal itself.", "Password, OTP ya bank/card details yahan ya kahin paste na karein — sirf official portal par.")}
       </p>
@@ -489,11 +497,11 @@ export function FinalCheckTool({ L }: { L: LFn }) {
         {field("final-deadline", "Official deadline / last date", "Official deadline / last date", deadline, setDeadline, "date")}
         {field("final-passport", "Passport expiry date", "Passport expiry date", passportExpiry, setPassportExpiry, "date")}
         {field("final-travel", "Travel / course / job start date", "Travel / course / job start date", travel, setTravel, "date")}
-        {field("final-fee", "Exact official fee (with currency)", "Exact official fee (currency ke saath)", fee, setFee)}
+        {field("final-fee", "Exact official fee (with currency)", "Exact official fee (currency ke saath)", fee, setFee, "text", "masalan: €90 / Rs 26,541")}
         {field("final-name-passport", "Name exactly as on passport", "Naam bilkul passport jaisa", namePassport, setNamePassport)}
         {field("final-name-form", "Name exactly as on your form", "Naam bilkul form jaisa", nameForm, setNameForm)}
-        {field("final-size", "Your file size (MB)", "Aap ki file size (MB)", sizeMb, setSizeMb, "number")}
-        {field("final-limit", "Portal size limit (MB)", "Portal size limit (MB)", limitMb, setLimitMb, "number")}
+        {field("final-size", "Your file size (MB)", "Aap ki file size (MB)", sizeMb, setSizeMb, "number", "masalan: 2.4")}
+        {field("final-limit", "Portal size limit (MB)", "Portal size limit (MB)", limitMb, setLimitMb, "number", "masalan: 5")}
         <div className="sm:col-span-2">{field("final-link", "Official website link you will submit on", "Official website link jahan submit karein ge", link, setLink, "url")}</div>
       </div>
       <h4 className="mt-5 font-extrabold">{L("Document-by-document check", "Har document ka check")}</h4>
@@ -593,17 +601,127 @@ export const SUPERVISORS: Supervisor[] = [
     publications: "Recent listed: federated edge learning, IEEE Transactions on Systems, Man, and Cybernetics (2023).",
     funding: NOT_STATED, students: NOT_STATED, accepting: NOT_STATED, email: "moabdallah@hbku.edu.qa",
     url: "https://www.hbku.edu.qa/en/staff/mohamed-abdallah", lastChecked: "17 Dec 2026" },
+  { id: "salim-al-babili", name: "Prof. Salim Al Babili", title: "Professor, Plant Science", university: "KAUST", country: "Saudi Arabia", department: "Plant Science / Bioscience",
+    research: ["Plant Science", "Agriculture", "Crop Biotechnology", "Carotenoids", "Food Security"],
+    education: "PhD Cell Biology, University of Freiburg, Germany (1996); Habilitation, University of Freiburg (2007).",
+    history: "At KAUST since 2013; established the Plant Science Program; major role in Golden Rice biofortification; Clarivate Highly Cited Researcher (official profile).",
+    publications: "Plant metabolic pathways, apocarotenoid hormones and Striga parasitic weed research stated on official profile.",
+    funding: "Official profile states he leads an international consortium funded by the Bill & Melinda Gates Foundation against Striga in sub-Saharan Africa.",
+    students: NOT_STATED, accepting: NOT_STATED, email: "salim.babili@kaust.edu.sa",
+    url: "https://www.kaust.edu.sa/en/study/faculty/salim-albabili", lastChecked: "27 Dec 2026" },
+  { id: "aamir-farooq", name: "Prof. Aamir Farooq", title: "Professor, Mechanical Engineering", university: "KAUST", country: "Saudi Arabia", department: "Mechanical Engineering",
+    research: ["Mechanical Engineering", "Energy Systems", "Combustion", "Laser Sensors", "Chemical Kinetics"],
+    education: "PhD Mechanical Engineering, Stanford University, USA (2010); BS Mechanical Engineering, GIK Institute, Pakistan (2002).",
+    history: "At KAUST since 2010; chair of Mechanical Engineering 2017–2024; PI of FASTER Laboratory; Fellow of Optica and Combustion Institute (official profile).",
+    publications: "Laser-based sensors for energy systems, e-fuels/biofuels and zero-carbon fuels research stated on official profile.",
+    funding: NOT_STATED, students: NOT_STATED, accepting: NOT_STATED, email: "aamir.farooq@kaust.edu.sa",
+    url: "https://www.kaust.edu.sa/en/study/faculty/aamir-farooq", lastChecked: "27 Dec 2026" },
+  { id: "sahar-daas", name: "Dr. Sahar Isa Da'as", title: "Assistant Professor", university: "Hamad Bin Khalifa University (HBKU)", country: "Qatar", department: "College of Health and Life Sciences",
+    research: ["Functional Genomics", "Translational Research", "Rare Genetic Disorders", "Childhood Cancers", "Biomedical Sciences"],
+    education: "PhD in Biomedical and Biological Sciences; MSc in Applied Biological Sciences (official profile).",
+    history: "Assistant Professor at HBKU since 2024 and research manager at Sidra Medicine; zebrafish model research on rare paediatric hereditary diseases (official profile).",
+    publications: "Genetics and functional characterization of neurological disorders stated on official profile.",
+    funding: NOT_STATED, students: NOT_STATED, accepting: NOT_STATED, email: null,
+    url: "https://www.hbku.edu.qa/en/staff/sahar-daas", lastChecked: "27 Dec 2026" },
+  { id: "georges-nemer", name: "Dr. Georges Nemer", title: "Professor of Genomics and Translational Biomedicine", university: "Hamad Bin Khalifa University (HBKU)", country: "Qatar", department: "College of Health and Life Sciences",
+    research: ["Genomics", "Translational Biomedicine", "Molecular Genetics", "Congenital Heart Disease", "Health Sciences"],
+    education: "PhD in Pharmacology, Université de Montréal (official profile).",
+    history: "Associate Dean for Research, College of Health and Life Sciences; previously led Genomics and Translational Biomedicine division at HBKU and roles at American University of Beirut (official profile).",
+    publications: "Genetic determinants of congenital heart disease, hypercholesterolemia and Vitamin D deficiency stated on official profile.",
+    funding: NOT_STATED, students: NOT_STATED, accepting: NOT_STATED, email: null,
+    url: "https://www.hbku.edu.qa/en/staff/georges-nemer", lastChecked: "27 Dec 2026" },
+  { id: "jouke-jan-hottenga", name: "Dr. Jouke-Jan Hottenga", title: "Joint Associate Professor", university: "Hamad Bin Khalifa University (HBKU)", country: "Qatar", department: "Qatar Biomedical Research Institute — Neurological Disorders Research Center",
+    research: ["Genetic Epidemiology", "Autism Genetics", "Multi-omics", "Precision Medicine", "Bioinformatics"],
+    education: "PhD in Genetic Epidemiology, Leiden University; MSc in Genetic Epidemiology (official profile).",
+    history: "Acting Director and Senior Scientist at NDRC, QBRI since 2025; two decades in genetic epidemiology and genomics (official profile).",
+    publications: "Genomics of neurological disorders, population genetics and FAIR multi-omics data stated on official profile.",
+    funding: NOT_STATED, students: "Official profile states he supervises graduate researchers at HBKU; individual vacancies not stated.",
+    accepting: NOT_STATED, email: "jhottenga@hbku.edu.qa",
+    url: "https://www.hbku.edu.qa/en/staff/jouke-jan-hottenga", lastChecked: "27 Dec 2026" },
+  { id: "mohammed-ghaly", name: "Dr. Mohammed Ghaly", title: "Professor of Islam and Biomedical Ethics", university: "Hamad Bin Khalifa University (HBKU)", country: "Qatar", department: "College of Islamic Studies / College of Health and Life Sciences",
+    research: ["Biomedical Ethics", "Islamic Ethics", "Genomics Ethics", "AI Ethics", "Disability Studies"],
+    education: "Professor and Head of Research Center for Islamic Legislation & Ethics (CILE) (official profile).",
+    history: "Founding editor-in-chief of Journal of Islamic Ethics; author of Islam and Disability (2009) and Islamic Ethics and Incidental Findings (2024) (official profile).",
+    publications: "Genomics, Islamic ethics and end-of-life care ethics volumes stated on official profile.",
+    funding: "Official profile lists QNRF projects on genomics and Islamic ethics (2015–2021).",
+    students: NOT_STATED, accepting: NOT_STATED, email: "mghaly@hbku.edu.qa",
+    url: "https://www.hbku.edu.qa/en/staff/mohammed-ghaly", lastChecked: "27 Dec 2026" },
+  { id: "mohammad-al-saidi", name: "Dr. Mohammad Al-Saidi", title: "Associate Professor", university: "Hamad Bin Khalifa University (HBKU)", country: "Qatar", department: "College of Public Policy",
+    research: ["Environmental Policy", "Water Governance", "Energy and Sustainability Policy", "Public Policy", "Middle East Studies"],
+    education: "MSc in Economics, Heidelberg University, Germany (2005); MA Sociology and MA Political Sciences (official profile).",
+    history: "Associate Professor at HBKU College of Public Policy since 2024; previously Center for Sustainable Development, Qatar University (official profile).",
+    publications: "Environmental development and transboundary resource management stated on official profile.",
+    funding: NOT_STATED, students: NOT_STATED, accepting: NOT_STATED, email: "malsaidi@hbku.edu.qa",
+    url: "https://www.hbku.edu.qa/en/staff/mohammad-al-saidi", lastChecked: "27 Dec 2026" },
+  { id: "ozcan-ozturk", name: "Dr. Ozcan Ozturk", title: "Associate Professor in Economics and Public Policy", university: "Hamad Bin Khalifa University (HBKU)", country: "Qatar", department: "College of Public Policy",
+    research: ["Economics", "Development Economics", "Health Economics", "International Trade", "Food Economics"],
+    education: "PhD Applied Economics, Auburn University; MA Applied Economics, Western Michigan University; LLM Law and Economics, Michigan State University (official profile).",
+    history: "Associate Professor at HBKU since 2025; teaches economics for public policy, cost-benefit analysis and econometrics (official profile).",
+    publications: "Recent listed: Patterns of WASH demand across diverse socioeconomic settings in Pakistan, Discover Sustainability (2026).",
+    funding: "Official profile lists a QRDI-funded project (2025) on climate policies and Qatar economic diversification.",
+    students: NOT_STATED, accepting: NOT_STATED, email: "oozturk@hbku.edu.qa",
+    url: "https://www.hbku.edu.qa/en/staff/ozcan-ozturk", lastChecked: "27 Dec 2026" },
+  { id: "luluwah-al-fagih", name: "Dr. Luluwah Al-Fagih", title: "Associate Professor", university: "Hamad Bin Khalifa University (HBKU)", country: "Qatar", department: "College of Science and Engineering — Chemical and Environmental Engineering",
+    research: ["Sustainable Energy Systems", "Electricity Markets", "Energy Policy", "Game Theory", "Renewable Energy"],
+    education: "PhD Financial Mathematics, University of Manchester; BSc and MSc Mathematics/Financial Mathematics, King's College London (official profile).",
+    history: "Associate Professor at HBKU since 2022; research on renewable integration and decentralised energy systems (official profile).",
+    publications: "Sustainable energy systems and socio-economic dimensions of energy transitions stated on official profile.",
+    funding: NOT_STATED, students: NOT_STATED, accepting: NOT_STATED, email: "lalfagih@hbku.edu.qa",
+    url: "https://www.hbku.edu.qa/en/staff/luluwah-al-fagih", lastChecked: "27 Dec 2026" },
+  { id: "ilias-bantekas", name: "Dr. Ilias Bantekas", title: "Professor of Transnational Law", university: "Hamad Bin Khalifa University (HBKU)", country: "Qatar", department: "College of Law",
+    research: ["International Law", "Sports Law", "Arbitration", "Human Rights Law", "Contracts"],
+    education: "PhD in International Law (official profile).",
+    history: "Full Professor at HBKU College of Law since 2018; Adjunct Professor at Georgetown University; advised UN, Council of Europe, OIC and UNDP (official profile).",
+    publications: "Commentary on the Sustainable Development Goals, Oxford University Press (2023) stated on official profile.",
+    funding: NOT_STATED, students: NOT_STATED, accepting: NOT_STATED, email: "ibantekas@hbku.edu.qa",
+    url: "https://www.hbku.edu.qa/en/staff/ilias-banteka", lastChecked: "27 Dec 2026" },
 ];
 
+const SUPERVISOR_FIELDS: [string, string[]][] = [
+  ["Computer Science / AI", ["artificial intelligence", "machine learning", "computer", "data science", "graphics", "visual"]],
+  ["IT / Software", ["software", "information systems", "digital", "human factors"]],
+  ["Cybersecurity", ["cybersecurity", "security", "cryptography"]],
+  ["Electrical / Wireless", ["wireless", "electrical", "iot", "internet of things", "networks", "smart grids"]],
+  ["Engineering / Energy", ["mechanical", "combustion", "energy", "chemical", "sustainable energy"]],
+  ["Medical / Health", ["genomics", "biomedical", "health", "medicine", "bioinformatics", "healthcare", "precision medicine"]],
+  ["Agriculture / Plant", ["plant", "agriculture", "crop", "food security"]],
+  ["Business / Economics", ["economics", "finance", "trade"]],
+  ["Law / Policy", ["law", "policy", "ethics", "governance"]],
+];
 export function SupervisorFinder({ L, lang, onSave }: { L: LFn; lang?: string; onSave?: (s: Supervisor) => void }) {
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("All");
+  const [uni, setUni] = useState("All");
   const [copied, setCopied] = useState("");
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [follow, setFollow] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem("viyora-supervisor-followup-v1") ?? "{}") as Record<string, string>; } catch { return {}; }
+  });
+  const carriedFields = (() => {
+    try { return JSON.parse(localStorage.getItem("viyora-selected-fields-v1") ?? "[]") as string[]; } catch { return []; }
+  })();
+  const [fields, setFields] = useState<string[]>(() =>
+    SUPERVISOR_FIELDS.filter(([name]) => carriedFields.some((f) =>
+      name.toLowerCase().includes(f.toLowerCase()) || f.toLowerCase().includes(name.split(" ")[0]?.toLowerCase() ?? ""))).map(([name]) => name));
+  const toggleField = (name: string) =>
+    setFields((f) => f.includes(name) ? f.filter((x) => x !== name) : [...f, name]);
+  const fieldMatch = (s: Supervisor) => fields.length === 0 || fields.some((name) => {
+    const keys = SUPERVISOR_FIELDS.find(([n]) => n === name)?.[1] ?? [];
+    const hay = `${s.department} ${s.research.join(" ")}`.toLowerCase();
+    return keys.some((k) => hay.includes(k));
+  });
   const list = SUPERVISORS.filter((s) =>
     (country === "All" || s.country === country) &&
+    (uni === "All" || s.university.includes(uni)) &&
+    fieldMatch(s) &&
     (!query.trim() || query.trim().toLowerCase().split(/\s+/).every((w) =>
       `${s.name} ${s.university} ${s.country} ${s.department} ${s.research.join(" ")}`.toLowerCase().includes(w))),
   );
+  const setFollowStatus = (id: string, v: string) => {
+    const next = { ...follow, [id]: v };
+    setFollow(next);
+    try { localStorage.setItem("viyora-supervisor-followup-v1", JSON.stringify(next)); } catch { /* private mode */ }
+  };
   const copy = async (text: string, id: string) => {
     try { await navigator.clipboard.writeText(text); setCopied(id); }
     catch { setCopied(""); }
@@ -631,6 +749,40 @@ export function SupervisorFinder({ L, lang, onSave }: { L: LFn; lang?: string; o
         {L("Never pay anyone for a supervisor or their email. Personalize every email — do not spam many professors with the same text. No reply does not mean rejection forever. Admission and funding are always the university's decision.",
            "Supervisor ya un ke email ke liye kisi ko kabhi pay na karein. Har email personalize karein — bohat se professors ko ek hi text spam na karein. Jawab na ana hamesha rejection nahi hota. Admission aur funding hamesha university ka faisla hai.")}
       </p>
+        <ol className="mt-4 grid gap-2 sm:grid-cols-2" aria-label={L("Supervisor dhoondhne ke steps", "Supervisor dhoondhne ke steps")}>
+        {([
+          ["1 · Field choose karein", "Neeche ek ya zyada fields tick karein — CS + IT + Software ek saath bhi. Study steps mein tick ki fields yahan khud aa jati hain."],
+          ["2 · Supervisor shortlist karein", "Software matching verified supervisors dikhata hai. 2–3 save/compare karein, sab ko ek saath email na karein."],
+          ["3 · Profile check karein", "Official profile kholein: research area aap ke topic se milta hai? Accepting/funding sirf wahi jo official page kahe."],
+          ["4 · Pehli email karein", "Har card par ready draft hai — apne alfaaz mein badlein, CV + transcripts + 1-page idea attach karein."],
+          ["5 · Proposal outline banayein", "Neeche Proposal Builder hai — topic, problem, method apne alfaaz mein, jaali data kabhi nahi."],
+          ["6 · Documents + timeline", "CV, transcripts, degree, IELTS (jahan lazmi), 2–3 referees, passport copy. Deadline se 3–6 mahinay pehle shuru karein; referees ko pehle bata dein."],
+          ["7 · Follow-up tracker", "Har card par status save karein: email bheji / jawab aya / follow-up due. 10–14 din baad ek polite follow-up."],
+        ] as [string, string][]).map(([h, b]) => (
+          <li key={h} className="rounded-2xl bg-[var(--surface2)] p-3.5">
+            <strong className="block">{h}</strong>
+            <span className="text-sm leading-relaxed text-[var(--dim)]">{b}</span>
+          </li>
+        ))}
+      </ol>
+      {carriedFields.length > 0 && (
+        <p className="mt-3 rounded-2xl bg-[#15803d]/5 p-3.5 font-semibold" role="status">
+          {L("Aap ki tick ki fields yahan aa gayi hain:", "Aap ki tick ki fields yahan aa gayi hain:")} {carriedFields.join(", ")}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={L("Fields — ek ya zyada tick karein", "Fields — ek ya zyada tick karein")}>
+        {SUPERVISOR_FIELDS.map(([name]) => (
+          <button key={name} type="button" aria-pressed={fields.includes(name)} aria-label={`Field ${name}`}
+            onClick={() => toggleField(name)}
+            className={`min-h-11 rounded-full px-3.5 py-2 text-sm font-extrabold ${fields.includes(name) ? "bg-[#0b3d2e] text-white" : "border border-[var(--border-strong)] bg-[var(--surface)]"}`}>
+            {fields.includes(name) ? "✓ " : ""}{name}
+          </button>
+        ))}
+        {fields.length > 0 && (
+          <button type="button" aria-label={L("Saari fields clear karein", "Saari fields clear karein")} onClick={() => setFields([])}
+            className="min-h-11 rounded-full border border-[var(--border)] px-3.5 py-2 text-sm font-extrabold">{L("Clear fields", "Clear fields")}</button>
+        )}
+      </div>
       <div className="mt-4 flex flex-wrap items-start gap-2">
         <div className="relative min-w-0 flex-1 basis-56">
           <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" aria-hidden />
@@ -644,8 +796,36 @@ export function SupervisorFinder({ L, lang, onSave }: { L: LFn; lang?: string; o
           <option value="All">{L("All countries", "Sab mulk")}</option>
           {[...new Set(SUPERVISORS.map((s) => s.country))].map((c) => <option key={c}>{c}</option>)}
         </select>
+        <select aria-label={L("Filter supervisors by university", "Supervisors university se filter karein")} className={`${inputCls} w-auto`} value={uni} onChange={(e) => setUni(e.target.value)}>
+          <option value="All">{L("All universities", "Sab universities")}</option>
+          <option value="KAUST">KAUST</option>
+          <option value="Hamad Bin Khalifa">HBKU (Qatar)</option>
+        </select>
       </div>
       <p aria-live="polite" className="mt-2 font-extrabold">{list.length} {L("verified supervisor profiles shown", "verified supervisor profiles dikh rahe hain")}</p>
+      {compareIds.length > 1 && (
+        <div className="mt-3 overflow-x-auto rounded-2xl border border-[var(--border)] p-3.5" aria-label={L("Supervisor compare", "Supervisor compare")}>
+          <h4 className="font-extrabold">{L("Shortlist compare", "Shortlist compare")}</h4>
+          <table className="mt-2 w-full min-w-[480px] text-left text-sm leading-relaxed">
+            <thead><tr><th className="p-2">{L("Cheez", "Cheez")}</th>{compareIds.map((id) => <th key={id} className="p-2">{SUPERVISORS.find((x) => x.id === id)?.name}</th>)}</tr></thead>
+            <tbody>
+              {([
+                [L("University / mulk", "University / mulk"), (x: Supervisor) => `${x.university} · ${x.country}`],
+                [L("Research", "Research"), (x: Supervisor) => x.research.join(", ")],
+                [L("Accepting students", "Accepting students"), (x: Supervisor) => x.accepting === NOT_STATED ? L("Official profile par nahi likha — check official", "Official profile par nahi likha — check official") : x.accepting],
+                [L("Funding", "Funding"), (x: Supervisor) => x.funding],
+                [L("Official email", "Official email"), (x: Supervisor) => x.email ?? L("Publicly listed nahi — official profile route", "Publicly listed nahi — official profile route")],
+                [L("Last checked", "Last checked"), (x: Supervisor) => x.lastChecked],
+              ] as [string, (x: Supervisor) => string][]).map(([label, get]) => (
+                <tr key={label} className="border-t border-[var(--border)]">
+                  <th className="p-2 align-top">{label}</th>
+                  {compareIds.map((id) => { const x = SUPERVISORS.find((y) => y.id === id); return <td key={id} className="p-2 align-top">{x ? get(x) : ""}</td>; })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="mt-3 space-y-4">
         {list.map((s) => (
           <article key={s.id} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
@@ -702,6 +882,19 @@ export function SupervisorFinder({ L, lang, onSave }: { L: LFn; lang?: string; o
                   <Bookmark size={15} aria-hidden /> {L("Save supervisor", "Supervisor save karein")}
                 </button>
               )}
+              <button type="button" aria-pressed={compareIds.includes(s.id)} aria-label={`Compare supervisor ${s.name}`}
+                onClick={() => setCompareIds((ids) => ids.includes(s.id) ? ids.filter((x) => x !== s.id) : ids.length >= 3 ? ids : [...ids, s.id])}
+                className={btn2Cls}>
+                {compareIds.includes(s.id) ? "✓ " : ""}{L("Compare (max 3)", "Compare (max 3)")}
+              </button>
+              <select aria-label={`Follow-up status for ${s.name}`} value={follow[s.id] ?? ""}
+                onChange={(e) => setFollowStatus(s.id, e.target.value)} className={`${inputCls} w-auto`}>
+                <option value="">{L("Follow-up: not started", "Follow-up: shuru nahi")}</option>
+                <option value="emailed">{L("Email bheji", "Email bheji")}</option>
+                <option value="replied">{L("Jawab aya", "Jawab aya")}</option>
+                <option value="followup-due">{L("Follow-up due (10–14 din)", "Follow-up due (10–14 din)")}</option>
+                <option value="applied">{L("Apply kar diya", "Apply kar diya")}</option>
+              </select>
             </div>
             <p className="mt-2 text-sm text-[var(--dim)]"><strong className="text-[var(--text)]">{L("Source:", "Source:")}</strong> {domainOf(s.url)} · <strong className="text-[var(--text)]">{L("Last checked:", "Last check:")}</strong> {s.lastChecked}</p>
           </article>
