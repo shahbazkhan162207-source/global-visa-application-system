@@ -1537,6 +1537,7 @@ function Updates(props: {
       s.title.toLowerCase().split(/\W+/).filter((w) => w.length > 4).some((w) => u.title.toLowerCase().includes(w)));
     const out: string[] = [];
     if (d !== null && d < 0) out.push(`${liveTitle} — ${L("deadline passed (CLOSED). Apply button removed; prepare for the next cycle.", "deadline guzar gayi (CLOSED). Apply button hata diya; agli dafa ki tayari karein.")}`);
+    else if (study?.deadlineChipLabel) out.push(`${liveTitle} — ${study.deadlineChipLabel}`);
     else if (d !== null && d <= 30) out.push(`${liveTitle} — ${L(`deadline in ${d} day(s).`, `deadline ${d} din mein hai.`)}`);
     const savedWarning = study?.warning;
     if (savedWarning) out.push(`${liveTitle} — ${savedWarning}`);
@@ -1608,7 +1609,7 @@ function Updates(props: {
               {eff === "current" && <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{L("Current", "Current")}</span>}
               {matchedStudy && (
                 <span className="inline-flex min-h-11 items-center">
-                  <DaysLeftChip deadline={matchedStudy.deadline} status={matchedStudy.status} labels={defaultCompareLabels(L)} />
+                  <DaysLeftChip deadline={matchedStudy.deadline} status={matchedStudy.status} labels={defaultCompareLabels(L)} chipLabel={matchedStudy.deadlineChipLabel} />
                 </span>
               )}
             </div>

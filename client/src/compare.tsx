@@ -25,6 +25,10 @@ export interface CompareItem {
   /** Effective status (open/closed/upcoming/…) so a closed listing
    *  never reads as days-left open. */
   deadlineStatus?: string;
+  /** No-countdown chip label (institution/course-dependent or
+   *  unconfirmed outer date): chip shows this instead of days
+   *  left, so it never gives false hope. CLOSED still wins. */
+  deadlineChipLabel?: string;
   /** Safety-critical listing warning (e.g. CSC/HEC submitted-only),
    *  rendered as a bold alert inside the compare popup — never
    *  buried in the deadline row text. */
@@ -102,8 +106,10 @@ export function deadlineChipText(
   deadline: string | null | undefined,
   status: string | undefined,
   labels: CompareLabels,
+  chipLabel?: string,
 ): string {
   const { kind, days } = deadlineChipKind(deadline, status);
+  if (chipLabel && kind !== "closed") return chipLabel;
   const left = labels.daysLeft ?? ((n: number) => `${n} days left`);
   switch (kind) {
     case "closed": return labels.closed ?? "CLOSED";
@@ -118,19 +124,24 @@ export function deadlineChipText(
  *  cards so the user sees at a glance what to apply to first. */
 export function DaysLeftChip(props: {
   deadline: string | null | undefined; status?: string; labels: CompareLabels;
+  /** No-countdown label for institution/course-dependent or
+   *  unconfirmed dates — never a days-left promise. */
+  chipLabel?: string;
 }) {
   const { kind } = deadlineChipKind(props.deadline, props.status);
   const tone = kind === "closed"
     ? "bg-[#b3261e] text-white"
-    : kind === "closing-soon" || kind === "today"
+    : props.chipLabel
       ? "bg-[#b3261e]/12 text-[var(--red)]"
-      : kind === "days"
-        ? "bg-[#15803d]/15 text-[var(--teal)]"
-        : "bg-[#a67c1f]/20 text-[var(--amber)]";
+      : kind === "closing-soon" || kind === "today"
+        ? "bg-[#b3261e]/12 text-[var(--red)]"
+        : kind === "days"
+          ? "bg-[#15803d]/15 text-[var(--teal)]"
+          : "bg-[#a67c1f]/20 text-[var(--amber)]";
   return (
     <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold leading-snug ${tone}`}>
       <CalendarClock size={13} className="shrink-0" aria-hidden />
-      <span className="min-w-0 break-words">{deadlineChipText(props.deadline, props.status, props.labels)}</span>
+      <span className="min-w-0 break-words">{deadlineChipText(props.deadline, props.status, props.labels, props.chipLabel)}</span>
     </span>
   );
 }
@@ -242,7 +253,7 @@ export function CompareTray(props: {
           {items.map((i) => (
             <span key={i.id} className="flex max-w-full flex-wrap items-center gap-1.5 rounded-full bg-[var(--surface2)] py-1.5 pl-3 pr-1.5 text-sm font-semibold">
               <span className="min-w-0 break-words">{i.title}</span>
-              {i.deadline !== undefined && <DaysLeftChip deadline={i.deadline} status={i.deadlineStatus} labels={labels} />}
+              {i.deadline !== undefined && <DaysLeftChip deadline={i.deadline} status={i.deadlineStatus} labels={labels} chipLabel={i.deadlineChipLabel} />}
               <button type="button" aria-label={`${labels.remove}: ${i.title}`} onClick={() => props.onRemove(i.id)}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)]">
                 <X size={14} aria-hidden />
@@ -280,7 +291,7 @@ export function CompareTray(props: {
                   <h4 className="break-words font-extrabold leading-snug">{i.title}</h4>
                   <p className="mt-1 break-words text-sm font-semibold text-[var(--dim)]">{i.subtitle}</p>
                   {i.deadline !== undefined && (
-                    <p className="mt-2"><DaysLeftChip deadline={i.deadline} status={i.deadlineStatus} labels={labels} /></p>
+                    <p className="mt-2"><DaysLeftChip deadline={i.deadline} status={i.deadlineStatus} labels={labels} chipLabel={i.deadlineChipLabel} /></p>
                   )}
                   <ListingWarning warning={i.warning} className="mt-3 text-base" />
                   <dl className="mt-3">

@@ -152,7 +152,8 @@ export function rankStudy(input: ReportInput, limit = 8): RankedStudy[] {
       else if (norm(s.level).includes("all")) { score += 8; reasons.push(`Open to levels: ${s.level}`); }
       if (prefCountries.length && prefCountries.some((c) => norm(s.country).includes(c))) { score += 12; reasons.push(`Preferred country: ${s.country}`); }
       const d = daysUntil(s.deadline);
-      if (d !== null && d >= 0) { score += d <= 60 ? 6 : 10; reasons.push(`Deadline in ${d} day(s)`); }
+      if (s.deadlineChipLabel) { score += 6; reasons.push(s.deadlineChipLabel); }
+      else if (d !== null && d >= 0) { score += d <= 60 ? 6 : 10; reasons.push(`Deadline in ${d} day(s)`); }
       if (s.budget === "Free to apply") { score += 8; reasons.push("Free to apply (official)"); }
       else if (s.budget === "Low") score += 4;
       const req = requirementFor(s);
@@ -282,7 +283,7 @@ export function buildReportText(input: ReportInput, generatedOn: string, testMar
       L.push(`- Institution/route: ${s.institution}; level ${s.level}; subjects ${s.subjects.join(", ")}`);
       L.push(`- Funding [Official]: ${s.funding}`);
       L.push(`- Application cost [Official]: ${s.budget}${s.tuitionNote ? `; tuition: ${s.tuitionNote}` : ""}`);
-      L.push(`- Deadline: ${s.deadline ? `${s.deadline} (${daysUntil(s.deadline)} day(s) left)` : "no single verified date"} — ${s.deadlineNote}`);
+      L.push(`- Deadline: ${s.deadlineChipLabel ?? (s.deadline ? `${s.deadline} (${daysUntil(s.deadline)} day(s) left)` : "no single verified date")} — ${s.deadlineNote}`);
       if (s.warning) L.push(`- ${s.warning}`);
       L.push(`- Eligibility: ${s.eligibility}`);
       L.push(`- Documents + IELTS each and every detail:`);
@@ -352,7 +353,9 @@ export function buildReportText(input: ReportInput, generatedOn: string, testMar
   L.push("");
   L.push("## 7. Timeline and next steps");
   const dated = study.filter((r) => r.listing.deadline).sort((a, b) => (a.listing.deadline ?? "").localeCompare(b.listing.deadline ?? ""));
-  if (dated.length) for (const r of dated) L.push(`- ${r.listing.deadline}: ${r.listing.title} deadline (${daysUntil(r.listing.deadline)} day(s) left)`);
+  if (dated.length) for (const r of dated) L.push(r.listing.deadlineChipLabel
+    ? `- ${r.listing.title}: ${r.listing.deadlineChipLabel} — act now, do not count days to the outer date.`
+    : `- ${r.listing.deadline}: ${r.listing.title} deadline (${daysUntil(r.listing.deadline)} day(s) left)`);
   else L.push("- No fixed verified deadlines in your shortlist — check each official call for its cycle dates.");
   L.push("- Next 7 days: confirm missing documents, book IELTS if required, shortlist your top 3 and open their official pages.");
   L.push("- Next 30 days: tailor CV + SOP per opportunity, ask referees early, submit the earliest deadline first — yourself, on the official portal.");

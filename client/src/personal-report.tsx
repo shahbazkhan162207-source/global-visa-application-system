@@ -238,7 +238,7 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
                   <li key={r.listing.id}>
                     <strong>{r.listing.title}</strong> — {r.listing.country}
                     <span className={`ml-2 inline-block ${eligibilityBadgeClass(r.eligibility)}`}>{eligibilityBadge(r.eligibility, t)}</span>
-                    {r.listing.deadline ? ` · ${L("last date", "aakhri tareekh")} ${r.listing.deadline}` : ""}
+                    {r.listing.deadlineChipLabel ? ` · ${r.listing.deadlineChipLabel}` : r.listing.deadline ? ` · ${L("last date", "aakhri tareekh")} ${r.listing.deadline}` : ""}
                     <ListingWarning warning={r.listing.warning} className="my-2 text-sm" />
                     <span className="block text-sm"><strong>IELTS:</strong> {req.ieltsAnswer} <strong>{L("Minimum:", "Minimum:")}</strong> {req.ieltsOverall}; {L("each module", "har module")}: {req.ieltsEachModule}</span>
                     <span className="block text-sm"><strong>{L("Documents:", "Documents:")}</strong> {req.documents.slice(0, 4).join("; ")}…</span>
