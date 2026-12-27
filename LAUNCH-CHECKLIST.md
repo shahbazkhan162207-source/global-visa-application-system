@@ -139,3 +139,11 @@ Nothing below has been bought or created. Do them in this order.
 - Domain viyora.io: ~$28–32 first year (confirm at checkout; renewal
   may differ). Nothing else above requires payment to start: Google
   OAuth is free, email free tiers cover early volume, HTTPS is free.
+
+## Daily supervisor research (27 Dec 2026 standing direction)
+24/7 shifts must research university supervisors daily: add new
+verified official-profile supervisors, re-check accepting/funding
+status changes, fix dead profile links, expand universities/fields
+beyond CS, and report meaningful additions. Official profiles only;
+email only where university publicly lists it; accepting/funding
+only where official page states it, else "check official".

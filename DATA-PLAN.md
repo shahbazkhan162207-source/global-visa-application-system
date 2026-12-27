@@ -1824,3 +1824,31 @@ Viyora-Full-Code-Frontend-Backend-Database.zip (97 files, frontend +
 backend + database, stale hashed builds removed, secret-pattern scan
 clean, no app.db/.env). Google login + email sending still owner
 launch setup (domain, Google app, email provider) — not claimed live.
+
+## 27 Dec 2026 — Software khud rates batayega (Hajj calculator + whole-software clarity + supervisors + job + visit)
+User fault: Hajj calculator asked user to type flight/hotel/transport
+USD rates. Fix: software tells dated OFFICIAL/ESTIMATE ranges, user
+only easy choices; own rate optional small link. Same sweep across
+Fees/Currency/Funds/Cost/Family/Savings/Salary/Marks/Practice/
+FinalCheck/Personal Report/File Builder/email alerts/tracker.
+Sources checked 27 Dec 2026 (URLs verbatim):
+- Umrah visa US$101 official: https://ksavisa.sa/visa/umrah/details ; https://www.darbiya.com/umrah/visa ; https://bilaltravels.net/umrah-visa-fee/
+- Insurance SAR 87–180 estimate: https://blog.wego.com/2026-umrah-visa-price/ ; https://umrahdiy.co/umrah-travel-insurance-guide/
+- Flight Pakistan–Saudi Rs 110,000–220,000 estimate: https://bonitatravelandtours.com/umrah-ticket-price-from-pakistan/ ; https://www.punjkash.com/
+- Hotels SAR/night by distance estimate: https://easynusuk.com/articles/umrah-cost-2026/
+- Transport components estimate: https://anwaaralharmain.com/umrah-transport ; https://alharamumrahcabs.com/umrah-transport-pakistan ; https://raahiumrahtransport.com/ ; https://alharmaintransportation.com/umrah-taxi-prices/
+- Food SAR/day estimate: https://staynearharam.com/expenses/food-costs-per-day/
+- Qurbani SAR 706–720 official: https://hisartour.com/hady/ ; https://saudigazette.com.sa/article/661297/saudi-arabia/adahi-offers-hady-vouchers-for-hajj-at-unified-price-of-sr720
+- Private Hajj indicative estimate: https://www.raahigroup.com/hajj/hajj-2027-packages ; https://www.raahigroup.com/hajj/private-hajj-packages-2027 ; https://kimi.pk/blogs/detailed-hajj-1448h-pakistan-complete-reference ; https://countryclubtravels.com/hajj-packages
+- FX SBP interbank close 24 Dec 2026 checked 27 Dec 2026: https://expresspakistan.pk/foreign-currency-rates-pakistan-today/
+- Supervisors added 27 Dec 2026 (official profiles only, email only
+  where publicly listed): https://www.kaust.edu.sa/en/study/faculty/salim-albabili ; https://www.kaust.edu.sa/en/study/faculty/aamir-farooq ; https://www.hbku.edu.qa/en/staff/sahar-daas ; https://www.hbku.edu.qa/en/staff/georges-nemer ; https://www.hbku.edu.qa/en/staff/jouke-jan-hottenga ; https://www.hbku.edu.qa/en/staff/mohammed-ghaly ; https://www.hbku.edu.qa/en/staff/mohammad-al-saidi ; https://www.hbku.edu.qa/en/staff/ozcan-ozturk ; https://www.hbku.edu.qa/en/staff/luluwah-al-fagih ; https://www.hbku.edu.qa/en/staff/ilias-banteka
+- Visit: Pakistan passport 29 destinations (11 visa-free + 15 VOA +
+  3 ETA, Henley) checked 27 Dec 2026: https://gulfnews.com/world/asia/pakistan/pakistani-passport-august-update-full-list-of-visa-free-voa-and-e-visa-destinations-1.500634732 ; https://english.aaj.tv/news/330479098
+- US B1/B2 US$185 checked Dec 2026: https://visafeesexplained.com/united-states/
+- Schengen refusal/insurance €30,000: https://travel.pk/visa/schengen-refusal-letter/ ; https://blog.wego.com/schengen-visa-rejection-2026/
+Daily supervisor research: 24/7 shifts must research supervisors
+daily — new verified official profiles, accepting-status changes,
+dead profile links, expand universities/fields, report meaningful
+additions. Never invent supervisors/emails.
+- Business visitor permitted activities/invitation checked 27 Dec 2026: https://envoyatlas.com/en/visa-guide/united-kingdom/business-visa/ ; https://ukvisa.blog/business-visitor-visa-uk/
