@@ -1950,3 +1950,54 @@ India, Bangladesh, UAE, UK, USA, Nigeria, Philippines):
 - Phone-width probe of the exact owner flow (India -> China Family)
   confirmed rendered Guide: China Q1/Q2/S1/S2 steps, official China
   links, no other-country text, no console errors.
+
+## Research rotation shift (28 Dec 2026, 01:08 PKT)
+Confirmed previous queued corrections already live (27 Dec 2026
+official checks): Australia Awards Pakistan CLOSED 30 Apr 2026
+(dfat.gov.au), Fulbright USEFP CLOSED deadline 1 Apr 2026
+(usefp.org), Romania MFA CLOSED 31 Mar 2026 non-EU/online-only/
+medicine-dental-pharmacy excluded/apostille (studyinromania.gov.ro,
+mae.ro), JJ/WBGSP 2027 W1 18 Jan-26 Feb + W2 29 Mar-21 May 2027
+admission-first bold warning 44 programmes/24 universities
+(worldbank.org), GKS Graduate 2027 UPCOMING Feb-Mar no fixed
+countdown (studyinkorea.go.kr), Eiffel Updates chip
+institution-only/internal-earlier/safe 6 Jan 2027/6-vs-8 conflict.
+New this shift (last-checked 28 Dec 2026): Hajj 2027 Pakistan
+Government scheme OPEN, registration reopened 21 Dec 2026
+(18/12/2026 notice), first-come-first-served, no official closing
+date or seat count announced - check official portal immediately
+(mora.gov.pk); Stipendium Hungaricum HEC pages re-checked 28 Dec
+still previous cycle, bold do-not-wait warning kept, 15 Jan 2027
+not a confirmed HEC date (hec.gov.pk); Chevening Pakistan
+2027-2028 CLOSED re-checked 28 Dec, next round not announced, no
+guessed date (https://www.chevening.org/scholarship/pakistan/).
+JJ/WBGSP deadline chip now reads admission-first with both window
+closing dates instead of a May countdown. Guidance only.
+
+## Shift 28 Dec 2026 05:08 PKT (Sweden / Ireland / Hajj notice)
+SI Global Professionals 2027/28 re-verified 28 Dec 2026 (si.se):
+34 eligible citizenships only, Pakistan NOT eligible (status
+not-open-pakistan, bold warning + chip); eligible: University
+Admissions 16 Oct 2026-15 Jan 2027 first, SI portal 8-24 Feb 2027
+14:59 CET, results 22 Apr 2027; fields Governance/Public Health/
+Entrepreneurship-Innovation/STEM, work+leadership (3,000 hrs most
+countries). https://si.se/en/apply/scholarships/swedish-institute-scholarships-for-global-professionals/
+SI Pioneering Women in STEM: female citizens of 10 listed
+countries only, Pakistan not eligible, same key dates.
+https://si.se/en/apply/scholarships/pioneeringwomeninstem/
+Ireland GOI-IES 2027 call not yet published (hea.ie re-checked
+28 Dec 2026), UPCOMING no guessed deadline; 2026 terms labelled
+previous call, preparation only. https://hea.ie/policy/internationalisation/goi-ies/
+Hajj 2027 official MoRA reopening notice linked on Hajj page:
+https://www.mora.gov.pk/NewsDetail/ZWFjMTE4OWEtNTk2Mi00Y2Q0LTllOTYtNDZiZWU3YTg0ZTkz
+(no closing date/seat count in official text; OPEN first-come).
+
+## Shift 28 Dec 2026 09:08 PKT (Chevening / Erasmus)
+Chevening Pakistan 2027-2028 CLOSED re-checked 28 Dec 2026, no
+reopening date announced, no guessed month/countdown
+(https://www.chevening.org/scholarship/pakistan/).
+Erasmus Mundus Joint Masters re-checked 28 Dec 2026: apply
+directly to institution/consortium, most applications Oct-Jan,
+each programme own requirements/deadline, NO single deadline and
+NO central form; bold warning on card.
+https://erasmus-plus.ec.europa.eu/opportunities/individuals/students/erasmus-mundus-joint-masters

@@ -157,10 +157,10 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
         <p className="flex flex-wrap items-center gap-2">
           <span className="inline-flex min-h-11 items-center rounded-full bg-[#a67c1f] px-3.5 py-2 text-xs font-extrabold text-[#0b1220]">{t(["CHANGED", "TABDEEL SHUDA", "تبدیل شدہ", "تغيّر"])}</span>
           <span className="text-sm font-bold text-[var(--dim)]">
-            {t(["Last checked 21 Dec 2026 · Source: mora.gov.pk (official MoRA notice, 17/18 Dec 2026)",
-                "Aakhri check 21 Dec 2026 · Source: mora.gov.pk (MoRA ka official notice, 17/18 Dec 2026)",
-                "آخری تصدیق 21 دسمبر 2026 · ماخذ: mora.gov.pk (وزارت کا سرکاری اعلان، 17/18 دسمبر 2026)",
-                "آخر تحقق 21 ديسمبر 2026 · المصدر: mora.gov.pk (إعلان الوزارة الرسمي، 17/18 ديسمبر 2026)"])}
+            {t(["Last checked 28 Dec 2026 · Source: mora.gov.pk (official MoRA notice, 18/12/2026; registration reopened 21 Dec 2026)",
+                "Aakhri check 28 Dec 2026 · Source: mora.gov.pk (MoRA ka official notice 18/12/2026; registration 21 Dec 2026 dobara khuli)",
+                "آخری تصدیق 28 دسمبر 2026 · ماخذ: mora.gov.pk (وزارت کا سرکاری اعلان 18/12/2026؛ رجسٹریشن 21 دسمبر 2026 دوبارہ کھلی)",
+                "آخر تحقق 28 ديسمبر 2026 · المصدر: mora.gov.pk (إعلان الوزارة الرسمي 18/12/2026؛ أُعيد فتح التسجيل 21 ديسمبر 2026)"])}
           </span>
         </p>
         <h3 className="mt-2 flex items-center gap-2 text-xl font-extrabold">
@@ -185,8 +185,8 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
                   "Apply sirf official Pak Hajj app ya hajj.mora.gov.pk se khud karein. Poori raqam ek saath (lump sum) 1LINK PSID se deni hai — in seats ke liye qistein nahi hain.",
                   "اپلائی صرف سرکاری Pak Hajj ایپ یا hajj.mora.gov.pk سے خود کریں۔ پوری رقم ایک ساتھ 1LINK PSID سے دینی ہے — ان سیٹوں کے لیے قسطیں نہیں ہیں۔",
                   "قدّم بنفسك فقط عبر تطبيق Pak Hajj الرسمي أو hajj.mora.gov.pk. يُدفع المبلغ كاملاً دفعة واحدة عبر 1LINK PSID — لا أقساط لهذه المقاعد."])}</li>
-          <li><strong>{t(["The exact number of seats and the closing date have NOT been announced. Anyone quoting you a seat count, a guaranteed seat, or asking for money outside the official app/portal is a scam red flag — do not pay.",
-                  "Seats ki exact tadaad aur closing date announce NAHI hui. Jo koi seat count bataye, guaranteed seat ka wada kare, ya official app/portal se bahar paisa mange, woh scam red flag hai — pay na karein.",
+          <li><strong>{t(["OPEN now, but the closing date has NOT been announced and no seat count is announced — registration can close as soon as the seats finish, so check the official portal (Pak Hajj app / hajj.mora.gov.pk) immediately. The exact number of seats and the closing date have NOT been announced. Anyone quoting you a seat count, a guaranteed seat, or asking for money outside the official app/portal is a scam red flag — do not pay.",
+                  "Abhi OPEN hai, lekin closing date announce NAHI hui aur seat count bhi announce nahi — seats khatam hotay hi band ho sakti hai, is liye official portal (Pak Hajj app / hajj.mora.gov.pk) foran check karein. Seats ki exact tadaad aur closing date announce NAHI hui. Jo koi seat count bataye, guaranteed seat ka wada kare, ya official app/portal se bahar paisa mange, woh scam red flag hai — pay na karein.",
                   "سیٹوں کی درست تعداد اور اختتامی تاریخ کا اعلان نہیں ہوا۔ جو کوئی سیٹوں کی تعداد بتائے، گارنٹی شدہ سیٹ کا وعدہ کرے، یا سرکاری ایپ/پورٹل سے باہر پیسے مانگے، وہ اسکیم کی علامت ہے — ادائیگی نہ کریں۔",
                   "لم يُعلن العدد الدقيق للمقاعد ولا تاريخ الإغلاق. من يذكر لك عدداً أو يعد بمقعد مضمون أو يطلب مالاً خارج التطبيق/البوابة الرسمية فهو علامة احتيال — لا تدفع."])}</strong></li>
           <li>{t(["Guidance only: we do not register you, book for you, or take any payment or documents. You register and pay yourself on the official app/portal. Earlier dates for the main cycle (scheme filled August 2026, private deadline 20 Nov 2026, second instalment 10 Dec 2026) still stand for that cycle.",
@@ -195,10 +195,11 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
                   "إرشاد فقط: لا نسجّلك ولا نحجز لك ولا نأخذ مالاً أو مستندات. أنت تسجّل وتدفع بنفسك في التطبيق/البوابة الرسمية. تواريخ الدورة الرئيسية السابقة (امتلأت الحصة في أغسطس 2026، آخر موعد خاص 20 نوفمبر 2026، القسط الثاني 10 ديسمبر 2026) قائمة لتلك الدورة."])}</li>
         </ul>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          <OfficialLink href="https://www.mora.gov.pk/NewsDetail/ZWFjMTE4OWEtNTk2Mi00Y2Q0LTllOTYtNDZiZWU3YTg0ZTkz">{t(["Official MoRA reopening notice (18 Dec 2026)", "Official MoRA reopening notice (18 Dec 2026)", "سرکاری وزارت دوبارہ کھولنے کا اعلان (18 دسمبر 2026)", "إعلان الوزارة الرسمي لإعادة الفتح (18 ديسمبر 2026)"])}</OfficialLink>
           <OfficialLink href={SRC.mora}>{t(["MoRA latest Hajj announcements", "MoRA ki latest Hajj announcements", "وزارت مذہبی امور کی تازہ اعلانات", "أحدث إعلانات وزارة الشؤون الدينية"])}</OfficialLink>
           <OfficialLink href={SRC.moraApply}>{t(["Government Hajj online registration", "Sarkari Hajj online registration", "سرکاری حج آن لائن رجسٹریشن", "التسجيل الحكومي للحج عبر الإنترنت"])}</OfficialLink>
         </div>
-        <FactMeta source="mora.gov.pk" url={SRC.mora} checked="21 Dec 2026" lang={lang} />
+        <FactMeta source="mora.gov.pk" url={SRC.mora} checked="28 Dec 2026" lang={lang} />
       </section>
 
       {/* Easy start for a first-time person: one simple question, big buttons. */}
