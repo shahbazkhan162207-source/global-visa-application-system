@@ -9,6 +9,7 @@ import { FlagCircle } from "./flag-circle";
 import { PhotoImg } from "./photo-img";
 import type { CountryOpportunity } from "./opportunity-countries";
 import { countryPhoto, REGION_PHOTOS } from "./country-photos";
+import { StructuredText } from "./structured-text";
 
 /* Atlys-style country cards, adapted our own way (owner order 24 Dec
    2026, "is tarah sy"): tall rounded photo card, famous-place picture,
@@ -336,12 +337,10 @@ export function PopularCountryCards(props: {
             selected={props.selected === c} onPick={props.onPick} />
         ))}
       </div>
-      <p className="mt-3 text-[13px] leading-relaxed text-[var(--dim)]">
-        {t(["197 countries & territories in total (including Hong Kong, Kosovo, Palestine, Taiwan and Vatican City) — search any of them in Step 1. * Fee/time from our verified guides (checked 16–17 Dec 2026). PKR amount software Fees Calculator mein dated rate par khud batata hai (SBP 24 Dec 2026, checked 27 Dec 2026) — aap ko rate likhna nahi. Always verify the exact fee on the official website before paying — we never take visa fees.",
+      <StructuredText force className="mt-3 text-[13px] leading-relaxed text-[var(--dim)]" text={t(["197 countries & territories in total (including Hong Kong, Kosovo, Palestine, Taiwan and Vatican City) — search any of them in Step 1. * Fee/time from our verified guides (checked 16–17 Dec 2026). PKR amount software Fees Calculator mein dated rate par khud batata hai (SBP 24 Dec 2026, checked 27 Dec 2026) — aap ko rate likhna nahi. Always verify the exact fee on the official website before paying — we never take visa fees.",
             "Kul 197 countries & territories hain (Hong Kong, Kosovo, Palestine, Taiwan, Vatican City shamil) — Step 1 mein koi bhi search karein. * Fee/time hamari verified guides se hai (16–17 Dec 2026 check). PKR raqam software Fees Calculator mein dated rate par khud batata hai (SBP 24 Dec 2026, checked 27 Dec 2026) — aap ko rate likhna nahi. Pay karne se pehle exact fee hamesha official website par verify karein — hum visa fees kabhi nahi lete.",
             "* فیس/وقت ہماری تصدیق شدہ گائیڈز سے ہے۔ ادائیگی سے پہلے درست فیس ہمیشہ سرکاری ویب سائٹ پر تصدیق کریں — ہم ویزا فیس کبھی نہیں لیتے۔",
-            "* الرسوم/الوقت من أدلتنا الموثقة. تحقق دائماً من الرسوم الدقيقة في الموقع الرسمي قبل الدفع — لا نأخذ رسوم تأشيرة أبداً."])}
-      </p>
+            "* الرسوم/الوقت من أدلتنا الموثقة. تحقق دائماً من الرسوم الدقيقة في الموقع الرسمي قبل الدفع — لا نأخذ رسوم تأشيرة أبداً."])} />
     </section>
   );
 }

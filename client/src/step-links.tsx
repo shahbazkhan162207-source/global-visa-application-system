@@ -8,6 +8,7 @@
 import { ExternalLink, ListChecks } from "lucide-react";
 import { pick, type Lang, type Quad } from "./i18n";
 import { DeadlineFeeBox } from "./deadline-fee";
+import { StructuredText } from "./structured-text";
 import { domainOfUrl, type OrderedStep } from "./step-links-core";
 
 export {
@@ -44,14 +45,12 @@ export function StepByStepLinks(props: {
         <ListChecks size={19} className="shrink-0 text-[var(--teal)]" aria-hidden />
         {heading}
       </h4>
-      <p className="mt-1 text-sm font-semibold leading-relaxed text-[var(--dim)]">
-        {t([
+      <StructuredText force className="mt-1 text-sm font-semibold text-[var(--dim)]" text={t([
           "Do Step 1 first, then Step 2, and so on. Apply and pay yourself only on these official links — never pay an agent.",
           "Pehle Step 1 karein, phir Step 2, isi order mein. Apply aur payment sirf in official links par khud karein — agent ko kabhi paisay na dein.",
           "پہلے قدم 1 کریں، پھر قدم 2، اسی ترتیب میں۔ اپلائی و ادائیگی صرف ان سرکاری لنکس پر خود کریں۔",
           "افعل الخطوة 1 أولاً، ثم الخطوة 2، بهذا الترتيب. قدّم وادفع بنفسك في هذه الروابط الرسمية فقط.",
-        ])}
-      </p>
+        ])} />
       <ol className="mt-3 space-y-3">
         {props.steps.map((step, i) => (
           <li key={`${i}-${step.title[0]}`} className="flex gap-3">
@@ -65,7 +64,7 @@ export function StepByStepLinks(props: {
               <p className="font-extrabold leading-snug">
                 {stepWord} {i + 1} — {t(step.title)}
               </p>
-              <p className="mt-0.5 text-sm leading-relaxed">{t(step.what)}</p>
+              <StructuredText text={t(step.what)} className="mt-0.5 text-sm" />
               <DeadlineFeeBox
                 facts={step.facts}
                 {...(props.lang ? { lang: props.lang } : {})}

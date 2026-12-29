@@ -1,6 +1,7 @@
 import { CalendarClock, Wallet } from "lucide-react";
 import { pick, type Lang } from "./i18n";
 import type { DeadlineFeeFacts } from "./deadline-fee-core";
+import { StructuredText } from "./structured-text";
 
 export type { DeadlineFeeFacts } from "./deadline-fee-core";
 export {
@@ -38,14 +39,20 @@ export function DeadlineFeeBox(props: {
       className={`grid gap-2 rounded-2xl border-2 border-[#a67c1f]/50 bg-[#a67c1f]/10 p-3.5 ${props.className ?? ""}`}
       aria-label={`${deadlineLabel}: ${props.facts.deadline}. ${feeLabel}: ${props.facts.applicationFee}`}
     >
-      <p className={`flex items-start gap-2 leading-relaxed ${text}`}>
+      <div className={`flex items-start gap-2 ${text}`}>
         <CalendarClock size={19} className="mt-0.5 shrink-0 text-[var(--gold)]" aria-hidden />
-        <span className="min-w-0 break-words"><strong>{deadlineLabel}:</strong> {props.facts.deadline}</span>
-      </p>
-      <p className={`flex items-start gap-2 leading-relaxed ${text}`}>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-bold uppercase tracking-wide text-[var(--dim)]">{deadlineLabel}</p>
+          <StructuredText text={props.facts.deadline} firstLineStrong />
+        </div>
+      </div>
+      <div className={`flex items-start gap-2 ${text}`}>
         <Wallet size={19} className="mt-0.5 shrink-0 text-[var(--gold)]" aria-hidden />
-        <span className="min-w-0 break-words"><strong>{feeLabel}:</strong> {props.facts.applicationFee}</span>
-      </p>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-bold uppercase tracking-wide text-[var(--dim)]">{feeLabel}</p>
+          <StructuredText text={props.facts.applicationFee} firstLineStrong />
+        </div>
+      </div>
     </div>
   );
 }

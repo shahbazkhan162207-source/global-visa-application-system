@@ -24,6 +24,7 @@ import {
 import { listingMatchesLevel } from "./field-groups";
 import { StepByStepLinks, singleLinkStepLinks } from "./step-links";
 import { DeadlineFeeBox, HAJJ_UMRAH_INFO_FACTS, factsForOfficialUrl, guideDeadlineFee, jobDeadlineFee, studyApplicationFeeText, studyDeadlineFee } from "./deadline-fee";
+import { StructuredText } from "./structured-text";
 
 type Dashboard = ApiResponse<typeof api, "getDashboard">;
 export type ScanGoal = "study" | "work" | "visit" | "hajj";
@@ -297,14 +298,12 @@ export function ScanOpportunities(props: {
           <BadgeCheck className="text-[var(--gold)]" aria-hidden />
           {t(["Step 3 of 6 — Check your details (filled automatically from your scan)", "Apni details check karein — scan se khud bhar gayi hain", "اپنی تفصیلات چیک کریں — اسکین سے خود بھر گئی ہیں", "تحقق من بياناتك — مُلئت تلقائياً من المسح"])}
         </h3>
-        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-          {t([
+        <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={t([
             "These details were read on your phone only. They are not sent anywhere and not saved anywhere else. Correct anything wrong, then confirm. Scan can make mistakes — your original documents are always right.",
             "Yeh details sirf aap ke phone par parhi gayi hain. Yeh kahin nahi jatin aur kahin aur save nahi hotin. Jo ghalat ho theek karein, phir confirm karein. Scan ghalti kar sakta hai — asli documents hamesha sahi hain.",
             "یہ تفصیلات صرف آپ کے فون پر پڑھی گئی ہیں۔ یہ ہمارے سرور پر نہیں جاتیں اور اکاؤنٹ میں محفوظ نہیں ہوتیں۔ جو غلط ہو ٹھیک کریں، پھر تصدیق کریں۔ اسکین غلطی کر سکتا ہے — اصل دستاویزات ہمیشہ درست ہیں۔",
             "قُرئت هذه البيانات على هاتفك فقط. لا تُرسل إلى خادمنا ولا تُحفظ في حسابك. صحّح أي خطأ ثم أكّد. قد يخطئ المسح — مستنداتك الأصلية هي الصحيحة دائماً.",
-          ])}
-        </p>
+          ])} />
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => speak(t([
             "Check your name and details. Fix anything wrong. Then tap the big confirm button to see your opportunities.",
@@ -377,8 +376,7 @@ export function ScanOpportunities(props: {
               </span>
             ))}
           </div>
-          <p className="mt-3 text-base leading-relaxed">
-            {p.education || p.field || p.trade
+          <StructuredText force className="mt-3 text-base leading-relaxed" text={p.education || p.field || p.trade
               ? t(["If this looks correct, tap the big green button below — your separate Guide page will open with suitable options and the full step-by-step process. Only open “Fix or add details” if something is wrong or missing.",
                    "Agar yeh theek lagta hai to neeche bara sabz button dabayein — aap ka alag Guide page khulay ga, suitable options aur poora step-by-step process ke saath. “Details theek / add karein” sirf tab kholein jab kuch ghalat ya missing ho.",
                    "اگر یہ درست لگتا ہے تو نیچے بڑا سبز بٹن دبائیں۔ ہم آپ کے لیے موزوں چیز اور اس کا پورا عمل دکھائیں گے۔ ”تفصیلات ٹھیک / شامل کریں“ صرف تب کھولیں جب کچھ غلط یا گم ہو۔",
@@ -386,8 +384,7 @@ export function ScanOpportunities(props: {
               : t(["Scan could not read your education, field or trade. Please open “Fix or add details” below and type them — then tap the big button.",
                    "Scan aap ki taleem, field ya hunar parh nahi saka. Neeche “Details theek / add karein” khol kar likh dein — phir bara button dabayein.",
                    "اسکین آپ کی تعلیم، فیلڈ یا ہنر پڑھ نہیں سکا۔ نیچے ”تفصیلات ٹھیک / شامل کریں“ کھول کر لکھ دیں — پھر بڑا بٹن دبائیں۔",
-                   "لم يستطع المسح قراءة تعليمك أو مجالك أو مهنتك. افتح «صحّح أو أضف البيانات» أدناه واكتبها — ثم اضغط الزر الكبير."])}
-          </p>
+                   "لم يستطع المسح قراءة تعليمك أو مجالك أو مهنتك. افتح «صحّح أو أضف البيانات» أدناه واكتبها — ثم اضغط الزر الكبير."])} />
         </div>
         <details className="mt-4" open={!(p.education || p.field || p.trade)}>
           <summary className="flex min-h-[56px] cursor-pointer items-center rounded-2xl border-2 border-[var(--border)] px-4 py-3 text-base font-extrabold">
@@ -510,12 +507,10 @@ export function ScanOpportunities(props: {
             {(props.globalCtx?.destination && props.globalCtx.destination !== "any" ? `${props.globalCtx.destination} — ` : "")}
             {p.goal === "study" ? t(["Study guide", "Study guide", "اسٹڈی گائیڈ", "دليل الدراسة"]) : p.goal === "work" ? t(["Work guide", "Work guide", "ورک گائیڈ", "دليل العمل"]) : p.goal === "visit" ? t(["Visit guide", "Visit guide", "وزٹ گائیڈ", "دليل الزيارة"]) : t(["Hajj & Umrah guide", "Hajj & Umrah guide", "حج و عمرہ گائیڈ", "دليل الحج والعمرة"])}
           </h3>
-          <p className="mt-2 text-base leading-relaxed text-white/90">
-            {t(["You filled all the fields. This separate page now guides you step by step: suitable options, why they fit, what is missing, real cost, last date, documents, full process and the official website for each option.",
+          <StructuredText force className="mt-2 text-base leading-relaxed text-white/90" text={t(["You filled all the fields. This separate page now guides you step by step: suitable options, why they fit, what is missing, real cost, last date, documents, full process and the official website for each option.",
                 "Aap ne saari fields fill kar di hain. Ab yeh alag page aap ko step by step guide karega: suitable options, kyun fit hain, kya kami hai, asal kharcha, aakhri tareekh, documents, poora process aur har option ki official website.",
                 "آپ نے ساری فیلڈز بھر دی ہیں۔ اب یہ الگ صفحہ آپ کو قدم بہ قدم گائیڈ کرے گا: موزوں آپشنز، کیوں موزوں ہیں، کیا کمی ہے، اصل خرچہ، آخری تاریخ، دستاویزات، پورا عمل اور ہر آپشن کی سرکاری ویب سائٹ۔",
-                "ملأت كل الحقول. هذه الصفحة المنفصلة ترشدك الآن خطوة بخطوة: الخيارات المناسبة، ولماذا تناسبك، وما الناقص، والتكلفة الحقيقية، وآخر موعد، والمستندات، والعملية كاملة والموقع الرسمي لكل خيار."])}
-          </p>
+                "ملأت كل الحقول. هذه الصفحة المنفصلة ترشدك الآن خطوة بخطوة: الخيارات المناسبة، ولماذا تناسبك، وما الناقص، والتكلفة الحقيقية، وآخر موعد، والمستندات، والعملية كاملة والموقع الرسمي لكل خيار."])} />
           <ol className="mt-4 space-y-2.5">
             {[
               t(["Read the suitable options below — each says why it fits you and what is missing.", "Neeche suitable options parhein — har option batata hai kyun fit hai aur kya kami hai.", "نیچے موزوں آپشنز پڑھیں — ہر آپشن بتاتا ہے کیوں موزوں ہے اور کیا کمی ہے۔", "اقرأ الخيارات المناسبة أدناه — كل خيار يوضح لماذا يناسبك وما الناقص."]),
@@ -547,14 +542,12 @@ export function ScanOpportunities(props: {
             <Sparkles className="text-[var(--gold)]" aria-hidden />
             {t(["Step 4 of 6 — These things are related to your CV / documents", "Step 4 of 6 — Yeh cheezain aap ki CV / documents se related hain", "قدم 4 از 6 — یہ چیزیں آپ کی CV / دستاویزات سے متعلق ہیں", "الخطوة 4 من 6 — هذه الأشياء متعلقة بسيرتك الذاتية / مستنداتك"])}
           </h3>
-          <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-            {t([
+          <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={t([
               "Only official-source-verified options are shown, with source and checked date. No admission, visa or job is guaranteed, and there is no success percentage. Apply and pay yourself on the official website. Never pay an agent.",
               "Sirf official source se verified options dikhaye gaye hain, source aur checked date ke saath. Admission, visa ya job ki guarantee nahi, aur success percentage bhi nahi. Apply aur payment khud official website par karein. Agent ko paisay kabhi na dein.",
               "صرف سرکاری ذریعے سے تصدیق شدہ آپشنز دکھائے گئے ہیں، ذریعے اور چیک تاریخ کے ساتھ۔ داخلے، ویزا یا نوکری کی ضمانت نہیں، اور کامیابی کا فیصد بھی نہیں۔ اپلائی اور ادائیگی خود سرکاری ویب سائٹ پر کریں۔ ایجنٹ کو پیسے کبھی نہ دیں۔",
               "تُعرض فقط الخيارات الموثقة من مصدر رسمي، مع المصدر وتاريخ التحقق. لا ضمان لقبول أو تأشيرة أو وظيفة، ولا نسبة نجاح. قدّم وادفع بنفسك في الموقع الرسمي. لا تدفع لوكيل أبداً.",
-            ])}
-          </p>
+            ])} />
           <p className="mt-3 rounded-2xl bg-[#15803d]/10 p-3.5 text-base font-semibold leading-relaxed">
             {t([
               `Related because your documents show: ${[p.education, p.field, p.trade, p.experience ? `${p.experience} years experience` : "", p.languageTest ? `${p.languageTest} ${p.languageScore}`.trim() : ""].filter(Boolean).join(" · ") || "details still missing — add education/field above and this list updates itself"}. Each option below says why it matches you and what is missing.`,
@@ -567,14 +560,12 @@ export function ScanOpportunities(props: {
             <p className="text-base font-extrabold">
               {t(["Latest research for your CV / documents (official sources only)", "Aap ki CV / documents ke liye latest research (sirf official sources)", "آپ کی CV / دستاویزات کے لیے تازہ تحقیق (صرف سرکاری ذرائع)", "أحدث بحث لسيرتك الذاتية / مستنداتك (مصادر رسمية فقط)"])}
             </p>
-            <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-              {t([
+            <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={t([
                 "Research starts automatically after scanning on official government/university/programme websites for your field, education and country. Only those words are searched — never your name, document or any number. Tap the button to research again.",
                 "Scan ke baad research khud start ho jati hai — aap ki field, taleem aur mulk ke liye official government/university/programme websites par. Sirf yehi alfaz search honge — aap ka naam, document ya koi number kabhi nahi. Dobara research ke liye button dabayein.",
                 "اسکین کے بعد تحقیق خود شروع ہو جاتی ہے — آپ کی فیلڈ، تعلیم اور ملک کے لیے سرکاری حکومتی/یونیورسٹی/پروگرام ویب سائٹس پر۔ صرف یہی الفاظ تلاش ہوں گے — آپ کا نام، دستاویز یا کوئی نمبر کبھی نہیں۔ دوبارہ تحقیق کے لیے بٹن دبائیں۔",
                 "يبدأ البحث تلقائياً بعد المسح في مواقع حكومية/جامعية/برامج رسمية لمجالك وتعليمك وبلدك. تُبحث هذه الكلمات فقط — أبداً اسمك أو مستندك أو أي رقم. اضغط الزر للبحث مجدداً.",
-              ])}
-            </p>
+              ])} />
             <button type="button" disabled={runResearch.isPending} onClick={() => runResearch.mutate()}
               className="mt-3 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-5 py-3.5 text-lg font-extrabold text-white disabled:opacity-50 dark:bg-[#d9b45c] dark:text-[#10222b]">
               <Search size={21} aria-hidden />
@@ -608,8 +599,8 @@ export function ScanOpportunities(props: {
                       <li key={r.url} className="rounded-2xl bg-[var(--surface)] p-4">
                         <p className="font-extrabold">{r.title}</p>
                         <span className={`mt-1.5 inline-block ${eligibilityBadgeClass("check")}`}>{eligibilityBadge("check", t)}</span>
-                        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{t(["Found by research — your eligibility for this exact programme/route is not confirmed here. Check marks/GPA, IELTS, subjects, funding and deadline on the official page before applying or paying.", "Research se mila — is exact programme/route ke liye aap ki eligibility yahan confirm nahi hai. Apply ya pay karne se pehle marks/GPA, IELTS, subjects, funding aur deadline official page par check karein.", "تحقیق سے ملا — اس درست پروگرام/راستے کے لیے آپ کی اہلیت یہاں تصدیق شدہ نہیں۔", "وجد بالبحث — أهليتك لهذا البرنامج/المسار الدقيق غير مؤكدة هنا."])}</p>
-                        {r.snippet && <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{r.snippet}</p>}
+                        <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={t(["Found by research — your eligibility for this exact programme/route is not confirmed here. Check marks/GPA, IELTS, subjects, funding and deadline on the official page before applying or paying.", "Research se mila — is exact programme/route ke liye aap ki eligibility yahan confirm nahi hai. Apply ya pay karne se pehle marks/GPA, IELTS, subjects, funding aur deadline official page par check karein.", "تحقیق سے ملا — اس درست پروگرام/راستے کے لیے آپ کی اہلیت یہاں تصدیق شدہ نہیں۔", "وجد بالبحث — أهليتك لهذا البرنامج/المسار الدقيق غير مؤكدة هنا."])} />
+                        {r.snippet && <StructuredText text={r.snippet} className="mt-1.5 text-sm text-[var(--dim)]" />}
                         <DeadlineFeeBox facts={factsForOfficialUrl(r.url)} lang={lang} compact className="mt-2" />
                         <StepByStepLinks lang={lang} className="mt-2" steps={singleLinkStepLinks({ title: r.title, url: r.url, source: r.source ?? "", facts: factsForOfficialUrl(r.url) })} />
                         <a href={r.url} target="_blank" rel="noreferrer"
@@ -617,7 +608,7 @@ export function ScanOpportunities(props: {
                           className="mt-2 flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-4 py-3 text-center font-extrabold text-white">
                           <ExternalLink size={18} aria-hidden /> {domainOf(r.url)}
                         </a>
-                        {r.source && <p className="mt-1.5 text-xs text-[var(--dim)]">{t(["Source", "Source", "ذریعہ", "المصدر"])}: {r.source}</p>}
+                        {r.source && <StructuredText text={r.source} heading={t(["Source", "Source", "ذریعہ", "المصدر"])} className="mt-2 text-xs text-[var(--dim)]" />}
                       </li>
                     ))}
                   </ul>
@@ -654,14 +645,12 @@ export function ScanOpportunities(props: {
             </div>
           )}
           {visible.length === 0 ? (
-            <p className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 font-semibold">
-              {t([
+            <StructuredText force className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 font-semibold" text={t([
                 "No eligible option to show for these details yet — options you are not eligible for are hidden, never shown as if you could apply. This is honest; we will not invent one. Check your education, field, marks/GPA and IELTS above, try “Any country”, or improve the missing piece first (IELTS, qualification, funds/home ties, employer offer). New verified options are added through daily updates.",
                 "In details ke liye abhi dikhane ko koi eligible option nahi — jin options ke liye aap eligible nahi, woh chhupaye gaye hain, apply-able bana kar nahi dikhaye jatay. Yeh sach hai; hum jhoota option nahi banayenge. Oopar education, field, marks/GPA aur IELTS check karein, “Koi bhi mulk” try karein, ya pehle kami puri karein (IELTS, qualification, funds/home ties, employer offer). Naye verified options daily updates se aate hain.",
                 "ان تفصیلات کے لیے ابھی کوئی تصدیق شدہ ملاپ نہیں ملا۔ یہ سچ ہے — ہم جھوٹا ملاپ نہیں بنائیں گے۔ ”کوئی بھی ملک“ آزمائیں، اوپر فیلڈ اور تعلیم چیک کریں، یا دوسرے دروازے دیکھیں۔",
                 "لا مطابقة موثقة لهذه البيانات بعد. هذا صدق — لن نخترع واحدة. جرّب «أي بلد»، وتحقق من مجالك وتعليمك أعلاه، أو انظر في الأبواب الأخرى.",
-              ])}
-            </p>
+              ])} />
           ) : (
             <div className="mt-4 space-y-4">
               {visible.map((o, idx) => {
@@ -796,12 +785,10 @@ export function ScanOpportunities(props: {
               <p className="text-lg font-extrabold">
                 {t(["Step 5 — Your Personal Report (A to Z)", "Step 5 — Aap ki Personal Report (A to Z)", "قدم 5 — آپ کی ذاتی رپورٹ (A to Z)", "الخطوة 5 — تقريرك الشخصي (من الألف إلى الياء)"])}
               </p>
-              <p className="mt-1 text-base leading-relaxed text-white/85">
-                {t(["One professional report with your best choices, expense, funding, IELTS bands, documents and process — download it and keep it. Only your preferences (education, field, marks) are saved for the report; your name, date of birth and document numbers are not saved.",
+              <StructuredText force className="mt-1 text-base leading-relaxed text-white/85" text={t(["One professional report with your best choices, expense, funding, IELTS bands, documents and process — download it and keep it. Only your preferences (education, field, marks) are saved for the report; your name, date of birth and document numbers are not saved.",
                     "Ek professional report aap ki best choices, kharcha, funding, IELTS bands, documents aur process ke saath — download karke rakh lein. Report ke liye sirf aap ki preferences (taleem, field, marks) save hoti hain; naam, date of birth aur document numbers save nahi hotay.",
                     "ایک پیشہ ورانہ رپورٹ آپ کی بہترین چوائسز، خرچہ، فنڈنگ، IELTS بینڈز، دستاویزات اور عمل کے ساتھ — ڈاؤن لوڈ کرکے رکھ لیں۔ رپورٹ کے لیے صرف آپ کی ترجیحات (تعلیم، فیلڈ، نمبر) محفوظ ہوتی ہیں؛ نام، تاریخ پیدائش اور دستاویز نمبر محفوظ نہیں ہوتے۔",
-                    "تقرير احترافي واحد مع أفضل خياراتك والمصاريف والتمويل ودرجات IELTS والمستندات والعملية — نزّله واحتفظ به. تُحفظ تفضيلاتك فقط (التعليم، المجال، الدرجات) للتقرير؛ لا يُحفظ اسمك أو تاريخ ميلادك أو أرقام مستنداتك."])}
-              </p>
+                    "تقرير احترافي واحد مع أفضل خياراتك والمصاريف والتمويل ودرجات IELTS والمستندات والعملية — نزّله واحتفظ به. تُحفظ تفضيلاتك فقط (التعليم، المجال، الدرجات) للتقرير؛ لا يُحفظ اسمك أو تاريخ ميلادك أو أرقام مستنداتك."])} />
               <button type="button" disabled={savePrefs.isPending}
                 onClick={() => savePrefs.mutate(undefined, { onSuccess: () => props.onOpenReport?.() })}
                 className="mt-3 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-[#d9b45c] px-5 py-3.5 text-lg font-extrabold text-[#1d4ed8] disabled:opacity-50">
@@ -819,14 +806,12 @@ export function ScanOpportunities(props: {
           <ClipboardCopy className="text-[var(--gold)]" aria-hidden />
           {t(["Your details — copy for the official portal", "Aap ki details — official portal ke liye copy karein", "آپ کی تفصیلات — سرکاری پورٹل کے لیے کاپی کریں", "بياناتك — انسخها للبوابة الرسمية"])}
         </h3>
-        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-          {t([
+        <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={t([
             "Use this to fill the official form yourself, field by field. Check every detail against your original documents before submitting — the official application is yours. Passport and national ID numbers are never written here; type those yourself from your documents.",
             "Is se official form khud field by field bharein. Submit karne se pehle har detail asli documents se check karein — official application aap ki hai. Passport aur national ID number yahan kabhi nahi likhe jate; woh documents se khud type karein.",
             "اس سے سرکاری فارم خود فیلڈ بہ فیلڈ بھریں۔ جمع کرانے سے پہلے ہر تفصیل اصل دستاویزات سے چیک کریں — سرکاری درخواست آپ کی ہے۔ پاسپورٹ اور شناختی کارڈ نمبر یہاں کبھی نہیں لکھے جاتے؛ وہ دستاویزات سے خود لکھیں۔",
             "استخدم هذا لملء النموذج الرسمي بنفسك، حقلاً بحقل. تحقق من كل تفصيل مقابل مستنداتك الأصلية قبل الإرسال — الطلب الرسمي طلبك. أرقام الجواز والهوية لا تُكتب هنا أبداً؛ اكتبها بنفسك من مستنداتك.",
-          ])}
-        </p>
+          ])} />
         <textarea aria-label={t(["Your details summary", "Aap ki details summary", "آپ کی تفصیلات خلاصہ", "ملخص بياناتك"])}
           readOnly rows={12} className={`${inputCls} mt-3 font-mono text-sm`} value={summary} />
         <div className="mt-3 grid gap-2 sm:grid-cols-2">

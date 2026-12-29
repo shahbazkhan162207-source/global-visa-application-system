@@ -11,6 +11,7 @@ import { pick, type Lang, type Quad, speechLangFor } from "./i18n";
 import { ListingWarning } from "./compare";
 import { eligibilityBadge, eligibilityBadgeClass } from "./eligibility";
 import { DeadlineFeeBox, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
+import { StructuredText } from "./structured-text";
 
 type LFn = (en: string, ur: string) => string;
 const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3.5 text-base outline-none focus:border-[#a67c1f]";
@@ -114,12 +115,10 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
         <FileText className="text-[var(--gold)]" aria-hidden />
         {L("Personal Report — your A to Z pack", "Personal Report — aap ka A to Z pack")}
       </h2>
-      <p className="mt-1 text-base leading-relaxed text-[var(--dim)]">
-        {t(["Answer 4 easy steps. You get: best universities/jobs for you, documents needed, IELTS needed or not + minimum bands, expense, funding, work hours during study, and next steps. Made on your phone.",
+      <StructuredText force className="mt-1 text-base leading-relaxed text-[var(--dim)]" text={t(["Answer 4 easy steps. You get: best universities/jobs for you, documents needed, IELTS needed or not + minimum bands, expense, funding, work hours during study, and next steps. Made on your phone.",
             "4 asaan steps ke jawab dein. Aap ko milega: aap ke liye best universities/jobs, kon se documents chahiye, IELTS chahiye ya nahi + minimum bands, kharcha, funding, study ke saath work hours, aur next steps. Aap ke phone par banti hai.",
             "4 آسان قدموں کے جواب دیں۔ آپ کو ملے گا: بہترین یونیورسٹیاں/نوکریاں، دستاویزات، IELTS چاہیے یا نہیں + کم از کم بینڈز، خرچ، فنڈنگ اور اگلے قدم۔",
-            "أجب عن 4 خطوات سهلة. ستحصل على أفضل الجامعات/الوظائف، والمستندات، وهل تحتاج IELTS + الحد الأدنى، والمصاريف والخطوات التالية."])}
-      </p>
+            "أجب عن 4 خطوات سهلة. ستحصل على أفضل الجامعات/الوظائف، والمستندات، وهل تحتاج IELTS + الحد الأدنى، والمصاريف والخطوات التالية."])} />
 
       <div className="mt-4" aria-label={t(cur.title)}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -259,7 +258,7 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
           ) : (
             <div className="mt-5 rounded-2xl bg-[var(--surface2)] p-4">
               <p className="font-bold">{L("No eligible choice to show with these answers yet. Do not worry.", "In jawabon par abhi dikhane ko koi eligible choice nahi. Fikar na karein.")}</p>
-              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{L("Ineligible options are hidden, never shown as if you could apply. Tap Back and change one answer (level, field, funding, country or trade), or improve the missing piece first (qualification, marks/GPA, IELTS, experience, employer offer). Your report will still download with next steps.", "Ineligible options chhupaye gaye hain, apply-able bana kar nahi dikhaye jatay. Back dabayein aur ek jawab badlein (level, field, funding, mulk ya hunar), ya pehle kami puri karein (qualification, marks/GPA, IELTS, tajurba, employer offer). Report phir bhi next steps ke saath download hogi.")}</p>
+              <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={L("Ineligible options are hidden, never shown as if you could apply. Tap Back and change one answer (level, field, funding, country or trade), or improve the missing piece first (qualification, marks/GPA, IELTS, experience, employer offer). Your report will still download with next steps.", "Ineligible options chhupaye gaye hain, apply-able bana kar nahi dikhaye jatay. Back dabayein aur ek jawab badlein (level, field, funding, mulk ya hunar), ya pehle kami puri karein (qualification, marks/GPA, IELTS, tajurba, employer offer). Report phir bhi next steps ke saath download hogi.")} />
             </div>
           )}
 

@@ -33,6 +33,7 @@ import {
   type EligibilityState,
 } from "./eligibility";
 import { PopularCountryCards } from "./country-cards";
+import { StructuredText } from "./structured-text";
 import type { FeedUpdate } from "./opportunity-countries";
 import { countryPhoto, REGION_PHOTOS } from "./country-photos";
 import { FlagCircle } from "./flag-circle";
@@ -1751,12 +1752,10 @@ function DestinationSpotlight(props: {
         <Building2 className="shrink-0 text-[var(--teal)]" aria-hidden />
         {t([`In ${dest}: eligibility-checked routes & universities`, `${dest} mein: eligibility-check kiye routes aur universities`, `${dest} میں: اہلیت چیک کیے راستے اور یونیورسٹیاں`, `في ${dest}: مسارات وجامعات مفحوصة الأهلية`])}
       </h3>
-      <p className="mt-1.5 text-base leading-relaxed text-[var(--dim)]">
-        {t(["Routes below are checked against your answers: ineligible ones are hidden, “Check official page” is not confirmed eligible. Directory universities state no programme criteria, so each one is check-official-page until you confirm your exact programme there.",
+      <StructuredText force className="mt-1.5 text-base leading-relaxed text-[var(--dim)]" text={t(["Routes below are checked against your answers: ineligible ones are hidden, “Check official page” is not confirmed eligible. Directory universities state no programme criteria, so each one is check-official-page until you confirm your exact programme there.",
             "Neeche routes aap ke jawabon se check kiye gaye hain: ineligible chhupaye gaye hain, “Official page check karein” confirmed eligible nahi hai. Directory universities programme criteria nahi batatin, is liye har ek official-page-check hai jab tak aap exact programme wahan confirm na karein.",
             "نیچے راستے آپ کے جوابوں سے چیک کیے گئے ہیں: نااہل چھپائے گئے ہیں۔ ڈائریکٹری یونیورسٹیاں پروگرام معیار نہیں بتاتیں۔",
-            "المسارات أدناه مفحوصة مقابل إجاباتك: غير المؤهلة مخفية. جامعات الدليل لا تذكر معايير البرامج."])}
-      </p>
+            "المسارات أدناه مفحوصة مقابل إجاباتك: غير المؤهلة مخفية. جامعات الدليل لا تذكر معايير البرامج."])} />
 
       {showStudy && (
         <div className="mt-4">
@@ -1799,12 +1798,10 @@ function DestinationSpotlight(props: {
                     `${dest} کے لیے ہماری ڈائریکٹری میں ${uniTotal} یونیورسٹیاں ہیں۔ سرکاری یونیورسٹی ویب سائٹ کھول کر داخلہ/اپلائی خود تلاش کریں۔`,
                     `${uniTotal} جامعة في دليلنا لـ${dest}. افتح موقع الجامعة الرسمي وابحث عن القبول/التقديم بنفسك.`])}
               </p>
-              <p className="mt-1 text-base leading-relaxed text-[var(--dim)]">
-                {t(["Arranged by field from words in each university's name (Medical, Technology, Business…); general universities are separate. The directory states no field or funding — confirm your exact programme on the official website.",
+              <StructuredText force className="mt-1 text-base leading-relaxed text-[var(--dim)]" text={t(["Arranged by field from words in each university's name (Medical, Technology, Business…); general universities are separate. The directory states no field or funding — confirm your exact programme on the official website.",
                     "Har university ke naam ke alfaz se field ke hisab se arrange (Medical, Technology, Business…); general universities alag hain. Directory field ya funding nahi batati — exact programme official website par confirm karein.",
                     "ہر یونیورسٹی کے نام کے الفاظ سے فیلڈ کے حساب سے ترتیب (Medical، Technology، Business…)؛ عمومی یونیورسٹیاں الگ ہیں۔ ڈائریکٹری فیلڈ یا فنڈنگ نہیں بتاتی — درست پروگرام سرکاری ویب سائٹ پر تصدیق کریں۔",
-                    "مرتبة حسب المجال من كلمات في اسم كل جامعة (طبية، تقنية، أعمال…)؛ والجامعات العامة منفصلة. الدليل لا يذكر مجالاً أو تمويلاً — أكّد برنامجك الدقيق في الموقع الرسمي."])}
-              </p>
+                    "مرتبة حسب المجال من كلمات في اسم كل جامعة (طبية، تقنية، أعمال…)؛ والجامعات العامة منفصلة. الدليل لا يذكر مجالاً أو تمويلاً — أكّد برنامجك الدقيق في الموقع الرسمي."])} />
               {(fieldSelected
                 ? [{ group: fieldGroup(tickedFieldIds[0] ?? "all"), items: chipUniversities }]
                 : groupDirectoryByField(chipUniversities)).map(({ group, items }) => {
@@ -2037,8 +2034,7 @@ function SaveResultCard(props: { t: (q: Quad) => string; door: EasyDoor; summary
       <h3 className="text-lg font-bold">{props.signedIn
         ? t(["Save your result in your account", "Apna result apne account mein save karein", "اپنا نتیجہ اپنے اکاؤنٹ میں محفوظ کریں", "احفظ نتيجتك في حسابك"])
         : t(["Save your result on this device", "Apna result is device par save karein", "اپنا نتیجہ اس ڈیوائس پر محفوظ کریں", "احفظ نتيجتك على هذا الجهاز"])}</h3>
-      <p className="mt-1 text-[15px] leading-relaxed text-[var(--dim)]">
-        {props.signedIn
+      <StructuredText force className="mt-1 text-[15px] leading-relaxed text-[var(--dim)]" text={props.signedIn
           ? t(["Your result saves in your account, so you can come back to it anytime on any phone. Documents stay on your phone; Export/Delete My Data is in My Data & Privacy.",
               "Aap ka result aap ke account mein save hota hai, taake aap kabhi bhi kisi bhi phone se wapas aa saken. Documents phone par rehte hain; Export/Delete My Data, My Data & Privacy mein hai.",
               "آپ کا نتیجہ آپ کے اکاؤنٹ میں محفوظ ہوتا ہے۔ دستاویزات فون پر رہتی ہیں۔",
@@ -2046,8 +2042,7 @@ function SaveResultCard(props: { t: (q: Quad) => string; door: EasyDoor; summary
           : t(["No login needed — this saves on this device. Login is optional: if you log in, our updates keep reaching you, all your data saves in your account on every device, and you use our tools signed in.",
               "Login zaroori nahi — ye is device par save hota hai. Login optional hai: agar login karein to hamari updates milti rahen gi, saara data account mein har device par save hoga, aur tools login karke use honge.",
               "لاگ ان ضروری نہیں — یہ اس ڈیوائس پر محفوظ ہوتا ہے۔ لاگ ان اختیاری ہے: اگر لاگ ان کریں تو ہماری اپڈیٹس ملتی رہیں گی، سارا ڈیٹا اکاؤنٹ میں ہر ڈیوائس پر محفوظ ہوگا، اور ٹولز لاگ ان کر کے استعمال ہوں گے۔",
-              "لا حاجة لتسجيل الدخول — يُحفظ هذا على جهازك. تسجيل الدخول اختياري: إذا سجلت تصلك تحديثاتنا وتُحفظ كل بياناتك في حسابك على كل جهاز وتستخدم أدواتنا وأنت مسجل."])}
-      </p>
+              "لا حاجة لتسجيل الدخول — يُحفظ هذا على جهازك. تسجيل الدخول اختياري: إذا سجلت تصلك تحديثاتنا وتُحفظ كل بياناتك في حسابك على كل جهاز وتستخدم أدواتنا وأنت مسجل."])} />
       <button type="button" onClick={() => void save()} disabled={busy}
         className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-5 py-3 font-semibold text-white dark:bg-[#7cc4de] dark:text-[#0b1116] sm:w-auto">
         <CheckCircle2 size={20} aria-hidden /> {saved
@@ -2090,7 +2085,7 @@ export function RequiredTestsBlock(props: { tests?: RequiredTest[]; t: (q: Quad)
               <span className={testStatusClass(x.status)}>{t(TEST_STATUS_LABEL[x.status])}</span>
               <strong>{x.name}</strong>
             </span>
-            <span className="mt-0.5 block text-sm leading-relaxed text-[var(--dim)]">{x.detail}</span>
+            <StructuredText text={x.detail} className="mt-1 text-sm text-[var(--dim)]" />
           </li>
         ))}
       </ul>
@@ -2345,10 +2340,10 @@ export function EasyResultGuide(props: {
             <p className="mt-0.5 text-[15px] leading-relaxed text-[var(--dim)]">{t(["Only options matching these answers are shown below. Wrong answer? Use Change below — nothing is lost.", "Neeche sirf wohi options hain jo in jawabon se match karte hain. Jawab ghalat hai? Neeche Change dabayein — kuch khatam nahi hoga.", "نیچے صرف وہی آپشنز ہیں جو ان جوابوں سے ملتے ہیں۔ جواب غلط ہے؟ نیچے تبدیلی دبائیں — کچھ ختم نہیں ہوگا۔", "تظهر أدناه الخيارات المطابقة لهذه الإجابات فقط. إجابة خاطئة؟ استخدم التغيير أدناه — لن يضيع شيء."])}</p>
           </div>
           {/* One summary line, not seven chips (24 Dec 2026 spec). */}
-          <p className="rounded-2xl bg-[var(--surface2)] px-4 py-3 text-[15px] font-semibold leading-relaxed"
+          <div className="rounded-2xl bg-[var(--surface2)] px-4 py-3 text-[15px] font-semibold leading-relaxed"
             aria-label={t(["Your choices", "Aap ki choices", "آپ کی چوائسز", "اختياراتك"])}>
-            {choiceChips.join(" · ")}
-          </p>
+            <StructuredText force text={choiceChips.join("\n")} />
+          </div>
           <SaveResultCard t={t} door={door} signedIn={props.signedIn} onLoginOptional={props.onLoginOptional} summary={`${destLabel} — ${t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)}: ${choiceChips.join(" · ")}`} />
           <div>
             <button type="button" onClick={() => setShowChange((v) => !v)} aria-expanded={showChange}
@@ -2390,12 +2385,12 @@ export function EasyResultGuide(props: {
           <h3 className="pt-2 text-2xl font-extrabold leading-tight">
             {t(["Options checked against your eligibility", "Aap ki eligibility se check kiye gaye options", "آپ کی اہلیت سے چیک کیے گئے آپشنز", "خيارات تم فحصها مقابل أهليتك"])}
           </h3>
-          <p className="rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed" role="status">
-            {t([`Eligible match: ${results.filter((r) => r.eligibility === "yes").length} · Check official page: ${results.filter((r) => r.eligibility === "check").length}. Options you are not eligible for are hidden — they are not shown at all. “Check official page” is not confirmed eligible.`,
+          <div className="rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed" role="status">
+            <StructuredText force text={t([`Eligible match: ${results.filter((r) => r.eligibility === "yes").length} · Check official page: ${results.filter((r) => r.eligibility === "check").length}. Options you are not eligible for are hidden — they are not shown at all. “Check official page” is not confirmed eligible.`,
                 `Eligible match: ${results.filter((r) => r.eligibility === "yes").length} · Official page check karein: ${results.filter((r) => r.eligibility === "check").length}. Jin options ke liye aap eligible nahi, woh chhupaye gaye hain — bilkul nahi dikhaye jatay. “Official page check karein” confirmed eligible nahi hai.`,
                 `اہل میل: ${results.filter((r) => r.eligibility === "yes").length} · سرکاری صفحہ چیک کریں: ${results.filter((r) => r.eligibility === "check").length}۔ جن آپشنز کے لیے آپ اہل نہیں وہ چھپائے گئے ہیں۔`,
-                `تطابق مؤهل: ${results.filter((r) => r.eligibility === "yes").length} · تحقق في الصفحة الرسمية: ${results.filter((r) => r.eligibility === "check").length}. الخيارات غير المؤهلة لك مخفية.`])}
-          </p>
+                `تطابق مؤهل: ${results.filter((r) => r.eligibility === "yes").length} · تحقق في الصفحة الرسمية: ${results.filter((r) => r.eligibility === "check").length}. الخيارات غير المؤهلة لك مخفية.`])} />
+          </div>
           <p className="flex items-start gap-2.5 rounded-2xl border-2 border-[#b3261e]/50 bg-[#b3261e]/5 p-4 text-base font-bold leading-relaxed">
             <ShieldAlert className="mt-0.5 shrink-0 text-[var(--red)]" size={24} aria-hidden />
             {results.some((r) => r.url)
@@ -2424,12 +2419,10 @@ export function EasyResultGuide(props: {
             </p>
           </details>
           {results.length === 0 && (
-            <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base leading-relaxed">
-              {t(["No eligible option found for your answers yet — ineligible options are hidden, never shown as if you could apply. Go Back and change one answer (country, funding, field or category detail), or improve the missing piece named in the notes above (IELTS, marks/GPA, qualification, funds, invitation, hospital letter or onward ticket), then check again. We will not invent an option or a guarantee.",
+            <StructuredText force className="rounded-2xl bg-[var(--surface2)] p-4 text-base leading-relaxed" text={t(["No eligible option found for your answers yet — ineligible options are hidden, never shown as if you could apply. Go Back and change one answer (country, funding, field or category detail), or improve the missing piece named in the notes above (IELTS, marks/GPA, qualification, funds, invitation, hospital letter or onward ticket), then check again. We will not invent an option or a guarantee.",
                   "Aap ke jawabon ke liye abhi koi eligible option nahi mila — ineligible options chhupaye jatay hain, aise nahi dikhaye jatay jaise aap apply kar sakte hon. Wapas ja kar ek jawab badlein (mulk, funding, field ya category detail), ya oopar notes mein likhi kami puri karein (IELTS, marks/GPA, qualification, funds, invitation, hospital letter ya onward ticket), phir dobara check karein. Hum option ya guarantee invent nahi karenge.",
                   "آپ کے جوابوں کے لیے ابھی کوئی اہل آپشن نہیں ملا — نااہل آپشنز چھپائے جاتے ہیں۔ واپس جا کر ایک جواب بدلیں یا کمی پوری کریں، پھر دوبارہ چیک کریں۔",
-                  "لا خيار مؤهل لإجاباتك بعد — الخيارات غير المؤهلة مخفية. ارجع وغيّر إجابة واحدة أو أكمل النقص، ثم تحقق مجدداً."])}
-            </p>
+                  "لا خيار مؤهل لإجاباتك بعد — الخيارات غير المؤهلة مخفية. ارجع وغيّر إجابة واحدة أو أكمل النقص، ثم تحقق مجدداً."])} />
           )}
 
           {(results.length === 0 || results.every((r) => r.eligibility === "no")) && (() => {
@@ -2471,12 +2464,10 @@ export function EasyResultGuide(props: {
             );
           })()}
           {results.length > 0 && (
-            <p className="rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed">
-              {t(["Want to compare? Tap “Compare” on 2–3 options below — country, funding, deadline and days left, fee and English requirement will show side by side. The chip on each card shows how many days are left, so apply first where time is shortest.",
+            <StructuredText force className="rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed" text={t(["Want to compare? Tap “Compare” on 2–3 options below — country, funding, deadline and days left, fee and English requirement will show side by side. The chip on each card shows how many days are left, so apply first where time is shortest.",
                   "Compare karna hai? Neeche 2–3 options par “Compare” dabayein — mulk, funding, deadline aur baqi din, fee aur English requirement side by side dikhegi. Har card ki chip batati hai kitne din baqi hain, pehle wahan apply karein jahan waqt sab se kam hai.",
                   "موازنہ کرنا ہے؟ نیچے 2–3 آپشنز پر ”موازنہ“ دبائیں — ملک، فنڈنگ، آخری تاریخ اور باقی دن، فیس اور انگریزی تقاضہ ساتھ ساتھ دکھے گا۔ ہر کارڈ کی چپ بتاتی ہے کتنے دن باقی ہیں، پہلے وہاں اپلائی کریں جہاں وقت سب سے کم ہے۔",
-                  "تريد المقارنة؟ اضغط «قارن» على خيارين أو ثلاثة أدناه — ستظهر الدولة والتمويل والموعد والأيام المتبقية والرسوم ومتطلب الإنجليزية جنباً إلى جنب. الشريحة على كل بطاقة توضح الأيام المتبقية، فقدّم أولاً حيث الوقت أقصر."])}
-            </p>
+                  "تريد المقارنة؟ اضغط «قارن» على خيارين أو ثلاثة أدناه — ستظهر الدولة والتمويل والموعد والأيام المتبقية والرسوم ومتطلب الإنجليزية جنباً إلى جنب. الشريحة على كل بطاقة توضح الأيام المتبقية، فقدّم أولاً حيث الوقت أقصر."])} />
           )}
           {results.length > 0 && guideTickedIds.length > 1 && (
             <div aria-label={t(["Show ticked fields", "Tick ki gayi fields dikhayein", "ٹک کی گئی فیلڈز دکھائیں", "أظهر المجالات المختارة"])}>
@@ -2543,10 +2534,10 @@ export function EasyResultGuide(props: {
                   <span className={`mt-0.5 block break-words text-sm font-bold leading-tight ${routeKind(door, r) === "direct" ? "text-[var(--teal)]" : "text-[var(--amber)]"}`}>{t(ROUTE_LABEL[routeKind(door, r)])}</span>
                 </span>
               </div>
-              <p className="mt-2.5 flex items-start gap-2 text-[15px] font-semibold leading-relaxed">
+              <div className="mt-2.5 flex items-start gap-2 text-[15px] font-semibold">
                 <CalendarClock size={18} aria-hidden className="mt-0.5 shrink-0 text-[var(--accent)]" />
-                <span>{timelineLine(r, t, lang)}</span>
-              </p>
+                <StructuredText text={timelineLine(r, t, lang)} className="min-w-0 flex-1" />
+              </div>
               <dl className="mt-3 space-y-3 text-base leading-relaxed">
                 {([
                   [CheckCircle2, t(["1. Can you apply?", "1. Kya aap apply kar sakte hain?", "1۔ کیا آپ اپلائی کر سکتے ہیں؟", "1. هل يمكنك التقديم؟"]), r.canApply],
@@ -2560,7 +2551,7 @@ export function EasyResultGuide(props: {
                     <Icon className="mt-1 shrink-0 text-[var(--teal)]" size={22} aria-hidden />
                     <div>
                       <dt className="font-extrabold">{label}</dt>
-                      <dd className="text-[var(--dim)]">{value}</dd>
+                      <dd className="text-[var(--dim)]"><StructuredText text={value} /></dd>
                     </div>
                   </div>
                 ))}
@@ -2573,7 +2564,7 @@ export function EasyResultGuide(props: {
                   {r.process.map((stepText, i) => (
                     <li key={i} className="flex gap-3 text-base leading-relaxed">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1d4ed8] text-sm font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">{i + 1}</span>
-                      <span className="pt-0.5">{stepText}</span>
+                      <StructuredText text={stepText} className="min-w-0 flex-1 pt-0.5" />
                     </li>
                   ))}
                 </ol>
@@ -2644,10 +2635,8 @@ export function EasyResultGuide(props: {
                   <ExternalLink size={24} className="shrink-0" aria-hidden />
                 </a>
               </>)}
-              <p className="mt-2.5 text-sm leading-relaxed text-[var(--dim)]">
-                {t(["Source", "Source", "ماخذ", "المصدر"])}: {r.source} · {t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])} {r.checked}.{" "}
-                {t(["Check again on the official site before paying anyone.", "Kisi ko pay karne se pehle official site par dobara check karein.", "کسی کو ادائیگی سے پہلے سرکاری ویب سائٹ پر دوبارہ چیک کریں۔", "تحقق مجدداً في الموقع الرسمي قبل الدفع لأي شخص."])}
-              </p>
+              <StructuredText heading={t(["Source", "Source", "ماخذ", "المصدر"])} className="mt-3 text-sm text-[var(--dim)]"
+                text={`${r.source}. ${t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])}: ${r.checked}. ${t(["Check again on the official site before paying anyone.", "Kisi ko pay karne se pehle official site par dobara check karein.", "کسی کو ادائیگی سے پہلے سرکاری ویب سائٹ پر دوبارہ چیک کریں۔", "تحقق مجدداً في الموقع الرسمي قبل الدفع لأي شخص."])}`} />
             </article>
           ))}
 
@@ -2688,12 +2677,10 @@ export function EasyResultGuide(props: {
                   <ListChecks className="text-[var(--gold)]" aria-hidden />
                   {t(["Optional — choose an option above first", "Pehle upar ek option choose karein", "پہلے اوپر ایک آپشن منتخب کریں", "اختر خياراً أعلاه أولاً"])}
                 </h3>
-                <p className="mt-2 text-base leading-relaxed">
-                  {t(["Tap “I choose this” on any university / job / visa option above. Then — and only then — we show that option's full requirements, let you add your documents here, tell you exactly what is missing, and help you make one professional file for applying. Documents stay on your phone; nothing is uploaded.",
+                <StructuredText force className="mt-2 text-base leading-relaxed" text={t(["Tap “I choose this” on any university / job / visa option above. Then — and only then — we show that option's full requirements, let you add your documents here, tell you exactly what is missing, and help you make one professional file for applying. Documents stay on your phone; nothing is uploaded.",
                       "Upar kisi university / job / visa option par “Main yeh choose karta hoon” dabayein. Phir — sirf tab — hum us option ki poori requirements dikhayenge, yahin documents dalne denge, exact kami batayenge, aur apply ke liye ek professional file banane mein madad karenge. Documents phone par hi rehte hain; kuch upload nahi hota.",
                       "اوپر کسی یونیورسٹی / نوکری / ویزا آپشن پر ”میں یہ منتخب کرتا ہوں“ دبائیں۔ پھر — صرف تب — ہم اس آپشن کے پورے تقاضے دکھائیں گے، یہیں دستاویزات ڈالنے دیں گے، درست کمی بتائیں گے، اور اپلائی کے لیے ایک پیشہ ورانہ فائل بنانے میں مدد کریں گے۔ دستاویزات فون پر ہی رہتی ہیں؛ کچھ اپلوڈ نہیں ہوتا۔",
-                      "اضغط «أختار هذا» على أي خيار جامعة / وظيفة / تأشيرة أعلاه. عندها فقط نعرض متطلبات ذلك الخيار كاملة، ونتيح إضافة مستنداتك هنا، ونخبرك بالناقص بالضبط، ونساعدك في صنع ملف احترافي واحد للتقديم. المستندات تبقى على هاتفك؛ لا يُرفع شيء."])}
-                </p>
+                      "اضغط «أختار هذا» على أي خيار جامعة / وظيفة / تأشيرة أعلاه. عندها فقط نعرض متطلبات ذلك الخيار كاملة، ونتيح إضافة مستنداتك هنا، ونخبرك بالناقص بالضبط، ونساعدك في صنع ملف احترافي واحد للتقديم. المستندات تبقى على هاتفك؛ لا يُرفع شيء."])} />
               </>);
               const items = CHECKLISTS[door];
               const readyCount = items.filter((_, i) => ticked[`${door}-${i}`] || attached[`${door}-${i}`]).length;
@@ -2840,12 +2827,10 @@ export function EasyResultGuide(props: {
                 </div>
                 <SelfTrackingTimeline t={t} storageKey={chosen.key}
                   applyBy={chosen.deadlineText} />
-                <p className="mt-3 text-sm font-semibold leading-relaxed text-[var(--dim)]">
-                  {t(["Documents stay on your phone — files are kept only in this page on your device and merged here; nothing is uploaded to any server. PDF, JPG and PNG files merge into the PDF; other types (Word etc.) cannot merge — convert them to PDF first, or use the File Builder.",
+                <StructuredText force className="mt-3 text-sm font-semibold leading-relaxed text-[var(--dim)]" text={t(["Documents stay on your phone — files are kept only in this page on your device and merged here; nothing is uploaded to any server. PDF, JPG and PNG files merge into the PDF; other types (Word etc.) cannot merge — convert them to PDF first, or use the File Builder.",
                       "Documents phone par hi rehte hain — files sirf is page mein aap ke device par rehti hain aur yahin merge hoti hain; server par kuch upload nahi hota. PDF, JPG aur PNG files PDF mein merge hoti hain; doosri types (Word waghera) merge nahi hotin — pehle PDF bana lein, ya File Builder use karein.",
                       "دستاویزات فون پر ہی رہتی ہیں — فائلیں صرف اس صفحے میں آپ کے آلے پر رہتی ہیں اور یہیں ضم ہوتی ہیں؛ سرور پر کچھ اپلوڈ نہیں ہوتا۔ PDF، JPG اور PNG فائلیں PDF میں ضم ہوتی ہیں؛ دیگر اقسام (Word وغیرہ) ضم نہیں ہوتیں — پہلے PDF بنائیں، یا فائل بلڈر استعمال کریں۔",
-                      "المستندات تبقى على هاتفك — الملفات تبقى في هذه الصفحة على جهازك وتُدمج هنا؛ لا يُرفع شيء لأي خادم. ملفات PDF وJPG وPNG تُدمج في PDF؛ الأنواع الأخرى (Word وغيرها) لا تُدمج — حوّلها إلى PDF أولاً أو استخدم منشئ الملف."])}
-                </p>
+                      "المستندات تبقى على هاتفك — الملفات تبقى في هذه الصفحة على جهازك وتُدمج هنا؛ لا يُرفع شيء لأي خادم. ملفات PDF وJPG وPNG تُدمج في PDF؛ الأنواع الأخرى (Word وغيرها) لا تُدمج — حوّلها إلى PDF أولاً أو استخدم منشئ الملف."])} />
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <button type="button" onClick={downloadSummary}
                     className="flex min-h-[60px] items-center justify-center gap-2 rounded-2xl border-2 border-[#1d4ed8] px-4 py-3 text-base font-extrabold dark:border-[#a67c1f]">
@@ -3394,13 +3379,11 @@ export function EasyStart(props: {
 
       {voiceNote && <p role="status" className="mt-3 rounded-2xl bg-[#a67c1f]/15 p-3.5 text-base font-semibold leading-relaxed">{voiceNote}</p>}
       {helpOpen && (
-        <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 text-base leading-relaxed">
-          {question ? t(question.help) : t([
+        <StructuredText force className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 text-base leading-relaxed" text={question ? t(question.help) : t([
             "One question per page. Tap one big button and the next page opens by itself. First choose Study, Job, Visit or Hajj/Umrah — or tap More visa types for Business, Family/Spouse, Medical and Transit. Then choose the region and the specific country you want to go to. Then that country's page opens with its flag and your options. At the end, your separate Guide page shows everything step by step. We only show the path — you apply and pay yourself on the official website. No agent in the middle.",
             "Har page par ek sawal. Ek bara button dabayein, agla page khud khul jayega. Pehle Study, Job, Visit ya Hajj/Umrah choose karein — ya Business, Family/Spouse, Medical aur Transit ke liye Mazeed visa types dabayein. Phir region aur specific mulk choose karein jahan jana hai. Phir us mulk ka page us ke flag aur aap ke options ke saath khulay ga. Aakhir mein aap ka alag Guide page sab kuch step by step dikhayega. Hum sirf rasta dikhatay hain — apply aur payment aap khud official website par karein. Agent beech mein nahi.",
             "ہر صفحے پر ایک سوال۔ ایک بڑا بٹن دبائیں، اگلا صفحہ خود کھل جائے گا۔ پہلے اسٹڈی، جاب، وزٹ یا حج/عمرہ منتخب کریں۔ پھر خطہ اور مخصوص ملک منتخب کریں جہاں جانا ہے۔ پھر اس ملک کا صفحہ اس کے جھنڈے اور آپ کے آپشنز کے ساتھ کھلے گا۔ آخر میں آپ کا الگ گائیڈ پیج سب کچھ قدم بہ قدم دکھائے گا۔ ہم صرف راستہ دکھاتے ہیں — اپلائی اور ادائیگی آپ خود سرکاری ویب سائٹ پر کریں۔ ایجنٹ بیچ میں نہیں۔",
-            "سؤال واحد في كل صفحة. اضغط زراً كبيراً واحداً وستُفتح الصفحة التالية بنفسها. اختر أولاً الدراسة أو العمل أو الزيارة أو الحج/العمرة. ثم اختر المنطقة والبلد المحدد الذي تريد الذهاب إليه. ثم تُفتح صفحة ذلك البلد بعلمه وخياراتك. في النهاية تعرض صفحة دليلك المنفصلة كل شيء خطوة بخطوة. نُريك الطريق فقط — وأنت تقدّم وتدفع بنفسك في الموقع الرسمي. لا وكيل في الوسط."])}
-        </p>
+            "سؤال واحد في كل صفحة. اضغط زراً كبيراً واحداً وستُفتح الصفحة التالية بنفسها. اختر أولاً الدراسة أو العمل أو الزيارة أو الحج/العمرة. ثم اختر المنطقة والبلد المحدد الذي تريد الذهاب إليه. ثم تُفتح صفحة ذلك البلد بعلمه وخياراتك. في النهاية تعرض صفحة دليلك المنفصلة كل شيء خطوة بخطوة. نُريك الطريق فقط — وأنت تقدّم وتدفع بنفسك في الموقع الرسمي. لا وكيل في الوسط."])} />
       )}
 
       {/* ---------- PAGE 0: your country first (25 Dec 2026) ---------- */}

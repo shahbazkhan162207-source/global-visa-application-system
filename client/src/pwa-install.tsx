@@ -3,6 +3,7 @@ import { CheckCircle2, Download, Share, Smartphone } from "lucide-react";
 import icon180 from "./assets/pwa/icon-180.png";
 import icon192 from "./assets/pwa/icon-192.png";
 import icon512 from "./assets/pwa/icon-512.png";
+import { StructuredText } from "./structured-text";
 
 type LFn = (en: string, ur: string) => string;
 
@@ -234,10 +235,8 @@ export function InstallAppCard({ L }: { L: LFn }) {
           </ol>
         </>
       )}
-      <p className="mt-4 text-sm leading-relaxed text-[var(--dim)]">
-        {L("Honest note: this is the real installable app (PWA) for Android and iPhone. A signed Android APK file needs the owner's signing key (Capacitor/TWA route), and an iPhone App Store version needs the owner's Apple Developer account + App Store review — no fake APK/IPA file is given. Offline, the installed shell opens and clearly asks you to reconnect before trusting any deadline or fee.",
-          "Sachai: ye Android aur iPhone ke liye asal installable app (PWA) hai. Signed Android APK file ke liye owner ki signing key chahiye (Capacitor/TWA rasta), aur iPhone App Store version ke liye owner ka Apple Developer account + App Store review chahiye — koi fake APK/IPA file nahi di jati. Offline mein installed shell khulta hai aur saaf kehta hai ke deadline/fee par bharosa karne se pehle dobara connect karein.")}
-      </p>
+      <StructuredText force className="mt-4 text-sm leading-relaxed text-[var(--dim)]" text={L("Honest note: this is the real installable app (PWA) for Android and iPhone. A signed Android APK file needs the owner's signing key (Capacitor/TWA route), and an iPhone App Store version needs the owner's Apple Developer account + App Store review — no fake APK/IPA file is given. Offline, the installed shell opens and clearly asks you to reconnect before trusting any deadline or fee.",
+          "Sachai: ye Android aur iPhone ke liye asal installable app (PWA) hai. Signed Android APK file ke liye owner ki signing key chahiye (Capacitor/TWA rasta), aur iPhone App Store version ke liye owner ka Apple Developer account + App Store review chahiye — koi fake APK/IPA file nahi di jati. Offline mein installed shell khulta hai aur saaf kehta hai ke deadline/fee par bharosa karne se pehle dobara connect karein.")} />
     </section>
   );
 }

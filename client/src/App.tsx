@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FactRow, StructuredText } from "./structured-text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshStatusLine, SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
@@ -136,14 +137,12 @@ function HeroStart(props: { lang: Lang; residence: string; nationality: string }
           <h2 className="text-[19px] font-extrabold leading-tight text-[#0f2a5c] sm:text-[21px]">
             {pick(lang, ["Start here — answer simple questions", "Yahan se shuru karein — asaan sawalon ke jawab dein", "یہاں سے شروع کریں — آسان سوالوں کے جواب دیں", "ابدأ هنا — أجب عن أسئلة بسيطة"])}
           </h2>
-          <p className="mt-1.5 text-[14px] font-medium leading-relaxed text-[#334155] sm:text-[15px]">
-            {pick(lang, [
+          <StructuredText force className="mt-1.5 text-[14px] font-medium leading-relaxed text-[#334155] sm:text-[15px]" text={pick(lang, [
               "Tell us where you live, your nationality and where you want to go. We show the path — you apply and pay yourself on the official website. No one can guarantee a visa.",
               "Pehle batayein aap kahan rehte hain, aap ki nationality kya hai, phir kahan jana chahte hain. Hum rasta dikhate hain — apply aur payment aap khud official website par karte hain. Visa ki guarantee koi nahi de sakta.",
               "پہلے بتائیں آپ کہاں رہتے ہیں، آپ کی قومیت کیا ہے، پھر کہاں جانا چاہتے ہیں۔ ہم راستہ دکھاتے ہیں — اپلائی اور ادائیگی آپ خود سرکاری ویب سائٹ پر کرتے ہیں۔ ویزا کی ضمانت کوئی نہیں دے سکتا۔",
               "أخبرنا أولاً أين تقيم وما جنسيتك، ثم أين تريد الذهاب. نُريك الطريق — وأنت تقدّم وتدفع بنفسك في الموقع الرسمي. لا أحد يضمن التأشيرة.",
-            ])}
-          </p>
+            ])} />
         </div>
         <button type="button" onClick={goToFlow}
           aria-label={pick(lang, [
@@ -270,13 +269,13 @@ function ClosingSoonStrip(props: {
                 )}
               </div>
               {usingRound && s.nextRoundNote && (
-                <p className="text-[13px] font-semibold leading-relaxed text-[var(--text)]">{s.nextRoundNote}</p>
+                <StructuredText text={s.nextRoundNote} className="text-[13px] font-semibold text-[var(--text)]" />
               )}
               {!usingRound && s.closingSoonNote && (
-                <p className="text-[13px] font-semibold leading-relaxed text-[var(--text)]">{s.closingSoonNote}</p>
+                <StructuredText text={s.closingSoonNote} className="text-[13px] font-semibold text-[var(--text)]" />
               )}
               {s.closingSoonWarning && (
-                <p className="rounded-xl bg-[#b3261e]/10 px-3 py-2 text-[13px] font-extrabold leading-relaxed text-[var(--red)]">{s.closingSoonWarning}</p>
+                <div className="rounded-xl bg-[#b3261e]/5 px-3 py-2.5 text-[13px] text-[var(--red)]"><StructuredText text={s.closingSoonWarning} heading="Important" force firstLineStrong /></div>
               )}
               <p className="text-xs font-semibold text-[var(--dim)]">
                 {pick(lang, [`Checked ${s.lastChecked}`, `Checked ${s.lastChecked}`, `تصدیق ${s.lastChecked}`, `تم التحقق ${s.lastChecked}`])}
@@ -807,12 +806,10 @@ export function App() {
             <h1 data-page-heading tabIndex={-1} className="max-w-xl text-[28px] font-extrabold leading-[1.15] tracking-tight text-white outline-none sm:text-[42px]">
               {pick(lang, ["Apply yourself. No agent in the middle.", "Khud apply karein. Agent beech mein nahi.", "خود اپلائی کریں۔ ایجنٹ بیچ میں نہیں۔", "قدّم بنفسك. لا وكيل في الوسط."])}
             </h1>
-            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/90 sm:text-[17px]">
-              {pick(lang, ["Study, jobs, visit and Hajj/Umrah for every country — check your eligibility first, see only options you can really apply for, then apply and pay yourself on the official website.",
+            <StructuredText force className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/90 sm:text-[17px]" text={pick(lang, ["Study, jobs, visit and Hajj/Umrah for every country — check your eligibility first, see only options you can really apply for, then apply and pay yourself on the official website.",
                            "Har mulk ke liye study, jobs, visit aur Hajj/Umrah — pehle eligibility check karein, sirf wohi options dekhein jin ke liye aap waqai apply kar sakte hain, phir official website par khud apply aur pay karein.",
                            "ہر ملک کے لیے اسٹڈی، جابز، وزٹ اور حج/عمرہ — پہلے اہلیت چیک کریں، صرف وہی آپشنز دیکھیں جن کے لیے آپ واقعی اپلائی کر سکتے ہیں، پھر سرکاری ویب سائٹ پر خود اپلائی اور ادائیگی کریں۔",
-                           "الدراسة والوظائف والزيارة والحج/العمرة لكل بلد — تحقق من أهليتك أولاً، وشاهد فقط الخيارات التي يمكنك التقديم عليها فعلاً، ثم قدّم وادفع بنفسك في الموقع الرسمي."])}
-            </p>
+                           "الدراسة والوظائف والزيارة والحج/العمرة لكل بلد — تحقق من أهليتك أولاً، وشاهد فقط الخيارات التي يمكنك التقديم عليها فعلاً، ثم قدّم وادفع بنفسك في الموقع الرسمي."])} />
             <HeroStart lang={lang} residence={globalCtx.residence} nationality={globalCtx.nationality} />
             <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 lg:grid-cols-4">
               {([[BadgeCheck, ["Free guidance", "Free guidance", "مفت رہنمائی", "إرشاد مجاني"]], [Landmark, ["Official links only", "Sirf official links", "صرف سرکاری لنکس", "روابط رسمية فقط"]], [ShieldCheck, ["No agent fee", "Agent fee nahi", "ایجنٹ فیس نہیں", "لا رسوم وكيل"]], [ListChecks, ["Login optional — updates + data saved", "Login optional — updates + data save", "لاگ ان اختیاری — اپڈیٹس + ڈیٹا محفوظ", "تسجيل الدخول اختياري — تحديثات + بيانات محفوظة"]]] as [typeof BadgeCheck, Quad][]).map(([Icon, label]) => (
@@ -1680,7 +1677,7 @@ function ApplicationDetail(props: {
           {steps.map((s) => (
             <li key={s.title} className="border-l-2 border-[#a67c1f]/50 pl-4">
               <p className="font-bold">{s.title}</p>
-              <p className="mt-0.5 text-sm leading-relaxed text-[var(--dim)]">{s.detail}</p>
+              <StructuredText text={s.detail} className="mt-1 text-sm text-[var(--dim)]" />
             </li>
           ))}
         </ol>
@@ -1703,7 +1700,7 @@ function ApplicationDetail(props: {
                   className="mt-1 h-5 w-5 shrink-0 accent-[#15803d]" />
                 <span>
                   <span className={`block font-semibold ${c.done ? "line-through opacity-70" : ""}`}>{c.label}</span>
-                  <span className="block text-sm leading-relaxed text-[var(--dim)]">{c.detail}</span>
+                  <StructuredText text={c.detail} className="mt-0.5 text-sm text-[var(--dim)]" />
                 </span>
               </label>
             </li>
@@ -1835,10 +1832,8 @@ function Guides(props: { L: (en: string, ur: string) => string }) {
     <div className="mt-5 space-y-3">
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
         <h2 className="flex items-center gap-2 text-xl font-bold"><GraduationCap className="text-[var(--gold)]" aria-hidden /> {L("Detailed destination guides", "Detailed destination guides")}</h2>
-        <p className="mt-1 text-sm text-[var(--dim)]">
-          {L("Official links only. Each guide shows its own last-checked date (most 16 Dec 2026; United States, Canada and Singapore fee notes 17 Dec 2026). Every other country in the world is available in the route builder with a safe general roadmap.",
-             "Sirf official links. Har guide apni last-checked date dikhati hai (zyada tar 16 Dec 2026; United States, Canada aur Singapore fee notes 17 Dec 2026). Duniya ka har doosra mulk route builder mein safe general roadmap ke saath mojood hai.")}
-        </p>
+        <StructuredText force className="mt-1 text-sm text-[var(--dim)]" text={L("Official links only. Each guide shows its own last-checked date (most 16 Dec 2026; United States, Canada and Singapore fee notes 17 Dec 2026). Every other country in the world is available in the route builder with a safe general roadmap.",
+             "Sirf official links. Har guide apni last-checked date dikhati hai (zyada tar 16 Dec 2026; United States, Canada aur Singapore fee notes 17 Dec 2026). Duniya ka har doosra mulk route builder mein safe general roadmap ke saath mojood hai.")} />
         <label htmlFor="guide-search" className="sr-only">{L("Search guides", "Guides search karein")}</label>
         <input id="guide-search" aria-label="Search guides" value={query} onChange={(e) => setQuery(e.target.value)}
           placeholder={L("Search country… e.g. Portugal", "Mulk search karein… masalan Portugal")}
@@ -1882,9 +1877,9 @@ function Guides(props: { L: (en: string, ur: string) => string }) {
           </div>
         </details>
       ))}
-      {list.length === 0 && <p className="rounded-2xl bg-[var(--surface)] p-4 font-semibold text-[var(--dim)]" role="status">{savedAnswers && verdict.state === "no" && !showAllGuides
+      {list.length === 0 && <div role="status"><StructuredText force className="rounded-2xl bg-[var(--surface)] p-4 font-semibold text-[var(--dim)]" text={savedAnswers && verdict.state === "no" && !showAllGuides
         ? L("No eligible visit guide to show yet — first build real funds and home-tie proof, then check again. Tap show all above to see every guide with its red not-eligible label.", "Abhi dikhane ko koi eligible visit guide nahi — pehle asli funds aur home-tie saboot banayein, phir dobara check karein. Har guide laal not-eligible label ke saath dekhne ke liye oopar show all dabayein.")
-        : L("No detailed guide matches that search — tap show all above, or use the route builder for a general safe roadmap for any country.", "Us search par koi detailed guide match nahi hui — oopar show all dabayein, ya kisi bhi mulk ke general safe roadmap ke liye route builder use karein.")}</p>}
+        : L("No detailed guide matches that search — tap show all above, or use the route builder for a general safe roadmap for any country.", "Us search par koi detailed guide match nahi hui — oopar show all dabayein, ya kisi bhi mulk ke general safe roadmap ke liye route builder use karein.")} /></div>}
     </div>
   );
 }
@@ -1914,10 +1909,8 @@ function Safety(props: { L: (en: string, ur: string) => string }) {
     <div className="mt-5 space-y-3">
       <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="flex items-center gap-2 text-xl font-extrabold"><ShieldCheck className="text-[#2dd4bf]" aria-hidden /> {L("Scam & agent-fraud shield", "Scam aur agent-fraud se hifazat")}</h2>
-        <p className="mt-2 leading-relaxed text-white/85">
-          {L("You do not need an agent to apply. If anyone asks for money outside the official portal, promises approval, or offers fake documents — walk away and apply yourself with this system.",
-             "Apply karne ke liye aap ko agent ki zaroorat nahi. Agar koi official portal se bahir paisay mange, approval ka wada kare, ya fake documents offer kare — wahan se hat jayein aur is system se khud apply karein.")}
-        </p>
+        <StructuredText force className="mt-2 leading-relaxed text-white/85" text={L("You do not need an agent to apply. If anyone asks for money outside the official portal, promises approval, or offers fake documents — walk away and apply yourself with this system.",
+             "Apply karne ke liye aap ko agent ki zaroorat nahi. Agar koi official portal se bahir paisay mange, approval ka wada kare, ya fake documents offer kare — wahan se hat jayein aur is system se khud apply karein.")} />
       </section>
       {rules.map(([title, body]) => (
         <article key={title} className="flex gap-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm">
@@ -2182,12 +2175,12 @@ function Updates(props: {
             <a href={u.url} target="_blank" rel="noreferrer" className="mt-2.5 block text-[17px] font-bold leading-snug underline decoration-[#a67c1f] decoration-2 underline-offset-2">
               {displayTitle(u)}
             </a>
-            {u.snippet && <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{u.snippet}</p>}
+            {u.snippet && <StructuredText text={u.snippet} className="mt-1.5 text-sm text-[var(--dim)]" />}
             <ListingWarning warning={STUDY.find((x) => x.warning && (x.url === u.url || (domainOf(u.url) === "hec.gov.pk" && /chinese government scholarship|cgs/i.test(`${u.title} ${u.url}`)) || (x.id === "turkiye-burslari" && domainOf(u.url) === "turkiyeburslari.gov.tr" && /isdb/i.test(`${u.title} ${u.url}`))))?.warning} className="mt-2 text-sm" />
             {u.changeNote && (eff === "changed" || eff === "closed" || eff === "archived" || eff === "first-seen") && (
-              <p className="mt-2 rounded-xl bg-[var(--surface2)] p-3 text-sm leading-relaxed">
-                <strong>{eff === "changed" ? L("What changed:", "Kya badla:") : L("Status note:", "Status note:")}</strong> {u.changeNote}
-              </p>
+              <div className="mt-2 rounded-xl bg-[var(--surface2)] p-3 text-sm">
+                <StructuredText text={u.changeNote} heading={eff === "changed" ? L("What changed", "Kya badla") : L("Status note", "Status note")} />
+              </div>
             )}
             <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
               <span className="font-extrabold text-[var(--teal)]">{L("Official source", "Official source")}</span>
@@ -2214,10 +2207,8 @@ function Updates(props: {
           {props.refresh.isPending ? L("Checking…", "Check ho raha hai…") : L("Refresh now", "Abhi refresh karein")}
         </button>
       </div>
-      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        {L("Every card below starts with its country — flag and country name first, then the category and status — so you can see at a glance which country each university, scholarship, job or visa update belongs to. Multi-country programmes say “Multiple countries”, and if an official page does not state a country the card says so instead of guessing. Checked automatically twice a day (about 9:35am and 10:20pm Pakistan time) and again when you open this page if the last check is over 12 hours old. A fixed watchlist of official pages is checked directly, plus official-domain search: scholarships, jobs, study/job/visit visa fees, deadlines and rules, Hajj/Umrah announcements (mora.gov.pk, nusuk.sa, ksavisa.sa, haj.gov.sa) and university coverage. Only official government/university domains are shown — anything unverified is dropped, never guessed. NEW means a recent official announcement; “First seen here” means we only just found it and the official page may be older (the date stated in the official text and the first-seen-here date are shown separately). CHANGED is marked only when official fees, dates or rules really differ, with a note saying what changed. CLOSED is marked only when the official page itself says applications/registration are closed or the deadline has passed. An item that simply disappears from search results is archived as “Not in latest check” — that does NOT mean closed. Always confirm on the official site before paying or applying.",
-           "Neeche har card apne mulk se shuru hota hai — pehle flag aur mulk ka naam, phir category aur status — taake ek nazar mein pata chal jaye ke har university, scholarship, job ya visa update kis mulk ki hai. Jo programme kai mulkon ka hai wahan “Multiple countries” likha hota hai, aur agar official page par mulk nahi likha to card saaf yehi kehta hai, andaza nahi lagata. Rozana 2 dafa khud check hota hai (lag bhag 9:35am aur 10:20pm Pakistan time), aur page kholne par bhi agar aakhri check 12 ghantay se purana ho. Official pages ki fixed watchlist seedha check hoti hai, is ke ilawa official-domain search: scholarships, jobs, visa fees, deadlines aur rules, Hajj/Umrah announcements (mora.gov.pk, nusuk.sa, ksavisa.sa, haj.gov.sa) aur university coverage. Sirf official government/university domains dikhte hain. NEW ka matlab hai recent official announcement; “Pehli dafa yahan dekha” ka matlab hai hum ne abhi dhoondha hai, official page purana ho sakta hai (official text mein di gayi tareekh aur first-seen date alag alag dikhti hain). CHANGED sirf tab lagta hai jab official fees, dates ya rules sach mein badlein, note ke saath ke kya badla. CLOSED sirf tab jab official page khud kahe ke applications/registration band hain ya deadline guzar gayi. Jo item sirf search results se ghayab ho jaye woh “Aakhri check mein nahi” archive hota hai — is ka matlab band hona NAHI hai. Pay ya apply se pehle official site par lazmi confirm karein.")}
-      </p>
+      <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={L("Every card below starts with its country — flag and country name first, then the category and status — so you can see at a glance which country each university, scholarship, job or visa update belongs to. Multi-country programmes say “Multiple countries”, and if an official page does not state a country the card says so instead of guessing. Checked automatically twice a day (about 9:35am and 10:20pm Pakistan time) and again when you open this page if the last check is over 12 hours old. A fixed watchlist of official pages is checked directly, plus official-domain search: scholarships, jobs, study/job/visit visa fees, deadlines and rules, Hajj/Umrah announcements (mora.gov.pk, nusuk.sa, ksavisa.sa, haj.gov.sa) and university coverage. Only official government/university domains are shown — anything unverified is dropped, never guessed. NEW means a recent official announcement; “First seen here” means we only just found it and the official page may be older (the date stated in the official text and the first-seen-here date are shown separately). CHANGED is marked only when official fees, dates or rules really differ, with a note saying what changed. CLOSED is marked only when the official page itself says applications/registration are closed or the deadline has passed. An item that simply disappears from search results is archived as “Not in latest check” — that does NOT mean closed. Always confirm on the official site before paying or applying.",
+           "Neeche har card apne mulk se shuru hota hai — pehle flag aur mulk ka naam, phir category aur status — taake ek nazar mein pata chal jaye ke har university, scholarship, job ya visa update kis mulk ki hai. Jo programme kai mulkon ka hai wahan “Multiple countries” likha hota hai, aur agar official page par mulk nahi likha to card saaf yehi kehta hai, andaza nahi lagata. Rozana 2 dafa khud check hota hai (lag bhag 9:35am aur 10:20pm Pakistan time), aur page kholne par bhi agar aakhri check 12 ghantay se purana ho. Official pages ki fixed watchlist seedha check hoti hai, is ke ilawa official-domain search: scholarships, jobs, visa fees, deadlines aur rules, Hajj/Umrah announcements (mora.gov.pk, nusuk.sa, ksavisa.sa, haj.gov.sa) aur university coverage. Sirf official government/university domains dikhte hain. NEW ka matlab hai recent official announcement; “Pehli dafa yahan dekha” ka matlab hai hum ne abhi dhoondha hai, official page purana ho sakta hai (official text mein di gayi tareekh aur first-seen date alag alag dikhti hain). CHANGED sirf tab lagta hai jab official fees, dates ya rules sach mein badlein, note ke saath ke kya badla. CLOSED sirf tab jab official page khud kahe ke applications/registration band hain ya deadline guzar gayi. Jo item sirf search results se ghayab ho jaye woh “Aakhri check mein nahi” archive hota hai — is ka matlab band hona NAHI hai. Pay ya apply se pehle official site par lazmi confirm karein.")} />
       <RefreshStatusLine status={data?.status} mutation={props.refresh} className="mt-2 text-sm text-[var(--dim)]" />
       {stale && (
         <p role="alert" className="mt-3 rounded-2xl bg-[#9a6206]/10 p-3.5 text-sm font-semibold text-[var(--amber)]">
@@ -2227,15 +2218,15 @@ function Updates(props: {
       )}
       <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4" aria-label="Daily update log">
         <h3 className="font-extrabold">{L("Update log — latest run", "Update log — aakhri run")}</h3>
-        <dl className="mt-2 leading-relaxed">
-          <div><dt className="inline">{L("Last checked:", "Aakhri check:")} </dt><dd className="inline"><strong>{newest ? fmtPKT(new Date(newest).toISOString()) : L("not run yet — tap Refresh now", "abhi run nahi hua — Refresh dabayein")}</strong></dd></div>
-          <div><dt className="inline">{L("What changed:", "Kya badla:")} </dt><dd className="inline"><strong>{countStatus("new")} {L("NEW", "NAYA")} · {countStatus("first-seen")} {L("first seen here", "pehli dafa yahan dekha")} · {countStatus("changed")} {L("CHANGED", "TABDEEL SHUDA")} · {countStatus("closed")} {L("officially CLOSED", "sarkari tor par BAND")} · {countStatus("archived")} {L("not in latest check", "aakhri check mein nahi")} · {countStatus("current")} {L("current", "current")}</strong></dd></div>
-          <div><dt className="inline">{L("Expired routes archived:", "Expired routes archive:")} </dt><dd className="inline"><strong>{expiredRoutes.length}</strong>{expiredRoutes.length ? ` — ${expiredRoutes.map((s) => s.title).join("; ")}` : ""}</dd></div>
-          <div><dt className="inline">{L("Catalogue/guides freshness (separate from this feed):", "Catalogue/guides freshness (is feed se alag):")} </dt><dd className="inline"><strong>{L("each Study/Job/Visit listing shows its own last-checked date (16–20 Dec 2026 for current listings); the twice-daily claim applies only to this updates feed, not to catalogue entries.", "har Study/Job/Visit listing apni last-checked date dikhati hai (current listings 16–20 Dec 2026); roz 2 dafa wala claim sirf is updates feed ke liye hai, catalogue entries ke liye nahi.")}</strong></dd></div>
-          <div><dt className="inline">{L("Stale records flagged for re-check (45+ days):", "Stale records re-check ke liye flagged (45+ din):")} </dt><dd className="inline"><strong>{staleRecords}</strong></dd></div>
-          <div><dt className="inline">{L("By category:", "Category ke hisaab se:")} </dt><dd className="inline"><strong>{cats.slice(1).map(([id, en]) => `${en} ${all.filter((u) => u.category === id).length}`).join(" · ")}</strong></dd></div>
-          <div><dt className="inline">{L("Official domains in this feed:", "Is feed ke official domains:")} </dt><dd className="inline"><strong>{officialDomains.length}</strong>{officialDomains.length ? <> — <bdi dir="ltr">{officialDomains.slice(0, 10).join(", ")}{officialDomains.length > 10 ? "…" : ""}</bdi></> : ""}</dd></div>
-          <div><dt className="inline">{L("Automatic runs:", "Automatic runs:")} </dt><dd className="inline"><strong>{L("every day about 9:35am and 10:20pm Pakistan time, plus on page open when over 12 hours old", "rozana lag bhag 9:35am aur 10:20pm Pakistan time, aur page kholne par jab 12 ghantay se purana ho")}</strong></dd></div>
+        <dl className="mt-3 space-y-3">
+          <FactRow label={L("Last checked", "Aakhri check")} strong text={newest ? fmtPKT(new Date(newest).toISOString()) : L("not run yet — tap Refresh now", "abhi run nahi hua — Refresh dabayein")} />
+          <FactRow label={L("What changed", "Kya badla")} text={`${countStatus("new")} ${L("NEW", "NAYA")} · ${countStatus("first-seen")} ${L("first seen here", "pehli dafa yahan dekha")} · ${countStatus("changed")} ${L("CHANGED", "TABDEEL SHUDA")} · ${countStatus("closed")} ${L("officially CLOSED", "sarkari tor par BAND")} · ${countStatus("archived")} ${L("not in latest check", "aakhri check mein nahi")} · ${countStatus("current")} ${L("current", "current")}`} />
+          <FactRow label={L("Expired routes archived", "Expired routes archive")} text={`${expiredRoutes.length}${expiredRoutes.length ? ` — ${expiredRoutes.map((s) => s.title).join("; ")}` : ""}`} />
+          <FactRow label={L("Catalogue / guides freshness (separate from this feed)", "Catalogue / guides freshness (is feed se alag)")} text={L("Each Study/Job/Visit listing shows its own last-checked date (16–20 Dec 2026 for current listings). The twice-daily claim applies only to this updates feed, not to catalogue entries.", "Har Study/Job/Visit listing apni last-checked date dikhati hai (current listings 16–20 Dec 2026). Roz 2 dafa wala claim sirf is updates feed ke liye hai, catalogue entries ke liye nahi.")} />
+          <FactRow label={L("Stale records flagged for re-check (45+ days)", "Stale records re-check ke liye flagged (45+ din)")} text={String(staleRecords)} strong />
+          <FactRow label={L("By category", "Category ke hisaab se")} text={cats.slice(1).map(([id, en]) => `${en}: ${all.filter((u) => u.category === id).length}`).join(". ")} />
+          <FactRow label={L("Official domains in this feed", "Is feed ke official domains")} text={`${officialDomains.length}${officialDomains.length ? ` — ${officialDomains.slice(0, 10).join(", ")}${officialDomains.length > 10 ? "…" : ""}` : ""}`} />
+          <FactRow label={L("Automatic runs", "Automatic runs")} text={L("Every day about 9:35am and 10:20pm Pakistan time. Also on page open when over 12 hours old.", "Rozana lag bhag 9:35am aur 10:20pm Pakistan time. Page kholne par bhi, jab 12 ghantay se purana ho.")} />
         </dl>
       </div>
       {savedAlerts.length > 0 && (

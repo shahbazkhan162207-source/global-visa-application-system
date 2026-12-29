@@ -19,6 +19,7 @@ import {
 
 type LFn = (en: string, ur: string) => string;
 import { pkrPer } from "./fx-rates";
+import { StructuredText } from "./structured-text";
 const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-base outline-none focus:border-[#a67c1f]";
 const labelCls = "mb-1.5 block text-sm font-bold";
 const cardCls = "rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6";
@@ -168,10 +169,8 @@ export function OfficialWebsites({ L, lang }: { L: LFn; lang?: string }) {
     <div className="mt-5 space-y-4">
       <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="text-2xl font-extrabold">{L("Official Websites — search by country or purpose", "Official Websites — mulk ya purpose se search karein")}</h2>
-        <p className="mt-2 leading-relaxed text-white/85">
-          {L("Only real official government, university and employer websites. The full domain is shown on every button so you can check it before you tap. Apply and pay only on the official site. Fake look-alike sites and agents copy official names — always compare the domain letter by letter.",
-             "Sirf asal official government, university aur employer websites. Har button par poora domain likha hai taake tap se pehle check kar saken. Apply aur payment sirf official site par karein. Jaali look-alike sites aur agents official naam copy karte hain — domain hamesha harf ba harf milayein.")}
-        </p>
+        <StructuredText force className="mt-2 leading-relaxed text-white/85" text={L("Only real official government, university and employer websites. The full domain is shown on every button so you can check it before you tap. Apply and pay only on the official site. Fake look-alike sites and agents copy official names — always compare the domain letter by letter.",
+             "Sirf asal official government, university aur employer websites. Har button par poora domain likha hai taake tap se pehle check kar saken. Apply aur payment sirf official site par karein. Jaali look-alike sites aur agents official naam copy karte hain — domain hamesha harf ba harf milayein.")} />
       <div className="mt-4 flex flex-wrap items-start gap-2">
           <div className="relative min-w-0 flex-1 basis-64">
             <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/60" aria-hidden />
@@ -244,27 +243,23 @@ export function OfficialWebsites({ L, lang }: { L: LFn; lang?: string }) {
             <span className={eligibilityBadgeClass(siteVerdict(s).state)}>{eligibilityBadge(siteVerdict(s).state, quadT)}</span>
           </div>
           <h3 className="mt-2 text-lg font-extrabold leading-snug">{s.name}</h3>
-          <p className="mt-1.5 leading-relaxed"><strong>{L("What it is for:", "Yeh kis kaam ke liye hai:")}</strong> {s.whatFor}</p>
+          <StructuredText text={s.whatFor} heading={L("What it is for", "Yeh kis kaam ke liye hai")} className="mt-2" />
           <DeadlineFeeBox facts={officialSiteFacts(s)} L={L} compact className="mt-3" />
           <StepByStepLinks L={L} className="mt-3" steps={singleLinkStepLinks({ title: s.name, url: s.url, source: s.source, facts: officialSiteFacts(s) })} />
           <a href={s.url} target="_blank" rel="noreferrer" className={`${btnCls} mt-3 w-full sm:w-auto`}>
             {L("Open official website", "Official website kholein")} · <bdi dir="ltr">{domainOf(s.url)}</bdi> <ExternalLink size={16} aria-hidden />
           </a>
-          <p className="mt-2 text-sm text-[var(--dim)]">
-            <strong className="text-[var(--text)]">{L("Source:", "Source:")}</strong> {s.source} · <strong className="text-[var(--text)]">{L("Last checked:", "Last check:")}</strong> {s.lastChecked}
-          </p>
+          <StructuredText text={`${s.source}. ${L("Last checked", "Last check")}: ${s.lastChecked}`} heading={L("Source", "Source")} className="mt-3 text-sm text-[var(--dim)]" />
         </article>
       ))}
       {list.length === 0 && (
         <section className={`${cardCls} text-center`}>
           <p className="font-extrabold">{L("No official website matches that search yet.", "Us search par abhi koi official website nahi mili.")}</p>
-          <p className="mx-auto mt-2 max-w-xl leading-relaxed text-[var(--dim)]">
-            {showAllSites
+          <StructuredText force className="mx-auto mt-2 max-w-xl leading-relaxed text-[var(--dim)]" text={showAllSites
               ? L("Try a country name (Germany, Canada, Saudi Arabia) or a simple word (scholarship, job, visit, Umrah). Show all is on, so nothing is hidden — this search itself matched nothing. We never guess a government link.",
                   "Mulk ka naam (Germany, Canada, Saudi Arabia) ya asaan lafz (scholarship, job, visit, Umrah) try karein. Show all on hai, is liye kuch chhupa nahi — is search par hi kuch match nahi hua. Hum government link ka andaza kabhi nahi lagatay.")
               : L("Try a country name (Germany, Canada, Saudi Arabia) or a simple word (scholarship, job, visit, Umrah). Options you are not eligible for are hidden until you tap show all; the closest options are labelled above. We never guess a government link.",
-                  "Mulk ka naam (Germany, Canada, Saudi Arabia) ya asaan lafz (scholarship, job, visit, Umrah) try karein. Jin options ke liye aap eligible nahi, woh show all dabane tak chhupaye gaye hain; qareebi options oopar label ke saath hain. Hum government link ka andaza kabhi nahi lagatay.")}
-          </p>
+                  "Mulk ka naam (Germany, Canada, Saudi Arabia) ya asaan lafz (scholarship, job, visit, Umrah) try karein. Jin options ke liye aap eligible nahi, woh show all dabane tak chhupaye gaye hain; qareebi options oopar label ke saath hain. Hum government link ka andaza kabhi nahi lagatay.")} />
           <button type="button" aria-label={L("Show all official websites — every country", "Saari official websites dikhayein — har mulk ki")} onClick={showEverySite} className={`${btnCls} mt-3`}>
             {L("Show all official websites — every country", "Saari official websites dikhayein — har mulk ki")}
           </button>
@@ -379,7 +374,7 @@ export function FamilyPlanTool({ L }: { L: LFn }) {
   const people = 1 + num(spouse) + num(children);
   return (
     <div>
-      <p className="leading-relaxed text-[var(--dim)]">{L("Family rules are different for every country and visa. Spouse work rights are never automatic, children need their own visa, and income, housing, marriage/birth certificates and per-person fees are checked by the official authority. Always confirm on the official website for your exact route.", "Family rules har mulk aur visa ke liye alag hain. Spouse ko kaam ka haq khud-ba-khud nahi milta, bachon ko apna visa chahiye, aur income, rehaish, marriage/birth certificates aur har shakhs ki fee official authority check karti hai. Apne exact route ke liye hamesha official website par confirm karein.")}</p>
+      <StructuredText force className="leading-relaxed text-[var(--dim)]" text={L("Family rules are different for every country and visa. Spouse work rights are never automatic, children need their own visa, and income, housing, marriage/birth certificates and per-person fees are checked by the official authority. Always confirm on the official website for your exact route.", "Family rules har mulk aur visa ke liye alag hain. Spouse ko kaam ka haq khud-ba-khud nahi milta, bachon ko apna visa chahiye, aur income, rehaish, marriage/birth certificates aur har shakhs ki fee official authority check karti hai. Apne exact route ke liye hamesha official website par confirm karein.")} />
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div><label htmlFor="family-door" className={labelCls}>{L("Your route", "Aap ka route")}</label>
           <select id="family-door" aria-label={L("Your route", "Aap ka route")} className={inputCls} value={door} onChange={(e) => { setDoor(e.target.value); setFeeEach(String(FEE_PRESET[e.target.value] ?? 0)); }}>
@@ -774,14 +769,10 @@ export function SupervisorFinder({ L, lang, onSave }: { L: LFn; lang?: string; o
   ].join("\n");
   return (
     <div>
-      <p className="leading-relaxed text-[var(--dim)]">
-        {L("Only supervisors from official university profile pages. Official email is shown only where the university publicly lists it — never guessed, never private. Accepting-students status is shown only where officially stated; otherwise it says not stated.",
-           "Sirf official university profile pages se supervisors. Official email sirf wahan jahan university ne publicly likha ho — kabhi guess nahi, kabhi private nahi. Accepting-students status sirf jahan officially likha ho; warna not stated likha hai.")}
-      </p>
-      <p role="alert" className="mt-3 rounded-2xl bg-[#b3261e]/5 p-3.5 font-bold leading-relaxed">
-        {L("Never pay anyone for a supervisor or their email. Personalize every email — do not spam many professors with the same text. No reply does not mean rejection forever. Admission and funding are always the university's decision.",
-           "Supervisor ya un ke email ke liye kisi ko kabhi pay na karein. Har email personalize karein — bohat se professors ko ek hi text spam na karein. Jawab na ana hamesha rejection nahi hota. Admission aur funding hamesha university ka faisla hai.")}
-      </p>
+      <StructuredText force className="leading-relaxed text-[var(--dim)]" text={L("Only supervisors from official university profile pages. Official email is shown only where the university publicly lists it — never guessed, never private. Accepting-students status is shown only where officially stated; otherwise it says not stated.",
+           "Sirf official university profile pages se supervisors. Official email sirf wahan jahan university ne publicly likha ho — kabhi guess nahi, kabhi private nahi. Accepting-students status sirf jahan officially likha ho; warna not stated likha hai.")} />
+      <div role="alert"><StructuredText force className="mt-3 rounded-2xl bg-[#b3261e]/5 p-3.5 font-bold leading-relaxed" text={L("Never pay anyone for a supervisor or their email. Personalize every email — do not spam many professors with the same text. No reply does not mean rejection forever. Admission and funding are always the university's decision.",
+           "Supervisor ya un ke email ke liye kisi ko kabhi pay na karein. Har email personalize karein — bohat se professors ko ek hi text spam na karein. Jawab na ana hamesha rejection nahi hota. Admission aur funding hamesha university ka faisla hai.")} /></div>
         <ol className="mt-4 grid gap-2 sm:grid-cols-2" aria-label={L("Supervisor dhoondhne ke steps", "Supervisor dhoondhne ke steps")}>
         {([
           ["1 · Field choose karein", "Neeche ek ya zyada fields tick karein — CS + IT + Software ek saath bhi. Study steps mein tick ki fields yahan khud aa jati hain."],
@@ -1005,10 +996,8 @@ export function ProposalBuilderTool({ L }: { L: LFn }) {
   const [doneChecks, setDoneChecks] = useState<Record<string, boolean>>({});
   return (
     <div>
-      <p role="alert" className="rounded-2xl border-2 border-[#a67c1f]/60 bg-[#a67c1f]/10 p-4 font-bold leading-relaxed">
-        {L("The website generates a complete FIRST DRAFT from your answers. It must become your own work: review, personalize and rewrite it before sending. Universities check originality. We never invent fake research, fake data or fake references, and no draft is guaranteed acceptable.",
-           "Website aap ke jawabaat se mukammal FIRST DRAFT banati hai. Yeh aap ka apna kaam banna chahiye: bhejne se pehle review, personalize aur rewrite karein. Universities originality check karti hain. Hum jaali research, jaali data ya jaali references kabhi nahi banatay, aur koi draft guaranteed acceptable nahi hota.")}
-      </p>
+      <div role="alert"><StructuredText force className="rounded-2xl border-2 border-[#a67c1f]/60 bg-[#a67c1f]/10 p-4 font-bold leading-relaxed" text={L("The website generates a complete FIRST DRAFT from your answers. It must become your own work: review, personalize and rewrite it before sending. Universities check originality. We never invent fake research, fake data or fake references, and no draft is guaranteed acceptable.",
+           "Website aap ke jawabaat se mukammal FIRST DRAFT banati hai. Yeh aap ka apna kaam banna chahiye: bhejne se pehle review, personalize aur rewrite karein. Universities originality check karti hain. Hum jaali research, jaali data ya jaali references kabhi nahi banatay, aur koi draft guaranteed acceptable nahi hota.")} /></div>
       <div className="mt-4 grid gap-4">
         {questions.map(([k, en, ur, ph]) => (
           <div key={k}>

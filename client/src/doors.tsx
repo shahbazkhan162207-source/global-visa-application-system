@@ -35,6 +35,7 @@ import type { Quad } from "./i18n";
 import { DeadlineFeeBox, OFFICIAL_INFO_LINK_FACTS, feeRouteDeadlineFee, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
 import { StepByStepLinks, guideStepLinks, jobStepLinks, studyStepLinks } from "./step-links";
 import { designedCvPdf, downloadBlob, pdfPageCount } from "./file-tools";
+import { FactRow, StructuredText } from "./structured-text";
 const quadT = (L: LFn) => (q: Quad) => L(q[0], q[1]);
 const FIELDS = actionFields<typeof Actions>();
 
@@ -239,10 +240,10 @@ function DeadlineBadge({ deadline, note, status, L, chipLabel }: { deadline: str
           ? L("NOT OPEN TO PAKISTAN", "PAKISTAN KE LIYE OPEN NAHI")
           : L("DEADLINE NOT CONFIRMED — check official page", "DEADLINE CONFIRM NAHI — official page check karein");
     return (
-      <p className="text-sm">
-        <span className="mr-2 inline-block rounded-full bg-[#a67c1f]/20 px-2.5 py-1 text-xs font-extrabold text-[var(--amber)]">{label}</span>
-        <span><CalendarClock size={15} className="mr-1 inline" aria-hidden />{note}</span>
-      </p>
+      <div className="text-sm">
+        <span className="inline-block rounded-full bg-[#a67c1f]/20 px-2.5 py-1 text-xs font-extrabold text-[var(--amber)]">{label}</span>
+        <StructuredText text={note} heading={L("Deadline / apply timing", "Deadline / apply timing")} className="mt-2" />
+      </div>
     );
   }
   // Calendar-day difference so deadline day itself reads "today",
@@ -268,12 +269,15 @@ function DeadlineBadge({ deadline, note, status, L, chipLabel }: { deadline: str
           ? L(`Closing soon — ${cal} days left`, `Jald band ho raha hai — ${cal} din baqi`)
           : L(`${cal} days left`, `${cal} din baqi`);
   return (
-    <p className="text-sm">
-      <span className={`mr-2 inline-block rounded-full px-2.5 py-1 text-xs font-extrabold ${cal <= 30 || status === "closed" || status === "discontinued" || status === "not-open-pakistan" || status === "upcoming" ? "bg-[#b3261e]/10 text-[var(--red)]" : "bg-[#15803d]/15 text-[var(--teal)]"}`}>
+    <div className="text-sm">
+      <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-extrabold ${cal <= 30 || status === "closed" || status === "discontinued" || status === "not-open-pakistan" || status === "upcoming" ? "bg-[#b3261e]/10 text-[var(--red)]" : "bg-[#15803d]/15 text-[var(--teal)]"}`}>
         {label}
       </span>
-      {chipLabel && cal >= 0 ? <span>{note}</span> : <span><strong>{status === "not-open-pakistan" ? L("Eligible-country closing date:", "Eligible mulkon ki closing date:") : L("Deadline:", "Deadline:")} {new Date(`${deadline}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</strong> — {note}</span>}
-    </p>
+      {!(chipLabel && cal >= 0) && (
+        <p className="mt-2"><strong>{status === "not-open-pakistan" ? L("Eligible-country closing date:", "Eligible mulkon ki closing date:") : L("Deadline:", "Deadline:")} {new Date(`${deadline}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</strong></p>
+      )}
+      <StructuredText text={note} heading={L("Deadline details", "Deadline ki tafseel")} className="mt-2" />
+    </div>
   );
 }
 
@@ -474,14 +478,16 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
     <div className="mt-5 space-y-4">
       <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold"><GraduationCap className="text-[#d9b45c]" aria-hidden /> {L("Study — universities & scholarships", "Study — universities aur scholarships")}</h2>
-        <p className="mt-2 leading-relaxed text-white/85">
-          {L(`${STUDY.length} verified Study routes worldwide (${STUDY.filter((x) => studySector(x) === "government").length} government/public, ${STUDY.filter((x) => studySector(x) === "private").length} private universities; ${STUDY.filter((x) => fundingKind(x) === "fully-funded").length} fully funded, ${STUDY.filter((x) => ["partial","tuition-only","discount","check-official"].includes(fundingKind(x))).length} partial/tuition/discount scholarships) — Europe, Gulf, Asia, UK, USA and Australia — each with its official link and last-checked date. OPEN NOW routes come first; CLOSED yearly scholarships (Chevening, Fulbright, Commonwealth, GKS, MEXT…) are labelled prepare-for-next, and routes NOT OPEN to Pakistan are labelled as warnings so no agent can sell them to you. We have no link with any university — you apply yourself on the official site.`,
-             "Government/public aur private universities dono, fully funded aur partial/discount scholarships alag label ke saath — har route official link aur last-checked date ke saath. ABHI OPEN pehle; BAND par aglay cycle ki tayyari, NOT OPEN TO PAKISTAN par warning. Kisi university se hamara koi link nahi — apply khud official site par karein.")}
-        </p>
-        <p className="mt-2 rounded-2xl bg-white/10 p-3 text-sm leading-relaxed">
-          {L("Catalogue freshness: each listing below shows its own last-checked date (current listings verified 16–24 Dec 2026; Fulbright via USEFP (CLOSED, 2027 deadline was 1 Apr 2026, next cycle not announced), Chevening Pakistan (CLOSED for 2027–2028, next round not announced) and DAAD EPOS Germany (per-course deadlines; DAAD sites offline after 17 Dec cyberattack, deadlines expiring by 10 Jan to be extended), Stipendium Hungaricum 2027/28 (OPEN, CONFIRMED: both portals close 1 Feb 2027 — extended from the original 15 Jan 2027 date, so old 15 January pages are out of date — HEC Pakistan 16:00 PKT (HEC announcement 23 Dec 2026) and Tempus Hungary 14:00 CET; Pakistan nomination is through HEC, BOTH portals mandatory, HAT/USAT minimum 50% mandatory (HAT validity 2 years, USAT 1 year); finish both portals well before 1 Feb) re-verified 28 Dec 2026; KAUST (OPEN, Fall 2027 Round 2 deadline 3 Jan 2027 AND Round 3 opens 4 Jan 2027 with deadline 21 Mar 2027 — KAUST does not fully close on 3 Jan; dates tentative, no closing hour stated, references expected within 7 calendar days after your round deadline; checked 28 Dec 2026), Chinese Government Scholarship via HEC (OPEN, 61 seats — 25 Bachelors, 21 Masters, 15 PhD; HEC portal deadline Tuesday 5 Jan 2027 4:00 PM Pakistan time, only SUBMITTED applications considered — saved ones are not; both portals; checked 28 Dec 2026), France Excellence Eiffel (OPEN, 6 Jan 2027 is NOT your deadline — it is institution-only, the call is exclusively for French institutions and students cannot apply directly; your real deadline is your French institution's earlier internal date, many may already have closed in Nov–Dec 2026, contact its International Relations office immediately; official call page headline says 8 Jan 2027 while its body says 6 Jan 2027, safe institution date 6 Jan, results from 12 Apr 2027; checked 27 Dec 2026), ADB-Japan Scholarship (OPEN via designated institutions, NO single ADB deadline — deadline depends on the institution, official ADB institution list; APU example only: 8 Jan 2027, 23:59 Japan time, no extension), Brunei BDGS (CLOSED — 2026/2027 cycle closed 15 Feb 2026, next cycle not announced on official MFA page), JJ/WBGSP 2027 (UPCOMING windows 18 Jan–26 Feb / 29 Mar–21 May 2027, Pakistan eligible, admission first), Korea GKS Graduate 2027 (UPCOMING not yet open, official schedule Feb announcement / Feb–Mar submission / Apr–Jun screening / June results) and MEXT Teacher Training 2027 Pakistan (OPEN, postal only, last date 22 Jan 2027) also re-verified 26 Dec 2026 (KAUST re-verified 27 Dec 2026; MEXT Teacher Training 25 Dec 2026); Erasmus Mundus Joint Masters (no single deadline — each programme has its own, most close Oct–Jan, apply direct per programme, scholarship deadline often earlier than self-funded, €1,400/month scholarship; 16 Feb 2027 is an institutional grant date, NOT a student deadline; example programme Mundus Journalism 2027–2029 OPEN, closes 10 Jan 2027 13:00 CET — that programme only) re-verified 27 Dec 2026; Romania MFA Scholarship (UPCOMING, 2027/28 not announced, 2026/27 closed 31 Mar 2026) re-verified 23 Dec 2026; Swedish Institute Global Professionals + Pioneering Women in STEM (both NOT OPEN to Pakistan) and Swiss Government Excellence (CLOSED for Pakistan, deadline was 31 Oct 2026), Australia Awards Pakistan (UPCOMING, reopens early 2027, exact dates not published), Ireland GOI-IES (UPCOMING, 2027 call not yet announced), VLIR-UOS ICP Connect Belgium (NOT OPEN to Pakistan), Malaysia MIS (2026/2027 CLOSED, checking to 31 Dec 2026, next round not announced) re-verified 22 Dec 2026; Gates Cambridge 2027/8 entry (course-dependent deadline, usually 8 Dec 2026 or 6 Jan 2027, 23:59 UK time, by your course's Course Funding Deadline — 6 Jan is NOT for every course, many 8 Dec 2026 courses are already CLOSED, and an earlier Course Application Deadline wins for the whole application; check your exact course in the Course Directory) re-verified 27 Dec 2026, and Türkiye Scholarships (UPCOMING — NEW IsDB Joint Scholarship Program 2027 officially announced, applications 10 Jan–20 Feb 2027; general 2027 call not published yet) re-verified 26 Dec 2026; AUB Beirut, Commonwealth Shared Scholarships, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada and Manaaki New Zealand re-verified 21 Dec 2026; Slovakia NSP and Russian Government Quota channel re-verified 20 Dec 2026). A passed deadline always shows CLOSED, and a listing with no confirmed deadline says so — check the official page. This catalogue is NOT re-checked twice a day — the twice-daily check applies only to the Official Updates feed. Always confirm deadline and fee on the official site before applying.",
-             "Catalogue freshness: neeche har listing apni last-checked date dikhati hai (current listings 16–24 Dec 2026 verified; Fulbright via USEFP (CLOSED, 2027 deadline 1 Apr 2026 thi, next cycle announce nahi), Chevening Pakistan (2027–2028 CLOSED, next round announce nahi) aur DAAD EPOS Germany (har course ki apni deadline; DAAD sites 17 Dec cyberattack ke baad offline, 10 Jan tak ki deadlines extend hongi), Stipendium Hungaricum 2027/28 (OPEN, CONFIRMED: dono portals 1 Feb 2027 ko band hain — HEC Pakistan 16:00 PKT (HEC announcement 23 Dec 2026) aur Tempus Hungary 14:00 CET; Pakistan se nomination HEC ke through hai, dono portals lazmi hain, HAT/USAT minimum 50% lazmi hai (HAT validity 2 saal, USAT 1 saal); dono portals 1 Feb se pehle mukammal karein) 28 Dec 2026 dobara verify hua; KAUST (OPEN, Fall 2027 Round 2 deadline 3 Jan 2027 AUR Round 3 4 Jan 2027 ko khulega, deadline 21 Mar 2027 — KAUST 3 Jan ko poori tarah band NAHI hota; dates tentative, closing hour nahi diya gaya, references apni round deadline ke 7 calendar days ke andar; 28 Dec 2026 check hua), Chinese Government Scholarship via HEC (OPEN, 61 seats — 25 Bachelors, 21 Masters, 15 PhD; HEC portal deadline Tuesday 5 Jan 2027 4:00 PM Pakistan time, sirf SUBMITTED applications consider hongi — saved wali nahi; dono portals; 28 Dec 2026 check hua), France Excellence Eiffel (OPEN, 6 Jan 2027 aap ki deadline NAHI hai — ye sirf institutions ki hai, call sirf French institutions ke liye hai aur student khud apply nahi kar sakta; aap ki asal deadline aap ki French institution ki pehle wali internal date hai, bohat si Nov–Dec 2026 mein guzar chuki ho sakti hain, International Relations office se foran confirm karein; official call page ki headline mein 8 Jan 2027 aur body mein 6 Jan 2027 hai, safe institution date 6 Jan, results 12 Apr 2027 se; 27 Dec 2026 check hua), ADB-Japan Scholarship (designated institutions ke through OPEN, koi ek ADB deadline nahi — deadline institution ke hisab se, official ADB institution list check karein; APU sirf misaal: 8 Jan 2027, 23:59 Japan time, koi extension nahi), Brunei BDGS (BAND — 2026/2027 cycle 15 Feb 2026 band, next cycle official MFA page par announce nahi), JJ/WBGSP 2027 (UPCOMING windows 18 Jan–26 Feb / 29 Mar–21 May 2027, Pakistan eligible, pehle admission), Korea GKS Graduate 2027 (UPCOMING abhi open nahi, official schedule Feb announcement / Feb–Mar submission / Apr–Jun screening / June results) aur MEXT Teacher Training 2027 Pakistan (OPEN, sirf post se, last date 22 Jan 2027) bhi 26 Dec 2026 dobara verify hue (KAUST 27 Dec 2026 dobara verify hua; MEXT Teacher Training 25 Dec 2026); Erasmus Mundus Joint Masters (koi ek deadline nahi — har programme ki apni deadline, zyada tar Oct–Jan band, har programme ko direct apply, scholarship deadline aksar self-funded se pehle, €1,400/month scholarship; 16 Feb 2027 institutions ki grant date hai, students ki deadline NAHI; misaal programme Mundus Journalism 2027–2029 OPEN, 10 Jan 2027 13:00 CET band — sirf usi programme ki deadline) 27 Dec 2026 dobara verify hua; Romania MFA Scholarship (UPCOMING, 2027/28 announce nahi, 2026/27 31 Mar 2026 band) 23 Dec 2026 dobara verify hua; Swedish Institute Global Professionals + Pioneering Women in STEM (dono Pakistan ke liye NOT OPEN) aur Swiss Government Excellence (Pakistan ke liye CLOSED, deadline 31 Oct 2026 thi), Australia Awards Pakistan (UPCOMING, early 2027 reopen, exact dates publish nahi), Ireland GOI-IES (UPCOMING, 2027 call abhi announce nahi), VLIR-UOS ICP Connect Belgium (Pakistan ke liye NOT OPEN), Malaysia MIS (2026/2027 CLOSED, checking 31 Dec 2026 tak, next round announce nahi) 22 Dec 2026 dobara verify hue; Gates Cambridge 2027/8 entry (course-dependent deadline, aam tor par 8 Dec 2026 ya 6 Jan 2027, 23:59 UK time, apne course ki Course Funding Deadline ke mutabiq — 6 Jan sab courses ke liye NAHI hai, bohat se 8 Dec 2026 courses band ho chukay hain, aur pehle wali Course Application Deadline poori application par lagti hai; apne course ki exact date Course Directory mein check karein) 27 Dec 2026 dobara verify hua, aur Türkiye Scholarships (UPCOMING — NEW IsDB Joint Scholarship Program 2027 officially announce hua, applications 10 Jan–20 Feb 2027; general 2027 call abhi publish nahi hua) 26 Dec 2026 dobara verify hue; AUB Beirut, Commonwealth Shared Scholarships, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada aur Manaaki New Zealand 21 Dec 2026 dobara verify hue; Slovakia NSP aur Russian Government Quota channel 20 Dec 2026 dobara verify hue). Guzri hui deadline hamesha BAND dikhti hai, aur jis listing ki deadline confirm nahi woh saaf likha hota hai — official page check karein. Yeh catalogue roz 2 dafa re-check NAHI hota — roz 2 dafa wala check sirf Official Updates feed ke liye hai. Apply se pehle deadline aur fee official site par lazmi confirm karein.")}
-        </p>
+        <StructuredText force className="mt-2 leading-relaxed text-white/85" text={L(`${STUDY.length} verified Study routes worldwide (${STUDY.filter((x) => studySector(x) === "government").length} government/public, ${STUDY.filter((x) => studySector(x) === "private").length} private universities; ${STUDY.filter((x) => fundingKind(x) === "fully-funded").length} fully funded, ${STUDY.filter((x) => ["partial","tuition-only","discount","check-official"].includes(fundingKind(x))).length} partial/tuition/discount scholarships) — Europe, Gulf, Asia, UK, USA and Australia — each with its official link and last-checked date. OPEN NOW routes come first; CLOSED yearly scholarships (Chevening, Fulbright, Commonwealth, GKS, MEXT…) are labelled prepare-for-next, and routes NOT OPEN to Pakistan are labelled as warnings so no agent can sell them to you. We have no link with any university — you apply yourself on the official site.`,
+             "Government/public aur private universities dono, fully funded aur partial/discount scholarships alag label ke saath — har route official link aur last-checked date ke saath. ABHI OPEN pehle; BAND par aglay cycle ki tayyari, NOT OPEN TO PAKISTAN par warning. Kisi university se hamara koi link nahi — apply khud official site par karein.")} />
+        <details className="mt-3 rounded-2xl bg-white/10 p-3.5">
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-bold">
+            {L("Catalogue freshness — last verified dates, route by route", "Catalogue freshness — har route ki last verified date")}
+            <ChevronDown size={17} aria-hidden />
+          </summary>
+          <StructuredText force className="mt-2 text-sm" text={L("Catalogue freshness: each listing below shows its own last-checked date (current listings verified 16–24 Dec 2026; Fulbright via USEFP (CLOSED, 2027 deadline was 1 Apr 2026, next cycle not announced), Chevening Pakistan (CLOSED for 2027–2028, next round not announced) and DAAD EPOS Germany (per-course deadlines; DAAD sites offline after 17 Dec cyberattack, deadlines expiring by 10 Jan to be extended), Stipendium Hungaricum 2027/28 (OPEN, CONFIRMED: both portals close 1 Feb 2027 — extended from the original 15 Jan 2027 date, so old 15 January pages are out of date — HEC Pakistan 16:00 PKT (HEC announcement 23 Dec 2026) and Tempus Hungary 14:00 CET; Pakistan nomination is through HEC, BOTH portals mandatory, HAT/USAT minimum 50% mandatory (HAT validity 2 years, USAT 1 year); finish both portals well before 1 Feb) re-verified 28 Dec 2026; KAUST (OPEN, Fall 2027 Round 2 deadline 3 Jan 2027 AND Round 3 opens 4 Jan 2027 with deadline 21 Mar 2027 — KAUST does not fully close on 3 Jan; dates tentative, no closing hour stated, references expected within 7 calendar days after your round deadline; checked 28 Dec 2026), Chinese Government Scholarship via HEC (OPEN, 61 seats — 25 Bachelors, 21 Masters, 15 PhD; HEC portal deadline Tuesday 5 Jan 2027 4:00 PM Pakistan time, only SUBMITTED applications considered — saved ones are not; both portals; checked 28 Dec 2026), France Excellence Eiffel (OPEN, 6 Jan 2027 is NOT your deadline — it is institution-only, the call is exclusively for French institutions and students cannot apply directly; your real deadline is your French institution's earlier internal date, many may already have closed in Nov–Dec 2026, contact its International Relations office immediately; official call page headline says 8 Jan 2027 while its body says 6 Jan 2027, safe institution date 6 Jan, results from 12 Apr 2027; checked 27 Dec 2026), ADB-Japan Scholarship (OPEN via designated institutions, NO single ADB deadline — deadline depends on the institution, official ADB institution list; APU example only: 8 Jan 2027, 23:59 Japan time, no extension), Brunei BDGS (CLOSED — 2026/2027 cycle closed 15 Feb 2026, next cycle not announced on official MFA page), JJ/WBGSP 2027 (UPCOMING windows 18 Jan–26 Feb / 29 Mar–21 May 2027, Pakistan eligible, admission first), Korea GKS Graduate 2027 (UPCOMING not yet open, official schedule Feb announcement / Feb–Mar submission / Apr–Jun screening / June results) and MEXT Teacher Training 2027 Pakistan (OPEN, postal only, last date 22 Jan 2027) also re-verified 26 Dec 2026 (KAUST re-verified 27 Dec 2026; MEXT Teacher Training 25 Dec 2026); Erasmus Mundus Joint Masters (no single deadline — each programme has its own, most close Oct–Jan, apply direct per programme, scholarship deadline often earlier than self-funded, €1,400/month scholarship; 16 Feb 2027 is an institutional grant date, NOT a student deadline; example programme Mundus Journalism 2027–2029 OPEN, closes 10 Jan 2027 13:00 CET — that programme only) re-verified 27 Dec 2026; Romania MFA Scholarship (UPCOMING, 2027/28 not announced, 2026/27 closed 31 Mar 2026) re-verified 23 Dec 2026; Swedish Institute Global Professionals + Pioneering Women in STEM (both NOT OPEN to Pakistan) and Swiss Government Excellence (CLOSED for Pakistan, deadline was 31 Oct 2026), Australia Awards Pakistan (UPCOMING, reopens early 2027, exact dates not published), Ireland GOI-IES (UPCOMING, 2027 call not yet announced), VLIR-UOS ICP Connect Belgium (NOT OPEN to Pakistan), Malaysia MIS (2026/2027 CLOSED, checking to 31 Dec 2026, next round not announced) re-verified 22 Dec 2026; Gates Cambridge 2027/8 entry (course-dependent deadline, usually 8 Dec 2026 or 6 Jan 2027, 23:59 UK time, by your course's Course Funding Deadline — 6 Jan is NOT for every course, many 8 Dec 2026 courses are already CLOSED, and an earlier Course Application Deadline wins for the whole application; check your exact course in the Course Directory) re-verified 27 Dec 2026, and Türkiye Scholarships (UPCOMING — NEW IsDB Joint Scholarship Program 2027 officially announced, applications 10 Jan–20 Feb 2027; general 2027 call not published yet) re-verified 26 Dec 2026; AUB Beirut, Commonwealth Shared Scholarships, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada and Manaaki New Zealand re-verified 21 Dec 2026; Slovakia NSP and Russian Government Quota channel re-verified 20 Dec 2026). A passed deadline always shows CLOSED, and a listing with no confirmed deadline says so — check the official page. This catalogue is NOT re-checked twice a day — the twice-daily check applies only to the Official Updates feed. Always confirm deadline and fee on the official site before applying.",
+             "Catalogue freshness: neeche har listing apni last-checked date dikhati hai (current listings 16–24 Dec 2026 verified; Fulbright via USEFP (CLOSED, 2027 deadline 1 Apr 2026 thi, next cycle announce nahi), Chevening Pakistan (2027–2028 CLOSED, next round announce nahi) aur DAAD EPOS Germany (har course ki apni deadline; DAAD sites 17 Dec cyberattack ke baad offline, 10 Jan tak ki deadlines extend hongi), Stipendium Hungaricum 2027/28 (OPEN, CONFIRMED: dono portals 1 Feb 2027 ko band hain — HEC Pakistan 16:00 PKT (HEC announcement 23 Dec 2026) aur Tempus Hungary 14:00 CET; Pakistan se nomination HEC ke through hai, dono portals lazmi hain, HAT/USAT minimum 50% lazmi hai (HAT validity 2 saal, USAT 1 saal); dono portals 1 Feb se pehle mukammal karein) 28 Dec 2026 dobara verify hua; KAUST (OPEN, Fall 2027 Round 2 deadline 3 Jan 2027 AUR Round 3 4 Jan 2027 ko khulega, deadline 21 Mar 2027 — KAUST 3 Jan ko poori tarah band NAHI hota; dates tentative, closing hour nahi diya gaya, references apni round deadline ke 7 calendar days ke andar; 28 Dec 2026 check hua), Chinese Government Scholarship via HEC (OPEN, 61 seats — 25 Bachelors, 21 Masters, 15 PhD; HEC portal deadline Tuesday 5 Jan 2027 4:00 PM Pakistan time, sirf SUBMITTED applications consider hongi — saved wali nahi; dono portals; 28 Dec 2026 check hua), France Excellence Eiffel (OPEN, 6 Jan 2027 aap ki deadline NAHI hai — ye sirf institutions ki hai, call sirf French institutions ke liye hai aur student khud apply nahi kar sakta; aap ki asal deadline aap ki French institution ki pehle wali internal date hai, bohat si Nov–Dec 2026 mein guzar chuki ho sakti hain, International Relations office se foran confirm karein; official call page ki headline mein 8 Jan 2027 aur body mein 6 Jan 2027 hai, safe institution date 6 Jan, results 12 Apr 2027 se; 27 Dec 2026 check hua), ADB-Japan Scholarship (designated institutions ke through OPEN, koi ek ADB deadline nahi — deadline institution ke hisab se, official ADB institution list check karein; APU sirf misaal: 8 Jan 2027, 23:59 Japan time, koi extension nahi), Brunei BDGS (BAND — 2026/2027 cycle 15 Feb 2026 band, next cycle official MFA page par announce nahi), JJ/WBGSP 2027 (UPCOMING windows 18 Jan–26 Feb / 29 Mar–21 May 2027, Pakistan eligible, pehle admission), Korea GKS Graduate 2027 (UPCOMING abhi open nahi, official schedule Feb announcement / Feb–Mar submission / Apr–Jun screening / June results) aur MEXT Teacher Training 2027 Pakistan (OPEN, sirf post se, last date 22 Jan 2027) bhi 26 Dec 2026 dobara verify hue (KAUST 27 Dec 2026 dobara verify hua; MEXT Teacher Training 25 Dec 2026); Erasmus Mundus Joint Masters (koi ek deadline nahi — har programme ki apni deadline, zyada tar Oct–Jan band, har programme ko direct apply, scholarship deadline aksar self-funded se pehle, €1,400/month scholarship; 16 Feb 2027 institutions ki grant date hai, students ki deadline NAHI; misaal programme Mundus Journalism 2027–2029 OPEN, 10 Jan 2027 13:00 CET band — sirf usi programme ki deadline) 27 Dec 2026 dobara verify hua; Romania MFA Scholarship (UPCOMING, 2027/28 announce nahi, 2026/27 31 Mar 2026 band) 23 Dec 2026 dobara verify hua; Swedish Institute Global Professionals + Pioneering Women in STEM (dono Pakistan ke liye NOT OPEN) aur Swiss Government Excellence (Pakistan ke liye CLOSED, deadline 31 Oct 2026 thi), Australia Awards Pakistan (UPCOMING, early 2027 reopen, exact dates publish nahi), Ireland GOI-IES (UPCOMING, 2027 call abhi announce nahi), VLIR-UOS ICP Connect Belgium (Pakistan ke liye NOT OPEN), Malaysia MIS (2026/2027 CLOSED, checking 31 Dec 2026 tak, next round announce nahi) 22 Dec 2026 dobara verify hue; Gates Cambridge 2027/8 entry (course-dependent deadline, aam tor par 8 Dec 2026 ya 6 Jan 2027, 23:59 UK time, apne course ki Course Funding Deadline ke mutabiq — 6 Jan sab courses ke liye NAHI hai, bohat se 8 Dec 2026 courses band ho chukay hain, aur pehle wali Course Application Deadline poori application par lagti hai; apne course ki exact date Course Directory mein check karein) 27 Dec 2026 dobara verify hua, aur Türkiye Scholarships (UPCOMING — NEW IsDB Joint Scholarship Program 2027 officially announce hua, applications 10 Jan–20 Feb 2027; general 2027 call abhi publish nahi hua) 26 Dec 2026 dobara verify hue; AUB Beirut, Commonwealth Shared Scholarships, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada aur Manaaki New Zealand 21 Dec 2026 dobara verify hue; Slovakia NSP aur Russian Government Quota channel 20 Dec 2026 dobara verify hue). Guzri hui deadline hamesha BAND dikhti hai, aur jis listing ki deadline confirm nahi woh saaf likha hota hai — official page check karein. Yeh catalogue roz 2 dafa re-check NAHI hota — roz 2 dafa wala check sirf Official Updates feed ke liye hai. Apply se pehle deadline aur fee official site par lazmi confirm karein.")} />
+        </details>
       </section>
 
       {(!query.trim() || showAllRoutes) && <ShowAllScopeBanner L={L} dest={selectedDest()} showAll={showAllRoutes}
@@ -506,10 +512,8 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
       ) : (<>
       <section className={card} aria-label="Medical and health fields">
         <h3 className="text-xl font-bold">{L("Medical & health fields — all fields", "Medical aur health fields — saari fields")}</h3>
-        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-          {L("Tap your field, or just search a simple word: dentist, BDS, doctor, MBBS, nurse, physio, DPT, pharmacist, PharmD, lab technician, vet, DVM. A field is shown on a route only when verified on the official programme finder/source (checked " + MEDICAL_CHECKED + "). \"All subjects\" or a generic \"Health\" tag is never proof that MBBS/BDS or a clinical programme is available.",
-             "Apni field par tap karein, ya asaan lafz search karein: dentist, BDS, doctor, MBBS, nurse, physio, DPT, pharmacist, PharmD, lab technician, vet, DVM. Field kisi route par sirf tab dikhti hai jab official programme finder/source se verify ho (check " + MEDICAL_CHECKED + "). \"All subjects\" ya generic \"Health\" tag kabhi is baat ka saboot nahi ke MBBS/BDS ya clinical programme available hai.")}
-        </p>
+        <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={L("Tap your field, or just search a simple word: dentist, BDS, doctor, MBBS, nurse, physio, DPT, pharmacist, PharmD, lab technician, vet, DVM. A field is shown on a route only when verified on the official programme finder/source (checked " + MEDICAL_CHECKED + "). \"All subjects\" or a generic \"Health\" tag is never proof that MBBS/BDS or a clinical programme is available.",
+             "Apni field par tap karein, ya asaan lafz search karein: dentist, BDS, doctor, MBBS, nurse, physio, DPT, pharmacist, PharmD, lab technician, vet, DVM. Field kisi route par sirf tab dikhti hai jab official programme finder/source se verify ho (check " + MEDICAL_CHECKED + "). \"All subjects\" ya generic \"Health\" tag kabhi is baat ka saboot nahi ke MBBS/BDS ya clinical programme available hai.")} />
         {[...new Set(MEDICAL_FIELDS.map((f) => f.group))].map((group) => (
           <div key={group} className="mt-3">
             <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">{group}</p>
@@ -534,10 +538,10 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             <ChevronDown size={17} aria-hidden />
           </summary>
           <div className="mt-3 space-y-3 text-sm leading-relaxed">
-            <p><strong>{L("1. Recognition in Pakistan:", "1. Pakistan mein recognition:")}</strong> {L("For MBBS/BDS, check the Pakistan Medical & Dental Council (PM&DC) official site before you take admission abroad — foreign graduates face registration/equivalence examinations (NRE/NEB) and provisional-registration rules that change; an unrecognised institution can block your licence in Pakistan. For nursing, pharmacy, physiotherapy and allied health, check the relevant Pakistani council/HEC equivalence for your exact degree title before paying any fee.", "MBBS/BDS ke liye bahir admission se pehle Pakistan Medical & Dental Council (PM&DC) ki official site check karein — foreign graduates ko registration/equivalence exams (NRE/NEB) aur provisional registration rules ka samna hota hai jo badalte rehte hain; unrecognised institution Pakistan mein licence rok sakta hai. Nursing, pharmacy, physiotherapy aur allied health ke liye apni exact degree title ki relevant Pakistani council/HEC equivalence koi fee dene se pehle check karein.")}</p>
-            <p><strong>{L("2. Admission ≠ licence to practise:", "2. Admission ≠ practice licence:")}</strong> {L("Getting admission, or even graduating, does not give you a licence to treat patients. Every country has its own regulator, state/registration exam, supervised training (house job/internship) and good-standing checks. Plan for that exam and training from day one — nobody can guarantee admission or a licence, and we never show a success percentage.", "Admission milna, hatta ke graduate hona, mareezon ka ilaaj karne ka licence nahi deta. Har mulk ka apna regulator, state/registration exam, supervised training (house job/internship) aur good-standing check hota hai. Us exam aur training ki planning pehle din se karein — admission ya licence ki guarantee koi nahi de sakta, aur hum success percentage kabhi nahi dikhatay.")}</p>
-            <p><strong>{L("3. Clinical language:", "3. Clinical language:")}</strong> {L("Classes may be in English, but patients usually speak the local language. Germany's medical/dentistry programmes normally require strong German (DAAD: lectures/exams usually in German, some institutions C2 by enrolment); Türkiye health programmes are largely Turkish-taught; Hungary programmes above list B2 English plus entrance exams. Always check the teaching AND clinical language on the official programme page.", "Classes English mein ho sakti hain, lekin mareez aam tor par local zuban boltay hain. Germany ke medicine/dentistry programmes mein aam tor par mazboot German chahiye (DAAD: lectures/exams aam tor par German mein, kuch institutions enrolment tak C2 mangtay hain); Türkiye health programmes zyada tar Turkish mein hain; oopar Hungary programmes B2 English + entrance exam likhtay hain. Official programme page par teaching AUR clinical language hamesha check karein.")}</p>
-            <p><strong>{L("4. Entrance / equivalence tests:", "4. Entrance / equivalence tests:")}</strong> {L("Examples: Italy's English-taught medicine/dentistry/veterinary use the national IMAT test via Universitaly; Hungary health programmes set entrance exams/interviews; Türkiye medicine/dentistry/pharmacy need minimum 90% at Bachelor's level and graduate health sciences are not awarded. Dates, fees and eligibility change every cycle — the official page for the current cycle is final.", "Misalein: Italy ke English-taught medicine/dentistry/veterinary ke liye Universitaly par national IMAT test hota hai; Hungary health programmes entrance exam/interview rakhte hain; Türkiye medicine/dentistry/pharmacy ke liye Bachelor level par kam az kam 90% chahiye aur graduate health sciences award nahi hoti. Dates, fees aur eligibility har cycle badalti hai — current cycle ka official page hi final hai.")}</p>
+            <StructuredText heading={L("1. Recognition in Pakistan", "1. Pakistan mein recognition")} text={L("For MBBS/BDS, check the Pakistan Medical & Dental Council (PM&DC) official site before you take admission abroad — foreign graduates face registration/equivalence examinations (NRE/NEB) and provisional-registration rules that change; an unrecognised institution can block your licence in Pakistan. For nursing, pharmacy, physiotherapy and allied health, check the relevant Pakistani council/HEC equivalence for your exact degree title before paying any fee.", "MBBS/BDS ke liye bahir admission se pehle Pakistan Medical & Dental Council (PM&DC) ki official site check karein — foreign graduates ko registration/equivalence exams (NRE/NEB) aur provisional registration rules ka samna hota hai jo badalte rehte hain; unrecognised institution Pakistan mein licence rok sakta hai. Nursing, pharmacy, physiotherapy aur allied health ke liye apni exact degree title ki relevant Pakistani council/HEC equivalence koi fee dene se pehle check karein.")} className="" />
+            <StructuredText heading={L("2. Admission ≠ licence to practise", "2. Admission ≠ practice licence")} text={L("Getting admission, or even graduating, does not give you a licence to treat patients. Every country has its own regulator, state/registration exam, supervised training (house job/internship) and good-standing checks. Plan for that exam and training from day one — nobody can guarantee admission or a licence, and we never show a success percentage.", "Admission milna, hatta ke graduate hona, mareezon ka ilaaj karne ka licence nahi deta. Har mulk ka apna regulator, state/registration exam, supervised training (house job/internship) aur good-standing check hota hai. Us exam aur training ki planning pehle din se karein — admission ya licence ki guarantee koi nahi de sakta, aur hum success percentage kabhi nahi dikhatay.")} className="" />
+            <StructuredText heading={L("3. Clinical language", "3. Clinical language")} text={L("Classes may be in English, but patients usually speak the local language. Germany's medical/dentistry programmes normally require strong German (DAAD: lectures/exams usually in German, some institutions C2 by enrolment); Türkiye health programmes are largely Turkish-taught; Hungary programmes above list B2 English plus entrance exams. Always check the teaching AND clinical language on the official programme page.", "Classes English mein ho sakti hain, lekin mareez aam tor par local zuban boltay hain. Germany ke medicine/dentistry programmes mein aam tor par mazboot German chahiye (DAAD: lectures/exams aam tor par German mein, kuch institutions enrolment tak C2 mangtay hain); Türkiye health programmes zyada tar Turkish mein hain; oopar Hungary programmes B2 English + entrance exam likhtay hain. Official programme page par teaching AUR clinical language hamesha check karein.")} className="" />
+            <StructuredText heading={L("4. Entrance / equivalence tests", "4. Entrance / equivalence tests")} text={L("Examples: Italy's English-taught medicine/dentistry/veterinary use the national IMAT test via Universitaly; Hungary health programmes set entrance exams/interviews; Türkiye medicine/dentistry/pharmacy need minimum 90% at Bachelor's level and graduate health sciences are not awarded. Dates, fees and eligibility change every cycle — the official page for the current cycle is final.", "Misalein: Italy ke English-taught medicine/dentistry/veterinary ke liye Universitaly par national IMAT test hota hai; Hungary health programmes entrance exam/interview rakhte hain; Türkiye medicine/dentistry/pharmacy ke liye Bachelor level par kam az kam 90% chahiye aur graduate health sciences award nahi hoti. Dates, fees aur eligibility har cycle badalti hai — current cycle ka official page hi final hai.")} className="" />
             <DeadlineFeeBox L={L} compact facts={{
               deadline: "Programme/cycle-dependent — each official finder/portal below sets its own deadline. Check your exact programme/cycle before planning.",
               applicationFee: "Exact applying fee not confirmed here — check the exact official programme/portal before paying. Recognition checking itself states no application fee here.",
@@ -562,10 +566,8 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
 
       <section className={card} aria-label="All subject fields">
         <h3 className="text-xl font-bold">{L("All subject fields — engineering, AI, business, law & more", "Saari subject fields — engineering, AI, business, law aur mazeed")}</h3>
-        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-          {L("Every field is listed here, even when no verified route exists yet — so you can see honestly what is covered and what is not. A field appears on a route only when verified on an official programme finder/catalogue with source and checked date. Search simple words too: AI, data science, MBA, LLB, civil, pilot, hotel, chef, DAE. Medical fields are in the section above.",
-             "Har field yahan likhi hai, chahe abhi verified route na ho — taake saaf nazar aye kya covered hai aur kya nahi. Field kisi route par sirf tab aati hai jab official programme finder/catalogue se source aur checked date ke saath verify ho. Asaan alfaz bhi search karein: AI, data science, MBA, LLB, civil, pilot, hotel, chef, DAE. Medical fields oopar wale section mein hain.")}
-        </p>
+        <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={L("Every field is listed here, even when no verified route exists yet — so you can see honestly what is covered and what is not. A field appears on a route only when verified on an official programme finder/catalogue with source and checked date. Search simple words too: AI, data science, MBA, LLB, civil, pilot, hotel, chef, DAE. Medical fields are in the section above.",
+             "Har field yahan likhi hai, chahe abhi verified route na ho — taake saaf nazar aye kya covered hai aur kya nahi. Field kisi route par sirf tab aati hai jab official programme finder/catalogue se source aur checked date ke saath verify ho. Asaan alfaz bhi search karein: AI, data science, MBA, LLB, civil, pilot, hotel, chef, DAE. Medical fields oopar wale section mein hain.")} />
         {[...new Set(SUBJECT_FIELDS.map((f) => f.group))].map((group) => (
           <details key={group} className="mt-3 rounded-2xl border border-[var(--border)] p-3.5">
             <summary className="flex min-h-11 cursor-pointer items-center justify-between font-bold">
@@ -717,34 +719,36 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             </div>
             <DeadlineFeeBox facts={studyDeadlineFee(s)} L={L} className="mt-3" />
             {s.medicalNote && (
-              <p className="mt-3 rounded-2xl bg-[#15803d]/5 p-3.5 text-sm leading-relaxed">
-                <strong>{L("Medical fields:", "Medical fields:")}</strong> {s.medicalNote}{" "}
+              <div className="mt-3 rounded-2xl bg-[#15803d]/5 p-3.5 text-sm">
+                <StructuredText text={s.medicalNote} heading={L("Medical fields", "Medical fields")} />
                 {s.medicalSourceUrl && (
                   <a href={s.medicalSourceUrl} target="_blank" rel="noreferrer" className="font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
                     {L("Official programme finder/source", "Official programme finder/source")}
                   </a>
                 )}{" "}
-                <span className="text-[var(--dim)]">({L("checked", "check")} {s.lastChecked})</span>
-              </p>
+                <span className="text-[var(--dim)]"> ({L("checked", "check")} {s.lastChecked})</span>
+              </div>
             )}
             {s.fieldNote && (
-              <p className="mt-3 rounded-2xl bg-[#15803d]/5 p-3.5 text-sm leading-relaxed">
-                <strong>{L("Verified fields (✓):", "Verified fields (✓):")}</strong> {s.fieldNote}{" "}
+              <div className="mt-3 rounded-2xl bg-[#15803d]/5 p-3.5 text-sm">
+                <StructuredText text={s.fieldNote} heading={L("Verified fields (✓)", "Verified fields (✓)")} />
                 {s.fieldSourceUrl && (
                   <a href={s.fieldSourceUrl} target="_blank" rel="noreferrer" className="font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
                     {L("Official programme finder/catalogue", "Official programme finder/catalogue")}
                   </a>
                 )}{" "}
-                <span className="text-[var(--dim)]">({L("checked", "check")} {s.fieldChecked ?? s.lastChecked})</span>
-              </p>
+                <span className="text-[var(--dim)]"> ({L("checked", "check")} {s.fieldChecked ?? s.lastChecked})</span>
+              </div>
             )}
             {/kaust|king abdullah|hbku|hamad bin khalifa/i.test(`${s.institution} ${s.title}`) && (
-              <p className="mt-3 rounded-2xl bg-[#1d4ed8]/5 p-3.5 text-sm leading-relaxed">
-                <strong>{L("Is university ke verified supervisors:", "Is university ke verified supervisors:")}</strong>{" "}
-                {SUPERVISORS.filter((x) => /kaust|king abdullah/i.test(s.institution + s.title) ? /kaust/i.test(x.university) : /hbku|hamad/i.test(x.university))
-                  .map((x) => `${x.name} (${x.research[0] ?? ""})`).join(" · ")}
-                {" — "}{L("Tools mein PhD Supervisor Finder kholein: official profile, research, email jahan publicly listed ho, aur pehli email ka draft.", "Tools mein PhD Supervisor Finder kholein: official profile, research, email jahan publicly listed ho, aur pehli email ka draft.")}
-              </p>
+              <div className="mt-3 rounded-2xl bg-[#1d4ed8]/5 p-3.5 text-sm">
+                <p className="text-[13px] font-bold uppercase tracking-wide text-[var(--dim)]">{L("Verified supervisors", "Verified supervisors")}</p>
+                <ul className="mt-1.5 space-y-1.5">
+                  {SUPERVISORS.filter((x) => /kaust|king abdullah/i.test(s.institution + s.title) ? /kaust/i.test(x.university) : /hbku|hamad/i.test(x.university))
+                    .map((x) => <li key={x.name} className="flex items-start gap-2 leading-relaxed"><span aria-hidden className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-50" /><span><strong>{x.name}</strong> — {x.research[0] ?? ""}</span></li>)}
+                  <li className="flex items-start gap-2 leading-relaxed"><span aria-hidden className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-50" /><span>{L("Tools mein PhD Supervisor Finder kholein: official profile, research, email jahan publicly listed ho, aur pehli email ka draft.", "Tools mein PhD Supervisor Finder kholein: official profile, research, email jahan publicly listed ho, aur pehli email ka draft.")}</span></li>
+                </ul>
+              </div>
             )}
             <div className="mt-2 flex flex-wrap gap-1.5">
               {fundingTags(s).map((t) => (
@@ -754,13 +758,13 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{s.country}</span>
               <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{s.level}</span>
             </div>
-            <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
-              <div><dt className="inline">{L("Funding / what is covered:", "Funding / kya cover hai:")} </dt><dd className="inline">{s.funding}</dd></div>
-              <div><dt className="inline">{L("Tuition / total cost (not applying fee):", "Tuition / kul kharcha (applying fee nahi):")} </dt><dd className="inline">{tuitionText(s, L)}</dd></div>
-              <div><dt className="inline">{L("Intake / start:", "Intake / start:")} </dt><dd className="inline">{intakeText(s, L)}</dd></div>
-              {s.recognitionNote && <div><dt className="inline">{L("Recognition warning:", "Recognition warning:")} </dt><dd className="inline">{s.recognitionNote}</dd></div>}
+            <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
+              <FactRow label={L("Funding / what is covered", "Funding / kya cover hai")} text={s.funding} />
+              <FactRow label={L("Tuition / total cost (not applying fee)", "Tuition / kul kharcha (applying fee nahi)")} text={tuitionText(s, L)} />
+              <FactRow label={L("Intake / start", "Intake / start")} text={intakeText(s, L)} />
+              <FactRow label={L("Recognition warning", "Recognition warning")} text={s.recognitionNote} />
+              <FactRow label={L("Who can apply", "Kaun apply kar sakta hai")} text={s.eligibility} />
             </dl>
-            <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]"><strong className="text-[var(--text)]">{L("Who can apply:", "Kaun apply kar sakta hai:")}</strong> {s.eligibility}</p>
             {savedAnswers && verdict && verdict.notes.length > 0 && (
               <ul className="mt-2 list-disc space-y-1 rounded-2xl bg-[var(--surface2)] p-3.5 pl-8 text-sm leading-relaxed">
                 {verdict.notes.slice(0, 4).map((n) => <li key={n}>{n}</li>)}
@@ -768,11 +772,11 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             )}
             <div className="mt-2"><DeadlineBadge deadline={s.deadline} note={s.deadlineNote} status={effectiveStatus(s)} L={L} chipLabel={s.deadlineChipLabel} /></div>
             <ListingWarning warning={s.warning} className="mt-3 text-base" />
-            <p className="mt-3 flex items-start gap-2 rounded-2xl border-2 border-[#a67c1f]/60 bg-[#0b1e4b] px-3.5 py-2.5 text-sm font-bold leading-relaxed text-white dark:bg-[#12295e]">
+            <div className="mt-3 flex items-start gap-2 rounded-2xl border border-[#a67c1f]/60 bg-[#0b1e4b] px-3.5 py-3 text-sm text-white dark:bg-[#12295e]">
               <Wallet size={18} aria-hidden className="mt-0.5 shrink-0 text-[#f5c451]" />
-              <span>{L("You pay: official fee only, inside the official site. Agent extra: not needed — a paid guarantee is a scam sign. Viyora: Rs 0, no documents taken.",
-                "Aap pay karte hain: sirf official fee, official site ke andar. Agent extra: zaroorat nahi — paid guarantee scam ki nishani hai. Viyora: Rs 0, documents nahi liye jatay.")}</span>
-            </p>
+              <StructuredText force className="min-w-0 flex-1" text={L("You pay: official fee only, inside the official site. Agent extra: not needed — a paid guarantee is a scam sign. Viyora: Rs 0, no documents taken.",
+                "Aap pay karte hain: sirf official fee, official site ke andar. Agent extra: zaroorat nahi — paid guarantee scam ki nishani hai. Viyora: Rs 0, documents nahi liye jatay.")} />
+            </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl bg-[#15803d]/5 p-3.5">
                 <p className="text-sm font-bold text-[var(--teal)]">{L("Why this may fit you", "Yeh aap ke liye kyun theek ho sakta hai")}</p>
@@ -796,15 +800,17 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               </summary>
               {(() => { const r = requirementFor(s); return (
               <div className="mt-2 space-y-2 text-sm leading-relaxed">
-                <p><strong>{L("IELTS needed?", "IELTS chahiye?")}</strong> {r.ieltsAnswer}</p>
-                <p><strong>{L("Minimum bands:", "Minimum bands:")}</strong> {r.ieltsOverall}</p>
-                <p><strong>{L("Each module (Listening/Reading/Writing/Speaking):", "Har module (Listening/Reading/Writing/Speaking):")}</strong> {r.ieltsEachModule}</p>
-                <p><strong>{L("Other tests accepted:", "Doosray tests jo chaltay hain:")}</strong> {r.alternatives}</p>
-                <p><strong>{L("MOI letter (degree in English):", "MOI letter (degree English mein):")}</strong> {r.moi}</p>
-                <p><strong>{L("Score validity:", "Score kitni dair valid:")}</strong> {r.validity}</p>
-                <p><strong>{L("Other tests (GRE/GMAT/HSK…):", "Doosray tests (GRE/GMAT/HSK…):")}</strong> {r.otherTests}</p>
+                <FactRow label={L("IELTS needed?", "IELTS chahiye?")} text={r.ieltsAnswer} />
+                <FactRow label={L("Minimum bands", "Minimum bands")} text={r.ieltsOverall} />
+                <FactRow label={L("Each module (Listening/Reading/Writing/Speaking)", "Har module (Listening/Reading/Writing/Speaking)")} text={r.ieltsEachModule} />
+                <FactRow label={L("Other tests accepted", "Doosray tests jo chaltay hain")} text={r.alternatives} />
+                <FactRow label={L("MOI letter (degree in English)", "MOI letter (degree English mein)")} text={r.moi} />
+                <FactRow label={L("Score validity", "Score kitni dair valid")} text={r.validity} />
+                <FactRow label={L("Other tests (GRE/GMAT/HSK…)", "Doosray tests (GRE/GMAT/HSK…)")} text={r.otherTests} />
                 <RequiredTestsBlock tests={studyRequiredTests(s, loadGlobalContext().nationality)} t={quadT(L)} />
-                <p><strong>{L("Minimum marks/CGPA:", "Minimum marks/CGPA:")}</strong> {r.minMarks} <strong>{L("Experience:", "Experience:")}</strong> {r.experience} <strong>{L("Age:", "Umar:")}</strong> {r.age}</p>
+                <FactRow label={L("Minimum marks / CGPA", "Minimum marks / CGPA")} text={r.minMarks} />
+                <FactRow label={L("Experience", "Experience")} text={r.experience} />
+                <FactRow label={L("Age", "Umar")} text={r.age} />
                 <p className="font-extrabold">{L("Documents you need:", "Kon kon se documents chahiye:")}</p>
                 <ul className="list-disc space-y-1 pl-5">{r.documents.map((d) => <li key={d}>{d}</li>)}</ul>
                 <p className="text-xs text-[var(--dim)]">{r.verified ? L("Checked on official source", "Official source par check kiya") : L("Programme-dependent — check official programme page", "Programme par depend karta hai — official programme page check karein")} {r.checked}: <a href={r.sourceUrl} target="_blank" rel="noreferrer" className="font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">{domainOf(r.sourceUrl)}</a></p>
@@ -834,7 +840,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               <CompareButton active={compare.ids.includes(s.id)} title={s.title} labels={compareLabels}
                 onToggle={() => compare.toggle(s.id, compareLabels.maxThree)} />
             </div>
-            <p className="mt-2 text-xs text-[var(--dim)]">{L("Source", "Source")}: {s.source} · {L("Verify deadline/fee on official site before applying.", "Apply se pehle deadline/fee official site par verify karein.")}</p>
+            <StructuredText text={`${s.source}. ${L("Verify deadline/fee on official site before applying.", "Apply se pehle deadline/fee official site par verify karein.")}`} heading={L("Source", "Source")} className="mt-3 text-xs text-[var(--dim)]" />
             <FreshnessLine lastChecked={s.lastChecked} L={L} />
           </article>
         );
@@ -846,11 +852,9 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               ? L(`No verified route for ${activeMedicalField} — or any related course in the same field — matches yet.`, `${activeMedicalField} ke liye — ya usi field ke kisi related course ke liye — abhi koi verified route match nahi hua.`)
               : L("No route matches these filters.", "In filters par koi route nahi mila.")}
           </p>
-          <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]">
-            {activeMedicalField
+          <StructuredText force className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]" text={activeMedicalField
               ? L("This does not mean the field does not exist abroad — it means we have not verified a route for it from an official source yet, so we will not guess. Check officially: the exact programme name and degree title, teaching language (and clinical language for health fields), entrance test, total fees, accreditation, and recognition/licence rules in your home country and in the destination country. New scholarships are watched in Daily Updates.", "Is ka matlab yeh nahi ke yeh field bahir maujood nahi — matlab sirf yeh hai ke hum ne abhi tak official source se is ka route verify nahi kiya, is liye andaza nahi lagayenge. Officially yeh check karein: exact programme naam aur degree title, teaching + clinical language, entrance test, kul fees, accreditation, aur apnay mulk aur destination mulk mein recognition/licence rules. Nayi medical scholarships Daily Updates mein dekhi jati hain.")
-              : L("Clear the search or choose All subjects.", "Search clear karein ya All subjects choose karein.")}
-          </p>
+              : L("Clear the search or choose All subjects.", "Search clear karein ya All subjects choose karein.")} />
           {activeField && closestBroadRoutes(activeField, live)
             .filter((x) => !eligibilityHidesRoute(!!savedAnswers, verdicts.get(x.id)?.state ?? "check", showAllRoutes) && studyCountryInScope(x.country, scopedDest(query, showAllRoutes))).length > 0 && (
             <div className="mx-auto mt-4 max-w-xl text-left">
@@ -976,10 +980,8 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
     <div className="mt-5 space-y-4">
       <section className="rounded-3xl bg-[#1d4ed8] p-5 text-white shadow-lg sm:p-6">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold"><Briefcase className="text-[#d9b45c]" aria-hidden /> {L("Work — government + private jobs, verified sources only", "Work — government + private jobs, sirf verified sources")}</h2>
-        <p className="mt-2 leading-relaxed text-white/85">
-          {L(`${JOB_CHANNELS.length} verified job routes (${JOB_CHANNELS.filter((j) => jobSector(j) === "government").length} government/official, ${JOB_CHANNELS.filter((j) => jobSector(j) === "private").length} private employer routes). Live demands change daily, so we link you to the live official/employer list instead of copying stale jobs. Never pay anyone for a job. For Pakistan foreign jobs verify the BEOE licence and Permission Number; for other countries verify your own official labour/emigration authority. We have no link with any employer or agency, we place nobody, and we never charge workers.`,
-             "Live demands neeche official BEOE/OEC/EURES lists par hain — roz badalti hain, is liye purani jobs copy karne ke bajaye live official list ka link diya hai. Work channels roz re-check hotay hain aur 7 din unchecked hon to chhup jatay hain. Kisi employer ya agency se hamara koi link nahi, hum kisi ko job par nahi lagwatay, aur hum kisi se kabhi koi paisa nahi lete.")}
-        </p>
+        <StructuredText force className="mt-2 leading-relaxed text-white/85" text={L(`${JOB_CHANNELS.length} verified job routes (${JOB_CHANNELS.filter((j) => jobSector(j) === "government").length} government/official, ${JOB_CHANNELS.filter((j) => jobSector(j) === "private").length} private employer routes). Live demands change daily, so we link you to the live official/employer list instead of copying stale jobs. Never pay anyone for a job. For Pakistan foreign jobs verify the BEOE licence and Permission Number; for other countries verify your own official labour/emigration authority. We have no link with any employer or agency, we place nobody, and we never charge workers.`,
+             "Live demands neeche official BEOE/OEC/EURES lists par hain — roz badalti hain, is liye purani jobs copy karne ke bajaye live official list ka link diya hai. Work channels roz re-check hotay hain aur 7 din unchecked hon to chhup jatay hain. Kisi employer ya agency se hamara koi link nahi, hum kisi ko job par nahi lagwatay, aur hum kisi se kabhi koi paisa nahi lete.")} />
         {profile.trade && <p className="mt-2 rounded-xl bg-white/10 p-3 text-sm">{L("Your trade", "Aap ka hunar")}: <strong>{profile.trade}</strong>{profile.experience ? ` · ${profile.experience} ${L("years experience", "saal tajurba")}` : ""}</p>}
       </section>
 
@@ -1065,9 +1067,9 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
         />
       </section>
 
-      <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-bold leading-relaxed" role="status">
-        {showAllChannels && savedAnswers ? showAllEligibilityBanner(quadT(L)) : eligibilityBanner(!!savedAnswers, quadT(L))}
-      </p>
+      <div className="rounded-2xl bg-[var(--surface2)] p-4 text-base" role="status">
+        <StructuredText force text={showAllChannels && savedAnswers ? showAllEligibilityBanner(quadT(L)) : eligibilityBanner(!!savedAnswers, quadT(L))} />
+      </div>
       {list.map((j) => (
         <article key={j.id} className={card}>
           <h3 className="text-lg font-extrabold leading-snug">{j.title}</h3>
@@ -1087,22 +1089,22 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
               {verdicts.get(j.id)!.notes.slice(0, 4).map((n) => <li key={n}>{n}</li>)}
             </ul>
           )}
-          <p className="text-sm text-[var(--dim)]">{j.source} · {j.countries.join(", ")}{j.employer ? ` · ${L("Employer", "Employer")}: ${j.employer}` : ""}</p>
+          <StructuredText text={`${j.source}. ${L("Countries", "Mulk")}: ${j.countries.join(", ")}${j.employer ? `. ${L("Employer", "Employer")}: ${j.employer}` : ""}`} heading={L("Source", "Source")} className="mt-2 text-sm text-[var(--dim)]" />
           <div className="mt-2 flex flex-wrap gap-1.5">
             <button type="button" aria-label={`Filter by ${jobSector(j)} job`} onClick={() => setSector(jobSector(j))} className="min-h-11 max-w-full whitespace-normal break-words rounded-full bg-[#1d4ed8] px-3 py-2 text-left text-xs font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">{jobSector(j) === "private" ? L("PRIVATE JOB", "PRIVATE JOB") : L("GOVERNMENT / OFFICIAL ROUTE", "GOVERNMENT / OFFICIAL ROUTE")}</button>
             {j.skillLevel && <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{j.skillLevel}</span>}
             {j.countries.slice(0, 3).map((c) => <button key={c} type="button" aria-label={`Search jobs in ${c}`} onClick={() => setQuery(c)} className="min-h-11 rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{c}</button>)}
             {j.trades.slice(0, 8).map((t) => <button key={t} type="button" aria-label={`Filter by trade ${t}`} onClick={() => setTrade(TRADES.includes(t) ? t : "All trades")} className="min-h-11 rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{t}</button>)}
           </div>
-          <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
-            <div><dt className="inline"><Wallet size={15} className="mr-1 inline text-[var(--gold)]" aria-hidden />{L("Salary / pay:", "Salary / pay:")} </dt><dd className="inline">{j.salaryNote}</dd></div>
-            {j.whoCanApply && <div><dt className="inline">{L("Who can apply:", "Kaun apply kar sakta hai:")} </dt><dd className="inline">{j.whoCanApply}</dd></div>}
-            {j.visaRoute && <div><dt className="inline">{L("Visa / work permit:", "Visa / work permit:")} </dt><dd className="inline">{j.visaRoute}</dd></div>}
-            {j.sponsorship && <div><dt className="inline">{L("Sponsorship:", "Sponsorship:")} </dt><dd className="inline"><strong>{j.sponsorship}</strong></dd></div>}
-            <div><dt className="inline">{L("Applying fee:", "Applying fee:")} </dt><dd className="inline"><strong>{jobDeadlineFee(j).applicationFee}</strong></dd></div>
-            {j.documents && <div><dt className="inline">{L("Documents needed:", "Documents chahiye:")} </dt><dd className="inline">{j.documents}</dd></div>}
-            <div><dt className="inline">{L("Deadline / apply timing:", "Deadline / apply timing:")} </dt><dd className="inline"><strong>{jobDeadlineFee(j).deadline}</strong></dd></div>
-            <div><dt className="inline">{L("Next step:", "Agla qadam:")} </dt><dd className="inline">{j.how[0] ?? ""}</dd></div>
+          <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
+            <FactRow label={L("Salary / pay", "Salary / pay")} text={j.salaryNote} />
+            <FactRow label={L("Who can apply", "Kaun apply kar sakta hai")} text={j.whoCanApply} />
+            <FactRow label={L("Visa / work permit", "Visa / work permit")} text={j.visaRoute} />
+            <FactRow label={L("Sponsorship", "Sponsorship")} text={j.sponsorship} strong />
+            <FactRow label={L("Applying fee", "Applying fee")} text={jobDeadlineFee(j).applicationFee} strong />
+            <FactRow label={L("Documents needed", "Documents chahiye")} text={j.documents} />
+            <FactRow label={L("Deadline / apply timing", "Deadline / apply timing")} text={jobDeadlineFee(j).deadline} strong />
+            <FactRow label={L("Next step", "Agla qadam")} text={j.how[0] ?? ""} />
           </dl>
           <div className="mt-3 rounded-2xl bg-[#15803d]/5 p-3.5">
             <p className="text-sm font-bold text-[var(--teal)]">{L("Why this may fit you", "Yeh aap ke liye kyun theek ho sakta hai")}</p>
@@ -1115,9 +1117,10 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
             {j.how.map((h) => <li key={h}>{h}</li>)}
           </ol>
-          <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[#b3261e]/5 p-3 text-sm leading-relaxed">
-            <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[var(--red)]" aria-hidden /><span><strong>{L("Scam check:", "Scam check:")}</strong> {j.scamCheck}</span>
-          </p>
+          <div className="mt-3 flex items-start gap-2 rounded-2xl bg-[#b3261e]/5 p-3.5 text-sm">
+            <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[var(--red)]" aria-hidden />
+            <StructuredText text={j.scamCheck} heading={L("Scam check", "Scam check")} className="min-w-0 flex-1" />
+          </div>
           <details className="mt-3 rounded-2xl border border-[var(--border)] p-3.5">
             <summary className="min-h-11 cursor-pointer font-extrabold">{L("Kharcha — har cheez alag line mein (software batata hai)", "Kharcha — har cheez alag line mein (software batata hai)")}</summary>
             <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
@@ -1277,10 +1280,8 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             </article>
           ))}
         </div>
-        <p className="mt-3 text-sm leading-relaxed text-[var(--dim)]">
-          {L("Pakistan passport: Henley Passport Index ke mutabiq 29 destinations bina pehle traditional visa ke (11 visa-free + 15 visa on arrival + 3 ETA), checked 27 Dec 2026. Lists badalti rehti hain — safar se pehle destination ki official immigration site par lazmi confirm karein. Visa-free/VOA entry ki guarantee nahi hoti.",
-             "Pakistan passport: Henley Passport Index ke mutabiq 29 destinations bina pehle traditional visa ke (11 visa-free + 15 visa on arrival + 3 ETA), checked 27 Dec 2026. Lists badalti rehti hain — safar se pehle destination ki official immigration site par lazmi confirm karein. Visa-free/VOA entry ki guarantee nahi hoti.")}
-        </p>
+        <StructuredText force className="mt-3 text-sm leading-relaxed text-[var(--dim)]" text={L("Pakistan passport: Henley Passport Index ke mutabiq 29 destinations bina pehle traditional visa ke (11 visa-free + 15 visa on arrival + 3 ETA), checked 27 Dec 2026. Lists badalti rehti hain — safar se pehle destination ki official immigration site par lazmi confirm karein. Visa-free/VOA entry ki guarantee nahi hoti.",
+             "Pakistan passport: Henley Passport Index ke mutabiq 29 destinations bina pehle traditional visa ke (11 visa-free + 15 visa on arrival + 3 ETA), checked 27 Dec 2026. Lists badalti rehti hain — safar se pehle destination ki official immigration site par lazmi confirm karein. Visa-free/VOA entry ki guarantee nahi hoti.")} />
         <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
           <li>{L("Mulk choose karein neeche — software official route, fee, time aur documents batata hai.", "Mulk choose karein neeche — software official route, fee, time aur documents batata hai.")}</li>
           <li>{L("Bank statement pehle banayein: 3–6 mahinay ki asli, regular income wali statement. Achanak bari rakam daalna refusal ki sab se bari wajah hai — udhaar dikhana kabhi nahi.", "Bank statement pehle banayein: 3–6 mahinay ki asli, regular income wali statement. Achanak bari rakam daalna refusal ki sab se bari wajah hai — udhaar dikhana kabhi nahi.")}</li>
@@ -1338,10 +1339,10 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{g.schengen ? "Schengen short-stay" : L("Visit visa", "Visit visa")}</span>
               <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{L("No work allowed", "Kaam allowed nahi")}</span>
             </div>
-            <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
-              <div><dt className="inline">{L("Official form / route:", "Official form / route:")} </dt><dd className="inline"><strong>{g.formName}</strong></dd></div>
-              <div><dt className="inline">{L("Where you apply yourself:", "Aap khud kahan apply karein:")} </dt><dd className="inline">{g.whereApply}</dd></div>
-              <div><dt className="inline">{L("Documents / next step:", "Documents / agla qadam:")} </dt><dd className="inline">{L("Passport, photo, funds proof, travel plan, stay proof/invitation and insurance where the official list asks. Build the file, then submit yourself on the official portal.", "Passport, photo, funds proof, travel plan, stay proof/invitation aur jahan official list mange insurance. File banayein, phir official portal par khud submit karein.")}</dd></div>
+            <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
+              <FactRow label={L("Official form / route", "Official form / route")} text={g.formName} strong />
+              <FactRow label={L("Where you apply yourself", "Aap khud kahan apply karein")} text={g.whereApply} />
+              <FactRow label={L("Documents / next step", "Documents / agla qadam")} text={L("Passport, photo, funds proof, travel plan, stay proof/invitation and insurance where the official list asks. Build the file, then submit yourself on the official portal.", "Passport, photo, funds proof, travel plan, stay proof/invitation aur jahan official list mange insurance. File banayein, phir official portal par khud submit karein.")} />
             </dl>
             <DeadlineFeeBox facts={guideDeadlineFee(g)} L={L} className="mt-3" />
             <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
@@ -1556,10 +1557,8 @@ function CvBuilder(props: { data: Dashboard | undefined; L: LFn; invalidate: () 
   return (
     <section className={card}>
       <h3 className="text-xl font-bold">{L("Professional CV Builder — executive PDF, country by country", "Professional CV Builder — executive PDF, har country ke hisaab se")}</h3>
-      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        {L("A premium adult CV to current recruiter standards: clean white A4 page, single column, deep-navy headings with fine rules, standard section order and plain-text skills so employer software (ATS) reads every word. No coloured bands, icons or skill bars. It uses only your confirmed profile and what you type here — missing facts are flagged, never invented. CV edits and photo stay on this device; the PDF is made in your browser.",
-           "Current recruiter standard par premium adult CV: saaf safed A4 page, single column, deep-navy headings bareek lines ke saath, standard section order aur plain-text skills taake employer software (ATS) har lafz parh sakay. Koi coloured band, icon ya skill bar nahi. Sirf aap ka confirmed profile aur yahan likhi maloomat use hogi — missing fact flag hoga, invent kabhi nahi. CV edits aur photo is device par rehte hain; PDF browser mein banta hai.")}
-      </p>
+      <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={L("A premium adult CV to current recruiter standards: clean white A4 page, single column, deep-navy headings with fine rules, standard section order and plain-text skills so employer software (ATS) reads every word. No coloured bands, icons or skill bars. It uses only your confirmed profile and what you type here — missing facts are flagged, never invented. CV edits and photo stay on this device; the PDF is made in your browser.",
+           "Current recruiter standard par premium adult CV: saaf safed A4 page, single column, deep-navy headings bareek lines ke saath, standard section order aur plain-text skills taake employer software (ATS) har lafz parh sakay. Koi coloured band, icon ya skill bar nahi. Sirf aap ka confirmed profile aur yahan likhi maloomat use hogi — missing fact flag hoga, invent kabhi nahi. CV edits aur photo is device par rehte hain; PDF browser mein banta hai.")} />
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label={L("Destination country", "Destination country")}>
           <select aria-label="CV destination country" className={inputCls} value={data.country} onChange={(e) => set("country", e.target.value)}>
@@ -1586,7 +1585,7 @@ function CvBuilder(props: { data: Dashboard | undefined; L: LFn; invalidate: () 
             <span key={t} className="rounded-full bg-[var(--surface)] px-3 py-1.5 text-sm font-bold">{t}</span>))}
         </div>
         <p className="mt-2 text-sm leading-relaxed"><strong>{L("Language section:", "Language section:")}</strong> {guide.language}</p>
-        <p className="mt-1 text-sm leading-relaxed">{guide.note}</p>
+        <StructuredText text={guide.note} className="mt-1 text-sm" />
         <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
           {L("Guidance only, not a guarantee. Employer/university instructions always win.", "Sirf guidance hai, guarantee nahi. Employer/university ki instructions sab se pehle hain.")}
           {guide.source && <> {L("Official guidance", "Official guidance")}: <a className="font-bold underline" href={guide.source} target="_blank" rel="noreferrer">{domainOf(guide.source)}</a> · {L("checked", "check")} 17 Dec 2026 · {L("Deadline / apply timing", "Deadline / apply timing")}: {OFFICIAL_INFO_LINK_FACTS.deadline} {L("Applying fee", "Applying fee")}: {OFFICIAL_INFO_LINK_FACTS.applicationFee}</>}
@@ -1840,7 +1839,7 @@ export function FeesCalculator(props: { L: LFn; currency?: string }) {
             : <p className="mt-2 text-sm text-[var(--dim)]">{L("Enter an agent quote above to see the extra amount clearly.", "Agent quote oopar likhein, extra rakam saaf nazar aayegi.")}</p>}
         </div>
       </div>
-      <p className="mt-3 text-sm leading-relaxed text-[var(--dim)]">{route.note}</p>
+      <StructuredText text={route.note} className="mt-3 text-sm text-[var(--dim)]" />
       <DeadlineFeeBox facts={feeRouteDeadlineFee(route)} L={L} className="mt-3" />
       <a href={route.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
         {L("Verify on official site", "Official site par verify karein")} <ExternalLink size={15} aria-hidden />
@@ -1885,10 +1884,8 @@ export function FileBuilder(props: { data: Dashboard | undefined; L: LFn; invali
   return (
     <section className={card}>
       <h2 className="flex items-center gap-2 text-xl font-bold"><FileStack className="text-[var(--gold)]" aria-hidden /> {L("File checklist — correct order, documents stay with you", "File checklist — sahi tartib, documents aap ke paas rehte hain")}</h2>
-      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        {L("This is only a checklist and file-order guide. Your documents are never uploaded to or stored with us — only the document names/status you type are saved as your checklist. Keep your actual documents, scans and bank statements on your own phone/computer, and upload them yourself directly on the official portal. Never share passport/ID/bank details in chat.",
-           "Yeh sirf ek checklist aur file ki tartib ki guide hai. Aap ke documents hamaray paas kabhi upload ya store NAHI hotay — sirf jo document naam/status aap likhte hain woh aap ki checklist ke tor par save hota hai. Asli documents, scans aur bank statements apne phone/computer par rakhein, aur official portal par khud direct upload karein. Passport/ID/bank details chat mein kabhi share na karein.")}
-      </p>
+      <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={L("This is only a checklist and file-order guide. Your documents are never uploaded to or stored with us — only the document names/status you type are saved as your checklist. Keep your actual documents, scans and bank statements on your own phone/computer, and upload them yourself directly on the official portal. Never share passport/ID/bank details in chat.",
+           "Yeh sirf ek checklist aur file ki tartib ki guide hai. Aap ke documents hamaray paas kabhi upload ya store NAHI hotay — sirf jo document naam/status aap likhte hain woh aap ki checklist ke tor par save hota hai. Asli documents, scans aur bank statements apne phone/computer par rakhein, aur official portal par khud direct upload karein. Passport/ID/bank details chat mein kabhi share na karein.")} />
       <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-[var(--dim)]">
         <li>{L("Form + appointment/receipts on top", "Form + appointment/receipts sab se oopar")}</li>
         <li>{L("Passport/ID copies, photos", "Passport/ID copies, photos")}</li>
@@ -2030,8 +2027,8 @@ export function ScamChecker(props: { data: Dashboard | undefined; L: LFn; lang: 
     <section className={card}>
       <h2 className="flex items-center gap-2 text-xl font-bold"><ShieldAlert className="text-[var(--red)]" aria-hidden /> {L("Scam Checker — check the agent before you pay", "Scam Checker — agent ko check karein, paisa baad mein")}</h2>
       <div role="alert" className="mt-3 rounded-2xl border-2 border-[#b3261e]/50 bg-[#b3261e]/5 p-4 text-base font-bold leading-relaxed">
-        <p>{L("DAAD scam warning: fake emails in DAAD's name can arrive. Never give your bank details or password to anyone, and do not click links in suspicious emails. Only use the official DAAD website/portal — type daad.de yourself. DAAD portals are currently offline after a 17 Dec 2026 cyberattack (official interim page status 21 Dec 2026, checked 23 Dec 2026); no applications can be submitted through the DAAD system right now, and application deadlines falling before 10 January will be extended.",
-              "DAAD scam warning: DAAD ke naam par fake emails aa sakti hain. Apni bank details ya password kabhi kisi ko na dein, aur mashkook emails ke links par click na karein. Sirf official DAAD website/portal use karein — daad.de khud type karein. 17 Dec 2026 cyberattack ke baad DAAD portals abhi offline hain (official interim page status 21 Dec 2026, checked 23 Dec 2026); abhi DAAD system se koi application submit nahi ho sakti, aur jo deadlines 10 January se pehle hain woh extend hongi.")}</p>
+        <StructuredText force className="" text={L("DAAD scam warning: fake emails in DAAD's name can arrive. Never give your bank details or password to anyone, and do not click links in suspicious emails. Only use the official DAAD website/portal — type daad.de yourself. DAAD portals are currently offline after a 17 Dec 2026 cyberattack (official interim page status 21 Dec 2026, checked 23 Dec 2026); no applications can be submitted through the DAAD system right now, and application deadlines falling before 10 January will be extended.",
+              "DAAD scam warning: DAAD ke naam par fake emails aa sakti hain. Apni bank details ya password kabhi kisi ko na dein, aur mashkook emails ke links par click na karein. Sirf official DAAD website/portal use karein — daad.de khud type karein. 17 Dec 2026 cyberattack ke baad DAAD portals abhi offline hain (official interim page status 21 Dec 2026, checked 23 Dec 2026); abhi DAAD system se koi application submit nahi ho sakti, aur jo deadlines 10 January se pehle hain woh extend hongi.")} />
         <a href="https://www.daad-interim.de/en/" target="_blank" rel="noreferrer"
           aria-label={L("Open official DAAD interim page: daad-interim.de", "Official DAAD interim page kholein: daad-interim.de")}
           className="mt-2 inline-flex min-h-[48px] items-center rounded-xl bg-[#1d4ed8] px-4 py-2.5 text-sm font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
@@ -2069,10 +2066,8 @@ export function ScamChecker(props: { data: Dashboard | undefined; L: LFn; lang: 
               {danger.map((q) => <li key={q.key}>{L(q.en, q.ur)}</li>)}
             </ul>
           )}
-          <p className="mt-2 text-sm leading-relaxed">
-            {L("Verify before any payment: BEOE licence + Permission Number for jobs; official portal for visas/scholarships. Information only — we have no link with any agent or agency, and this system never collects fees, documents, passwords or OTPs.",
-               "Koi payment se pehle verify karein: job ke liye BEOE licence + Permission Number; visa/scholarship ke liye official portal. Yeh sirf information hai — kisi agent ya agency se hamara koi link nahi, aur yeh system fees, documents, passwords ya OTP kabhi collect nahi karta.")}
-          </p>
+          <StructuredText force className="mt-2 text-sm leading-relaxed" text={L("Verify before any payment: BEOE licence + Permission Number for jobs; official portal for visas/scholarships. Information only — we have no link with any agent or agency, and this system never collects fees, documents, passwords or OTPs.",
+               "Koi payment se pehle verify karein: job ke liye BEOE licence + Permission Number; visa/scholarship ke liye official portal. Yeh sirf information hai — kisi agent ya agency se hamara koi link nahi, aur yeh system fees, documents, passwords ya OTP kabhi collect nahi karta.")} />
           <DeadlineFeeBox L={L} compact className="mt-3" facts={jobDeadlineFee(JOB_CHANNELS.find((j) => j.id === "beoe-oep-list")!)} />
           <div className="mt-3 flex flex-wrap gap-2">
             <a href="https://beoe.gov.pk/list-of-oeps?amp%3Border=asc&%3Bpage=7&pe=all&show=active&sort=licence_valid.licence_num&direction=desc&page=12" target="_blank" rel="noreferrer" className="rounded-xl bg-[#1d4ed8] px-4 py-2.5 text-sm font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
@@ -2238,7 +2233,7 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
                 <span className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 flex-1 font-semibold">
                   {study?.title ?? a.title}
-                  {study?.warning && <span role="alert" className="mt-1 block font-extrabold leading-relaxed text-[var(--red)]">{study.warning}</span>}
+                  <ListingWarning warning={study?.warning} className="mt-2 text-sm" />
                 </span>
                 <DaysLeftChip deadline={study ? study.deadline : a.deadline}
                   status={study ? effectiveStatus(study) : undefined} labels={compareLabels}
@@ -2299,21 +2294,19 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
 
       <section className={card}>
         <h2 className="text-xl font-bold">{L("Data freshness — admin view", "Data freshness — admin view")}</h2>
-        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-          {L("Trust-and-calendar rules: every listing shows source + last-checked date; passed-deadline items always show CLOSED to users (never open, never near-deadline); work channels re-checked daily (hidden after 7 days unchecked); fees older than 45 days must be re-checked before presenting as current. Daily refresh searches official visa, scholarship and job sources.",
-             "Trust-and-calendar rules: har listing par source + last-checked date; guzri deadline wali items users ko hamesha BAND dikhti hain (open ya near-deadline kabhi nahi); work channels roz re-check (7 din unchecked hon to hide); 45 din se purani fees current kehne se pehle re-check lazmi. Daily refresh official visa, scholarship aur job sources search karta hai.")}
-        </p>
+        <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={L("Trust-and-calendar rules: every listing shows source + last-checked date; passed-deadline items always show CLOSED to users (never open, never near-deadline); work channels re-checked daily (hidden after 7 days unchecked); fees older than 45 days must be re-checked before presenting as current. Daily refresh searches official visa, scholarship and job sources.",
+             "Trust-and-calendar rules: har listing par source + last-checked date; guzri deadline wali items users ko hamesha BAND dikhti hain (open ya near-deadline kabhi nahi); work channels roz re-check (7 din unchecked hon to hide); 45 din se purani fees current kehne se pehle re-check lazmi. Daily refresh official visa, scholarship aur job sources search karta hai.")} />
         <ul className="mt-3 space-y-2">
           {STUDY.map((s) => (
             <li key={s.id} className="rounded-2xl border border-[var(--border)] p-3">
               <p className="font-bold leading-snug">{s.title}</p>
-              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                <strong>{L("Deadline / apply timing", "Deadline / apply timing")}:</strong> {studyDeadlineFee(s).deadline} ·{" "}
-                <strong>{L("Applying fee", "Applying fee")}:</strong> {studyDeadlineFee(s).applicationFee} ·{" "}
-                <strong>{L("Last checked", "Last check")}:</strong> {s.lastChecked} ·{" "}
-                {isExpired(s.deadline) ? <span className="font-bold text-[var(--red)]">{L("CLOSED — deadline passed", "BAND — deadline guzar gayi")}</span> : <span className="font-bold text-[var(--teal)]">{effectiveStatus(s)}</span>}
-              </p>
-              {s.warning && <p role="alert" className="mt-1 font-extrabold leading-relaxed text-[var(--red)]">{s.warning}</p>}
+              <dl className="mt-2 space-y-2 text-sm">
+                <FactRow label={L("Deadline / apply timing", "Deadline / apply timing")} text={studyDeadlineFee(s).deadline} />
+                <FactRow label={L("Applying fee", "Applying fee")} text={studyDeadlineFee(s).applicationFee} />
+                <FactRow label={L("Last checked", "Last check")} text={s.lastChecked} />
+              </dl>
+              <p className="mt-2 text-sm">{isExpired(s.deadline) ? <span className="font-bold text-[var(--red)]">{L("CLOSED — deadline passed", "BAND — deadline guzar gayi")}</span> : <span className="font-bold text-[var(--teal)]">{effectiveStatus(s)}</span>}</p>
+              <ListingWarning warning={s.warning} className="mt-2 text-sm" />
             </li>
           ))}
           {JOB_CHANNELS.map((j) => (

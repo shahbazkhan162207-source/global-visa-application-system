@@ -24,6 +24,7 @@ import { pick, type Lang } from "./i18n";
 import { GoogleMark, setToken, useLoginState } from "./privacy";
 import { EmailAuthForm } from "./email-auth";
 import { isStaticHost } from "./local-api";
+import { StructuredText } from "./structured-text";
 
 declare global {
   interface Window {
@@ -191,14 +192,12 @@ export function LoginGate(props: {
       <h2 data-page-heading tabIndex={-1} className="mt-2 text-[26px] font-extrabold leading-tight outline-none">
         {pick(lang, ["Use everything without login — login only for extra benefits", "Sab kuch login ke baghair use karein — login sirf extra faidon ke liye", "سب کچھ لاگ ان کے بغیر استعمال کریں — لاگ ان صرف اضافی فائدوں کے لیے", "استخدم كل شيء دون تسجيل دخول — سجّل فقط للمزايا الإضافية"])}
       </h2>
-      <p className="mt-2 text-[15px] leading-relaxed text-[var(--dim)]">
-        {pick(lang, [
+      <StructuredText force className="mt-2 text-[15px] leading-relaxed text-[var(--dim)]" text={pick(lang, [
           "Your Guide, every country page and all tools work without login — your saves stay on this device. If you choose to log in, you get the benefits below and everything moves into your account.",
           "Aap ka Guide, har mulk ka page aur saaray tools login ke baghair chaltay hain — aap ke saves is device par rehte hain. Agar aap login karna chahein to neeche walay faiday milenge aur sab kuch aap ke account mein chala jayega.",
           "آپ کا گائیڈ، ہر ملک کا صفحہ اور تمام ٹولز لاگ ان کے بغیر چلتے ہیں — آپ کے سیوز اس ڈیوائس پر رہتے ہیں۔ اگر آپ لاگ ان کرنا چاہیں تو نیچے والے فائدے ملیں گے اور سب کچھ آپ کے اکاؤنٹ میں چلا جائے گا۔",
           "دليلك وكل صفحات البلدان وكل الأدوات تعمل دون تسجيل دخول — وتبقى محفوظاتك على هذا الجهاز. إذا اخترت تسجيل الدخول تحصل على المزايا أدناه وينتقل كل شيء إلى حسابك.",
-        ])}
-      </p>
+        ])} />
 
       <ul className="mt-4 space-y-2.5 text-[15px] font-medium leading-relaxed">
         <li className="flex items-start gap-2.5">
@@ -293,14 +292,12 @@ export function LoginGate(props: {
                 className="mx-auto flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[13.5px] font-semibold text-[var(--dim)]">
                 <GoogleMark /> {pick(lang, ["Google login — at public launch", "Google login — public launch par", "گوگل لاگ ان — عوامی لانچ پر", "تسجيل الدخول عبر Google — عند الإطلاق العام"])}
               </button>
-              <p role="status" className="mt-2.5 text-center text-[13.5px] leading-relaxed text-[var(--dim)]">
-                {pick(lang, [
+              <div role="status"><StructuredText force className="mt-2.5 text-center text-[13.5px] leading-relaxed text-[var(--dim)]" text={pick(lang, [
                   "Google login goes live at public launch, after the owner's Google setup on this website's domain. Until then, the email account above is your real login — we never show a fake Google login.",
                   "Google login public launch par live hoga, owner ki Google setting ke baad is website ki domain par. Tab tak upar wala email account hi aap ka asal login hai — hum fake Google login kabhi nahi dikhate.",
                   "گوگل لاگ ان عوامی لانچ پر لائیو ہوگا، مالک کی گوگل سیٹنگ کے بعد اس ویب سائٹ کی ڈومین پر۔ تب تک اوپر والا ای میل اکاؤنٹ ہی آپ کا اصل لاگ ان ہے — ہم جعلی گوگل لاگ ان کبھی نہیں دکھاتے۔",
                   "يبدأ تسجيل الدخول عبر Google عند الإطلاق العام، بعد إعداد المالك على نطاق هذا الموقع. حتى ذلك الحين، حساب البريد أعلاه هو تسجيل دخولك الحقيقي — لا نعرض تسجيل دخول Google مزيفاً أبداً.",
-                ])}
-              </p>
+                ])} /></div>
             </div>
           )}
           {!appleLoginConfigured() && (
@@ -308,14 +305,12 @@ export function LoginGate(props: {
               <p className="text-center text-[13.5px] font-semibold text-[var(--dim)]">
                 {pick(lang, ["Apple account login — at public launch", "Apple account login — public launch par", "ایپل اکاؤنٹ لاگ ان — عوامی لانچ پر", "تسجيل الدخول بحساب Apple — عند الإطلاق العام"])}
               </p>
-              <p role="status" className="mt-2 text-center text-[13.5px] leading-relaxed text-[var(--dim)]">
-                {pick(lang, [
+              <div role="status"><StructuredText force className="mt-2 text-center text-[13.5px] leading-relaxed text-[var(--dim)]" text={pick(lang, [
                   "Sign in with Apple is code-ready and goes live after the owner enrols in the Apple Developer Program and verifies this website's domain with Apple. Until then, the email account above is your real login — we never show a fake Apple login. iPhone install already works: Safari Share → Add to Home Screen.",
                   "Sign in with Apple code-ready hai aur owner ke Apple Developer Program enrolment aur is website ki domain Apple se verify honay ke baad live hoga. Tab tak upar wala email account hi aap ka asal login hai — hum fake Apple login kabhi nahi dikhate. iPhone install abhi chalta hai: Safari Share → Add to Home Screen.",
                   "سائن ان ود ایپل کوڈ کے لحاظ سے تیار ہے اور مالک کے ایپل ڈویلپر پروگرام اندراج اور اس ویب سائٹ کی ڈومین ایپل سے تصدیق کے بعد لائیو ہوگا۔ تب تک اوپر والا ای میل اکاؤنٹ ہی آپ کا اصل لاگ ان ہے — ہم جعلی ایپل لاگ ان کبھی نہیں دکھاتے۔ آئی فون انسٹال ابھی چلتا ہے: Safari Share → Add to Home Screen۔",
                   "تسجيل الدخول عبر Apple جاهز في الكود ويبدأ بعد انضمام المالك إلى برنامج مطوري Apple وتوثيق نطاق هذا الموقع لدى Apple. حتى ذلك الحين، حساب البريد أعلاه هو تسجيل دخولك الحقيقي — لا نعرض تسجيل دخول Apple مزيفاً أبداً. تثبيت iPhone يعمل الآن: Safari مشاركة ← إضافة إلى الشاشة الرئيسية.",
-                ])}
-              </p>
+                ])} /></div>
             </div>
           )}
           {status.isPending && (

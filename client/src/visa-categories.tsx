@@ -14,6 +14,7 @@ import {
   type EligibilityState,
 } from "./eligibility";
 import { browseScopeDestination, loadGlobalContext, type GlobalContext } from "./global-flow";
+import { FactRow, StructuredText } from "./structured-text";
 
 /* New visa categories (owner order 22 Dec 2026): Business, Family/Spouse,
    Medical and Transit join Study / Job / Visit behind "More visa types"
@@ -633,13 +634,17 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
           )}
         </section>
       )}
-      <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-bold leading-relaxed" role="status">
-        {showAllCards && savedAnswers ? showAllEligibilityBanner(t) : eligibilityBanner(!!savedAnswers, t)}
-        {savedAnswers && verdict.notes.length > 0 && <span className="mt-1 block font-semibold">{verdict.notes.join(" ")}</span>}
-      </p>
+      <div className="rounded-2xl bg-[var(--surface2)] p-4 text-base" role="status">
+        <StructuredText force text={showAllCards && savedAnswers ? showAllEligibilityBanner(t) : eligibilityBanner(!!savedAnswers, t)} />
+        {savedAnswers && verdict.notes.length > 0 && (
+          <ul className="mt-2 space-y-1.5">
+            {verdict.notes.map((n) => <li key={n} className="flex items-start gap-2 leading-relaxed"><span aria-hidden className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-50" /><span>{n}</span></li>)}
+          </ul>
+        )}
+      </div>
       {eligibilityHidesRoute(!!savedAnswers, verdict.state, showAllCards) ? (
         <section className="rounded-2xl border-2 border-[#b3261e]/50 bg-[#b3261e]/5 p-4 text-base font-bold leading-relaxed" role="alert">
-          <p>{t(["No eligible option to show yet — fix the missing piece above, then start the questions again. Ineligible options are hidden until you tap show all, and then they carry a red not-eligible label.", "Abhi dikhane ke liye koi eligible option nahi — oopar wali kami puri karein, phir sawal dobara shuru karein. Ineligible options show all dabane tak chhupaye jatay hain, phir laal not-eligible label ke saath dikhte hain.", "ابھی دکھانے کے لیے کوئی اہل آپشن نہیں — کمی پوری کریں۔", "لا خيار مؤهل لعرضه بعد — أكمل النقص أعلاه."])}</p>
+          <StructuredText force className="" text={t(["No eligible option to show yet — fix the missing piece above, then start the questions again. Ineligible options are hidden until you tap show all, and then they carry a red not-eligible label.", "Abhi dikhane ke liye koi eligible option nahi — oopar wali kami puri karein, phir sawal dobara shuru karein. Ineligible options show all dabane tak chhupaye jatay hain, phir laal not-eligible label ke saath dikhte hain.", "ابھی دکھانے کے لیے کوئی اہل آپشن نہیں — کمی پوری کریں۔", "لا خيار مؤهل لعرضه بعد — أكمل النقص أعلاه."])} />
           <button type="button" onClick={showEveryCard}
             aria-label={t(["Show all routes anyway — labelled not eligible", "Phir bhi saaray routes dikhayein — not eligible label ke saath", "پھر بھی تمام راستے دکھائیں", "أظهر كل المسارات على أي حال"])}
             className="mt-3 min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2.5 font-extrabold">
@@ -672,9 +677,11 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
         <article key={`${door}-${c.dest}`} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
           <h3 className="text-xl font-extrabold leading-tight">{c.title}</h3>
           <span className={`mt-2 inline-block ${eligibilityBadgeClass(savedAnswers ? verdict.state : "check")}`}>{eligibilityBadge(savedAnswers ? verdict.state : "check", t)}</span>
-          <p className="mt-2 text-base leading-relaxed">{c.canApply}</p>
-          <p className="mt-2 text-base leading-relaxed"><strong>{t(["Cost", "Kharcha", "خرچہ", "التكلفة"])}:</strong> {c.cost}</p>
-          <p className="mt-1 text-base leading-relaxed"><strong>{t(["Timing", "Waqt", "وقت", "التوقيت"])}:</strong> {c.lastDate}</p>
+          <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
+            <FactRow label={t(["Can you apply?", "Kya aap apply kar sakte hain?", "کیا آپ اپلائی کر سکتے ہیں؟", "هل يمكنك التقديم؟"])} text={c.canApply} />
+            <FactRow label={t(["Cost", "Kharcha", "خرچہ", "التكلفة"])} text={c.cost} strong />
+            <FactRow label={t(["Timing", "Waqt", "وقت", "التوقيت"])} text={c.lastDate} strong />
+          </dl>
           <StepByStepLinks lang={lang} className="mt-3" steps={singleLinkStepLinks({ title: c.title, url: c.url, source: c.source, facts: categoryDeadlineFee(c.cost, c.lastDate, door) })} />
           {c.url && (<>
             <DeadlineFeeBox facts={categoryDeadlineFee(c.cost, c.lastDate, door)} lang={lang} compact className="mt-3" />
@@ -686,10 +693,8 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
               <ExternalLink size={22} className="shrink-0" aria-hidden />
             </a>
           </>)}
-          <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
-            {t(["Source", "Source", "ماخذ", "المصدر"])}: {c.source} · {t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])} {c.checked ?? CHECKED}.{" "}
-            {t(["Verify on the official site before paying.", "Pay karne se pehle official site par verify karein.", "ادائیگی سے پہلے سرکاری سائٹ پر تصدیق کریں۔", "تحقق في الموقع الرسمي قبل الدفع."])}
-          </p>
+          <StructuredText heading={t(["Source", "Source", "ماخذ", "المصدر"])} className="mt-3 text-sm text-[var(--dim)]"
+            text={`${c.source}. ${t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])}: ${c.checked ?? CHECKED}. ${t(["Verify on the official site before paying.", "Pay karne se pehle official site par verify karein.", "ادائیگی سے پہلے سرکاری سائٹ پر تصدیق کریں۔", "تحقق في الموقع الرسمي قبل الدفع."])}`} />
         </article>
       ))}
       </>)}

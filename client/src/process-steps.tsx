@@ -19,6 +19,7 @@ import { pick, type Lang, type Quad } from "./i18n";
 import { COUNTRIES } from "./visa-data";
 import { loadGlobalContext } from "./global-flow";
 import { DeadlineFeeBox, genericDeadlineFee } from "./deadline-fee";
+import { StructuredText } from "./structured-text";
 
 export interface ScopedStep {
   text: Quad;
@@ -859,11 +860,11 @@ export function ProcessSteps({ lang, door, destination, origin }: {
         <li key={i} className="flex gap-3 text-base leading-relaxed">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#15803d] text-sm font-extrabold text-white">{i + 1}</span>
           <span className="min-w-0 pt-0.5">
-            {pick(lang, s.text)}
+            <StructuredText text={pick(lang, s.text)} />
             {(s.fee || s.time) && (
               <span className="mt-2 flex flex-wrap gap-2">
-                {s.fee && <span className="rounded-full bg-[#a67c1f]/15 px-3 py-1.5 text-sm font-extrabold">💰 {pick(lang, s.fee)}</span>}
-                {s.time && <span className="rounded-full bg-[#15803d]/12 px-3 py-1.5 text-sm font-extrabold">⏱ {pick(lang, s.time)}</span>}
+                {s.fee && <span className="rounded-full bg-[#a67c1f]/15 px-3 py-1.5 text-sm font-extrabold">{pick(lang, ["Fee", "Fee", "فیس", "الرسوم"])}: {pick(lang, s.fee)}</span>}
+                {s.time && <span className="rounded-full bg-[#15803d]/12 px-3 py-1.5 text-sm font-extrabold">{pick(lang, ["Time", "Waqt", "وقت", "الوقت"])}: {pick(lang, s.time)}</span>}
               </span>
             )}
             {s.links.length > 0 && (
@@ -888,14 +889,14 @@ export function ProcessSteps({ lang, door, destination, origin }: {
       ))}
       {hasDest && !hasVerifiedLink && (
         <li className="rounded-2xl border-2 border-[#b3261e]/40 bg-[#b3261e]/5 p-3.5 text-base font-bold leading-relaxed" role="status">
-          {pick(lang, [`No verified official link for ${dest} in this category is loaded in these steps yet — so we show none, rather than another country's link. Use the official ${dest} government / embassy website (type its address yourself, or open it from your option card below if one is shown there) and confirm the route, fee and documents there before paying anyone.`,
+          <StructuredText force text={pick(lang, [`No verified official link for ${dest} in this category is loaded in these steps yet — so we show none, rather than another country's link. Use the official ${dest} government / embassy website (type its address yourself, or open it from your option card below if one is shown there) and confirm the route, fee and documents there before paying anyone.`,
             `${dest} ke liye is category ka verified official link in steps mein abhi load nahi hai — is liye koi link nahi dikhaya, doosray mulk ka link bhi nahi. Official ${dest} government / embassy website use karein (address khud type karein, ya neeche option card mein ho to wahan se kholein) aur kisi ko pay karne se pehle route, fees aur documents wahin confirm karein.`,
             `${dest} کے لیے اس زمرے کا تصدیق شدہ سرکاری لنک ان قدموں میں ابھی لوڈ نہیں ہے — اس لیے کوئی لنک نہیں دکھایا، کسی دوسرے ملک کا بھی نہیں۔ سرکاری ${dest} حکومت / سفارت خانہ ویب سائٹ استعمال کریں اور کسی کو ادائیگی سے پہلے راستہ، فیس اور دستاویزات وہیں تصدیق کریں۔`,
-            `لا رابط رسمي موثّق لـ${dest} في هذه الفئة محمّل في هذه الخطوات بعد — لذا لا نعرض أي رابط، ولا رابط بلد آخر. استخدم موقع حكومة/سفارة ${dest} الرسمي وأكّد المسار والرسوم والمستندات هناك قبل الدفع لأي أحد.`])}
+            `لا رابط رسمي موثّق لـ${dest} في هذه الفئة محمّل في هذه الخطوات بعد — لذا لا نعرض أي رابط، ولا رابط بلد آخر. استخدم موقع حكومة/سفارة ${dest} الرسمي وأكّد المسار والرسوم والمستندات هناك قبل الدفع لأي أحد.`])} />
         </li>
       )}
       <li className="pt-1 text-sm font-semibold leading-relaxed text-[var(--dim)]">
-        {hasDest
+        <StructuredText force text={hasDest
           ? pick(lang, [`Fees and times change — always verify them on the official ${dest} page for this route before paying. Guidance only, no guarantee.`,
               `Fees aur time badalte hain — pay karne se pehle is route ke liye official ${dest} page par hamesha verify karein. Sirf guidance, guarantee nahi.`,
               `فیس اور وقت بدلتے ہیں — ادائیگی سے پہلے اس راستے کے لیے سرکاری ${dest} صفحے پر ہمیشہ تصدیق کریں۔ صرف رہنمائی، ضمانت نہیں۔`,
@@ -903,7 +904,7 @@ export function ProcessSteps({ lang, door, destination, origin }: {
           : pick(lang, ["Fees and times depend on the destination country — choose your country to see only its official figures. Guidance only, no guarantee.",
               "Fees aur time destination mulk par depend karte hain — apna mulk choose karein taake sirf usi ke official figures dikhen. Sirf guidance, guarantee nahi.",
               "فیس اور وقت منزل ملک پر منحصر ہیں — اپنا ملک منتخب کریں تاکہ صرف اسی کے سرکاری اعداد دکھیں۔ صرف رہنمائی، ضمانت نہیں۔",
-              "الرسوم والأوقات تعتمد على بلد الوجهة — اختر بلدك لترى أرقامه الرسمية فقط. إرشاد فقط، لا ضمان."])}
+              "الرسوم والأوقات تعتمد على بلد الوجهة — اختر بلدك لترى أرقامه الرسمية فقط. إرشاد فقط، لا ضمان."])} />
       </li>
     </ol>
   );

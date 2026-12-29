@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { BedDouble, CheckCircle2, Download, ExternalLink, ListChecks, MoonStar, Search, ShieldAlert, Users } from "lucide-react";
 import { pick, type Lang, type Quad } from "./i18n";
 import { DeadlineFeeBox, HAJJ_UMRAH_INFO_FACTS, HOTEL_BOOKING_FACTS } from "./deadline-fee";
+import { StructuredText } from "./structured-text";
 
 /* Hajj/Umrah professional help (owner orders 22 Dec 2026): hotels with
    names, distance and charges; a simple personal plan; and a
@@ -72,12 +73,10 @@ export function HotelDirectory({ lang }: { lang: Lang }) {
         <BedDouble className="text-[var(--teal)]" aria-hidden />
         {t(["Hotels — names, distance & charges", "Hotels — naam, doori aur charges", "ہوٹل — نام، فاصلہ اور چارجز", "الفنادق — الأسماء والمسافة والأسعار"])}
       </h3>
-      <p className="mt-2 text-base leading-relaxed">
-        {t(["Real hotel names in Makkah and Madinah with Haram distance and charges. Nightly prices are dated listing snapshots and change every day — Ramadan and Hajj are far more expensive. Package prices are operator-listed examples per person (flight + hotels + transport style packages), not our booking and not an endorsement. We never book or take payment: confirm the exact hotel name, distance in walking minutes, room sharing and total in writing, then book/pay yourself through the official route.",
+      <StructuredText force className="mt-2 text-base leading-relaxed" text={t(["Real hotel names in Makkah and Madinah with Haram distance and charges. Nightly prices are dated listing snapshots and change every day — Ramadan and Hajj are far more expensive. Package prices are operator-listed examples per person (flight + hotels + transport style packages), not our booking and not an endorsement. We never book or take payment: confirm the exact hotel name, distance in walking minutes, room sharing and total in writing, then book/pay yourself through the official route.",
             "Makkah aur Madinah ke asal hotel naam, Haram se doori aur charges. Raat ki prices dated listing snapshots hain aur roz badalti hain — Ramadan aur Hajj mein bohat zyada hoti hain. Package prices operator-listed examples hain per person (flight + hotels + transport style), hamari booking nahi aur endorsement bhi nahi. Hum kabhi booking/payment nahi karte: exact hotel naam, paidal minutes mein doori, room sharing aur total likh kar confirm karein, phir official route se khud book/pay karein.",
             "مکہ اور مدینہ کے اصل ہوٹل نام، حرم سے فاصلہ اور چارجز۔ رات کی قیمتیں تاریخ شدہ لسٹنگ اسنیپ شاٹس ہیں اور روز بدلتی ہیں — رمضان اور حج میں بہت زیادہ ہوتی ہیں۔ پیکج قیمتیں آپریٹر درج مثالیں ہیں فی شخص (پرواز + ہوٹل + ٹرانسپورٹ طرز)، ہماری بکنگ نہیں اور تائید بھی نہیں۔ ہم کبھی بکنگ/ادائیگی نہیں کرتے: درست ہوٹل نام، پیدل منٹوں میں فاصلہ، کمرہ شیئرنگ اور کل لکھ کر تصدیق کریں، پھر سرکاری راستے سے خود بک/ادا کریں۔",
-            "أسماء فنادق حقيقية في مكة والمدينة مع المسافة عن الحرم والأسعار. أسعار الليلة لقطات مؤرخة وتتغير يومياً — رمضان والحج أغلى بكثير. أسعار الباقات أمثلة مشغّلين للشخص (طيران + فنادق + نقل)، ليست حجزنا ولا تأييداً. لا نحجز ولا نأخذ دفعاً أبداً: أكّد اسم الفندق الدقيق والمسافة بدقائق المشي ومشاركة الغرفة والمجموع كتابة، ثم احجز وادفع بنفسك عبر المسار الرسمي."])}
-      </p>
+            "أسماء فنادق حقيقية في مكة والمدينة مع المسافة عن الحرم والأسعار. أسعار الليلة لقطات مؤرخة وتتغير يومياً — رمضان والحج أغلى بكثير. أسعار الباقات أمثلة مشغّلين للشخص (طيران + فنادق + نقل)، ليست حجزنا ولا تأييداً. لا نحجز ولا نأخذ دفعاً أبداً: أكّد اسم الفندق الدقيق والمسافة بدقائق المشي ومشاركة الغرفة والمجموع كتابة، ثم احجز وادفع بنفسك عبر المسار الرسمي."])} />
       <div className="mt-3 rounded-2xl bg-[#0b3d2e]/5 p-4 text-base leading-relaxed">
         <p className="font-extrabold">{t(["Room sharing — simple words", "Room sharing — asaan alfaaz", "کمرہ شیئرنگ — آسان الفاظ", "مشاركة الغرفة — كلمات سهلة"])}</p>
         <ul className="mt-1 list-disc space-y-1 pl-5">
@@ -141,7 +140,7 @@ export function HotelDirectory({ lang }: { lang: Lang }) {
             <h4 className="mt-2 text-lg font-extrabold leading-snug">{h.name}</h4>
             <p className="mt-1.5 text-base leading-relaxed"><strong>{t(["Distance", "Doori", "فاصلہ", "المسافة"])}:</strong> {h.distance}</p>
             <p className="mt-1 text-base leading-relaxed"><strong>{t(["Charges", "Charges", "چارجز", "الأسعار"])}:</strong> {h.charge}</p>
-            <p className="mt-1 text-base leading-relaxed text-[var(--dim)]">{h.note}</p>
+            <StructuredText text={h.note} className="mt-1 text-base text-[var(--dim)]" />
             <DeadlineFeeBox facts={HOTEL_BOOKING_FACTS} lang={lang} compact className="mt-2" />
             <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
               {t(["Source", "Source", "ماخذ", "المصدر"])}:{" "}
@@ -161,12 +160,10 @@ export function HotelDirectory({ lang }: { lang: Lang }) {
           <li>22-day Umrah from Islamabad (13 + 8 nights, prices as listed 1 Nov 2026): Economy sharing PKR 257,900 · Deluxe PKR 282,900 · Luxury PKR 290,100 · VIP quad PKR 342,600. Source: alafaqtravels.com, checked 22 Dec 2026.</li>
           <li>21-day Umrah (12 + 8 nights): Silver sharing PKR 265,000 · Gold PKR 283,500 · Platinum PKR 318,500. Source: tripplannerpk.com, checked 22 Dec 2026.</li>
         </ul>
-        <p className="mt-2 font-semibold">
-          {t(["These are examples to understand the market — not a recommendation. Dates, flights, food, visa and transport inclusions differ; get the full split in writing and verify the operator/package in the official system before paying anyone.",
+        <StructuredText force className="mt-2 font-semibold" text={t(["These are examples to understand the market — not a recommendation. Dates, flights, food, visa and transport inclusions differ; get the full split in writing and verify the operator/package in the official system before paying anyone.",
               "Yeh market samajhne ke examples hain — recommendation nahi. Dates, flights, khana, visa aur transport inclusions alag hotay hain; poora split likh kar lein aur kisi ko pay karne se pehle operator/package official system mein verify karein.",
               "یہ مارکیٹ سمجھنے کی مثالیں ہیں — سفارش نہیں۔ تاریخیں، پروازیں، کھانا، ویزا اور ٹرانسپورٹ شمولیت الگ ہوتی ہے؛ پورا تقسیم لکھ کر لیں اور کسی کو ادائیگی سے پہلے آپریٹر/پیکج سرکاری نظام میں تصدیق کریں۔",
-              "هذه أمثلة لفهم السوق — ليست توصية. التواريخ والطيران والطعام والتأشيرة والنقل تختلف؛ خذ التفصيل كاملاً كتابة وتحقق من المشغّل/الباقة في النظام الرسمي قبل الدفع لأي شخص."])}
-        </p>
+              "هذه أمثلة لفهم السوق — ليست توصية. التواريخ والطيران والطعام والتأشيرة والنقل تختلف؛ خذ التفصيل كاملاً كتابة وتحقق من المشغّل/الباقة في النظام الرسمي قبل الدفع لأي شخص."])} />
       </div>
     </section>
   );

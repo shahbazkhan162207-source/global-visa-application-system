@@ -13,6 +13,7 @@ import { downloadBlob, encryptVault, encryptVaultWithKey, makeVaultRecoveryKey, 
 import { localizeError, type Lang } from "./i18n";
 import { EmailAuthForm } from "./email-auth";
 import { isStaticHost } from "./local-api";
+import { StructuredText } from "./structured-text";
 
 type LFn = (en: string, ur: string) => string;
 type Dashboard = ApiResponse<typeof api, "getDashboard">;
@@ -132,10 +133,8 @@ export function GoogleLoginCard(props: { L: LFn; lang?: Lang; onLogin?: () => vo
         </>
       ) : (
         <>
-          <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--dim)]">
-            {L("Everything works without login — steps, Guide, country pages and tools, with saves on this device. Login only if you want the benefits: our updates keep reaching you, all your data saves in your account on every device, and you use our tools signed in.",
-               "Sab kuch login ke baghair chalta hai — steps, Guide, mulk walay pages aur tools, saves is device par. Login sirf tab karein jab faiday chahein: hamari updates milti rahen gi, saara data account mein har device par save hoga, aur tools login karke use honge.")}
-          </p>
+          <StructuredText force className="mt-1.5 text-[15px] leading-relaxed text-[var(--dim)]" text={L("Everything works without login — steps, Guide, country pages and tools, with saves on this device. Login only if you want the benefits: our updates keep reaching you, all your data saves in your account on every device, and you use our tools signed in.",
+               "Sab kuch login ke baghair chalta hai — steps, Guide, mulk walay pages aur tools, saves is device par. Login sirf tab karein jab faiday chahein: hamari updates milti rahen gi, saara data account mein har device par save hoga, aur tools login karke use honge.")} />
           {error && <p role="alert" className="mt-3 rounded-2xl bg-[#b91c1c]/10 p-3.5 text-[14.5px] font-semibold text-[var(--red)]">{error}</p>}
           <div className="mt-4 space-y-4">
             {data?.platformAvailable && (
@@ -158,10 +157,8 @@ export function GoogleLoginCard(props: { L: LFn; lang?: Lang; onLogin?: () => vo
                     {L("at public launch", "public launch par")}
                   </span>
                 </button>
-                <p className="mt-2.5 text-center text-[13.5px] leading-relaxed text-[var(--dim)]" role="status">
-                  {L("Google and Apple account login start at public launch, after the owner's Google developer app and Apple Developer Program setup on this website's own domain. Until then the email account above is your real login — we never show a fake Google/Apple login, and we will never ask for your Gmail or Apple password. iPhone install works now: Safari Share → Add to Home Screen.",
-                     "Google aur Apple account login public launch par shuru honge, owner ki Google developer app aur Apple Developer Program setup is website ki apni domain par honay ke baad. Tab tak upar wala email account hi aap ka asal login hai — hum fake Google/Apple login kabhi nahi dikhate, aur aap ka Gmail ya Apple password kabhi nahi mangenge. iPhone install abhi chalta hai: Safari Share → Add to Home Screen.")}
-                </p>
+                <div role="status"><StructuredText force className="mt-2.5 text-center text-[13.5px] leading-relaxed text-[var(--dim)]" text={L("Google and Apple account login start at public launch, after the owner's Google developer app and Apple Developer Program setup on this website's own domain. Until then the email account above is your real login — we never show a fake Google/Apple login, and we will never ask for your Gmail or Apple password. iPhone install works now: Safari Share → Add to Home Screen.",
+                     "Google aur Apple account login public launch par shuru honge, owner ki Google developer app aur Apple Developer Program setup is website ki apni domain par honay ke baad. Tab tak upar wala email account hi aap ka asal login hai — hum fake Google/Apple login kabhi nahi dikhate, aur aap ka Gmail ya Apple password kabhi nahi mangenge. iPhone install abhi chalta hai: Safari Share → Add to Home Screen.")} /></div>
               </div>
             )}
           </div>
@@ -264,22 +261,13 @@ export function PrivacySection(props: { data: Dashboard | undefined; L: LFn; lan
           </div>
         </div>
         <div className="mt-4 space-y-3 text-sm leading-relaxed">
-          <p className="rounded-2xl bg-[var(--surface2)] p-4">
-            <strong>{L("Document protection (the strongest): ", "Documents ki hifazat (sab se mazboot): ")}</strong>
-            {L("In the File Builder, your documents are processed inside your own browser. They are not uploaded at all. This goes beyond end-to-end encryption, because the data never travels, so nobody in between can read it.", "File Builder mein documents aap ke browser ke andar hi process hotay hain — upload hi nahi hotay. Yeh end-to-end encryption se bhi aagay hai, kyun ke data safar hi nahi karta, to beech mein koi parh hi nahi sakta.")}
-          </p>
+          <StructuredText heading={L("Document protection (the strongest): ", "Documents ki hifazat (sab se mazboot): ")} text={L("In the File Builder, your documents are processed inside your own browser. They are not uploaded at all. This goes beyond end-to-end encryption, because the data never travels, so nobody in between can read it.", "File Builder mein documents aap ke browser ke andar hi process hotay hain — upload hi nahi hotay. Yeh end-to-end encryption se bhi aagay hai, kyun ke data safar hi nahi karta, to beech mein koi parh hi nahi sakta.")} className="rounded-2xl bg-[var(--surface2)] p-4" />
           <p className="rounded-2xl bg-[var(--surface2)] p-4">
             <strong>{L("Document scan (only with your permission): ", "Document scan (sirf aap ki permission se): ")}</strong>
             {L("When you tap \u201cYes, scan on my phone\u201d, your browser reads the documents on your device to detect the type, fill your name and details, warn about blurry/expired/missing/duplicate documents, and match verified opportunities. Documents, extracted text and personal numbers are never sent anywhere, never saved anywhere else, and never shown to anyone else. Passport, CNIC and bank numbers are only shown masked. Auto-filled details stay on your device for the session; keep them only inside the PIN-encrypted Private Vault below if you choose. Scan helps catch mistakes — it cannot prove a document is genuine or verify with NADRA, a bank, a university or an embassy.", "Jab aap \u201cHaan, mere phone par scan karein\u201d dabate hain, to aap ka browser documents aap ke device par parhta hai — type pehchanne, naam aur details bharne, blurry/expire/missing/duplicate documents ki warning dene, aur verified opportunities match karne ke liye. Documents, nikla hua text aur personal numbers kabhi kahin nahi jatay, kahin aur save nahi hotay, aur kisi aur ko nahi dikhte. Passport, CNIC aur bank numbers sirf masked dikhte hain. Auto-filled details sirf is session ke liye device par rehti hain; rakhna chahen to sirf neeche walay PIN-encrypted Private Vault mein rakhein. Scan ghalti pakarne mein madad karta hai — document ke asli honay ka saboot nahi de sakta, aur NADRA, bank, university ya embassy se verify nahi kar sakta.")}
           </p>
-          <p className="rounded-2xl bg-[var(--surface2)] p-4">
-            <strong>{L("Saved data protection: ", "Saved data ki hifazat: ")}</strong>
-            {L("After login, your saved data lives in your own account in the database, separate for every user — nobody else can see it. Data saved on this device before login is merged into your account, never deleted. For extra protection, the Private Vault below encrypts in your browser with your PIN; only unreadable encrypted data is kept, and we cannot read it either.", "Login ke baad aap ka saved data database mein aap ke apnay account mein rehta hai, har user ka alag — koi aur nahi dekh sakta. Login se pehle is device par save data aap ke account mein merge ho jata hai, delete kabhi nahi hota. Extra hifazat ke liye neeche wala Private Vault aap ke browser mein aap ke PIN se encrypt karta hai; sirf unreadable encrypted data rehta hai, aur hum bhi nahi parh saktay.")}
-          </p>
-          <p className="rounded-2xl bg-[var(--surface2)] p-4">
-            <strong>{L("Simply: ", "Saaf baat: ")}</strong>
-            {L("Login is optional; if you log in, your answers and interest are saved to your account. The Private Vault is encrypted with your own PIN. If you forget the PIN, only your saved recovery key can open it. We cannot open it either. That is why you should write the recovery key on paper and keep it safe.", "Login optional hai; agar login karein to aap ke jawab aur interest aap ke account mein save ho jayein ge. Private Vault aap ke apnay PIN se encrypted hai; PIN bhool jayein to sirf aap ki saved recovery key kholegi, hum bhi nahi khol saktay. Isi liye recovery key kagaz par likh kar mehfooz rakhein.")}
-          </p>
+          <StructuredText heading={L("Saved data protection: ", "Saved data ki hifazat: ")} text={L("After login, your saved data lives in your own account in the database, separate for every user — nobody else can see it. Data saved on this device before login is merged into your account, never deleted. For extra protection, the Private Vault below encrypts in your browser with your PIN; only unreadable encrypted data is kept, and we cannot read it either.", "Login ke baad aap ka saved data database mein aap ke apnay account mein rehta hai, har user ka alag — koi aur nahi dekh sakta. Login se pehle is device par save data aap ke account mein merge ho jata hai, delete kabhi nahi hota. Extra hifazat ke liye neeche wala Private Vault aap ke browser mein aap ke PIN se encrypt karta hai; sirf unreadable encrypted data rehta hai, aur hum bhi nahi parh saktay.")} className="rounded-2xl bg-[var(--surface2)] p-4" />
+          <StructuredText heading={L("Simply: ", "Saaf baat: ")} text={L("Login is optional; if you log in, your answers and interest are saved to your account. The Private Vault is encrypted with your own PIN. If you forget the PIN, only your saved recovery key can open it. We cannot open it either. That is why you should write the recovery key on paper and keep it safe.", "Login optional hai; agar login karein to aap ke jawab aur interest aap ke account mein save ho jayein ge. Private Vault aap ke apnay PIN se encrypted hai; PIN bhool jayein to sirf aap ki saved recovery key kholegi, hum bhi nahi khol saktay. Isi liye recovery key kagaz par likh kar mehfooz rakhein.")} className="rounded-2xl bg-[var(--surface2)] p-4" />
           <p className="rounded-2xl bg-[var(--surface2)] p-4">
             <strong>{L("A clear word about NADRA: ", "NADRA ke baray mein saaf baat: ")}</strong>
             {L("We do not check NADRA records, and we cannot. That would need permission and integration, which we do not have and do not take. We never ask for your CNIC for login.", "Hum NADRA records check nahi karte aur kar bhi nahi saktay — us ke liye permission/integration chahiye jo hamaray paas nahi aur hum lete bhi nahi. Hum login ke liye aap ka CNIC kabhi nahi mangte.")}
@@ -289,9 +277,7 @@ export function PrivacySection(props: { data: Dashboard | undefined; L: LFn; lan
 
       <section className={card}>
         <h2 className="flex items-center gap-2 text-xl font-extrabold"><Lock className="text-[var(--gold)]" aria-hidden /> {L("Private Vault — end-to-end encrypted notes", "Private Vault — end-to-end encrypted notes")}</h2>
-        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-          {L("Write your private notes here (for example, application numbers and dates). They are encrypted in your browser with your PIN and kept on this device. We cannot read them either. If you forget your PIN, only your recovery key can open it.", "Apni private notes (masalan application numbers, dates) yahan likhein. Yeh aap ke browser mein aap ke PIN se encrypt hoti hain aur isi device par rehti hain — hum bhi nahi parh saktay. PIN bhool jayein to sirf recovery key kholegi.")}
-        </p>
+        <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={L("Write your private notes here (for example, application numbers and dates). They are encrypted in your browser with your PIN and kept on this device. We cannot read them either. If you forget your PIN, only your recovery key can open it.", "Apni private notes (masalan application numbers, dates) yahan likhein. Yeh aap ke browser mein aap ke PIN se encrypt hoti hain aur isi device par rehti hain — hum bhi nahi parh saktay. PIN bhool jayein to sirf recovery key kholegi.")} />
         <div className="mx-auto mt-4 max-w-md space-y-3">
           <label className="block">
             <span className="mb-1.5 block text-sm font-bold">{L("Vault PIN (6+ characters)", "Vault PIN (6+ characters)")}</span>

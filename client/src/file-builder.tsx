@@ -18,6 +18,7 @@ import { globalSummary, type GlobalContext } from "./global-flow";
 import { pick, type Lang, type Quad, speechLangFor } from "./i18n";
 import type { ApiResponse } from "./api";
 import type { api } from "./api";
+import { StructuredText } from "./structured-text";
 
 type LFn = (en: string, ur: string) => string;
 type Dashboard = ApiResponse<typeof api, "getDashboard">;
@@ -544,14 +545,12 @@ export function LocalFileBuilder(props: {
             </span>
           </div>
           <h2 className="mt-3 text-2xl font-extrabold sm:text-3xl">{t(["Scan documents, check your details, see your opportunities, build your file", "Documents scan karein, details check karein, opportunities dekhein, file banayein", "دستاویزات اسکین کریں، تفصیلات چیک کریں، مواقع دیکھیں، فائل بنائیں", "امسح المستندات، تحقق من بياناتك، شاهد فرصك، ابنِ ملفك"])}</h2>
-          <p className="mt-2 max-w-2xl leading-relaxed text-white/85">
-            {t([
+          <StructuredText force className="mt-2 max-w-2xl leading-relaxed text-white/85" text={t([
               "With your permission, this page reads your documents only inside the browser on your phone: it detects each document type, fills your name and details automatically, warns about blurry, expired, missing or duplicate documents, finds matching verified opportunities, then builds your file in the correct order. Documents, extracted text and personal numbers are never sent to our server, never stored with us, and never shown to anyone else. Scan helps catch mistakes — it cannot prove a document is genuine or verify with NADRA, a bank, a university or an embassy. The official authority always decides. We submit nothing for you.",
               "Aap ki permission se, yeh page aap ke documents sirf aap ke phone ke browser ke andar parhta hai: har document ki type pehchanta hai, naam aur details khud bhar deta hai, blurry, expire, missing ya duplicate documents ki warning deta hai, matching verified opportunities dhoondhta hai, phir sahi tartib mein file banata hai. Documents, nikla hua text aur personal numbers kabhi hamaray server par nahi jatay, hamaray paas store nahi hotay, aur kisi aur ko nahi dikhte. Scan ghalti pakarne mein madad karta hai — yeh document ke asli honay ka saboot nahi de sakta, aur NADRA, bank, university ya embassy se verify nahi kar sakta. Faisla hamesha official authority ka hota hai. Hum aap ki taraf se kuch submit nahi karte.",
               "آپ کی اجازت سے، یہ صفحہ آپ کی دستاویزات صرف آپ کے فون کے براؤزر کے اندر پڑھتا ہے: ہر دستاویز کی قسم پہچانتا ہے، نام اور تفصیلات خود بھرتا ہے، دھندلی، ختم شدہ، گم شدہ یا ڈپلیکیٹ دستاویزات کی وارننگ دیتا ہے، ملتے جلتے تصدیق شدہ مواقع ڈھونڈتا ہے، پھر درست ترتیب میں فائل بناتا ہے۔ دستاویزات، نکلا ہوا متن اور ذاتی نمبر کبھی ہمارے سرور پر نہیں جاتے، ہمارے پاس محفوظ نہیں ہوتے، اور کسی اور کو نہیں دکھتے۔ اسکین غلطی پکڑنے میں مدد کرتا ہے — یہ دستاویز کے اصل ہونے کا ثبوت نہیں دے سکتا، اور نادرا، بینک، یونیورسٹی یا سفارت خانے سے تصدیق نہیں کر سکتا۔ فیصلہ ہمیشہ سرکاری اتھارٹی کا ہوتا ہے۔ ہم آپ کی طرف سے کچھ جمع نہیں کراتے۔",
               "بإذنك، تقرأ هذه الصفحة مستنداتك فقط داخل متصفح هاتفك: تتعرّف على نوع كل مستند، وتملأ اسمك وبياناتك تلقائياً، وتحذّر من المستندات غير الواضحة أو المنتهية أو الناقصة أو المكررة، وتجد الفرص الموثقة المطابقة، ثم تبني ملفك بالترتيب الصحيح. المستندات والنص المستخرج والأرقام الشخصية لا تُرسل أبداً إلى خادمنا، ولا تُحفظ لدينا، ولا تُعرض لأي شخص آخر. المسح يساعد على اكتشاف الأخطاء — لا يستطيع إثبات أصالة مستند أو التحقق لدى نادرا أو بنك أو جامعة أو سفارة. القرار دائماً للسلطة الرسمية. لا نقدّم شيئاً نيابة عنك.",
-            ])}
-          </p>
+            ])} />
           <ol className="mt-4 grid gap-2 text-sm sm:grid-cols-4">
             {[t(["1. Scan your documents", "1. Documents scan karein", "1. دستاویزات اسکین کریں", "1. امسح مستنداتك"]),
               t(["2. Check your details", "2. Details check karein", "2. تفصیلات چیک کریں", "2. تحقق من بياناتك"]),
@@ -602,14 +601,12 @@ export function LocalFileBuilder(props: {
         </div>
         {voiceNote && <p role="status" className="mt-3 rounded-2xl bg-[#a67c1f]/15 p-3.5 text-base font-semibold leading-relaxed">{voiceNote}</p>}
         {helpOpen && (
-          <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 text-base leading-relaxed">
-            {t([
+          <StructuredText force className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 text-base leading-relaxed" text={t([
               "Do not worry. Follow the numbered steps one by one. Your documents stay on your phone — nothing is uploaded. If a word is hard, tap Listen. You can go Back any time, and nothing is submitted for you.",
               "Fikar na karein. Number walay steps ek ek karke follow karein. Documents aap ke phone par rehte hain — kuch upload nahi hota. Agar koi lafz mushkil ho to Sunein dabayein. Aap kabhi bhi Wapas ja sakte hain, aur aap ki taraf se kuch submit nahi hota.",
               "فکر نہ کریں۔ نمبر والے قدم ایک ایک کرکے فالو کریں۔ دستاویزات آپ کے فون پر رہتی ہیں — کچھ اپلوڈ نہیں ہوتا۔ اگر کوئی لفظ مشکل ہو تو سنیں دبائیں۔ آپ کبھی بھی واپس جا سکتے ہیں، اور آپ کی طرف سے کچھ جمع نہیں ہوتا۔",
               "لا تقلق. اتبع الخطوات المرقمة واحدة تلو الأخرى. تبقى مستنداتك على هاتفك — لا يُرفع شيء. إذا كانت كلمة صعبة، اضغط استمع. يمكنك الرجوع في أي وقت، ولا يُقدَّم شيء نيابة عنك.",
-            ])}
-          </p>
+            ])} />
         )}
         {undoFiles && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--surface2)] p-3.5" role="status">
@@ -747,14 +744,12 @@ export function LocalFileBuilder(props: {
             <ul className="mt-2 max-h-32 space-y-1 overflow-auto text-sm font-semibold">
               {pending.map((f) => <li key={`${f.name}-${f.size}-${f.lastModified}`} className="break-all">• {f.name} ({formatBytes(f.size)})</li>)}
             </ul>
-            <p className="mt-3 text-sm leading-relaxed">
-              {t([
+            <StructuredText force className="mt-3 text-sm leading-relaxed" text={t([
                 "If you allow, your phone browser will read these documents here on your device to detect the type, fill your name and details, and warn about mistakes. Your documents are not sent to our server, stored with us, or shown to anyone else. After scanning, research starts automatically on official websites using only your field, education, trade and country words — never your name, document or any number. Passport, national ID (CNIC in Pakistan) and bank numbers are only shown masked and are never saved. You will check and confirm every detail. You can also add the documents without scanning.",
                 "Agar aap permission dein, to aap ke phone ka browser yeh documents yahin aap ke device par parhega — type pehchanne, naam aur details bharne, aur ghaltiyon ki warning dene ke liye. Aap ke documents hamaray server par nahi jayenge, hamaray paas store nahi honge, aur kisi aur ko nahi dikhenge. Scan ke baad research khud start hogi official websites par, sirf aap ki field, taleem, hunar aur mulk ke alfaz se — naam, document ya koi number kabhi nahi. Passport, national ID (Pakistan mein CNIC) aur bank numbers sirf masked dikhenge aur kabhi save nahi honge. Har detail aap check karke confirm karein ge. Aap baghair scan ke bhi documents add kar sakte hain.",
                 "اگر آپ اجازت دیں، تو آپ کے فون کا براؤزر یہ دستاویزات یہیں آپ کے ڈیوائس پر پڑھے گا — قسم پہچاننے، نام اور تفصیلات بھرنے، اور غلطیوں کی وارننگ دینے کے لیے۔ آپ کی دستاویزات ہمارے سرور پر نہیں جائیں گی، ہمارے پاس محفوظ نہیں ہوں گی، اور کسی اور کو نہیں دکھیں گی۔ اسکین کے بعد سرکاری ویب سائٹس پر تحقیق خود شروع ہوگی، صرف آپ کی فیلڈ، تعلیم، ہنر اور ملک کے الفاظ سے — نام، دستاویز یا کوئی نمبر کبھی نہیں۔ پاسپورٹ، شناختی کارڈ اور بینک نمبر صرف چھپے ہوئے دکھیں گے اور کبھی محفوظ نہیں ہوں گے۔ ہر تفصیل آپ چیک کرکے تصدیق کریں گے۔ آپ بغیر اسکین کے بھی دستاویزات شامل کر سکتے ہیں۔",
                 "إذا سمحت، سيقرأ متصفح هاتفك هذه المستندات هنا على جهازك للتعرّف على النوع وملء اسمك وبياناتك والتحذير من الأخطاء. لا تُرسل مستنداتك إلى خادمنا، ولا تُحفظ لدينا، ولا تُعرض لأي شخص آخر. بعد المسح يبدأ البحث تلقائياً في المواقع الرسمية بكلمات مجالك وتعليمك ومهنتك وبلدك فقط — أبداً اسمك أو مستندك أو أي رقم. أرقام الجواز والهوية والبنك تُعرض مخفية فقط ولا تُحفظ أبداً. ستتحقق من كل تفصيل وتؤكده. يمكنك أيضاً إضافة المستندات دون مسح.",
-              ])}
-            </p>
+              ])} />
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               <button type="button" disabled={!!busy} onClick={() => void addPending(true)}
                 className="flex min-h-[60px] items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-5 py-3.5 text-lg font-extrabold text-white disabled:opacity-50">
@@ -1062,9 +1057,7 @@ export function LocalFileBuilder(props: {
         {!files.length && <p className="mt-2 text-sm text-[var(--dim)]">{L("Please add your documents above first. Then the download buttons will open.", "Pehle oopar documents add karein, phir download buttons khulenge.")}</p>}
         <div className="mt-4 rounded-2xl bg-[#1d4ed8] p-4 text-white">
           <p className="font-extrabold">{L("Last step — always remember", "Aakhri step — hamesha yaad rakhein")}</p>
-          <p className="mt-1 text-sm leading-relaxed text-white/85">
-            {L("Upload the downloaded file yourself, only on the official government or university portal. Pay the fees there yourself too. We submit nothing for you. We have no link with any embassy, university, employer or agent. Your documents never came to us.", "Download ki hui file sirf official government/university portal par khud upload karein, aur fees bhi wahin khud dein. Hum aap ki taraf se kuch submit nahi karte, kisi embassy/university/employer/agent se hamara koi link nahi hai, aur aap ke documents kabhi hamaray paas aye hi nahi.")}
-          </p>
+          <StructuredText force className="mt-1 text-sm leading-relaxed text-white/85" text={L("Upload the downloaded file yourself, only on the official government or university portal. Pay the fees there yourself too. We submit nothing for you. We have no link with any embassy, university, employer or agent. Your documents never came to us.", "Download ki hui file sirf official government/university portal par khud upload karein, aur fees bhi wahin khud dein. Hum aap ki taraf se kuch submit nahi karte, kisi embassy/university/employer/agent se hamara koi link nahi hai, aur aap ke documents kabhi hamaray paas aye hi nahi.")} />
         </div>
       </section>
 

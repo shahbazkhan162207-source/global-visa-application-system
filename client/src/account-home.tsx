@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { StructuredText } from "./structured-text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BellRing, BookmarkCheck, ExternalLink, Heart, Inbox, MailOpen,
@@ -366,10 +367,8 @@ export function AccountHome(props: {
           )}
         </h2>
         {!props.signedIn ? (
-          <p className="mt-2 rounded-2xl bg-[var(--surface2)] p-4 text-[15px] leading-relaxed">
-            {L("Login (optional) to get your own mailbox here: official updates matched to your saved Guide, Favourites and profile will show in this inbox with read/unread. Without login, everything else still works and the public Updates page stays open.",
-              "Login (optional) karein to yahan aap ka apna mailbox milega: saved Guide, Favourites aur profile se matched official updates is inbox mein read/unread ke saath dikhengi. Login ke baghair baaki sab chalta hai aur public Updates page khula rehta hai.")}
-          </p>
+          <StructuredText force className="mt-2 rounded-2xl bg-[var(--surface2)] p-4 text-[15px] leading-relaxed" text={L("Login (optional) to get your own mailbox here: official updates matched to your saved Guide, Favourites and profile will show in this inbox with read/unread. Without login, everything else still works and the public Updates page stays open.",
+              "Login (optional) karein to yahan aap ka apna mailbox milega: saved Guide, Favourites aur profile se matched official updates is inbox mein read/unread ke saath dikhengi. Login ke baghair baaki sab chalta hai aur public Updates page khula rehta hai.")} />
         ) : (
           <>
             <p className="mt-1.5 flex items-start gap-2 text-[15px] leading-relaxed text-[var(--dim)]">
@@ -425,7 +424,7 @@ export function AccountHome(props: {
                       className="mt-3 block text-[17px] font-bold leading-snug underline decoration-[#a67c1f] decoration-2 underline-offset-2">
                       {item.title}
                     </a>
-                    {item.snippet && <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--dim)]">{item.snippet}</p>}
+                    {item.snippet && <StructuredText text={item.snippet} className="mt-1.5 text-[15px] text-[var(--dim)]" />}
                     <p className="mt-2 text-sm text-[var(--dim)]">
                       {L("Source", "Source")}: {item.source} · {new Date(item.fetchedAt).toLocaleDateString()}
                     </p>

@@ -9,6 +9,7 @@ import { PopupForm } from "./popup-form";
 import { HotelDirectory, MyHajjPlan, OperatorPayCheck } from "./hajj-hotels";
 import { DeadlineFeeBox, HAJJ_PAKISTAN_FACTS, HAJJ_UMRAH_INFO_FACTS, HOTEL_BOOKING_FACTS, UMRAH_OFFICIAL_FACTS } from "./deadline-fee";
 import { StepByStepLinks, hajjPakistanStepLinks, umrahStepLinks } from "./step-links";
+import { StructuredText } from "./structured-text";
 
 // Guidance only. No booking, payment, submission, document collection,
 // partnership or paid ranking. Every CTA shows the full official domain.
@@ -149,14 +150,12 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
           <MoonStar className="text-[#d9b45c]" aria-hidden />
           {t(["Hajj & Umrah — guidance only, step by step", "Hajj & Umrah — sirf guidance, step by step", "حج و عمرہ — صرف رہنمائی، قدم بہ قدم", "الحج والعمرة — إرشاد فقط، خطوة بخطوة"])}
         </h2>
-        <p className="mt-2 leading-relaxed text-white/85">
-          {t([
+        <StructuredText force className="mt-2 leading-relaxed text-white/85" text={t([
             "We show the path and help you understand it. We have no link with any ministry, operator, hotel or agent. We never book, submit, collect money or documents, and we can never guarantee a visa, quota seat or Rawdah slot. You always apply, book and pay yourself on the official sites linked below.",
             "Hum sirf rasta dikhatay aur samjhatay hain. Kisi ministry, operator, hotel ya agent se hamara koi link nahi. Hum kabhi booking, submission, paisa ya documents collect nahi karte, aur visa, quota seat ya Rawdah slot ki guarantee kabhi nahi de sakte. Apply, booking aur payment hamesha aap khud neeche diye official sites par karein.",
             "ہم صرف راستہ دکھاتے اور سمجھاتے ہیں۔ کسی وزارت، آپریٹر، ہوٹل یا ایجنٹ سے ہمارا کوئی تعلق نہیں۔ ہم کبھی بکنگ، درخواست، رقم یا دستاویزات نہیں لیتے، اور ویزا، کوٹہ یا روضہ سلاٹ کی ضمانت کبھی نہیں دے سکتے۔ اپلائی، بکنگ اور ادائیگی ہمیشہ آپ خود نیچے دی گئی سرکاری ویب سائٹس پر کریں۔",
             "نُريك الطريق ونساعدك على فهمه فقط. لا علاقة لنا بأي وزارة أو مشغّل أو فندق أو وكيل. لا نحجز ولا نقدّم طلبات ولا نجمع مالاً أو مستندات، ولا نضمن أبداً تأشيرة أو مقعداً أو موعد روضة. أنت دائماً تقدّم وتحجز وتدفع بنفسك عبر المواقع الرسمية أدناه.",
-          ])}
-        </p>
+          ])} />
         <p className="mt-3 rounded-2xl bg-white/10 p-3.5 text-sm leading-relaxed">
           {t(["Your route is set by passport AND residence separately:", "Aap ka route passport AUR residence dono se alag alag tay hota hai:", "آپ کا راستہ پاسپورٹ اور رہائش دونوں سے الگ الگ طے ہوتا ہے:", "يتحدد مسارك بجواز السفر ومحل الإقامة كلٌّ على حدة:"])}{" "}
           <strong>{nat.name}</strong> · {t(["living in", "rehte hain", "رہائش", "تقيم في"])} <strong>{res.name}</strong>
@@ -251,11 +250,11 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
             <CircleHelp size={20} aria-hidden /> {t(["I do not understand", "Mujhe samajh nahi aaya", "مجھے سمجھ نہیں آیا", "لا أفهم"])}
           </button>
         </div>
-        {easyHelp && <p className="mt-3 rounded-2xl bg-[#a67c1f]/10 p-4 leading-relaxed">{t([
+        {easyHelp && <StructuredText force className="mt-3 rounded-2xl bg-[#a67c1f]/10 p-4 leading-relaxed" text={t([
           "Simple words: Package = hotel + flight + food together. VIP = hotel very near Haram, fewer people in room. Simple = hotel far, more people in room, less money. Permit = permission paper, it is FREE. Never pay any person here — this page only shows cost and official links.",
           "Asaan alfaaz: Package = hotel + flight + khana ek saath. VIP = hotel Haram ke bilkul paas, room mein kam log. Simple = hotel door, room mein zyada log, kam paisa. Permit = ijazat wala paper, yeh FREE hai. Yahan kisi ko paisa na dein — yeh page sirf kharcha aur official links dikhata hai.",
           "آسان الفاظ: پیکج = ہوٹل + پرواز + کھانا ایک ساتھ۔ VIP = ہوٹل حرم کے بالکل قریب، کمرے میں کم افراد۔ سادہ = ہوٹل دور، کمرے میں زیادہ افراد، کم رقم۔ پرمٹ = اجازت نامہ، یہ مفت ہے۔",
-          "كلمات سهلة: الباقة = فندق + طيران + طعام معاً. VIP = فندق قريب جداً من الحرم وعدد أقل في الغرفة. البسيط = فندق أبعد وعدد أكثر ومال أقل. التصريح مجاني."])}</p>}
+          "كلمات سهلة: الباقة = فندق + طيران + طعام معاً. VIP = فندق قريب جداً من الحرم وعدد أقل في الغرفة. البسيط = فندق أبعد وعدد أكثر ومال أقل. التصريح مجاني."])} />}
       </section>
 
       {/* Separate-section sub-menu: packages & expenses first. */}
@@ -291,33 +290,24 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
       <section className={card}>
         <h3 className="text-xl font-extrabold">{t(["Hajj routes & that cycle's official cost", "Hajj routes aur us cycle ki official cost", "حج کے راستے اور اس سائیکل کی سرکاری لاگت", "مسارات الحج وتكلفة تلك الدورة الرسمية"])}</h3>
         <div className="mt-3 space-y-3 leading-relaxed">
-          <p>
-            <strong>{t(["Government scheme (Pakistan):", "Sarkari scheme (Pakistan):", "سرکاری اسکیم (پاکستان):", "الحصة الحكومية (باكستان):"])}</strong>{" "}
-            {t([
+          <StructuredText heading={t(["Government scheme (Pakistan)", "Sarkari scheme (Pakistan)", "سرکاری اسکیم (پاکستان)", "الحصة الحكومية (باكستان)"])} text={t([
               "Hajj 2027 cost was Rs 1,200,000 (long, 38–42 days) / Rs 1,300,000 (short, 20–25 days), including flight, shared accommodation, food, transport, AC maktab, qurbani, training, vaccination, SIM, medical, takaful and 5L Zamzam. These are that cycle's official figures — re-verify next cycle before budgeting.",
               "Hajj 2027 cost Rs 12,00,000 (long, 38–42 din) / Rs 13,00,000 (short, 20–25 din) thi, jis mein flight, shared accommodation, khana, transport, AC maktab, qurbani, training, vaccination, SIM, medical, takaful aur 5L Zamzam shamil tha. Yeh us cycle ke official figures hain — next cycle budget se pehle dobara verify karein.",
               "حج 2027 کی لاگت 12,00,000 روپے (طویل، 38–42 دن) / 13,00,000 روپے (مختصر، 20–25 دن) تھی، جس میں پرواز، مشترکہ رہائش، کھانا، ٹرانسپورٹ، اے سی مکتب، قربانی، تربیت، ویکسین، سم، طبی سہولت، تکافل اور 5 لیٹر زمزم شامل تھا۔ یہ اس سائیکل کے سرکاری اعداد ہیں — اگلے سائیکل سے پہلے دوبارہ تصدیق کریں۔",
               "كانت تكلفة حج 2027 مبلغ 1,200,000 روبية (طويل 38–42 يوماً) / 1,300,000 روبية (قصير 20–25 يوماً) شاملة الطيران والسكن المشترك والطعام والنقل ومكتباً مكيّفاً والأضحية والتدريب والتطعيم وشريحة اتصال والرعاية الطبية والتكافل و5 لترات زمزم. هذه أرقام تلك الدورة الرسمية — تحقق مجدداً للدورة التالية.",
-            ])}
-          </p>
-          <p>
-            <strong>{t(["Private operators:", "Private operators (company walay):", "پرائیویٹ آپریٹرز:", "المشغّلون الخاصون:"])}</strong>{" "}
-            {t([
+            ])} className="" />
+          <StructuredText heading={t(["Private operators", "Private operators (company walay)", "پرائیویٹ آپریٹرز", "المشغّلون الخاصون"])} text={t([
               "Private package prices are operator estimates only — never official. Verify: the package must appear inside the Pak Hajj app, confirm with your regional Hajj Directorate, and pay only through the official digital system. Never pay a private operator directly (MoRA alert).",
               "Private package prices sirf operator estimates hain — official kabhi nahi. Verify karein: package Pak Hajj app ke andar nazar aana chahiye, apni regional Hajj Directorate se confirm karein, aur payment sirf official digital system se karein. Private operator ko direct payment kabhi na karein (MoRA alert).",
               "پرائیویٹ پیکج کی قیمتیں صرف آپریٹر کے تخمینے ہیں — سرکاری کبھی نہیں۔ تصدیق کریں: پیکج پاک حج ایپ میں نظر آنا چاہیے، اپنے علاقائی حج ڈائریکٹوریٹ سے تصدیق کریں، اور ادائیگی صرف سرکاری ڈیجیٹل نظام سے کریں۔ پرائیویٹ آپریٹر کو براہ راست ادائیگی کبھی نہ کریں (وزارت کا انتباہ)۔",
               "أسعار الباقات الخاصة تقديرات مشغّلين فقط — ليست رسمية أبداً. تحقق: يجب أن تظهر الباقة داخل تطبيق Pak Hajj، وأكّد مع مديرية الحج الإقليمية، وادفع فقط عبر النظام الرقمي الرسمي. لا تدفع لمشغّل خاص مباشرة أبداً (تنبيه الوزارة).",
-            ])}
-          </p>
-          <p>
-            <strong>{t(["Other countries:", "Doosray mulk:", "دیگر ممالک:", "دول أخرى:"])}</strong>{" "}
-            {t([
+            ])} className="" />
+          <StructuredText heading={t(["Other countries", "Doosray mulk", "دیگر ممالک", "دول أخرى"])} text={t([
               "Hajj quota is allocated by country of residence/nationality. Some countries are served by the Nusuk Hajj direct programme; others through their national Hajj authority. Check your residence country on Nusuk — we never promise eligibility.",
               "Hajj quota residence/nationality ke mulk ke hisab se milta hai. Kuch mulk Nusuk Hajj direct programme mein hain; doosray apni national Hajj authority se jatay hain. Apna residence mulk Nusuk par check karein — hum eligibility ka wada kabhi nahi karte.",
               "حج کوٹہ رہائش/قومیت کے ملک کے حساب سے ملتا ہے۔ کچھ ممالک نسک حج ڈائریکٹ پروگرام میں ہیں؛ دیگر اپنی قومی حج اتھارٹی سے جاتے ہیں۔ اپنا رہائشی ملک نسک پر چیک کریں — ہم اہلیت کا وعدہ کبھی نہیں کرتے۔",
               "تُخصَّص حصة الحج حسب بلد الإقامة/الجنسية. بعض الدول ضمن برنامج نسك حج المباشر، وأخرى عبر سلطتها الوطنية للحج. تحقق من بلد إقامتك على نسك — لا نعد بالأهلية أبداً.",
-            ])}
-          </p>
+            ])} className="" />
           <p>
             <strong>{t(["Simple vs VIP:", "Simple aur VIP mein farq:", "سادہ بمقابلہ وی آئی پی:", "البسيط مقابل VIP:"])}</strong>{" "}
             {t([
@@ -358,36 +348,30 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
             : t(["This Umrah season's visa issuance has closed — check Nusuk for the next season.", "Is Umrah season ki visa issuance band ho chuki — next season Nusuk par check karein.", "اس عمرہ سیزن کا ویزا اجرا بند ہو چکا — اگلا سیزن نسک پر دیکھیں۔", "أُغلق إصدار تأشيرات هذا الموسم — تحقق من نسك للموسم التالي."])}
         </p>
         <div className="mt-4 space-y-3 leading-relaxed">
-          <p><strong>{t(["Pakistan passport + living in Pakistan:", "Pakistan passport + Pakistan mein rehte hain:", "پاکستانی پاسپورٹ + پاکستان میں رہائش:", "جواز باكستاني + إقامة في باكستان:"])}</strong>{" "}
-            {t(["Generally through a MoRA-attested Umrah operator, with hotel/transport booking reference recorded before the visa is issued. Nusuk Umrah direct booking exists for international pilgrims, but Pakistan operator-only reports conflict with it — we surface both honestly: confirm your exact route on Nusuk/MoRA before paying anyone, and never pay for a permit.",
+          <StructuredText heading={t(["Pakistan passport + living in Pakistan", "Pakistan passport + Pakistan mein rehte hain", "پاکستانی پاسپورٹ + پاکستان میں رہائش", "جواز باكستاني + إقامة في باكستان"])} text={t(["Generally through a MoRA-attested Umrah operator, with hotel/transport booking reference recorded before the visa is issued. Nusuk Umrah direct booking exists for international pilgrims, but Pakistan operator-only reports conflict with it — we surface both honestly: confirm your exact route on Nusuk/MoRA before paying anyone, and never pay for a permit.",
                 "Aam tor par MoRA-attested Umrah operator ke zariye, hotel/transport booking reference visa se pehle record hota hai. Nusuk Umrah direct international pilgrims ke liye hai, lekin Pakistan operator-only reports is se takrati hain — hum dono sach bata rahe hain: kisi ko pay karne se pehle apna exact route Nusuk/MoRA par confirm karein, aur permit ke paisay kabhi na dein.",
                 "عام طور پر وزارت سے تصدیق شدہ عمرہ آپریٹر کے ذریعے، ہوٹل/ٹرانسپورٹ بکنگ حوالہ ویزا سے پہلے درج ہوتا ہے۔ نسک عمرہ ڈائریکٹ بین الاقوامی زائرین کے لیے ہے، لیکن پاکستان آپریٹر-صرف رپورٹس اس سے متصادم ہیں — ہم دونوں سچ بتا رہے ہیں: کسی کو ادائیگی سے پہلے اپنا درست راستہ نسک/وزارت پر تصدیق کریں، اور پرمٹ کے پیسے کبھی نہ دیں۔",
-                "عادة عبر مشغّل عمرة معتمد من الوزارة، مع تسجيل مرجع حجز الفندق/النقل قبل إصدار التأشيرة. حجز نسك عمرة المباشر موجود للحجاج الدوليين، لكن تقارير «المشغّل فقط لباكستان» تتعارض معه — نعرض الاثنين بصدق: أكّد مسارك الدقيق على نسك/الوزارة قبل الدفع لأي شخص، ولا تدفع مقابل تصريح أبداً."])}</p>
-          <p><strong>{t(["Eligible nationality / GCC resident / US-UK-Schengen visa holder:", "Eligible nationality / GCC resident / US-UK-Schengen visa holder:", "اہل قومیت / جی سی سی رہائشی / امریکی-برطانوی-شینگن ویزا ہولڈر:", "جنسية مؤهلة / مقيم خليجي / حامل تأشيرة أمريكية-بريطانية-شنغن:"])}</strong>{" "}
-            {t(["Tourist eVisa route may allow Umrah, then book the free Nusuk Umrah permit. Eligibility depends on passport and residence separately — check the official list; we never promise eligibility.",
+                "عادة عبر مشغّل عمرة معتمد من الوزارة، مع تسجيل مرجع حجز الفندق/النقل قبل إصدار التأشيرة. حجز نسك عمرة المباشر موجود للحجاج الدوليين، لكن تقارير «المشغّل فقط لباكستان» تتعارض معه — نعرض الاثنين بصدق: أكّد مسارك الدقيق على نسك/الوزارة قبل الدفع لأي شخص، ولا تدفع مقابل تصريح أبداً."])} className="" />
+          <StructuredText heading={t(["Eligible nationality / GCC resident / US-UK-Schengen visa holder", "Eligible nationality / GCC resident / US-UK-Schengen visa holder", "اہل قومیت / جی سی سی رہائشی / امریکی-برطانوی-شینگن ویزا ہولڈر", "جنسية مؤهلة / مقيم خليجي / حامل تأشيرة أمريكية-بريطانية-شنغن"])} text={t(["Tourist eVisa route may allow Umrah, then book the free Nusuk Umrah permit. Eligibility depends on passport and residence separately — check the official list; we never promise eligibility.",
                 "Tourist eVisa route se Umrah mumkin ho sakta hai, phir free Nusuk Umrah permit book karein. Eligibility passport aur residence dono par alag depend karti hai — official list check karein; hum eligibility ka wada kabhi nahi karte.",
                 "سیاحتی ای ویزا راستے سے عمرہ ممکن ہو سکتا ہے، پھر مفت نسک عمرہ پرمٹ بک کریں۔ اہلیت پاسپورٹ اور رہائش دونوں پر الگ منحصر ہے — سرکاری فہرست دیکھیں؛ ہم اہلیت کا وعدہ کبھی نہیں کرتے۔",
-                "قد يتيح مسار التأشيرة السياحية الإلكترونية العمرة، ثم احجز تصريح نسك المجاني. الأهلية تعتمد على الجواز والإقامة كلٌّ على حدة — تحقق من القائمة الرسمية؛ لا نعد بالأهلية أبداً."])}</p>
-          <p><strong>{t(["Official Umrah visa fee (KSA Visa):", "Official Umrah visa fee (KSA Visa):", "سرکاری عمرہ ویزا فیس (KSA Visa):", "رسوم تأشيرة العمرة الرسمية (KSA Visa):"])}</strong>{" "}
-            {t(["US$80 visa fee + US$10.50 visa digital services + US$10.50 insurance digital services = US$101, plus medical insurance priced by the insurer. Single-entry validity/stay 90 days; multiple-entry validity 1 year, stay 90 days. Umrah is available all year except Hajj season (15 Dhul Qa'dah–15 Dhul Hijjah). Anything above this in a package is hotel/transport/service — ask for the break-up in writing.",
+                "قد يتيح مسار التأشيرة السياحية الإلكترونية العمرة، ثم احجز تصريح نسك المجاني. الأهلية تعتمد على الجواز والإقامة كلٌّ على حدة — تحقق من القائمة الرسمية؛ لا نعد بالأهلية أبداً."])} className="" />
+          <StructuredText heading={t(["Official Umrah visa fee (KSA Visa)", "Official Umrah visa fee (KSA Visa)", "سرکاری عمرہ ویزا فیس (KSA Visa)", "رسوم تأشيرة العمرة الرسمية (KSA Visa)"])} text={t(["US$80 visa fee + US$10.50 visa digital services + US$10.50 insurance digital services = US$101, plus medical insurance priced by the insurer. Single-entry validity/stay 90 days; multiple-entry validity 1 year, stay 90 days. Umrah is available all year except Hajj season (15 Dhul Qa'dah–15 Dhul Hijjah). Anything above this in a package is hotel/transport/service — ask for the break-up in writing.",
                 "US$80 visa fee + US$10.50 visa digital services + US$10.50 insurance digital services = US$101, is ke ilawa medical insurance jis ki price insurer tay karta hai. Single-entry validity/stay 90 din; multiple-entry validity 1 saal, stay 90 din. Umrah saal bhar mumkin hai siwaye Hajj season (15 Dhul Qa'dah–15 Dhul Hijjah). Package mein is se zyada rakam hotel/transport/service hai — break-up likh kar mangein.",
                 "80 امریکی ڈالر ویزا فیس + 10.50 ڈالر ویزا ڈیجیٹل سروسز + 10.50 ڈالر انشورنس ڈیجیٹل سروسز = 101 ڈالر، اس کے علاوہ طبی انشورنس جس کی قیمت انشورر طے کرتا ہے۔ سنگل انٹری مدت/قیام 90 دن؛ ملٹی پل انٹری مدت 1 سال، قیام 90 دن۔ عمرہ سارا سال ممکن ہے سوائے حج سیزن (15 ذوالقعدہ تا 15 ذوالحجہ)۔ پیکج میں اس سے زیادہ رقم ہوٹل/ٹرانسپورٹ/سروس ہے — تفصیل لکھ کر مانگیں۔",
-                "80 دولاراً رسم تأشيرة + 10.50 خدمات رقمية للتأشيرة + 10.50 خدمات رقمية للتأمين = 101 دولار، إضافة إلى تأمين طبي بسعر شركة التأمين. الدخول المفرد صلاحية/إقامة 90 يوماً؛ المتعدد صلاحية سنة وإقامة 90 يوماً. العمرة متاحة طوال العام عدا موسم الحج (15 ذو القعدة–15 ذو الحجة). ما زاد في الباقة فندق/نقل/خدمة — اطلب التفصيل كتابة."])}</p>
-          <p><strong>{t(["Permits are FREE:", "Permits FREE hain:", "پرمٹ مفت ہیں:", "التصاريح مجانية:"])}</strong>{" "}
-            {t(["Nusuk Umrah and Rawdah permits cost nothing — never pay anyone for a permit. Rawdah advance booking is once per 365 days with a confirmation window before your slot; arrive early with your entry code. Nobody can guarantee you a Rawdah slot.",
+                "80 دولاراً رسم تأشيرة + 10.50 خدمات رقمية للتأشيرة + 10.50 خدمات رقمية للتأمين = 101 دولار، إضافة إلى تأمين طبي بسعر شركة التأمين. الدخول المفرد صلاحية/إقامة 90 يوماً؛ المتعدد صلاحية سنة وإقامة 90 يوماً. العمرة متاحة طوال العام عدا موسم الحج (15 ذو القعدة–15 ذو الحجة). ما زاد في الباقة فندق/نقل/خدمة — اطلب التفصيل كتابة."])} className="" />
+          <StructuredText heading={t(["Permits are FREE", "Permits FREE hain", "پرمٹ مفت ہیں", "التصاريح مجانية"])} text={t(["Nusuk Umrah and Rawdah permits cost nothing — never pay anyone for a permit. Rawdah advance booking is once per 365 days with a confirmation window before your slot; arrive early with your entry code. Nobody can guarantee you a Rawdah slot.",
                 "Nusuk Umrah aur Rawdah permits bilkul free hain — permit ke paisay kisi ko kabhi na dein. Rawdah advance booking 365 din mein ek dafa hoti hai, slot se pehle confirmation window hota hai; entry code ke saath jaldi pohanchain. Koi bhi Rawdah slot ki guarantee nahi de sakta.",
                 "نسک عمرہ اور روضہ پرمٹ بالکل مفت ہیں — پرمٹ کے پیسے کسی کو کبھی نہ دیں۔ روضہ ایڈوانس بکنگ 365 دن میں ایک بار ہوتی ہے، سلاٹ سے پہلے تصدیقی ونڈو ہوتی ہے؛ انٹری کوڈ کے ساتھ جلدی پہنچیں۔ کوئی بھی روضہ سلاٹ کی ضمانت نہیں دے سکتا۔",
-                "تصاريح نسك للعمرة والروضة مجانية تماماً — لا تدفع لأحد مقابل تصريح. حجز الروضة المسبق مرة كل 365 يوماً مع نافذة تأكيد قبل موعدك؛ احضر مبكراً برمز الدخول. لا أحد يضمن لك موعد روضة."])}</p>
-          <p><strong>{t(["Mahram:", "Mahram:", "محرم:", "المحرم:"])}</strong>{" "}
-            {t(["Saudi official rules currently allow women to perform Umrah/Hajj without a mahram under stated conditions, while scholarly opinions differ. We state the official position neutrally and give no fatwa — please ask a scholar you trust for your personal situation.",
+                "تصاريح نسك للعمرة والروضة مجانية تماماً — لا تدفع لأحد مقابل تصريح. حجز الروضة المسبق مرة كل 365 يوماً مع نافذة تأكيد قبل موعدك؛ احضر مبكراً برمز الدخول. لا أحد يضمن لك موعد روضة."])} className="" />
+          <StructuredText heading={t(["Mahram", "Mahram", "محرم", "المحرم"])} text={t(["Saudi official rules currently allow women to perform Umrah/Hajj without a mahram under stated conditions, while scholarly opinions differ. We state the official position neutrally and give no fatwa — please ask a scholar you trust for your personal situation.",
                 "Saudi official rules ke mutabiq khawateen stated conditions mein baghair mahram Umrah/Hajj kar sakti hain, jabke ulama ki raaye mein ikhtilaf hai. Hum official position neutral bata rahe hain, fatwa nahi dete — apni personal surat ke liye apne bharosay ke aalim se poochein.",
                 "سعودی سرکاری قواعد کے مطابق خواتین بیان کردہ شرائط میں بغیر محرم عمرہ/حج کر سکتی ہیں، جبکہ علماء کی آراء میں اختلاف ہے۔ ہم سرکاری موقف غیر جانبداری سے بتا رہے ہیں، فتویٰ نہیں دیتے — اپنی ذاتی صورت کے لیے اپنے بھروسے کے عالم سے پوچھیں۔",
-                "تسمح القواعد السعودية الرسمية حالياً للنساء بأداء العمرة/الحج دون محرم بشروط مذكورة، بينما تختلف آراء العلماء. نعرض الموقف الرسمي بحياد ولا نفتي — اسأل عالماً تثق به عن حالتك الشخصية."])}</p>
-          <p><strong>{t(["Health:", "Sehat:", "صحت:", "الصحة:"])}</strong>{" "}
-            {t(["Meningococcal ACYW/ACYWX vaccination at least 10 days before arrival, and a polio dose for arrivals from Pakistan, per Saudi health requirements — verify the current Saudi Ministry of Health edition for your season. Do not plan vaccination at the airport. We cannot give medical clearance; see your doctor, especially with chronic illness or pregnancy.",
+                "تسمح القواعد السعودية الرسمية حالياً للنساء بأداء العمرة/الحج دون محرم بشروط مذكورة، بينما تختلف آراء العلماء. نعرض الموقف الرسمي بحياد ولا نفتي — اسأل عالماً تثق به عن حالتك الشخصية."])} className="" />
+          <StructuredText heading={t(["Health", "Sehat", "صحت", "الصحة"])} text={t(["Meningococcal ACYW/ACYWX vaccination at least 10 days before arrival, and a polio dose for arrivals from Pakistan, per Saudi health requirements — verify the current Saudi Ministry of Health edition for your season. Do not plan vaccination at the airport. We cannot give medical clearance; see your doctor, especially with chronic illness or pregnancy.",
                 "Meningococcal ACYW/ACYWX vaccination arrival se kam az kam 10 din pehle, aur Pakistan se aanay walon ke liye polio dose, Saudi health requirements ke mutabiq — apne season ki current Saudi Ministry of Health edition verify karein. Airport par vaccination ka plan na banayein. Hum medical clearance nahi de sakte; apne doctor se milein, khaas tor par chronic bemari ya pregnancy mein.",
                 "میننگوکوکل ACYW/ACYWX ویکسین آمد سے کم از کم 10 دن پہلے، اور پاکستان سے آنے والوں کے لیے پولیو خوراک، سعودی صحت تقاضوں کے مطابق — اپنے سیزن کا موجودہ سعودی وزارت صحت ایڈیشن تصدیق کریں۔ ایئرپورٹ پر ویکسین کا منصوبہ نہ بنائیں۔ ہم طبی کلیئرنس نہیں دے سکتے؛ اپنے ڈاکٹر سے ملیں، خاص طور پر دائمی بیماری یا حمل میں۔",
-                "تطعيم المكورات السحائية ACYW/ACYWX قبل الوصول بعشرة أيام على الأقل، وجرعة شلل أطفال للقادمين من باكستان، وفق المتطلبات الصحية السعودية — تحقق من إصدار وزارة الصحة السعودية الحالي لموسمك. لا تخطط للتطعيم في المطار. لا نمنح تصريحاً طبياً؛ راجع طبيبك، خاصة مع مرض مزمن أو حمل."])}</p>
+                "تطعيم المكورات السحائية ACYW/ACYWX قبل الوصول بعشرة أيام على الأقل، وجرعة شلل أطفال للقادمين من باكستان، وفق المتطلبات الصحية السعودية — تحقق من إصدار وزارة الصحة السعودية الحالي لموسمك. لا تخطط للتطعيم في المطار. لا نمنح تصريحاً طبياً؛ راجع طبيبك، خاصة مع مرض مزمن أو حمل."])} className="" />
         </div>
         <StepByStepLinks steps={umrahStepLinks()} lang={lang} className="mt-4" />
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -548,12 +532,10 @@ function HajjCompare({ lang }: { lang: Lang }) {
   return (
     <section className={card} aria-label={labels.trayTitle}>
       <h3 className="text-xl font-extrabold">{t(row("Compare Hajj & Umrah options", "Hajj & Umrah options compare karein", "حج و عمرہ آپشنز کا موازنہ کریں", "قارن خيارات الحج والعمرة"))}</h3>
-      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        {t(row("Pick 2–3 options — government long/short, Umrah routes, VIP vs simple hotel areas — and compare cost, deadline, eligibility, language and funding side by side. Guidance only: we never book, submit or collect money/documents.",
+      <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={t(row("Pick 2–3 options — government long/short, Umrah routes, VIP vs simple hotel areas — and compare cost, deadline, eligibility, language and funding side by side. Guidance only: we never book, submit or collect money/documents.",
                "2–3 options chunein — government long/short, Umrah routes, VIP vs simple hotel areas — aur cost, deadline, eligibility, zuban aur funding side by side compare karein. Sirf guidance hai: hum kabhi booking, submission ya paisa/documents collect nahi karte.",
                "2–3 آپشن چنیں — سرکاری طویل/مختصر، عمرہ راستے، VIP بمقابلہ سادہ ہوٹل علاقے — اور لاگت، آخری تاریخ، اہلیت، زبان اور فنڈنگ ساتھ ساتھ موازنہ کریں۔ صرف رہنمائی ہے: ہم کبھی بکنگ، درخواست یا رقم/دستاویزات جمع نہیں کرتے۔",
-               "اختر 2–3 خيارات — الحكومي الطويل/القصير، مسارات العمرة، مناطق VIP مقابل البسيطة — وقارن التكلفة والموعد والأهلية واللغة والتمويل جنباً إلى جنب. إرشاد فقط: لا نحجز ولا نقدّم ولا نجمع مالاً/مستندات أبداً."))}
-      </p>
+               "اختر 2–3 خيارات — الحكومي الطويل/القصير، مسارات العمرة، مناطق VIP مقابل البسيطة — وقارن التكلفة والموعد والأهلية واللغة والتمويل جنباً إلى جنب. إرشاد فقط: لا نحجز ولا نقدّم ولا نجمع مالاً/مستندات أبداً."))} />
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         {options.map((o) => (
           <article key={o.id} className="rounded-2xl border border-[var(--border)] p-4">
@@ -596,12 +578,10 @@ function HotelAreas({ lang }: { lang: Lang }) {
         <BedDouble className="text-[var(--gold)]" aria-hidden />
         {t(["Hotel areas — compare by walking minutes, not stars", "Hotel areas — stars nahi, paidal minutes se compare karein", "ہوٹل علاقے — ستاروں سے نہیں، پیدل منٹ سے موازنہ کریں", "مناطق الفنادق — قارن بدقائق المشي لا بالنجوم"])}
       </h3>
-      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        {t(["Information only — we have no hotel partnership or paid ranking, and we never book. You book and pay yourself on Nusuk or a trusted site. Distances are approximate area bands; verify the exact hotel location, slope, shuttle and people-per-room before paying.",
+      <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={t(["Information only — we have no hotel partnership or paid ranking, and we never book. You book and pay yourself on Nusuk or a trusted site. Distances are approximate area bands; verify the exact hotel location, slope, shuttle and people-per-room before paying.",
             "Sirf information hai — kisi hotel se hamari partnership ya paid ranking nahi, aur hum booking kabhi nahi karte. Booking aur payment aap khud Nusuk ya trusted site par karein. Distances takreeban area bands hain; pay karne se pehle exact hotel location, charhai, shuttle aur room mein logon ki tadaad verify karein.",
             "صرف معلومات ہے — کسی ہوٹل سے ہماری شراکت یا پیڈ رینکنگ نہیں، اور ہم بکنگ کبھی نہیں کرتے۔ بکنگ اور ادائیگی آپ خود نسک یا قابل بھروسہ سائٹ پر کریں۔ فاصلے تقریبی علاقائی حدود ہیں؛ ادائیگی سے پہلے درست مقام، چڑھائی، شٹل اور کمرے میں افراد کی تعداد تصدیق کریں۔",
-            "معلومات فقط — لا شراكة فندقية ولا ترتيب مدفوع، ولا نحجز أبداً. أنت تحجز وتدفع بنفسك عبر نسك أو موقع موثوق. المسافات نطاقات تقريبية؛ تحقق من الموقع الدقيق والانحدار والنقل وعدد الأشخاص بالغرفة قبل الدفع."])}
-      </p>
+            "معلومات فقط — لا شراكة فندقية ولا ترتيب مدفوع، ولا نحجز أبداً. أنت تحجز وتدفع بنفسك عبر نسك أو موقع موثوق. المسافات نطاقات تقريبية؛ تحقق من الموقع الدقيق والانحدار والنقل وعدد الأشخاص بالغرفة قبل الدفع."])} />
       <div className="mt-3 flex gap-2" role="group" aria-label="Hotel city">
         {(["makkah", "madinah"] as const).map((c) => (
           <button key={c} type="button" aria-pressed={city === c} onClick={() => setCity(c)}
@@ -750,12 +730,10 @@ function PackagesExpenses({ lang, currency, locale }: { lang: Lang; currency: st
             {t(["Government long — 38–42 days", "Government long — 38–42 din", "سرکاری طویل — 38–42 دن", "الحكومي الطويل — 38–42 يوماً"])} <Badge kind="official" lang={lang} />
           </h5>
           <p className="mt-1.5 text-2xl font-extrabold">{fmtMoney(1200000, "PKR", locale)} <span className="text-sm font-bold text-[var(--dim)]">{t(["per person, Hajj 2027 cycle", "har banday ka, Hajj 2027 cycle", "فی فرد، حج 2027 سائیکل", "للشخص، دورة حج 2027"])}</span></p>
-          <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-            {t(["Flight, shared accommodation, food, transport, AC maktab, qurbani, training, vaccination, SIM, medical, takaful and 5L Zamzam included. CHANGED (checked 21 Dec 2026): a few refund-vacated seats REOPENED 21 Dec 2026 10:00am PKT and registration is OPEN now (first-come first-served) — see the notice at the top of this page and mora.gov.pk.",
+          <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={t(["Flight, shared accommodation, food, transport, AC maktab, qurbani, training, vaccination, SIM, medical, takaful and 5L Zamzam included. CHANGED (checked 21 Dec 2026): a few refund-vacated seats REOPENED 21 Dec 2026 10:00am PKT and registration is OPEN now (first-come first-served) — see the notice at the top of this page and mora.gov.pk.",
                 "Flight, shared accommodation, khana, transport, AC maktab, qurbani, training, vaccination, SIM, medical, takaful aur 5L Zamzam shamil. CHANGED (checked 21 Dec 2026): refund se khali chand seats 21 Dec 2026 subah 10:00 PKT dobara KHUL chuki hain, registration ab OPEN hai (first-come first-served) — is page ke oopar wala notice aur mora.gov.pk dekhein.",
                 "پرواز، مشترکہ رہائش، کھانا، ٹرانسپورٹ، اے سی مکتب، قربانی، تربیت، ویکسین، سم، طبی، تکافل اور 5 لیٹر زمزم شامل۔ تبدیل شدہ، تصدیق 21 دسمبر 2026: ریفنڈ سے خالی چند سیٹیں 21 دسمبر 2026 صبح 10:00 دوبارہ کھل چکی ہیں، رجسٹریشن اب کھلی ہے، پہلے آئیے پہلے پائیے — اس صفحے کے اوپر والا اعلان اور mora.gov.pk دیکھیں۔",
-                "شامل الطيران والسكن المشترك والطعام والنقل ومكتباً مكيّفاً والأضحية والتدريب والتطعيم وشريحة والرعاية والتكافل و5 لترات زمزم. تغيّر، تحقق 21 ديسمبر 2026: مقاعد قليلة شغرت بالاسترداد أُعيد فتحها 21 ديسمبر 2026 الساعة 10:00 والتسجيل مفتوح الآن، بالأسبقية — راجع الإعلان أعلى هذه الصفحة وmora.gov.pk."])}
-          </p>
+                "شامل الطيران والسكن المشترك والطعام والنقل ومكتباً مكيّفاً والأضحية والتدريب والتطعيم وشريحة والرعاية والتكافل و5 لترات زمزم. تغيّر، تحقق 21 ديسمبر 2026: مقاعد قليلة شغرت بالاسترداد أُعيد فتحها 21 ديسمبر 2026 الساعة 10:00 والتسجيل مفتوح الآن، بالأسبقية — راجع الإعلان أعلى هذه الصفحة وmora.gov.pk."])} />
         </article>
         <article className="rounded-2xl border border-[var(--border)] p-4">
           <h5 className="flex flex-wrap items-center gap-2 font-extrabold">
@@ -773,12 +751,10 @@ function PackagesExpenses({ lang, currency, locale }: { lang: Lang; currency: st
           <h5 className="flex flex-wrap items-center gap-2 font-extrabold">
             {t(["Private Hajj — Simple / Standard / VIP", "Private Hajj — Simple / Standard / VIP", "پرائیویٹ حج — سادہ / معیاری / وی آئی پی", "الحج الخاص — بسيط / قياسي / VIP"])} <Badge kind="estimate" lang={lang} />
           </h5>
-          <p className="mt-1.5 text-sm leading-relaxed">
-            {t(["Private prices are operator indicative rates only, never official. Software andaza: Simple Rs 13,75,000–16,50,000, Standard Rs 18,50,000–19,50,000, VIP Rs 27,50,000–29,15,000 per person (checked 27 Dec 2026). Simple = farther hotel, quad sharing, basic maktab. Standard = walkable hotel, triple sharing. VIP = hotel near Haram, double sharing, better Mina maktab zone, buffet food, private transport, shorter duration. The package must appear inside the Pak Hajj app; confirm with your regional Hajj Directorate and pay only through the official digital system — never directly to an operator (MoRA alert). Calculator mein sirf log aur package choose karein — software family total khud batayega. Check karein qurbani/airfare shamil hai ya nahi.",
+          <StructuredText force className="mt-1.5 text-sm leading-relaxed" text={t(["Private prices are operator indicative rates only, never official. Software andaza: Simple Rs 13,75,000–16,50,000, Standard Rs 18,50,000–19,50,000, VIP Rs 27,50,000–29,15,000 per person (checked 27 Dec 2026). Simple = farther hotel, quad sharing, basic maktab. Standard = walkable hotel, triple sharing. VIP = hotel near Haram, double sharing, better Mina maktab zone, buffet food, private transport, shorter duration. The package must appear inside the Pak Hajj app; confirm with your regional Hajj Directorate and pay only through the official digital system — never directly to an operator (MoRA alert). Calculator mein sirf log aur package choose karein — software family total khud batayega. Check karein qurbani/airfare shamil hai ya nahi.",
                 "Private prices sirf operator ke andaza rates hain, official kabhi nahi. Software andaza: Simple Rs 13,75,000–16,50,000, Standard Rs 18,50,000–19,50,000, VIP Rs 27,50,000–29,15,000 per person (checked 27 Dec 2026). Simple = door hotel, quad sharing, saada maktab. Standard = paidal hotel, triple sharing. VIP = Haram ke qareeb hotel, double sharing, Mina mein behtar maktab zone, buffet khana, private transport, kam duration. Package Pak Hajj app ke andar nazar aana chahiye; apni regional Hajj Directorate se confirm karein aur payment sirf official digital system se karein — operator ko direct kabhi nahi (MoRA alert). Calculator mein sirf log aur package choose karein — software family total khud batayega. Check karein qurbani/airfare shamil hai ya nahi.",
                 "پرائیویٹ قیمتیں صرف آپریٹر کوٹس ہیں، سرکاری کبھی نہیں۔ سادہ = دور ہوٹل، کواڈ شیئرنگ، سادہ مکتب۔ معیاری = پیدل ہوٹل، ٹرپل شیئرنگ۔ وی آئی پی = حرم کے قریب ہوٹل، ڈبل شیئرنگ، منیٰ میں بہتر مکتب زون، بوفے کھانا، پرائیویٹ ٹرانسپورٹ، کم مدت۔ پیکج پاک حج ایپ میں نظر آنا چاہیے؛ اپنے علاقائی حج ڈائریکٹوریٹ سے تصدیق کریں اور ادائیگی صرف سرکاری ڈیجیٹل نظام سے کریں — آپریٹر کو براہ راست کبھی نہیں (وزارت کا انتباہ)۔ آپریٹر کا فی فرد کوٹ کیلکولیٹر میں لکھیں تاکہ خاندانی کل نظر آئے؛ چیک کریں قربانی شامل ہے یا نہیں۔",
-                "الأسعار الخاصة عروض مشغّلين فقط، ليست رسمية أبداً. البسيط = فندق أبعد، مشاركة رباعية، مكتب بسيط. القياسي = فندق يُمشى إليه، مشاركة ثلاثية. VIP = فندق قرب الحرم، مشاركة مزدوجة، منطقة مكتب أفضل في منى، بوفيه، نقل خاص، مدة أقصر. يجب أن تظهر الباقة داخل تطبيق Pak Hajj؛ أكّد مع مديرية الحج الإقليمية وادفع فقط عبر النظام الرقمي الرسمي — لا للمشغّل مباشرة أبداً (تنبيه الوزارة). اكتب عرض المشغّل للشخص في الحاسبة لترى إجمالي عائلتك؛ وتحقق هل الأضحية مشمولة."])}
-          </p>
+                "الأسعار الخاصة عروض مشغّلين فقط، ليست رسمية أبداً. البسيط = فندق أبعد، مشاركة رباعية، مكتب بسيط. القياسي = فندق يُمشى إليه، مشاركة ثلاثية. VIP = فندق قرب الحرم، مشاركة مزدوجة، منطقة مكتب أفضل في منى، بوفيه، نقل خاص، مدة أقصر. يجب أن تظهر الباقة داخل تطبيق Pak Hajj؛ أكّد مع مديرية الحج الإقليمية وادفع فقط عبر النظام الرقمي الرسمي — لا للمشغّل مباشرة أبداً (تنبيه الوزارة). اكتب عرض المشغّل للشخص في الحاسبة لترى إجمالي عائلتك؛ وتحقق هل الأضحية مشمولة."])} />
         </article>
       </div>
 
@@ -1037,12 +1013,10 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
         <Calculator className="text-[var(--gold)]" aria-hidden />
         {t(["Hajj / Umrah kharcha — software rates khud batayega", "Hajj / Umrah kharcha — software rates khud batayega", "حج / عمرہ خرچ — سافٹ ویئر نرخ خود بتائے گا", "مصاريف الحج / العمرة — البرنامج يخبرك بالأسعار"])}
       </h3>
-      <p className="mt-1.5 text-base leading-relaxed text-[var(--dim)]">
-        {t(["Aap ko koi rate likhna nahi hai. Sirf asaan sawalon ke jawab dein — kitne log, kitni raatein, hotel qareeb ya door. Rates, kul kharcha aur per person software khud batayega, Rs aur US$ dono mein, source aur date ke saath. Hum kabhi booking ya paisa nahi lete.",
+      <StructuredText force className="mt-1.5 text-base leading-relaxed text-[var(--dim)]" text={t(["Aap ko koi rate likhna nahi hai. Sirf asaan sawalon ke jawab dein — kitne log, kitni raatein, hotel qareeb ya door. Rates, kul kharcha aur per person software khud batayega, Rs aur US$ dono mein, source aur date ke saath. Hum kabhi booking ya paisa nahi lete.",
             "Aap ko koi rate likhna nahi hai. Sirf asaan sawalon ke jawab dein — kitne log, kitni raatein, hotel qareeb ya door. Rates, kul kharcha aur per person software khud batayega, Rs aur US$ dono mein, source aur date ke saath. Hum kabhi booking ya paisa nahi lete.",
             "آپ کو کوئی نرخ لکھنا نہیں ہے۔ صرف آسان سوالوں کے جواب دیں — کتنے لوگ، کتنی راتیں، ہوٹل قریب یا دور۔ نرخ، کل خرچ اور فی فرد سافٹ ویئر خود بتائے گا، روپے اور ڈالر دونوں میں، ماخذ اور تاریخ کے ساتھ۔",
-            "لا تحتاج كتابة أي سعر. أجب فقط عن أسئلة سهلة — كم شخصاً، كم ليلة، الفندق قريب أم بعيد. البرنامج يخبرك بالأسعار والإجمالي وللشخص، بالروبية والدولار، مع المصدر والتاريخ."])}
-      </p>
+            "لا تحتاج كتابة أي سعر. أجب فقط عن أسئلة سهلة — كم شخصاً، كم ليلة، الفندق قريب أم بعيد. البرنامج يخبرك بالأسعار والإجمالي وللشخص، بالروبية والدولار، مع المصدر والتاريخ."])} />
       <p className="mt-3 text-sm font-bold text-[var(--dim)]" aria-live="polite">
         {t([`Step ${Math.min(step, steps.length - 1) + 1} of ${steps.length}`, `Step ${Math.min(step, steps.length - 1) + 1} of ${steps.length}`, `قدم ${Math.min(step, steps.length - 1) + 1} از ${steps.length}`, `الخطوة ${Math.min(step, steps.length - 1) + 1} من ${steps.length}`])}
         {" · "}{summaryLines.join(" · ")}
@@ -1370,12 +1344,10 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
             {t(["Summary share / download karein", "Summary share / download karein", "خلاصہ شیئر / ڈاؤن لوڈ کریں", "شارك / نزّل الملخص"])}
           </button>
 
-          <p className="mt-4 text-base leading-relaxed text-[var(--dim)]">
-            {t(["Pay karne se pehle: hotel naam, Haram se doori, sharing, khana, transport aur qurbani (Hajj) likh kar lein. Hajj package Pak Hajj app mein, Umrah Nusuk/MoRA par verify karein. Payment sirf official system se. Nusuk permit ke paisay ya “guaranteed seat” = dhoka.",
+          <StructuredText force className="mt-4 text-base leading-relaxed text-[var(--dim)]" text={t(["Pay karne se pehle: hotel naam, Haram se doori, sharing, khana, transport aur qurbani (Hajj) likh kar lein. Hajj package Pak Hajj app mein, Umrah Nusuk/MoRA par verify karein. Payment sirf official system se. Nusuk permit ke paisay ya “guaranteed seat” = dhoka.",
                 "Pay karne se pehle: hotel naam, Haram se doori, sharing, khana, transport aur qurbani (Hajj) likh kar lein. Hajj package Pak Hajj app mein, Umrah Nusuk/MoRA par verify karein. Payment sirf official system se. Nusuk permit ke paisay ya “guaranteed seat” = dhoka.",
                 "ادائیگی سے پہلے: ہوٹل نام، حرم سے فاصلہ، شیئرنگ، کھانا، ٹرانسپورٹ اور قربانی (حج) لکھ کر لیں۔ حج پیکج پاک حج ایپ میں، عمرہ نسک/وزارت پر تصدیق کریں۔ ادائیگی صرف سرکاری نظام سے۔",
-                "قبل الدفع: خذ اسم الفندق والبُعد عن الحرم والمشاركة والطعام والنقل والأضحية كتابة. تحقق من باقة الحج في Pak Hajj والعمرة على نسك/الوزارة. الدفع عبر النظام الرسمي فقط."])}
-          </p>
+                "قبل الدفع: خذ اسم الفندق والبُعد عن الحرم والمشاركة والطعام والنقل والأضحية كتابة. تحقق من باقة الحج في Pak Hajj والعمرة على نسك/الوزارة. الدفع عبر النظام الرسمي فقط."])} />
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             <DeadlineFeeBox facts={HAJJ_UMRAH_INFO_FACTS} lang={lang} compact className="mb-2" />
             <OfficialLink href={SRC.ksaVisaUmrah}>{t(["KSA Visa — Umrah visa fees & rules", "KSA Visa — Umrah visa fees aur rules", "KSA Visa — عمرہ ویزا فیس اور قواعد", "KSA Visa — رسوم وقواعد تأشيرة العمرة"])}</OfficialLink>

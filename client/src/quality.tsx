@@ -6,6 +6,7 @@ RefreshCw, ShieldCheck, XCircle,
 import { JOB_CHANNELS, STUDY, SUBJECT_FIELDS, MEDICAL_FIELDS, effectiveStatus, isExpired, learnSynonym, learnedSynonyms } from "./catalogue";
 import { EXTRA_DICTS, KEYS } from "./i18n-extra";
 import type { Lang } from "./i18n";
+import { StructuredText } from "./structured-text";
 
 type LFn = (en: string, ur: string) => string;
 
@@ -227,10 +228,8 @@ export function QualityPanel(props: {
           <RefreshCw size={17} aria-hidden /> {L("Run checks again", "Checks dobara chalao")}
         </button>
       </div>
-      <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
-        {L("These checks run automatically every time this page opens: broken links, stale data, expired items, language leakage, empty states and phone layout. Official data refreshes twice daily. This is automation and simple local counting — not AI self-training, and nothing here is sent or sold.",
-           "Ye checks har dafa page khulne par khud chalte hain: toote links, purana data, expired items, language leakage, empty states aur phone layout. Official data din mein do dafa refresh hota hai. Ye automation aur simple local counting hai — AI self-training nahi, aur yahan se kuch bheja ya becha nahi jata.")}
-      </p>
+      <StructuredText force className="mt-2 text-sm leading-relaxed text-[var(--dim)]" text={L("These checks run automatically every time this page opens: broken links, stale data, expired items, language leakage, empty states and phone layout. Official data refreshes twice daily. This is automation and simple local counting — not AI self-training, and nothing here is sent or sold.",
+           "Ye checks har dafa page khulne par khud chalte hain: toote links, purana data, expired items, language leakage, empty states aur phone layout. Official data din mein do dafa refresh hota hai. Ye automation aur simple local counting hai — AI self-training nahi, aur yahan se kuch bheja ya becha nahi jata.")} />
       <p className="mt-1 text-xs font-bold text-[var(--dim)]">
         {L("Last run", "Aakhri run")}: {runAt.toLocaleString()} · {props.lastRefreshLabel}
       </p>
@@ -241,7 +240,7 @@ export function QualityPanel(props: {
             {statusIcon(c.status)}
             <span>
               <span className="block font-extrabold">{c.label}</span>
-              <span className="mt-0.5 block text-sm leading-relaxed text-[var(--dim)]">{c.detail}</span>
+              <StructuredText text={c.detail} className="mt-0.5 text-sm text-[var(--dim)]" />
             </span>
           </li>
         ))}

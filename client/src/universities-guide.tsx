@@ -11,6 +11,7 @@ import { downloadBlob, textDocumentPdf } from "./file-tools";
 import { GUIDES } from "./visa-data";
 import { directoryCountryFor } from "./global-flow";
 import { ListingWarning } from "./compare";
+import { FactRow, StructuredText } from "./structured-text";
 import { StepByStepLinks, singleLinkStepLinks, studyStepLinks } from "./step-links";
 import { DeadlineFeeBox, DIRECTORY_UNIVERSITY_FACTS, HAJJ_PAKISTAN_FACTS, OFFICIAL_INFO_LINK_FACTS, UMRAH_OFFICIAL_FACTS, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
 import { SUBFIELD_LABELS, SUBFIELD_TITLES, directoryMatchTier, directoryMatchedSubfields, fieldGroup, groupDirectoryByField, groupIdForFieldLabel, groupListingsByField, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, listingMatchesLevel, parseSelection, selectedFieldTitle } from "./field-groups";
@@ -266,15 +267,13 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
               </div>
             ) : (
               <>
-              <p className="mt-3 text-base leading-relaxed text-[var(--dim)]">
-                {activeFieldTitle
+              <StructuredText force className="mt-3 text-base leading-relaxed text-[var(--dim)]" text={activeFieldTitle
                   ? L(`${activeFieldTitle} exact-course universities are shown first below, then related same-field, then this country's remaining directory universities labelled check-official — universities always show. Exact/related is matched by field words in the name; a check-official university is not claimed to offer your field. The directory states no programmes, so confirm your exact programme, deadline and fee on the official website.`,
                       `Neeche ${activeFieldTitle} exact course wali universities pehle dikh rahi hain, phir related same-field, phir is mulk ki baaki directory universities check-official label ke saath — universities hamesha dikhti hain. Exact/related naam ke field alfaz se match hai; check-official university ke baray mein dawa nahi ke wahan aap ki field hai. Directory programmes nahi batati, is liye exact programme, deadline aur fee official website par confirm karein.`)
                   : P(["Arranged by field from words in each university's name — Computer/IT separate, Medical separate, Engineering, Business and every other field separate; general universities in their own section. The directory states no field or funding, so confirm your exact programme on the official website.",
                     "Har university ke naam ke alfaz se field ke hisab se arrange — Computer/IT alag, Medical alag, Engineering, Business aur har doosri field alag; general universities apne section mein. Directory field ya funding nahi batati, is liye exact programme official website par confirm karein.",
                     "ہر یونیورسٹی کے نام کے الفاظ سے فیلڈ کے حساب سے ترتیب — کمپیوٹر/آئی ٹی الگ، طبی الگ، انجینئرنگ، کاروبار اور ہر دوسری فیلڈ الگ؛ عمومی یونیورسٹیاں اپنے سیکشن میں۔ ڈائریکٹری فیلڈ یا فنڈنگ نہیں بتاتی، اس لیے درست پروگرام سرکاری ویب سائٹ پر تصدیق کریں۔",
-                    "مرتبة حسب المجال من كلمات في اسم كل جامعة — الحاسوب منفصل، والطب منفصل، والهندسة والأعمال وكل مجال آخر منفصل؛ والجامعات العامة في قسمها. الدليل لا يذكر مجالاً أو تمويلاً، فأكّد برنامجك الدقيق في الموقع الرسمي."])}
-              </p>
+                    "مرتبة حسب المجال من كلمات في اسم كل جامعة — الحاسوب منفصل، والطب منفصل، والهندسة والأعمال وكل مجال آخر منفصل؛ والجامعات العامة في قسمها. الدليل لا يذكر مجالاً أو تمويلاً، فأكّد برنامجك الدقيق في الموقع الرسمي."])} />
               <div className="mt-4 space-y-5">
                 {(activeFieldTitle
                   ? [{ group: fieldGroup(parseSelection(fieldLock?.field)[0] ?? fieldGroupId ?? "all"), items: directoryResults }]
@@ -307,9 +306,9 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                         <span className={chip}>{L("Fields/tuition/deadline: check official site", "Fields/tuition/deadline: official site par check karein")}</span>
                         <span className={chip}>{L("Eligibility (marks/GPA, IELTS, subjects): not stated — check official programme page", "Eligibility (marks/GPA, IELTS, subjects): likhi nahi — official programme page check karein")}</span>
                       </div>
-                      <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
-                        <div><dt className="inline">{L("Recognition:", "Recognition:")} </dt><dd className="inline">{L("Not stated in directory source — check WHED and HEC/PM&DC equivalence before paying any deposit.", "Directory source mein likha nahi — deposit dene se pehle WHED aur HEC/PM&DC equivalence check karein.")}</dd></div>
-                        <div><dt className="inline">{L("Next step:", "Agla qadam:")} </dt><dd className="inline">{L("Open the official university website, find Admissions / Apply, and apply yourself. Never pay an agent for admission.", "Official university website kholein, Admissions / Apply dhoondhein, aur khud apply karein. Admission ke liye agent ko paisay kabhi na dein.")}</dd></div>
+                      <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
+                        <FactRow label={L("Recognition", "Recognition")} text={L("Not stated in directory source. Check WHED and HEC/PM&DC equivalence before paying any deposit.", "Directory source mein likha nahi. Deposit dene se pehle WHED aur HEC/PM&DC equivalence check karein.")} />
+                        <FactRow label={L("Next step", "Agla qadam")} text={L("Open the official university website. Find Admissions / Apply, and apply yourself. Never pay an agent for admission.", "Official university website kholein. Admissions / Apply dhoondhein, aur khud apply karein. Admission ke liye agent ko paisay kabhi na dein.")} />
                       </dl>
                       <DeadlineFeeBox facts={DIRECTORY_UNIVERSITY_FACTS} L={L} compact className="mt-3" />
                       <StepByStepLinks lang={lang} className="mt-3" steps={singleLinkStepLinks({ title: u.name, url, source: u.country, facts: DIRECTORY_UNIVERSITY_FACTS })} />
@@ -348,10 +347,8 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
         )}
         <div className="mt-4 rounded-2xl bg-[#8a5705]/10 p-4 leading-relaxed">
           <p className="flex items-center gap-2 font-extrabold text-[var(--amber)]"><ShieldAlert size={18} aria-hidden /> {L("Recognition warning", "Recognition warning")}</p>
-          <p className="mt-1 text-sm leading-relaxed">
-            {L("A listing here does not prove a degree is recognised in Pakistan. Before paying, check the institution on WHED (IAU/UNESCO) and confirm HEC equivalence — and PM&DC/council rules for medical/dental degrees.",
-               "Yahan listing ka matlab ye nahi ke degree Pakistan mein recognised hai. Paisay dene se pehle WHED (IAU/UNESCO) par institution check karein aur HEC equivalence confirm karein — medical/dental ke liye PM&DC/council rules bhi.")}
-          </p>
+          <StructuredText force className="mt-1 text-sm leading-relaxed" text={L("A listing here does not prove a degree is recognised in Pakistan. Before paying, check the institution on WHED (IAU/UNESCO) and confirm HEC equivalence — and PM&DC/council rules for medical/dental degrees.",
+               "Yahan listing ka matlab ye nahi ke degree Pakistan mein recognised hai. Paisay dene se pehle WHED (IAU/UNESCO) par institution check karein aur HEC equivalence confirm karein — medical/dental ke liye PM&DC/council rules bhi.")} />
           <DeadlineFeeBox facts={OFFICIAL_INFO_LINK_FACTS} L={L} compact className="mt-2" />
           <a href={WHED_URL} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-extrabold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
             {L("Check recognition on WHED", "WHED par recognition check karein")} · <bdi dir="ltr">whed.net</bdi> <ExternalLink size={15} aria-hidden />
@@ -441,11 +438,12 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                   <span className={`${chip} bg-[#a67c1f]/20 text-[var(--amber)]`}>{FUNDING_LABELS[fundingKind(s)]}</span>
                   {fundingTags(s).map((t) => <span key={t} className={chip}>{t}</span>)}
                 </div>
-                <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
-                  <div><dt className="inline">{L("Deadline:", "Deadline:")} </dt><dd className="inline"><strong>{isExpired(s.deadline) ? `CLOSED — ${L("deadline passed", "deadline guzar gayi")} (${s.deadline})` : s.deadline ?? L("Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein")}</strong> — {s.deadlineNote}</dd></div>
-                  <div><dt className="inline">{L("Funding:", "Funding:")} </dt><dd className="inline">{s.funding}</dd></div>
-                  {s.tuitionNote && <div><dt className="inline">{L("Tuition / total cost (not applying fee):", "Tuition / total cost (applying fee nahi):")} </dt><dd className="inline"><strong>{s.tuitionNote}</strong></dd></div>}
-                  {s.recognitionNote && <div><dt className="inline">{L("Recognition:", "Recognition:")} </dt><dd className="inline">{s.recognitionNote}</dd></div>}
+                <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
+                  <FactRow label={L("Deadline", "Deadline")} strong text={isExpired(s.deadline) ? `CLOSED — ${L("deadline passed", "deadline guzar gayi")} (${s.deadline})` : s.deadline ?? L("Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein")} />
+                  <FactRow label={L("Deadline details", "Deadline ki tafseel")} text={s.deadlineNote} />
+                  <FactRow label={L("Funding", "Funding")} text={s.funding} />
+                  <FactRow label={L("Tuition / total cost (not applying fee)", "Tuition / total cost (applying fee nahi)")} text={s.tuitionNote} strong />
+                  <FactRow label={L("Recognition", "Recognition")} text={s.recognitionNote} />
                 </dl>
                 {savedAnswers && (verdicts.get(s.id)?.notes.length ?? 0) > 0 && (
                   <ul className="mt-2 list-disc space-y-1 rounded-2xl bg-[var(--surface2)] p-3.5 pl-8 text-sm leading-relaxed">
@@ -472,7 +470,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                     <ExternalLink size={16} className="shrink-0" aria-hidden />
                   </a>
                 )}
-                <p className="mt-2 text-sm text-[var(--dim)]">{L("Source:", "Source:")} {s.source} · {L("Last checked:", "Aakhri check:")} <strong>{s.lastChecked}</strong></p>
+                <StructuredText text={`${s.source}. ${L("Last checked", "Aakhri check")}: ${s.lastChecked}`} heading={L("Source", "Source")} className="mt-3 text-sm text-[var(--dim)]" />
               </article>
             ))}
                 </div>
@@ -527,10 +525,8 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
   return (
     <section className={card} aria-label="Opportunities summary">
       <h3 className="text-xl font-extrabold">{P(["Opportunities summary", "Opportunities ki summary", "مواقع کا خلاصہ", "ملخص الفرص"])}</h3>
-      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        {L("Every example below is eligibility-checked against your saved answers: ineligible examples are hidden, and “Check official page” is not confirmed eligible. Apply and pay only on the official site — never through an agent.",
-           "Neeche har example aap ke saved jawabon se eligibility-check hai: ineligible examples chhupaye gaye hain, aur “Official page check karein” confirmed eligible nahi hai. Apply aur payment sirf official site par karein — agent ke zariye kabhi nahi.")}
-      </p>
+      <StructuredText force className="mt-1 text-sm leading-relaxed text-[var(--dim)]" text={L("Every example below is eligibility-checked against your saved answers: ineligible examples are hidden, and “Check official page” is not confirmed eligible. Apply and pay only on the official site — never through an agent.",
+           "Neeche har example aap ke saved jawabon se eligibility-check hai: ineligible examples chhupaye gaye hain, aur “Official page check karein” confirmed eligible nahi hai. Apply aur payment sirf official site par karein — agent ke zariye kabhi nahi.")} />
 
       <h4 className="mt-5 text-lg font-extrabold">Study — <strong>{STUDY.length}</strong> {L("verified routes", "verified routes")}</h4>
       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -556,10 +552,10 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
               <span className={chip}>{s.country}</span><span className={chip}>{s.level}</span>
               <span className={`${chip} bg-[#a67c1f]/20 text-[var(--amber)]`}>{FUNDING_LABELS[fundingKind(s)]}</span>
             </div>
-            <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
-              <div><dt className="inline">{L("Deadline:", "Deadline:")} </dt><dd className="inline"><strong>{isExpired(s.deadline) ? `CLOSED — ${L("deadline passed", "deadline guzar gayi")} (${s.deadline})` : s.deadline ?? L("Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein")}</strong></dd></div>
-              <div><dt className="inline">{L("Funding:", "Funding:")} </dt><dd className="inline">{s.funding}</dd></div>
-              <div><dt className="inline">{L("Last checked:", "Aakhri check:")} </dt><dd className="inline"><strong>{s.lastChecked}</strong></dd></div>
+            <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
+              <FactRow label={L("Deadline", "Deadline")} strong text={isExpired(s.deadline) ? `CLOSED — ${L("deadline passed", "deadline guzar gayi")} (${s.deadline})` : s.deadline ?? L("Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein")} />
+              <FactRow label={L("Funding", "Funding")} text={s.funding} />
+              <FactRow label={L("Last checked", "Aakhri check")} text={s.lastChecked} strong />
             </dl>
             <ListingWarning warning={s.warning} className="mt-3 text-base" />
             <DeadlineFeeBox facts={studyDeadlineFee(s)} L={L} compact className="mt-2" />
@@ -584,10 +580,10 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
               <span className={chip}>{jobSector(j) === "private" ? L("Private job", "Private job") : L("Government/official route", "Government/official route")}</span>
               {j.countries.slice(0, 4).map((c) => <span key={c} className={chip}>{c}</span>)}
             </div>
-            <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
-              <div><dt className="inline">{L("Salary:", "Salary:")} </dt><dd className="inline"><strong>{j.salaryNote}</strong></dd></div>
-              <div><dt className="inline">{L("Deadline:", "Deadline:")} </dt><dd className="inline">{j.deadlineNote ?? L("Check the official list — demands open and close there.", "Official list check karein — demands wahan khulti band hoti hain.")}</dd></div>
-              <div><dt className="inline">{L("Last checked:", "Aakhri check:")} </dt><dd className="inline"><strong>{j.lastChecked}</strong></dd></div>
+            <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
+              <FactRow label={L("Salary", "Salary")} text={j.salaryNote} strong />
+              <FactRow label={L("Deadline", "Deadline")} text={j.deadlineNote ?? L("Check the official list — demands open and close there.", "Official list check karein — demands wahan khulti band hoti hain.")} />
+              <FactRow label={L("Last checked", "Aakhri check")} text={j.lastChecked} strong />
             </dl>
             <DeadlineFeeBox facts={jobDeadlineFee(j)} L={L} compact className="mt-2" />
             <ExampleLink L={L} url={j.url} />
@@ -611,10 +607,10 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
               <span className={chip}>{g.schengen ? "Schengen short-stay" : L("Visit visa", "Visit visa")}</span>
               <span className={chip}>{L("No work allowed", "Kaam allowed nahi")}</span>
             </div>
-            <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
-              <div><dt className="inline">{L("Official fee:", "Official fee:")} </dt><dd className="inline"><strong>{g.feeNote}</strong></dd></div>
-              <div><dt className="inline">{L("Processing time:", "Processing time:")} </dt><dd className="inline">{g.timeNote}</dd></div>
-              <div><dt className="inline">{L("Last checked:", "Aakhri check:")} </dt><dd className="inline"><strong>17 Dec 2026</strong></dd></div>
+            <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
+              <FactRow label={L("Official fee", "Official fee")} text={g.feeNote} strong />
+              <FactRow label={L("Processing time", "Processing time")} text={g.timeNote} />
+              <FactRow label={L("Last checked", "Aakhri check")} text="17 Dec 2026" strong />
             </dl>
             {g.links[0] && <><DeadlineFeeBox facts={guideDeadlineFee(g)} L={L} compact className="mt-2" /><ExampleLink L={L} url={g.links[0].url} /></>}
           </article>
@@ -635,10 +631,10 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
           <article key={x.title} className="rounded-2xl border border-[var(--border)] p-4">
             <h5 className="font-extrabold">{x.title}</h5>
             <div className="mt-2 flex flex-wrap gap-1.5"><span className={eligibilityBadgeClass(savedHajj ? hajjVerdict.state : "check")}>{eligibilityBadge(savedHajj ? hajjVerdict.state : "check", P)}</span><span className={chip}>Hajj & Umrah</span><span className={chip}>{L("Official route", "Official route")}</span><span className={chip}>{L("No guaranteed seat/permit", "Seat/permit guarantee nahi")}</span></div>
-            <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
-              <div><dt className="inline">{L("Cost:", "Cost:")} </dt><dd className="inline"><strong>{x.cost}</strong></dd></div>
-              <div><dt className="inline">{L("Deadline / status:", "Deadline / status:")} </dt><dd className="inline"><strong>{x.deadline}</strong></dd></div>
-              <div><dt className="inline">{L("Last checked:", "Aakhri check:")} </dt><dd className="inline"><strong>17 Dec 2026</strong></dd></div>
+            <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
+              <FactRow label={L("Cost", "Cost")} text={x.cost} strong />
+              <FactRow label={L("Deadline / status", "Deadline / status")} text={x.deadline} strong />
+              <FactRow label={L("Last checked", "Aakhri check")} text="17 Dec 2026" strong />
             </dl>
             <DeadlineFeeBox facts={x.title.startsWith("Umrah") ? UMRAH_OFFICIAL_FACTS : HAJJ_PAKISTAN_FACTS} L={L} compact className="mt-2" />
             <ExampleLink L={L} url={x.url} />

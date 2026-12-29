@@ -18,6 +18,7 @@ import {
 import type { Quad } from "./i18n";
 import { FX_CHECKED, FX_SOURCE, PKR_PER, pkrPer } from "./fx-rates";
 import { DeadlineFeeBox, genericDeadlineFee, studyDeadlineFee, type DeadlineFeeFacts } from "./deadline-fee";
+import { StructuredText } from "./structured-text";
 
 type LFn = (en: string, ur: string) => string;
 
@@ -369,10 +370,8 @@ function ChancenkarteTool({ L }: { L: LFn }) {
   );
   return (
     <div>
-      <p className="text-sm leading-relaxed text-[var(--dim)]">
-        {L("Germany's Opportunity Card: come for up to 1 year to look for qualified work, no job offer needed. Two doors: fully recognised qualification (no points), or points route below — minimum 6 points.",
-           "Germany ki Opportunity Card: baghair job offer ke 1 saal tak qualified kaam dhoondhne ayen. Do darwazay: fully recognised qualification (points nahi), ya neeche wala points route — kam az kam 6 points.")}
-      </p>
+      <StructuredText force className="text-sm leading-relaxed text-[var(--dim)]" text={L("Germany's Opportunity Card: come for up to 1 year to look for qualified work, no job offer needed. Two doors: fully recognised qualification (no points), or points route below — minimum 6 points.",
+           "Germany ki Opportunity Card: baghair job offer ke 1 saal tak qualified kaam dhoondhne ayen. Do darwazay: fully recognised qualification (points nahi), ya neeche wala points route — kam az kam 6 points.")} />
       <div className="mt-3 space-y-2">
         <label className="flex items-start gap-3 rounded-2xl border border-[var(--border)] p-3.5">
           <input type="checkbox" checked={basic.qual} aria-label="Recognised qualification in home country"
@@ -404,15 +403,13 @@ function ChancenkarteTool({ L }: { L: LFn }) {
         options={[{ label: L("No", "Nahi"), points: 0 }, { label: L("Yes", "Haan"), points: 1 }]} />
       <div className={resultCls} role="status">
         <p className="text-3xl font-extrabold">{total} / 6 {L("points needed", "points chahiye")}</p>
-        <p className="mt-1 text-sm leading-relaxed font-semibold">
-          {!basic.qual || !basic.lang
+        <StructuredText force className="mt-1 text-sm leading-relaxed font-semibold" text={!basic.qual || !basic.lang
             ? L("First complete both basic requirements — points do not count without them.", "Pehle dono basic requirements poori karein — un ke baghair points nahi chaltay.")
             : total >= 6
               ? L("Points threshold reached on your answers. Every point must be proved with certificates at the appointment, and you must show about €1,091/month for your stay. Run the official Self-Check before applying.",
                   "Aap ke jawabaat par points threshold poora hai. Har point appointment par certificates se prove karna hoga, aur stay ke liye takreeban €1,091/mahina dikhana hoga. Apply se pehle official Self-Check lazmi karein.")
               : L(`You need ${6 - total} more point(s). Fastest honest gains: German B1 (+2), experience proof, or partial recognition (+4).`,
-                  `Aap ko ${6 - total} aur point(s) chahiye. Sab se tez sachay tareeqay: German B1 (+2), experience proof, ya partial recognition (+4).`)}
-        </p>
+                  `Aap ko ${6 - total} aur point(s) chahiye. Sab se tez sachay tareeqay: German B1 (+2), experience proof, ya partial recognition (+4).`)} />
       </div>
       <SourceNote L={L} facts={genericDeadlineFee("No single fixed deadline is confirmed here — Germany Opportunity Card timing depends on the German mission appointment and your documents; check the official page before applying.", "Germany national visa fee is normally €75 — verify the exact fee on the official mission page before paying. The €1,091/month funds proof is not the applying fee.")} href="https://www.make-it-in-germany.com/en/visa-recognition/opportunity-card">
         {L("Official points table (Residence Act §20b) via Make it in Germany, checked 17 Dec 2026. Rules can change by regulation — official source prevails.",
@@ -567,8 +564,8 @@ function SalaryTool({ L }: { L: LFn }) {
   ];
   return (
     <div>
-      <p className="text-sm text-[var(--dim)]">{L("Neeche MASALAN numbers hain taake hisaab samajh aye — apne asal offer letter aur check kiye kiraye ke numbers likhein. Sab boxes mein ek hi currency (masalan AED ya SAR). Hum salary/kharcha invent nahi karte.",
-        "Neeche MASALAN numbers hain taake hisaab samajh aye — apne asal offer letter aur check kiye kiraye ke numbers likhein. Sab boxes mein ek hi currency (masalan AED ya SAR). Hum salary/kharcha invent nahi karte.")}</p>
+      <StructuredText force className="text-sm text-[var(--dim)]" text={L("Neeche MASALAN numbers hain taake hisaab samajh aye — apne asal offer letter aur check kiye kiraye ke numbers likhein. Sab boxes mein ek hi currency (masalan AED ya SAR). Hum salary/kharcha invent nahi karte.",
+        "Neeche MASALAN numbers hain taake hisaab samajh aye — apne asal offer letter aur check kiye kiraye ke numbers likhein. Sab boxes mein ek hi currency (masalan AED ya SAR). Hum salary/kharcha invent nahi karte.")} />
       <div className="mt-3 grid grid-cols-2 gap-3">
         {fields.map(([label, value, set]) => (
           <div key={label}><label htmlFor={`sal-${label}`} className={labelCls}>{label}</label>
@@ -1083,10 +1080,8 @@ export function ToolsHub({ L, lang, saved = [], invalidate }: { L: LFn; lang?: s
         <h2 className="flex items-center gap-2 text-2xl font-extrabold">
           <Wrench className="text-[#d9b45c]" aria-hidden /> {L("Tools Hub — free tools", "Tools Hub — free tools")}
         </h2>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/85">
-          {L("The calculators and checkers the world's best sites give their users — rebuilt for Pakistani students and workers, in Roman Urdu, on your phone. All tools work without login; login is optional — signed in, your saved items stay in your account and our updates keep reaching you.",
-             "Jo calculators aur checkers duniya ki best sites apne users ko deti hain — Pakistani students aur workers ke liye dobara banaye, Roman Urdu mein, aap ke phone par. Saaray tools login ke baghair chaltay hain; login optional hai — login karke saved items account mein rehte hain aur hamari updates milti rahen gi.")}
-        </p>
+        <StructuredText force className="mt-2 max-w-2xl text-sm leading-relaxed text-white/85" text={L("The calculators and checkers the world's best sites give their users — rebuilt for Pakistani students and workers, in Roman Urdu, on your phone. All tools work without login; login is optional — signed in, your saved items stay in your account and our updates keep reaching you.",
+             "Jo calculators aur checkers duniya ki best sites apne users ko deti hain — Pakistani students aur workers ke liye dobara banaye, Roman Urdu mein, aap ke phone par. Saaray tools login ke baghair chaltay hain; login optional hai — login karke saved items account mein rehte hain aur hamari updates milti rahen gi.")} />
         <div className="relative mt-4 max-w-md">
           <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/60" aria-hidden />
           <input aria-label={L("Search tools", "Tools search karein")} value={query} onChange={(e) => setQuery(e.target.value)}
@@ -1134,10 +1129,8 @@ export function ToolsHub({ L, lang, saved = [], invalidate }: { L: LFn; lang?: s
         <summary className="flex items-center gap-2 text-xl font-extrabold">
           <ShieldAlert className="text-[var(--gold)]" aria-hidden /> {L("Trust Centre — the source of every number", "Trust Centre — har number ka source")}
         </summary>
-        <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
-          {L("No paid ranking, no featured listings, no success percentages, no trackers. Every figure below shows its official source and last-checked date; anything unverified is labelled re-verify. A job listing is never a work permit — Pakistanis still need the official visa/Protector route.",
-             "Koi paid ranking nahi, featured listings nahi, success percentages nahi, trackers nahi. Neeche har figure ka official source aur last-checked date hai; jo unverified hai us par re-verify likha hai. Job listing kabhi work permit nahi hoti — Pakistaniyon ko official visa/Protector route phir bhi chahiye.")}
-        </p>
+        <StructuredText force className="mt-2 text-sm leading-relaxed text-[var(--dim)]" text={L("No paid ranking, no featured listings, no success percentages, no trackers. Every figure below shows its official source and last-checked date; anything unverified is labelled re-verify. A job listing is never a work permit — Pakistanis still need the official visa/Protector route.",
+             "Koi paid ranking nahi, featured listings nahi, success percentages nahi, trackers nahi. Neeche har figure ka official source aur last-checked date hai; jo unverified hai us par re-verify likha hai. Job listing kabhi work permit nahi hoti — Pakistaniyon ko official visa/Protector route phir bhi chahiye.")} />
         <ul className="mt-3 space-y-2 text-sm leading-relaxed">
           {[
             ["IELTS rounding (.25/.75 up)", "IELTS official scoring rule", "17 Dec 2026"],

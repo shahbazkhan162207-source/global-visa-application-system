@@ -16,6 +16,7 @@ import { api } from "./api";
 import { pick, type Lang } from "./i18n";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
+import { StructuredText } from "./structured-text";
 
 const FIELDS = actionFields<typeof Actions>();
 const inputCls =
@@ -252,14 +253,12 @@ export function EmailAuthForm(props: {
         </button>
       )}
       {mode === "recover" && (
-        <p className="mt-2 rounded-xl bg-[var(--surface2)] p-3 text-[13.5px] leading-relaxed text-[var(--dim)]">
-          {pick(lang, [
+        <StructuredText force className="mt-2 rounded-xl bg-[var(--surface2)] p-3 text-[13.5px] leading-relaxed text-[var(--dim)]" text={pick(lang, [
             "Lost your recovery key too? For your safety nobody can reset this account without it — not even us. Create a new account with the same email below (Create account); your old saved Guide stays locked in the old account, and the new account starts fresh. Never pay anyone who promises to recover it.",
             "Recovery key bhi kho gayi? Aap ki hifazat ke liye is ke baghair koi account reset nahi kar sakta — hum bhi nahi. Neeche isi email se naya account banayein (Create account); purana saved Guide purane account mein band rahega, naya account fresh shuru hoga. Jo recover karne ka wada kare use paisay kabhi na dein.",
             "ریکوری کی بھی کھو گئی؟ آپ کی حفاظت کے لیے اس کے بغیر کوئی اکاؤنٹ ری سیٹ نہیں کر سکتا — ہم بھی نہیں۔ نیچے اسی ای میل سے نیا اکاؤنٹ بنائیں؛ پرانا محفوظ گائیڈ پرانے اکاؤنٹ میں بند رہے گا۔ جو بحالی کا وعدہ کرے اسے پیسے کبھی نہ دیں۔",
             "فقدت مفتاح الاسترداد أيضاً؟ لحمايتك لا يمكن لأحد إعادة تعيين الحساب بدونه — ولا نحن. أنشئ حساباً جديداً بنفس البريد أدناه؛ يبقى دليلك القديم مقفلاً في الحساب القديم. لا تدفع أبداً لمن يعد بالاسترداد.",
-          ])}
-        </p>
+          ])} />
       )}
       {mode === "recover" && (
         <button type="button" onClick={() => { setMode("signin"); setError(""); }}

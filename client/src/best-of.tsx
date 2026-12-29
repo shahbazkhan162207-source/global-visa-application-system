@@ -8,6 +8,7 @@ import { useState } from "react";
 import { CheckCircle2, Plane, Home, Languages, Wallet, FileCheck2, TriangleAlert } from "lucide-react";
 import { JOB_CHANNELS, STUDY, effectiveStatus, type JobChannel, type StudyListing } from "./catalogue";
 import { GUIDES } from "./visa-data";
+import { FactRow, StructuredText } from "./structured-text";
 
 type LFn = (en: string, ur: string) => string;
 
@@ -166,10 +167,8 @@ export function CountryGuideSummary({ L }: { L: LFn }) {
           {countries.map((c) => <option key={c}>{c}</option>)}
         </select>
       </label>
-      <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
-        {rows.map(([k, v]) => (
-          <div key={k}><dt className="inline">{k}: </dt><dd className="inline">{v}</dd></div>
-        ))}
+      <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
+        {rows.map(([k, v]) => <FactRow key={k} label={k} text={v} />)}
       </dl>
       {checked && <FreshnessLine lastChecked={checked} L={L} />}
     </section>

@@ -6,6 +6,7 @@ import { countryPhoto, REGION_PHOTOS } from "./country-photos";
 import { FlagCircle } from "./flag-circle";
 import { PhotoImg } from "./photo-img";
 import { DeadlineFeeBox, OFFICIAL_INFO_LINK_FACTS } from "./deadline-fee";
+import { StructuredText } from "./structured-text";
 
 // Global-first foundation (owner order, 18 Dec 2026): before Study/Work we
 // ask region -> country you live in -> your nationality/passport -> where
@@ -311,7 +312,7 @@ export function VisaRatioCard(props: { lang: Lang; ctx: GlobalContext; door: str
         </span>
         <ExternalLink size={22} className="shrink-0" aria-hidden />
       </a>)}
-      <p className="mt-2 text-sm text-[var(--dim)]">{ratio.source}</p>
+      <StructuredText text={ratio.source} heading="Source" className="mt-2 text-sm text-[var(--dim)]" />
     </section>
   );
 }

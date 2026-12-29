@@ -3,6 +3,7 @@ import { CalendarClock, ExternalLink, GitCompareArrows, TriangleAlert, Wallet, X
 import type { Quad } from "./i18n";
 import { StepByStepLinks, jobStepLinks, singleLinkStepLinks, studyStepLinks } from "./step-links";
 import { JOB_CHANNELS, STUDY } from "./catalogue";
+import { StructuredText } from "./structured-text";
 
 /* Compare tray: pick 2–3 options, see them side by side.
    Guidance only — no ranking, no paid placement, no guarantee.
@@ -52,11 +53,16 @@ export interface CompareItem {
  *  listing renders this instead of relying on prose. */
 export function ListingWarning(props: { warning?: string; className?: string }) {
   if (!props.warning) return null;
+  // Professional structured warning (29 Dec 2026): short heading +
+  // short bullet lines, never one bold paragraph.
   return (
-    <p role="alert" className={`flex items-start gap-2 rounded-2xl border-2 border-[#b3261e]/60 bg-[#b3261e]/10 p-3.5 font-extrabold leading-relaxed text-[var(--red)] ${props.className ?? ""}`}>
-      <TriangleAlert size={22} className="mt-0.5 shrink-0" aria-hidden />
-      <span className="min-w-0 break-words">{props.warning}</span>
-    </p>
+    <div role="alert" className={`rounded-2xl border border-[#b3261e]/50 bg-[#b3261e]/5 p-3.5 text-[var(--red)] ${props.className ?? ""}`}>
+      <p className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-wide">
+        <TriangleAlert size={17} className="shrink-0" aria-hidden />
+        Important — read first
+      </p>
+      <StructuredText text={props.warning} force firstLineStrong className="mt-2" />
+    </div>
   );
 }
 
@@ -318,18 +324,18 @@ export function CompareTray(props: {
                     {rowLabels.map((label) => (
                       <div key={label} className="min-w-0">
                         <dt className="text-sm font-bold text-[var(--dim)]">{label}</dt>
-                        <dd className="min-w-0 break-words leading-relaxed">{i.rows.find((r) => r.label === label)?.value ?? "—"}</dd>
+                        <dd className="min-w-0"><StructuredText text={i.rows.find((r) => r.label === label)?.value ?? "—"} /></dd>
                       </div>
                     ))}
                   </dl>
                   <div className="mt-4 grid gap-2 rounded-2xl border-2 border-[#a67c1f]/50 bg-[#a67c1f]/10 p-3.5">
                     <p className="flex items-start gap-2 leading-relaxed">
                       <CalendarClock size={19} className="mt-0.5 shrink-0 text-[var(--gold)]" aria-hidden />
-                      <span className="min-w-0 break-words"><strong>{labels.deadlineLabel ?? "Deadline / apply timing"}:</strong> {i.deadlineText}</span>
+                      <span className="min-w-0 flex-1"><strong>{labels.deadlineLabel ?? "Deadline / apply timing"}</strong><StructuredText text={i.deadlineText} /></span>
                     </p>
                     <p className="flex items-start gap-2 leading-relaxed">
                       <Wallet size={19} className="mt-0.5 shrink-0 text-[var(--gold)]" aria-hidden />
-                      <span className="min-w-0 break-words"><strong>{labels.applyingFeeLabel ?? "Applying fee"}:</strong> {i.applicationFee}</span>
+                      <span className="min-w-0 flex-1"><strong>{labels.applyingFeeLabel ?? "Applying fee"}</strong><StructuredText text={i.applicationFee} /></span>
                     </p>
                   </div>
                   <StepByStepLinks className="mt-4" steps={(() => {
@@ -350,11 +356,11 @@ export function CompareTray(props: {
                       {labels.checkOfficialPage ?? "Check official page"}
                     </p>
                   )}
-                  <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]">{i.source}</p>
+                  <StructuredText text={i.source} heading="Source" className="mt-3 text-xs text-[var(--dim)]" />
                 </article>
               ))}
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-[var(--dim)]">{labels.note}</p>
+            <StructuredText text={labels.note} className="mt-3 text-sm text-[var(--dim)]" />
             <button type="button" onClick={() => setOpen(false)}
               className="mt-4 min-h-11 w-full rounded-xl bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               {labels.close}
