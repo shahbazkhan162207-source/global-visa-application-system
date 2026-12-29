@@ -143,10 +143,10 @@ const html = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Viyora — Apply yourself. No agent. Global self-apply guidance for Study, Job, Visit and Hajj/Umrah, plus Business, Family, Medical and Transit. Guidance only — you apply and pay yourself on official websites." />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Ccircle cx='80' cy='80' r='72' fill='none' stroke='%23c39a3b' stroke-width='6'/%3E%3Crect x='38' y='38' width='84' height='84' rx='22' fill='%231d4ed8'/%3E%3Cpath d='M52 108 L78 84 L64 70 L96 52 L84 96 L72 108 L66 94 Z' fill='white'/%3E%3C/svg%3E" />
     <title>Viyora — Apply yourself. No agent.</title>
     <link rel="stylesheet" href="./assets/${appCssName}" />
     <style>
@@ -207,7 +207,7 @@ const html = `<!doctype html>
           s.classList.add("brand-splash-leaving");
           window.setTimeout(function () { s.remove(); }, 260);
         }
-      }, 6000);
+      }, 2000);
     </script>
     <div data-generated-space-root=""></div>
     <noscript><p style="font-family:system-ui;padding:2rem">Viyora needs JavaScript enabled.</p></noscript>
@@ -226,20 +226,21 @@ const html = `<!doctype html>
           lastDispatch = now;
           window.dispatchEvent(new Event("gv-photos-ready"));
         }
+        var remaining = files.length;
         function load(i, retried) {
-          if (i >= files.length) { dispatch(true); return; }
           var s = document.createElement("script");
           s.src = files[i];
-          s.onload = function () { dispatch(i === files.length - 1); load(i + 1, false); };
+          s.onload = function () { remaining--; dispatch(remaining === 0); };
           s.onerror = function () {
-            if (!retried) { load(i, true); } else { load(i + 1, false); }
+            if (!retried) { load(i, true); } else { remaining--; dispatch(remaining === 0); }
           };
           document.head.appendChild(s);
         }
+        function loadAll() { for (var i = 0; i < files.length; i++) load(i, false); }
         if ("requestIdleCallback" in window) {
-          requestIdleCallback(function () { load(0, false); }, { timeout: 1200 });
+          requestIdleCallback(loadAll, { timeout: 600 });
         } else {
-          setTimeout(function () { load(0, false); }, 60);
+          setTimeout(loadAll, 30);
         }
       })();
     </script>

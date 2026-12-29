@@ -85,6 +85,27 @@ export const REGIONS: Region[] = [
 export function regionOf(country: string): Region | null {
   return REGIONS.find((r) => r.countries.includes(country)) ?? null;
 }
+
+/* Country-scope for study routes (owner order 29 Dec 2026: "koi be
+   kisi be country ka data dosri country ma mix na ho"): a route shows
+   under a chosen destination only if it IS that country, or it is a
+   genuinely multi-country programme whose stated scope includes the
+   destination's region/country (Erasmus "Multiple European
+   countries" under Germany yes, under China/Canada no). No chosen
+   destination ("any"/empty) shows everything, labelled as itself. */
+export function studyCountryInScope(country: string, dest: string): boolean {
+  if (!dest || dest === "any") return true;
+  if (country === dest) return true;
+  if (!country.includes("Multiple")) return false;
+  const regionId = regionOf(dest)?.id ?? "";
+  if (/European/.test(country)) return regionId === "europe";
+  if (country.includes(dest)) return true;
+  if (dest === "United States" && /U\.S\./.test(country)) return true;
+  if (/Europe/.test(country) && regionId === "europe") return true;
+  if (/Africa/.test(country) && regionId === "africa") return true;
+  if (/Oceania/.test(country) && regionId === "oceania-pacific") return true;
+  return false;
+}
 export const ALL_COUNTRIES_SORTED = [...new Set([...COUNTRIES, "Kosovo", "Mexico", "Jamaica", "Kenya", "Ghana", "Morocco", "Tunisia", "Kuwait", "Oman", "Bahrain", "Jordan", "Lebanon", "Mongolia", "New Zealand", "Mexico", "Côte d'Ivoire", "Hong Kong", ...REGIONS.flatMap((r) => r.countries)])].sort((a, b) => a.localeCompare(b));
 
 export const SCHENGEN = new Set([
@@ -367,7 +388,7 @@ export function CountryPicker(props: {
         {list.length > visible.length && (
           <button type="button" onClick={() => setShown((n) => n + PAGE * 2)}
             className="mt-2 flex min-h-[52px] w-full items-center justify-center rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-base font-extrabold">
-            {t(["Show more countries", "Aur mulk dikhayein", "مزید ملک دکھائیں", "إظهار المزيد من الدول"])}
+            {t(["Show more — countries & territories", "Aur dikhayein — countries & territories", "مزید دکھائیں — ممالک و علاقے", "عرض المزيد — دول وأقاليم"])}
             {" "}({visible.length} / {list.length})
           </button>
         )}

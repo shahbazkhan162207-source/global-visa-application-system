@@ -388,6 +388,15 @@ export function workEligibility(
       && !j.trades.some((tr) => opts.wantedTrades!.includes(tr))) {
     return fail(q("Your trade is not listed in this channel.", "Aap ka hunar is channel mein listed nahi hai."));
   }
+  /* UK Graduate visa (29 Dec 2026): only for people already in the
+     United Kingdom on a Student visa who completed an eligible
+     course — the Job answers never ask that, so it is always
+     check-official, never confirmed eligible from outside. */
+  if (j.id === "uk-graduate-visa") {
+    downgrade("check");
+    notes.push(t(q("Check first: this route is only for people already in the United Kingdom on a Student visa who successfully completed an eligible course there and apply before that Student visa expires. Length by application date: 2 years if you apply on or before 31 Dec 2026; 18 months from 1 Jan 2027 for bachelor's/master's/other eligible non-doctoral courses; 3 years for a PhD/doctorate.",
+      "Pehle check karein: yeh route sirf un logon ke liye hai jo pehle se United Kingdom mein Student visa par hain, wahan eligible course mukammal kiya hai, aur Student visa khatam honay se pehle apply karte hain. Length application date se: 31 Dec 2026 ya pehle apply = 2 saal; 1 Jan 2027 se bachelor's/master's/other eligible non-doctoral = 18 months; PhD/doctorate = 3 saal.")));
+  }
   const degreeRoute = /degree|graduate|highly qualified|highly skilled|professional|critical skills|blue card/.test(text);
   const healthPro = /doctor|nurse|health professional/.test(text) && /qualified|registration|professional/.test(text);
   if (degreeRoute && (answers.jobQual === "matric" || answers.jobQual === "fsc")) {
@@ -405,7 +414,10 @@ export function workEligibility(
     downgrade("check");
     notes.push(t(q("Health-professional route: registration/licence in that country decides — check the official advert/regulator rules for your qualification.", "Health-professional route: us mulk ki registration/licence faisla karti hai — apni qualification ke liye official advert/regulator rules check karein.")));
   }
-  if (/sponsorship required|employer.*required|job offer required|offer.*required|accredited employer|licensed sponsor|nomination required/.test(text)
+  /* UK Graduate visa: "licensed sponsor" there is the university,
+     not an employer — no job offer is needed (29 Dec 2026). */
+  if (j.id !== "uk-graduate-visa"
+      && /sponsorship required|employer.*required|job offer required|offer.*required|accredited employer|licensed sponsor|nomination required/.test(text)
       && answers.jobOffer !== "offer") {
     downgrade("check");
     notes.push(t(q("Not yet eligible to apply for the visa: a real employer offer/sponsorship must come first. Use this channel only to find a real employer — never pay for an offer.", "Abhi visa apply ke eligible nahi: pehle asal employer offer/sponsorship chahiye. Is channel ko sirf asal employer dhoondhne ke liye use karein — offer ke paisay kabhi na dein.")));

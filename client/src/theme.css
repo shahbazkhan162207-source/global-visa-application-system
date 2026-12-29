@@ -1320,7 +1320,7 @@ main nav button[class*="border"] {
   background-color: rgb(255 255 255 / 0.94);
   box-shadow: 0 20px 44px rgb(4 24 64 / 0.38);
 }
-.hero-search-btn {
+.hero-start-btn {
   background-image: linear-gradient(135deg, #f5c95c 0%, #e3a008 60%, #c78d06 100%);
   color: #231a02;
   box-shadow: 0 10px 24px rgb(227 160 8 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.5);
@@ -1378,4 +1378,61 @@ main footer {
 .cv-auto-sm {
   content-visibility: auto;
   contain-intrinsic-size: auto 76px;
+}
+
+/* =====================================================================
+   Attractive upgrade v9 (28 Dec 2026, owner: "is ko upgrade kro na
+   best wala or be attractive banao"). Visible polish, zero cost:
+   transform/opacity/colour only, reduced-motion rule at the top
+   still turns every animation off, nothing reflows.
+   - Hero landmark collage drifts very slowly (Ken Burns) so the
+     home feels alive; text/glass sit above it, never move.
+   - Purpose door cards lift + take a brand-blue edge on hover and
+     a clear pressed state on touch.
+   - Closing-soon strip: warm gold edge + soft depth so nearest
+     verified deadlines read as urgent-but-trustworthy.
+   - Country photo cards: deeper shadow, photo already eases (v7).
+   ===================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes hero-drift {
+    from { transform: scale(1.06) translateX(0.6%); }
+    to { transform: scale(1.06) translateX(-0.6%); }
+  }
+  .viyora-hero-photos { animation: hero-drift 26s ease-in-out infinite alternate; will-change: transform; }
+}
+main .door-card {
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease,
+    transform 0.18s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  main .door-card:hover {
+    transform: translateY(-2px);
+    border-color: #9db9e8;
+    box-shadow: 0 2px 4px rgb(10 31 61 / 0.06), 0 14px 32px rgb(21 94 239 / 0.16);
+  }
+}
+main .door-card:active { border-color: var(--accent); }
+.closing-soon {
+  border-top: 4px solid var(--gold-bright);
+  box-shadow: 0 1px 2px rgb(10 31 61 / 0.05), 0 14px 34px rgb(166 124 31 / 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  .closing-soon { box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 34px rgb(0 0 0 / 0.4); }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    main .door-card:hover { border-color: #37598a; }
+  }
+}
+
+/* 28 Dec 2026 audit upgrade: contrast + small-text floor + polish.
+   --dim darkened for AA on white; tiny labels get a readable floor;
+   hero gets a royal-blue/gold edge; focus stays visible. */
+:root { --dim: #3f4c63; }
+@media (prefers-color-scheme: dark) { :root { --dim: #b6c6d4; } }
+main .text-\[11px\], main .text-\[12px\] { font-size: 12.5px; line-height: 1.45; }
+.viyora-hero { border: 1px solid rgb(195 154 59 / 0.45); box-shadow: 0 18px 44px rgb(10 31 61 / 0.28); }
+main button:focus-visible, main a:focus-visible, main input:focus-visible, main select:focus-visible {
+  outline: 3px solid var(--gold-bright, #c39a3b); outline-offset: 2px;
 }

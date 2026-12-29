@@ -81,8 +81,9 @@ export const userVault = sqliteTable("user_vault", {
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
 });
 
-// One users table for every login method (27 Dec 2026 login rule:
-// steps first, then compulsory login before the Guide/result):
+// One users table for every login method (login optional since
+// 29 Dec 2026 — guests use everything; login adds updates and
+// account-saved data):
 // - "google": public launch login. Identity is Google's subject id,
 //   stored only as a one-way hash; email hash + masked, display name
 //   for the signed-in chip. No password is ever stored for Google users.
@@ -122,8 +123,8 @@ export const userAccount = sqliteTable("user_account", {
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
 });
 
-// What the signed-in user is interested in, saved at the mid-flow
-// login (and refreshed whenever they finish the steps again): purpose,
+// What the signed-in user is interested in, saved when they choose
+// to log in (and refreshed whenever they finish the steps again): purpose,
 // destination, home country, their eligibility answers in details_json,
 // and the automatic matching group (e.g. study:germany) used for
 // deadline follow-ups. One row per account + group. alert_consent is

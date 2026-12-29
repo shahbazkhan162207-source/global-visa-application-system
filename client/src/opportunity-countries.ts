@@ -35,6 +35,10 @@ export interface CountryOpportunity {
   title: string;
   deadline: string | null; // ISO, verified catalogue only
   daysLeft: number | null;
+  /** No-countdown label from the catalogue (e.g. KAUST two rounds,
+   *  Eiffel institution-only): card shows this instead of a
+   *  days-left count to the stored outer date. */
+  deadlineChipLabel?: string;
   freshAt: number; // ms epoch of newest signal for this country
 }
 
@@ -343,6 +347,7 @@ export function opportunityCountries(updates: FeedUpdate[], homeCountry = ""): C
       title: s.title.replace(/\s*[—-]\s*OPEN.*$/i, "").trim(),
       deadline: s.deadline,
       daysLeft: days,
+      deadlineChipLabel: s.deadlineChipLabel,
       freshAt: parseChecked(s.lastChecked),
     });
   }
@@ -382,6 +387,7 @@ export function opportunityCountries(updates: FeedUpdate[], homeCountry = ""): C
       kind: kinds.size > 1 ? "both" : best.kind,
       deadline: withDeadline?.deadline ?? best.deadline,
       daysLeft: withDeadline?.daysLeft ?? best.daysLeft,
+      deadlineChipLabel: withDeadline?.deadlineChipLabel ?? best.deadlineChipLabel,
       freshAt: Math.max(...list.map((o) => o.freshAt)),
     });
   }

@@ -483,7 +483,7 @@ function DeadlinesTool({ L }: { L: LFn }) {
 /* ---------- 8. Country compare ---------- */
 const COMPARE: Record<string, { cost: string; language: string; study: string; work: string; note: string }> = {
   Germany: { cost: "Medium — blocked account €11,904/yr proof", language: "German helps hugely; English programmes exist", study: "Many public universities low/no tuition — verify per programme", work: "Chancenkarte + Ausbildung routes; recognition matters", note: "Best value if you learn German." },
-  Hungary: { cost: "Low–Medium", language: "English programmes common", study: "Stipendium Hungaricum: tuition-free + stipend (Hungary portal extended to 1 Feb 2027; Pakistan via HEC, both portals mandatory, HAT/USAT minimum 50% — HEC date not confirmed, do not wait for 1 Feb, confirm on HEC portal)", work: "Smaller job market than Germany", note: "Strongest scholarship door right now." },
+  Hungary: { cost: "Low–Medium", language: "English programmes common", study: "Stipendium Hungaricum: tuition-free + stipend (both portals close 1 Feb 2027 — HEC Pakistan 16:00 PKT, Tempus Hungary 14:00 CET; both portals mandatory, HAT/USAT minimum 50%)", work: "Smaller job market than Germany", note: "Strongest scholarship door right now." },
   "Turkey (Türkiye)": { cost: "Low–Medium", language: "Turkish for most jobs; English programmes exist", study: "Türkiye Scholarships — IsDB Joint 2027 announced (applications 10 Jan–20 Feb 2027); general 2027 call not published yet, check official site", work: "Work permit via employer", note: "Culturally familiar, affordable." },
   Italy: { cost: "Medium — funds proof about €10,180/yr (re-verify)", language: "Italian needed for most work", study: "DSU regional scholarships; MAECI not open to Pakistan 2026/27", work: "Seasonal/work routes are quota-based — verify officially", note: "Do not buy MAECI dreams from agents." },
   "United Kingdom": { cost: "High — fees + health surcharge in GOV.UK flow", language: "English", study: "World-class but expensive; scholarships competitive", work: "Sponsored work visas; salary thresholds apply", note: "Visitor visa £135/6 months — apply on GOV.UK only." },
@@ -1071,8 +1071,8 @@ export function ToolsHub({ L, lang, saved = [], invalidate }: { L: LFn; lang?: s
           <Wrench className="text-[#d9b45c]" aria-hidden /> {L("Tools Hub — free tools", "Tools Hub — free tools")}
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/85">
-          {L("The calculators and checkers the world's best sites give their users — rebuilt for Pakistani students and workers, in Roman Urdu, on your phone. Everything runs in your browser: nothing you type here is saved or sent anywhere.",
-             "Jo calculators aur checkers duniya ki best sites apne users ko deti hain — Pakistani students aur workers ke liye dobara banaye, Roman Urdu mein, aap ke phone par. Sab kuch aap ke browser mein chalta hai: jo aap yahan likhein woh kahin save ya send nahi hota.")}
+          {L("The calculators and checkers the world's best sites give their users — rebuilt for Pakistani students and workers, in Roman Urdu, on your phone. All tools work without login; login is optional — signed in, your saved items stay in your account and our updates keep reaching you.",
+             "Jo calculators aur checkers duniya ki best sites apne users ko deti hain — Pakistani students aur workers ke liye dobara banaye, Roman Urdu mein, aap ke phone par. Saaray tools login ke baghair chaltay hain; login optional hai — login karke saved items account mein rehte hain aur hamari updates milti rahen gi.")}
         </p>
         <div className="relative mt-4 max-w-md">
           <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/60" aria-hidden />
@@ -1136,9 +1136,10 @@ export function ToolsHub({ L, lang, saved = [], invalidate }: { L: LFn; lang?: s
             ["Currency conversion", "Your own bank/exchange rate, entered by you today", "—"],
             ["Hotel-area walking bands (approx., verify exact hotel)", "Area geography — information only, no partnership/ranking", "17 Dec 2026"],
             ["UK Health/Skilled Worker salary thresholds", "GOV.UK official visa pages", "17 Dec 2026"],
-            ["Germany Blue Card €50,700 / €45,934.20 (2026)", "Make it in Germany (Federal Government)", "17 Dec 2026"],
+            ["Germany EU Blue Card from 1 Jan 2027: €53,100 / reduced €48,108.60 a year gross (2026 figures were €50,700 / €45,934.20)", "Make it in Germany (Federal Government)", "29 Dec 2026"],
+            ["UK Graduate visa length by application date: 2 years if you apply by 31 Dec 2026; 18 months from 1 Jan 2027 (bachelor's/master's/other eligible non-doctoral); PhD 3 years · fee £937 + health surcharge £2,070 / £1,552.50 / £3,105", "GOV.UK Graduate visa (official)", "29 Dec 2026"],
             ["Ireland Critical Skills €40,904 / €36,848 / €68,911", "enterprise.gov.ie (Government of Ireland)", "17 Dec 2026"],
-            ["Netherlands salary criteria €5,942 / €4,357 / €3,122", "IND ind.nl", "17 Dec 2026"],
+            ["Netherlands salary criteria from 1 Jan 2027 (gross/month, no holiday allowance): Highly Skilled Migrant €6,168 / €4,523 / €3,241 · EU Blue Card €6,168 / reduced €4,935 — application date decides (2026 figures were €5,942 / €4,357 / €3,122 and €5,942 / €4,754)", "IND ind.nl", "29 Dec 2026"],
             ["Canada study/work biometrics CAD 85 where required", "canada.ca (IRCC)", "17 Dec 2026"],
             ["USA student/work visa fees — verify exact category", "travel.state.gov (US Department of State)", "17 Dec 2026"],
             ["AUS tuition AED 110,876/year; President's Scholarship 100%", "aus.edu official tuition/scholarships pages", "17 Dec 2026"],

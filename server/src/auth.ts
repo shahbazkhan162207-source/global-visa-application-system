@@ -3,15 +3,15 @@ import { and, asc, desc, eq, lt, ne, sql } from "drizzle-orm";
 import * as schema from "./schema";
 import { ACCOUNT_LIMITS, assertBurst, maskEmail, timingSafeEqual } from "./guards";
 
-// Login (owner rule 27 Dec 2026: steps first, then compulsory login
-// in the middle of the process, before the Guide/result — never a
-// login wall on the first screen, and no "no login needed" anywhere).
+// Login (owner rule 29 Dec 2026: login is optional — everything
+// works as a guest; login only adds updates, account-saved data and
+// signed-in tools. Never a login wall anywhere).
 // Four identity providers share one users table and one session type:
 // - Email + password: the working sign-in TODAY, in every
 //   environment (no viewer identity and no Google app needed).
 //   Email stored hashed + masked only; password PBKDF2-hashed;
 //   one-time recovery key shown at signup; lockout after failures.
-//   This is what the mid-flow gate offers first until Google is live.
+//   This is what the optional login offers first until Google is live.
 // - Google (public launch): the browser gets an ID token from
 //   Google's own sign-in; this server verifies its signature against
 //   Google's published keys and checks issuer/audience/expiry before

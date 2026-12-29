@@ -47,6 +47,22 @@ const NUSUK: Link = { label: "nusuk.sa — Official Umrah visa", url: "https://w
    reunion, S1/S2 dependants, residence permit within 30 days). */
 export const CHINA_APPLY: Link = { label: "consular.mfa.gov.cn — China Online Visa Application (official, apply yourself)", url: "https://consular.mfa.gov.cn/VISA/" };
 export const CHINA_INSTRUCTIONS: Link = { label: "china-embassy.gov.cn — Instructions for Applying for a Visa to China, Q1/Q2/S1/S2 (official, dated 7 Dec 2026)", url: "https://se.china-embassy.gov.cn/eng/lsfw_0/swe123/202303/t20230314_11041349.htm" };
+/* Denmark Work/SIRI official pages, verified 28 Dec 2026 (see
+   DATA-PLAN): the SIRI announcement of the new Collective Agreement
+   Scheme from 1 Jan 2027, plus the official Pay Limit and
+   Supplementary Pay Limit scheme pages. 2027 amounts were announced
+   by SIRI in Dec 2026; official application pages launch 1 Jan 2027,
+   so every step says confirm there before applying. */
+const DK_SIRI_NEWS: Link = { label: "nyidanmark.dk — SIRI: new Collective Agreement Scheme from 1 January 2027 (official)", url: "https://www.nyidanmark.dk/en-GB/News-Front-Page/2026/10/New-work-scheme-at-SIRI-per-1-January-2027" };
+const DK_PAY_LIMIT: Link = { label: "nyidanmark.dk — Pay Limit Scheme (official SIRI rules and fee)", url: "https://www.nyidanmark.dk/en-GB/Applying/Work/Pay-limit-scheme" };
+const DK_SUPPLEMENTARY: Link = { label: "nyidanmark.dk — Supplementary Pay Limit Scheme (official SIRI rules)", url: "https://www.nyidanmark.dk/en-GB/Applying/Work/Beloebsordningerne/Supplementary%20Pay%20Limit%20scheme" };
+/* 2027 threshold updates (29 Dec 2026): Germany EU Blue Card,
+   Netherlands Highly Skilled Migrant / EU Blue Card, and the UK
+   Graduate visa each get dedicated Work Guide steps naming only
+   their own country, figures and official link. */
+const DE_BLUE_CARD: Link = { label: "make-it-in-germany.com — EU Blue Card (Federal Government)", url: "https://www.make-it-in-germany.com/en/visa-recognition/visa-types/eu-blue-card" };
+const NL_IND_AMOUNTS: Link = { label: "ind.nl — Required amounts: income requirements (official IND)", url: "https://ind.nl/en/required-amounts-income-requirements" };
+const UK_GRADUATE: Link = { label: "gov.uk — Graduate visa (official GOV.UK)", url: "https://www.gov.uk/graduate-visa" };
 
 export const SCHENGEN_DESTS = new Set(["Germany", "France", "Spain", "Italy", "Netherlands", "Portugal", "Hungary", "Austria", "Belgium", "Czechia", "Denmark", "Estonia", "Finland", "Greece", "Latvia", "Lithuania", "Luxembourg", "Malta", "Poland", "Slovakia", "Slovenia", "Sweden", "Croatia", "Iceland", "Norway", "Switzerland", "Liechtenstein", "Bulgaria", "Romania"]);
 
@@ -261,9 +277,159 @@ function chinaSteps(door: string): ScopedStep[] {
       "احتفظ بكل إيصال وتحقق من فئة تأشيرة الصين وعدد الدخول وأيام الإقامة قبل السفر."))];
 }
 
+/* ------------- Denmark: dedicated Work/SIRI Guide -----------------
+   Added 28 Dec 2026 (Talha change request): selecting Denmark for
+   Work must not fall back to generic steps. Figures are the SIRI
+   amounts announced for 1 Jan 2027 (Collective Agreement
+   DKK 333,000 — citizens of 16 listed countries only; Pay Limit /
+   Fast Track DKK 571,000; Supplementary Pay Limit DKK 462,000;
+   SIRI fee DKK 6,395) — confirm on the official application pages
+   launching 1 Jan 2027. The Pakistan-ineligible warning is shown
+   when the user's own origin is Pakistan; other origins get the
+   same citizenship check without naming a third country, so the
+   country-scope matrix stays clean. Step 1 names all 16 eligible
+   countries itself (28 Dec 2026 Talha request) so the user does
+   not have to rely on the card below; allowedSet() below permits
+   exactly those names for Denmark Work and nothing else. Other
+   Denmark routes stay open — nothing here closes them. */
+export const DENMARK_COLLECTIVE_AGREEMENT_COUNTRIES = [
+  "Albania", "Australia", "Brazil", "Canada", "China", "Hong Kong",
+  "India", "Japan", "Malaysia", "Moldova", "Montenegro",
+  "North Macedonia", "Serbia", "Singapore", "Ukraine",
+  "United Kingdom", "United States",
+] as const;
+function denmarkWorkSteps(origin: string): ScopedStep[] {
+  const pakistanOrigin = /pakistan/i.test(origin);
+  const links = [DK_SIRI_NEWS, DK_PAY_LIMIT, DK_SUPPLEMENTARY];
+  return [
+    step(1, pakistanOrigin
+      ? q("⚠️ WARNING — PAKISTAN IS NOT ELIGIBLE for Denmark's new Collective Agreement Scheme. From 1 January 2027 this lower-salary route (at least DKK 333,000/year) is ONLY for citizens of 16 listed countries (Albania, Australia, Brazil, Canada, China including Hong Kong, India, Japan, Malaysia, Moldova, Montenegro, North Macedonia, Serbia, Singapore, Ukraine, UK and USA), with a SIRI-certified employer and a job covered by a collective agreement — Pakistan is not on that list. AGENT SCAM WARNING: any agent who asks a Pakistani citizen for money in the name of this scheme is cheating you — no agent can put you on that route. Do not pay.",
+          "⚠️ WARNING — PAKISTAN Denmark ki nayi Collective Agreement Scheme ke liye ELIGIBLE NAHI hai. 1 January 2027 se yeh kam-salary route (kam az kam DKK 333,000/saal) SIRF 16 listed mulkon ke shehriyon ke liye hai (Albania, Australia, Brazil, Canada, China bashamool Hong Kong, India, Japan, Malaysia, Moldova, Montenegro, North Macedonia, Serbia, Singapore, Ukraine, UK aur USA), SIRI-certified employer aur collective agreement walay kaam ke saath — Pakistan is list mein nahi hai. AGENT SCAM WARNING: jo agent Pakistani shehri se is scheme ke naam par paisay mangay, woh dhoka de raha hai — koi agent aap ko is route par nahi dal sakta. Paisay na dein.",
+          "⚠️ انتباہ — پاکستان ڈنمارک کی نئی Collective Agreement Scheme کے لیے اہل نہیں ہے۔ 1 جنوری 2027 سے یہ کم تنخواہ راستہ (کم از کم DKK 333,000 سالانہ) صرف 16 درج ممالک کے شہریوں کے لیے ہے (Albania, Australia, Brazil, Canada, China including Hong Kong, India, Japan, Malaysia, Moldova, Montenegro, North Macedonia, Serbia, Singapore, Ukraine, UK and USA) — پاکستان اس فہرست میں نہیں ہے۔ ایجنٹ اسکیم انتباہ: جو ایجنٹ پاکستانی شہری سے اس اسکیم کے نام پر پیسے مانگے وہ دھوکا دے رہا ہے۔ پیسے نہ دیں۔",
+          "⚠️ تحذير — باكستان غير مؤهلة لنظام الاتفاق الجماعي الجديد في الدنمارك. من 1 يناير 2027 هذا المسار (DKK 333,000 سنوياً على الأقل) لمواطني 16 دولة مدرجة فقط (Albania, Australia, Brazil, Canada, China including Hong Kong, India, Japan, Malaysia, Moldova, Montenegro, North Macedonia, Serbia, Singapore, Ukraine, UK and USA) — باكستان ليست في القائمة. تحذير احتيال: أي وكيل يطلب مالاً من مواطن باكستاني باسم هذا النظام يخدعك. لا تدفع.")
+      : q("⚠️ WARNING — Denmark's new Collective Agreement Scheme is NOT open to everyone. From 1 January 2027 this lower-salary route (at least DKK 333,000/year) is ONLY for citizens of 16 listed countries (Albania, Australia, Brazil, Canada, China including Hong Kong, India, Japan, Malaysia, Moldova, Montenegro, North Macedonia, Serbia, Singapore, Ukraine, UK and USA), with a SIRI-certified employer and a job covered by a collective agreement. Check your own citizenship against the official 16-country list in this step before anything else. AGENT SCAM WARNING: any agent who asks you for money in the name of this scheme when your citizenship is not on that list is cheating you. Do not pay.",
+          "⚠️ WARNING — Denmark ki nayi Collective Agreement Scheme har kisi ke liye open nahi hai. 1 January 2027 se yeh kam-salary route (kam az kam DKK 333,000/saal) SIRF 16 listed mulkon ke shehriyon ke liye hai (Albania, Australia, Brazil, Canada, China bashamool Hong Kong, India, Japan, Malaysia, Moldova, Montenegro, North Macedonia, Serbia, Singapore, Ukraine, UK aur USA), SIRI-certified employer aur collective agreement walay kaam ke saath. Sab se pehle apni citizenship is step mein di gayi official 16-mulk list se check karein. AGENT SCAM WARNING: agar aap ki citizenship is list mein nahi aur agent is scheme ke naam par paisay mangay to woh dhoka hai. Paisay na dein.",
+          "⚠️ انتباہ — ڈنمارک کی نئی Collective Agreement Scheme ہر کسی کے لیے کھلی نہیں ہے۔ 1 جنوری 2027 سے یہ راستہ (کم از کم DKK 333,000 سالانہ) صرف 16 درج ممالک کے شہریوں کے لیے ہے (Albania, Australia, Brazil, Canada, China including Hong Kong, India, Japan, Malaysia, Moldova, Montenegro, North Macedonia, Serbia, Singapore, Ukraine, UK and USA)۔ سب سے پہلے اپنی شہریت اس قدم میں دی گئی سرکاری فہرست سے چیک کریں۔ ایجنٹ اسکیم انتباہ: شہریت فہرست میں نہ ہو اور ایجنٹ اس نام پر پیسے مانگے تو وہ دھوکا ہے۔ پیسے نہ دیں۔",
+          "⚠️ تحذير — نظام الاتفاق الجماعي الجديد في الدنمارك ليس مفتوحاً للجميع. من 1 يناير 2027 هذا المسار (DKK 333,000 سنوياً على الأقل) لمواطني 16 دولة مدرجة فقط (Albania, Australia, Brazil, Canada, China including Hong Kong, India, Japan, Malaysia, Moldova, Montenegro, North Macedonia, Serbia, Singapore, Ukraine, UK and USA). تحقق من جنسيتك مقابل القائمة الرسمية في هذه الخطوة أولاً. تحذير احتيال: أي وكيل يطلب مالاً باسم هذا النظام وجنسيتك ليست في القائمة يخدعك. لا تدفع."),
+        links),
+    step(2, q(pakistanOrigin
+        ? "Other Denmark work routes are NOT closed for Pakistan. From 1 January 2027: Pay Limit Scheme and the Fast Track pay-limit track need a salary of at least DKK 571,000/year; the Supplementary Pay Limit Scheme needs at least DKK 462,000/year. Positive List routes also stay open if your job is on the list. Every route needs a real Danish employer offer first — nobody can sell you a Danish job or permit."
+        : "Other Denmark work routes stay open if you meet their own conditions. From 1 January 2027: Pay Limit Scheme and the Fast Track pay-limit track need a salary of at least DKK 571,000/year; the Supplementary Pay Limit Scheme needs at least DKK 462,000/year. Positive List routes also stay open if your job is on the list. Every route needs a real Danish employer offer first — nobody can sell you a Danish job or permit.",
+        pakistanOrigin
+        ? "Pakistan walon ke baqi Denmark work routes band NAHI hain. 1 January 2027 se: Pay Limit Scheme aur Fast Track pay-limit track ke liye salary kam az kam DKK 571,000/saal; Supplementary Pay Limit Scheme ke liye kam az kam DKK 462,000/saal. Positive List routes bhi open hain agar aap ka kaam list mein ho. Har route ke liye pehle asal Danish employer ki offer chahiye — Danish job ya permit koi bech nahi sakta."
+        : "Baqi Denmark work routes open hain agar aap un ki apni shartein puri karein. 1 January 2027 se: Pay Limit Scheme aur Fast Track pay-limit track ke liye salary kam az kam DKK 571,000/saal; Supplementary Pay Limit Scheme ke liye kam az kam DKK 462,000/saal. Positive List routes bhi open hain agar aap ka kaam list mein ho. Har route ke liye pehle asal Danish employer ki offer chahiye — Danish job ya permit koi bech nahi sakta.",
+        pakistanOrigin
+        ? "پاکستان والوں کے باقی ڈنمارک ورک راستے بند نہیں ہیں۔ 1 جنوری 2027 سے: Pay Limit اور Fast Track کے لیے تنخواہ کم از کم DKK 571,000 سالانہ؛ Supplementary Pay Limit کے لیے کم از کم DKK 462,000 سالانہ۔ ہر راستے کے لیے پہلے اصل ڈینش آجر کی پیشکش چاہیے۔"
+        : "باقی ڈنمارک ورک راستے کھلے ہیں اگر آپ ان کی شرائط پوری کریں۔ 1 جنوری 2027 سے: Pay Limit اور Fast Track کے لیے تنخواہ کم از کم DKK 571,000 سالانہ؛ Supplementary Pay Limit کے لیے کم از کم DKK 462,000 سالانہ۔ ہر راستے کے لیے پہلے اصل ڈینش آجر کی پیشکش چاہیے۔",
+        pakistanOrigin
+        ? "مسارات عمل الدنمارك الأخرى ليست مغلقة أمام باكستان. من 1 يناير 2027: Pay Limit وFast Track براتب DKK 571,000 سنوياً على الأقل؛ Supplementary Pay Limit براتب DKK 462,000 سنوياً على الأقل. كل مسار يحتاج عرض صاحب عمل دنماركي حقيقي أولاً."
+        : "مسارات عمل الدنمارك الأخرى تبقى مفتوحة إن حققت شروطها. من 1 يناير 2027: Pay Limit وFast Track براتب DKK 571,000 سنوياً على الأقل؛ Supplementary Pay Limit براتب DKK 462,000 سنوياً على الأقل. كل مسار يحتاج عرض صاحب عمل دنماركي حقيقي أولاً."),
+      [DK_PAY_LIMIT, DK_SUPPLEMENTARY]),
+    step(3, q("Employer first: get a real job offer from a Danish employer that meets your scheme's salary threshold, with a signed contract stating salary and terms. For Fast Track (and the Collective Agreement Scheme) the employer must also be SIRI-certified for that scheme before you can apply. Verify the employer yourself — a fake offer asks for money first, and that is a scam.",
+      "Pehle employer: asal Danish employer se job offer lein jo aap ki scheme ki salary hadd puri kare, signed contract ke saath jis mein salary aur terms likhe hon. Fast Track (aur Collective Agreement Scheme) ke liye employer ka us scheme ke liye SIRI-certified hona bhi lazmi hai, tab hi aap apply kar sakte hain. Employer ko khud verify karein — fake offer pehle paisay mangta hai, aur woh scam hai.",
+      "پہلے آجر: اصل ڈینش آجر سے ملازمت کی پیشکش لیں جو آپ کی اسکیم کی تنخواہ حد پوری کرے، دستخط شدہ معاہدے کے ساتھ۔ Fast Track کے لیے آجر کا SIRI-certified ہونا بھی لازم ہے۔ آجر کو خود تصدیق کریں — جعلی پیشکش پہلے پیسے مانگتی ہے۔",
+      "صاحب العمل أولاً: احصل على عرض عمل حقيقي من صاحب عمل دنماركي يحقق حد راتب نظامك، بعقد موقّع يذكر الراتب والشروط. لـFast Track يجب أن يكون صاحب العمل معتمداً من SIRI لذلك النظام قبل أن تقدّم. تحقق من صاحب العمل بنفسك.")),
+    step(4, q("Prepare your documents: passport, signed employment contract / job offer stating salary and terms, and qualification documents for the job. The exact document list is on the official SIRI scheme page for your route below — follow only that list.",
+      "Documents tayyar karein: passport, signed employment contract / job offer jis mein salary aur terms likhe hon, aur kaam ke qualification documents. Exact document list neeche aap ki route ki official SIRI scheme page par hai — sirf wahi list follow karein.",
+      "دستاویزات تیار کریں: پاسپورٹ، دستخط شدہ معاہدہ/پیشکش جس میں تنخواہ اور شرائط ہوں، اور اہلیت دستاویزات۔ درست فہرست سرکاری SIRI صفحے پر ہے۔",
+      "جهّز مستنداتك: جواز، عقد عمل/عرض موقّع يذكر الراتب والشروط، ومستندات مؤهلات العمل. القائمة الدقيقة في صفحة نظام SIRI الرسمية لمسارك أدناه."), links),
+    step(5, q("Apply yourself on the official nyidanmark.dk application for your scheme: create a case order ID and pay the SIRI fee only inside the official application. The announced SIRI work-scheme fee from 1 January 2027 is DKK 6,395 (2026 fee DKK 6,810) — the official application pages launch on 1 January 2027, so confirm the exact amount there before paying. Never pay an agent for a Denmark job, employer certification or permit.",
+      "Apni scheme ki official nyidanmark.dk application par khud apply karein: case order ID banayein aur SIRI fees sirf official application ke andar dein. 1 January 2027 se announced SIRI work-scheme fees DKK 6,395 hai (2026 fees DKK 6,810) — official application pages 1 January 2027 ko launch hongi, is liye pay karne se pehle exact amount wahin confirm karein. Denmark job, employer certification ya permit ke liye agent ko paisay kabhi na dein.",
+      "اپنی اسکیم کی سرکاری nyidanmark.dk درخواست پر خود اپلائی کریں: کیس آرڈر ID بنائیں اور SIRI فیس صرف سرکاری درخواست کے اندر دیں۔ 1 جنوری 2027 سے فیس DKK 6,395 ہے — ادائیگی سے پہلے درست رقم وہیں تصدیق کریں۔ ایجنٹ کو پیسے کبھی نہ دیں۔",
+      "قدّم بنفسك في طلب nyidanmark.dk الرسمي لنظامك: أنشئ رقم طلب قضية وادفع رسم SIRI داخل الطلب الرسمي فقط. الرسم المعلن من 1 يناير 2027 هو DKK 6,395 — أكّد المبلغ الدقيق هناك قبل الدفع. لا تدفع لوكيل أبداً."),
+      links,
+      q("SIRI fee: DKK 6,395 from 1 Jan 2027 (confirm on nyidanmark.dk)", "SIRI fees: DKK 6,395, 1 Jan 2027 se (nyidanmark.dk par confirm karein)", "SIRI فیس: DKK 6,395، 1 جنوری 2027 سے", "رسم SIRI: DKK 6,395 من 1 يناير 2027")),
+    step(6, q("Wait for the SIRI decision — do not travel to Denmark to work before your residence and work permit is granted. Keep every receipt and your case order ID safe, and check your case only through the official nyidanmark.dk channel. Nobody can guarantee a Danish work permit.",
+      "SIRI ke faislay ka intezar karein — residence aur work permit milne se pehle Denmark kaam ke liye safar na karein. Har receipt aur case order ID mehfooz rakhein, aur case sirf official nyidanmark.dk channel se check karein. Danish work permit ki guarantee koi nahi de sakta.",
+      "SIRI کے فیصلے کا انتظار کریں — رہائشی اور ورک پرمٹ ملنے سے پہلے ڈنمارک کام کے لیے سفر نہ کریں۔ ہر رسید محفوظ رکھیں۔ ضمانت کوئی نہیں دے سکتا۔",
+      "انتظر قرار SIRI — لا تسافر إلى الدنمارك للعمل قبل منح تصريح الإقامة والعمل. احتفظ بكل إيصال. لا أحد يضمن تصريح عمل دنماركي.")),
+  ];
+}
+
+/* ------------- 2027 threshold routes (29 Dec 2026) --------------- */
+function germanyWorkSteps(): ScopedStep[] {
+  return [
+    step(1, q("Germany EU Blue Card salary thresholds from 1 Jan 2027: €53,100/year gross standard; €48,108.60/year reduced for shortage occupations, recent graduates whose degree is within 3 years, and qualifying IT specialists — the reduced rate needs Federal Employment Agency approval. The 2026 figures were €50,700 / €45,934.20 — do not plan a 2027 application on the old figures.",
+      "Germany EU Blue Card salary hadd 1 Jan 2027 se: €53,100/saal gross standard; €48,108.60/saal reduced shortage occupations, recent graduates jin ki degree 3 saal ke andar hai, aur qualifying IT specialists ke liye — reduced rate par Federal Employment Agency approval lazmi hai. 2026 figures €50,700 / €45,934.20 theen — 2027 application purane figures par plan na karein.",
+      "جرمنی EU Blue Card تنخواہ حد 1 جنوری 2027 سے: €53,100 سالانہ معیاری؛ €48,108.60 سالانہ کم شرح۔ 2026 کے اعداد €50,700 / €45,934.20 تھے — 2027 درخواست پرانے اعداد پر نہ بنائیں۔",
+      "حدود راتب EU Blue Card في ألمانيا من 1 يناير 2027: €53,100 سنوياً قياسي؛ €48,108.60 سنوياً مخفّض. أرقام 2026 كانت €50,700 / €45,934.20 — لا تخطط لطلب 2027 على الأرقام القديمة."),
+      [DE_BLUE_CARD],
+      q("Blue Card salary from 1 Jan 2027: €53,100 / €48,108.60 a year gross", "Blue Card salary 1 Jan 2027 se: €53,100 / €48,108.60 saal gross", "Blue Card تنخواہ 1 جنوری 2027 سے: €53,100 / €48,108.60 سالانہ", "راتب Blue Card من 1 يناير 2027: €53,100 / €48,108.60 سنوياً")),
+    step(2, q("Job offer first: get a qualified job offer in Germany paying at least the threshold for your case, and prove a recognised academic or comparable qualification. Verify the employer yourself — a fake offer asks for money first, and that is a scam. The threshold is salary paid to you, never a fee to an agent.",
+      "Pehle job offer: Germany mein qualified job offer lein jo aap ke case ki hadd ke barabar ya zyada salary de, aur recognised academic/comparable qualification sabit karein. Employer khud verify karein — fake offer pehle paisay mangta hai, woh scam hai. Hadd aap ko milne wali salary hai, agent ki fees kabhi nahi.",
+      "پہلے ملازمت کی پیشکش: جرمنی میں اہل پیشکش لیں جو آپ کے کیس کی حد کے برابر تنخواہ دے، اور تسلیم شدہ اہلیت ثابت کریں۔ جعلی پیشکش پہلے پیسے مانگتی ہے۔",
+      "عرض العمل أولاً: احصل على عرض عمل مؤهل في ألمانيا براتب يحقق حد حالتك، وأثبت مؤهلاً أكاديمياً معترفاً به. العرض المزيف يطلب المال أولاً.")),
+    step(3, q("Apply yourself for the EU Blue Card visa at the German mission for your residence or via the Consular Services Portal, with passport, degree and recognition evidence, job contract stating gross salary, and health insurance. The national visa fee is normally €75 — verify on the German mission page and pay only officially.",
+      "Apne rehne walay mulk ki German mission ya Consular Services Portal par EU Blue Card visa khud apply karein: passport, degree aur recognition saboot, gross salary likha job contract, health insurance. National visa fees aam tor par €75 hai — German mission page par verify karein aur payment sirf officially karein.",
+      "رہائشی ملک کے جرمن مشن یا قونصلر پورٹل پر خود اپلائی کریں: پاسپورٹ، ڈگری، معاہدہ، صحت انشورنس۔ قومی ویزا فیس عام طور پر €75 ہے۔",
+      "قدّم بنفسك لتأشيرة EU Blue Card لدى البعثة الألمانية في بلد إقامتك أو عبر البوابة القنصلية، مع الجواز والشهادة والعقد والتأمين الصحي. رسم التأشيرة الوطنية عادة €75."),
+      [DE_BLUE_CARD],
+      q("National visa fee normally €75 (verify with German mission)", "National visa fees aam tor par €75 (German mission se verify karein)", "قومی ویزا فیس عام طور پر €75", "رسم التأشيرة الوطنية عادة €75")),
+    step(4, q("After arrival in Germany, register your address and get the EU Blue Card residence permit before your entry visa expires. Keep every receipt and track only through official German channels. Nobody can guarantee a Blue Card.",
+      "Germany pohanchne ke baad address register karein aur entry visa khatam honay se pehle EU Blue Card residence permit lein. Har receipt mehfooz rakhein aur status sirf official German channels se check karein. Blue Card ki guarantee koi nahi de sakta.",
+      "جرمنی پہنچنے کے بعد پتہ رجسٹر کریں اور انٹری ویزا ختم ہونے سے پہلے رہائشی پرمٹ لیں۔ ضمانت کوئی نہیں دے سکتا۔",
+      "بعد الوصول إلى ألمانيا سجّل عنوانك واحصل على تصريح إقامة EU Blue Card قبل انتهاء تأشيرة الدخول. لا أحد يضمن Blue Card.")),
+  ];
+}
+
+function netherlandsWorkSteps(): ScopedStep[] {
+  return [
+    step(1, q("Netherlands salary criteria from 1 Jan 2027, gross per month without holiday allowance: Highly Skilled Migrant €6,168 (age 30+), €4,523 (under 30), €3,241 reduced; EU Blue Card €6,168, reduced €4,935. Your application date decides which year's figures apply — the 2026 figures were €5,942 / €4,357 / €3,122 and €5,942 / €4,754.",
+      "Netherlands salary criteria 1 Jan 2027 se, gross per month holiday allowance ke baghair: Highly Skilled Migrant €6,168 (umar 30+), €4,523 (30 se kam), €3,241 reduced; EU Blue Card €6,168, reduced €4,935. Application date faisla karti hai kis saal ke figures lagenge — 2026 figures €5,942 / €4,357 / €3,122 aur €5,942 / €4,754 theen.",
+      "نیدرلینڈز تنخواہ معیار 1 جنوری 2027 سے، ماہانہ مجموعی بغیر چھٹی الاؤنس: €6,168 (30+)، €4,523 (30 سے کم)، €3,241 کم؛ EU Blue Card €6,168، کم €4,935۔ درخواست کی تاریخ فیصلہ کرتی ہے۔",
+      "معايير راتب هولندا من 1 يناير 2027، شهرياً إجمالياً دون بدل إجازة: €6,168 (30+)، €4,523 (تحت 30)، €3,241 مخفّض؛ EU Blue Card €6,168، مخفّض €4,935. تاريخ الطلب يقرر أرقام أي سنة تنطبق."),
+      [NL_IND_AMOUNTS],
+      q("2027 criteria: HSM €6,168/€4,523/€3,241 · Blue Card €6,168/€4,935 a month", "2027 criteria: HSM €6,168/€4,523/€3,241 · Blue Card €6,168/€4,935 mahina", "2027 معیار: €6,168/€4,523/€3,241 · €6,168/€4,935 ماہانہ", "معايير 2027: €6,168/€4,523/€3,241 · €6,168/€4,935 شهرياً")),
+    step(2, q("Recognised sponsor first: only a recognised sponsor employer in the Netherlands can hire a Highly Skilled Migrant, and the contract salary must meet the criterion for your case at market rate. A random company promising this visa, or asking you to pay for it, is a scam sign.",
+      "Pehle recognised sponsor: Netherlands mein sirf recognised sponsor employer Highly Skilled Migrant hire kar sakta hai, aur contract salary aap ke case ki criterion market rate par puri kare. Random company ka visa wada, ya paisay mangna, scam ki nishani hai.",
+      "پہلے تسلیم شدہ اسپانسر: نیدرلینڈز میں صرف تسلیم شدہ اسپانسر آجر Highly Skilled Migrant رکھ سکتا ہے۔ بے ترتیب کمپنی کا وعدہ اسکیم ہے۔",
+      "الكفيل المعترف به أولاً: في هولندا لا يوظّف Highly Skilled Migrant إلا صاحب عمل كفيل معترف به، وبراتب يحقق معيار حالتك. وعد شركة عشوائية علامة احتيال.")),
+    step(3, q("The sponsor employer applies to the IND for your residence permit. The IND application fee for Highly Skilled Migrant / EU Blue Card is €438 from 1 Jan 2027 (2026 fee €423) — verify on ind.nl. The salary criteria are pay your contract must give you, never a fee to an agent.",
+      "Sponsor employer IND mein aap ke residence permit ke liye apply karta hai. Highly Skilled Migrant / EU Blue Card ki IND application fees 1 Jan 2027 se €438 hai (2026 fees €423) — ind.nl par verify karein. Salary criteria aap ko milne wali tankhwah hai, agent ki fees kabhi nahi.",
+      "اسپانسر آجر IND میں رہائشی پرمٹ کے لیے اپلائی کرتا ہے۔ IND فیس 1 جنوری 2027 سے €438 ہے (2026 میں €423) — ind.nl پر تصدیق کریں۔",
+      "يتقدّم صاحب العمل الكفيل إلى IND لتصريح إقامتك. رسم IND من 1 يناير 2027 هو €438 (كان €423 في 2026) — تحقق في ind.nl."),
+      [NL_IND_AMOUNTS],
+      q("IND fee €438 from 1 Jan 2027 (verify on ind.nl)", "IND fees €438, 1 Jan 2027 se (ind.nl par verify karein)", "IND فیس €438، 1 جنوری 2027 سے", "رسم IND ‏€438 من 1 يناير 2027")),
+    step(4, q("Collect your MVV entry visa if your nationality needs one, travel only after approval, and register in the Netherlands after arrival. Keep every receipt and check your case only through official IND channels. Nobody can guarantee a permit.",
+      "Agar aap ki nationality ko MVV entry visa chahiye to woh lein, safar sirf approval ke baad karein, aur Netherlands pohanch kar register karein. Har receipt mehfooz rakhein aur case sirf official IND channels se check karein. Permit ki guarantee koi nahi de sakta.",
+      "اگر MVV انٹری ویزا چاہیے تو لیں، سفر صرف منظوری کے بعد کریں، اور نیدرلینڈز پہنچ کر رجسٹر کریں۔ ضمانت کوئی نہیں دے سکتا۔",
+      "استلم تأشيرة دخول MVV إن احتاجتها جنسيتك، وسافر بعد الموافقة فقط، وسجّل في هولندا بعد الوصول. لا أحد يضمن تصريحاً.")),
+  ];
+}
+
+function unitedKingdomWorkSteps(): ScopedStep[] {
+  return [
+    step(1, q("United Kingdom Graduate visa — only if you are already in the United Kingdom on a Student visa and successfully completed an eligible course there. Its length is decided by your application date, not your graduation or decision date: apply on or before 31 Dec 2026 for 2 years; apply on or after 1 Jan 2027 for 18 months after a bachelor's, master's or other eligible non-doctoral course, or 3 years after a PhD or other doctorate. The Budget announcement about 2 years for graduates of high-compliance universities is not in the Immigration Rules yet — do not plan on it.",
+      "United Kingdom Graduate visa — sirf tab jab aap pehle se United Kingdom mein Student visa par hain aur wahan eligible course mukammal kiya hai. Length application date se tay hoti hai, graduation ya decision date se nahi: 31 Dec 2026 ya pehle apply = 2 saal; 1 Jan 2027 ya baad bachelor's/master's/other eligible non-doctoral = 18 months, PhD/doctorate = 3 saal. High-compliance universities ke liye 2 saal wali Budget announcement abhi Immigration Rules mein nahi aayi — is par plan na karein.",
+      "برطانیہ Graduate ویزا — صرف تب جب آپ پہلے سے برطانیہ میں Student ویزا پر ہوں اور اہل کورس مکمل کیا ہو۔ مدت درخواست کی تاریخ سے طے ہوتی ہے: 31 دسمبر 2026 تک = 2 سال؛ 1 جنوری 2027 سے = 18 مہینے، PhD = 3 سال۔ بجٹ اعلان ابھی Immigration Rules میں نہیں آیا۔",
+      "تأشيرة Graduate في بريطانيا — فقط إن كنت في بريطانيا أصلاً بتأشيرة طالب وأكملت دورة مؤهلة هناك. المدة يقررها تاريخ الطلب: حتى 31 ديسمبر 2026 = سنتان؛ من 1 يناير 2027 = 18 شهراً، والدكتوراه = 3 سنوات. إعلان الميزانية ليس في قواعد الهجرة بعد."),
+      [UK_GRADUATE],
+      q("Apply by 31 Dec 2026: 2 years · From 1 Jan 2027: 18 months (PhD 3 years)", "31 Dec 2026 tak apply: 2 saal · 1 Jan 2027 se: 18 months (PhD 3 saal)", "31 دسمبر 2026 تک: 2 سال · 1 جنوری 2027 سے: 18 مہینے (PhD 3 سال)", "حتى 31 ديسمبر 2026: سنتان · من 1 يناير 2027: 18 شهراً (دكتوراه 3 سنوات)")),
+    step(2, q("Check eligibility on GOV.UK: you are in the United Kingdom, your current visa is a Student visa, you completed an eligible course with a licensed sponsor with a track record of compliance, and your provider has told the Home Office you completed it. You do not need a job offer or employer sponsorship for the Graduate visa, and you must apply before your Student visa expires.",
+      "GOV.UK par eligibility check karein: aap United Kingdom mein hain, current visa Student visa hai, eligible course licensed sponsor (track record of compliance) se mukammal kiya hai, aur provider ne Home Office ko completion bata di hai. Graduate visa ke liye job offer ya employer sponsorship nahi chahiye, aur Student visa khatam honay se pehle apply lazmi hai.",
+      "GOV.UK پر اہلیت چیک کریں: آپ برطانیہ میں ہیں، موجودہ ویزا Student ہے، اہل کورس مکمل کیا ہے۔ ملازمت کی پیشکش لازم نہیں، اور Student ویزا ختم ہونے سے پہلے اپلائی لازم ہے۔",
+      "تحقق من الأهلية في GOV.UK: أنت في بريطانيا، تأشيرتك الحالية طالب، أكملت دورة مؤهلة لدى كفيل مرخّص. لا تحتاج عرض عمل، ويجب أن تقدّم قبل انتهاء تأشيرة الطالب.")),
+    step(3, q("Apply online yourself on GOV.UK and pay only there: application fee £937 plus Immigration Health Surcharge — £2,070 for 2 years, £1,552.50 for 18 months, £3,105 for 3 years. Prove your identity with the ID Check app or at a UKVCAS service point; decisions usually take about 8 weeks.",
+      "GOV.UK par khud online apply karein aur payment sirf wahin karein: application fees £937 plus Immigration Health Surcharge — 2 saal £2,070, 18 months £1,552.50, 3 saal £3,105. Identity ID Check app ya UKVCAS service point se sabit karein; faisla aam tor par 8 haftay lagta hai.",
+      "GOV.UK پر خود آن لائن اپلائی کریں: فیس £937 علاوہ ہیلتھ سرچارج — 2 سال £2,070، 18 مہینے £1,552.50، 3 سال £3,105۔ فیصلہ عام طور پر 8 ہفتے۔",
+      "قدّم بنفسك عبر الإنترنت في GOV.UK وادفع هناك فقط: رسم £937 إضافة إلى رسم الصحة — سنتان £2,070، 18 شهراً £1,552.50، 3 سنوات £3,105. القرار عادة نحو 8 أسابيع."),
+      [UK_GRADUATE],
+      q("Fee £937 + surcharge £2,070 / £1,552.50 / £3,105 by length", "Fees £937 + surcharge £2,070 / £1,552.50 / £3,105 length ke hisab se", "فیس £937 + سرچارج £2,070 / £1,552.50 / £3,105", "الرسم £937 + رسم الصحة £2,070 / £1,552.50 / £3,105"),
+      q("Decision usually within 8 weeks", "Faisla aam tor par 8 hafton mein", "فیصلہ عام طور پر 8 ہفتوں میں", "القرار عادة خلال 8 أسابيع")),
+    step(4, q("Not in the United Kingdom on a Student visa? The Graduate visa does not apply to you yet — use the sponsored work routes on the option cards below instead, and never pay anyone for a job, a sponsorship certificate or a guaranteed visa.",
+      "United Kingdom mein Student visa par nahi hain? Graduate visa abhi aap par apply nahi hota — neeche option cards par sponsored work routes dekhein, aur job, sponsorship certificate ya guaranteed visa ke paisay kabhi na dein.",
+      "برطانیہ میں Student ویزا پر نہیں ہیں؟ Graduate ویزا ابھی آپ پر لاگو نہیں — نیچے اسپانسر شدہ ورک راستے دیکھیں۔",
+      "لست في بريطانيا بتأشيرة طالب؟ تأشيرة Graduate لا تنطبق عليك بعد — انظر مسارات العمل المكفولة في البطاقات أدناه.")),
+  ];
+}
+
 /* ------------- Other verified destinations (own route only) ------ */
 function verifiedSteps(door: string, dest: string, origin: string): ScopedStep[] | null {
   if (dest === "China") return chinaSteps(door);
+  if (dest === "Denmark" && door === "work") return denmarkWorkSteps(origin);
+  if (dest === "Germany" && door === "work") return germanyWorkSteps();
+  if (dest === "Netherlands" && door === "work") return netherlandsWorkSteps();
+  if (dest === "United Kingdom" && door === "work") return unitedKingdomWorkSteps();
   /* Study/Work routes for other destinations live on the option
      cards (verified catalogue); the process steps stay neutral
      naming only the destination — never a visitor route shown as
@@ -630,6 +796,11 @@ function allowedSet(door: string, dest: string, origin: string): Set<string> {
   for (const o of origin.split(",").map((s) => s.trim()).filter(Boolean)) allowed.add(o);
   if (SCHENGEN_DESTS.has(dest)) { allowed.add("Schengen"); allowed.add("European Union"); }
   if (door === "hajj" && dest === "Saudi Arabia") allowed.add("Saudi Arabia");
+  /* Denmark Work Step 1 names the Collective Agreement Scheme's
+     16 eligible countries on purpose — permit exactly those. */
+  if (door === "work" && dest === "Denmark") {
+    for (const c of DENMARK_COLLECTIVE_AGREEMENT_COUNTRIES) allowed.add(c);
+  }
   return allowed;
 }
 

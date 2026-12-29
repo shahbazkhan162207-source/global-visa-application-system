@@ -5,7 +5,7 @@ import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import {
 ArrowLeft, BadgeCheck, CalendarClock, CheckCircle2, ChevronDown, ClipboardCheck, ExternalLink,
 FileCheck2, Globe2, GraduationCap, Landmark, ListChecks, MapPinned, MessageCircleQuestion,
-Briefcase, Building2, HeartPulse, Home, MoonStar, Volume2, Plane, RefreshCw, Route, Search, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, Users, Wallet, Wrench,
+Briefcase, Building2, HeartPulse, Home, MoonStar, Volume2, Plane, RefreshCw, Route, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, Users, Wallet, Wrench,
 } from "lucide-react";
 import { ALL_LANGS, COUNTRY_PROFILES, LANGUAGES, fmtDate, isRtl, localeForLang, makeL, pick, profileFor, speechLangFor, type Lang, type Quad } from "./i18n";
 import type { Actions } from "../../server/src/actions";
@@ -17,7 +17,7 @@ StudyDoor, VisitDoor, WorkDoor,
 import { LocalFileBuilder } from "./file-builder";
 import { EasyResultGuide, EasyStart, HelpExtras, type EasyDoor } from "./easy-start";
 import { RecentlyViewedSection, type RecentlyViewedItem } from "./recently-viewed";
-import { ALL_COUNTRIES_SORTED, countryIso, flagEmoji, loadGlobalContext, regionOf, saveGlobalContext, type GlobalContext } from "./global-flow";
+import { countryIso, flagEmoji, loadGlobalContext, regionOf, saveGlobalContext, type GlobalContext } from "./global-flow";
 import { countryPhoto } from "./country-photos";
 import { PopularCountryCards } from "./country-cards";
 import { opportunityCountries, updateCountry } from "./opportunity-countries";
@@ -32,7 +32,7 @@ import { PersonalReport } from "./personal-report";
 import { PopupForm } from "./popup-form";
 import { BrandIntro } from "./brand-intro";
 import { QualityPanel, trackUsage } from "./quality";
-import { JOB_CHANNELS, STUDY, daysUntil, isExpired } from "./catalogue";
+import { JOB_CHANNELS, STUDY, daysUntil, displayTitle, effectiveStatus, isExpired } from "./catalogue";
 import { DaysLeftChip, ListingWarning, defaultCompareLabels } from "./compare";
 import { JourneyTracker } from "./best-of";
 import { AdminPanel, EmailAlertsCard, GoogleLoginCard, PrivacySection, SystemStatusCard, TermsCard, useLoginState } from "./privacy";
@@ -90,69 +90,218 @@ const EMPTY_PROFILE: Profile = {
   purposeProof: "", ties: "", language: "", documents: "", sponsor: "", duration: "",
 };
 
-/* Hero purpose + country search with its OWN state (performance pass
-   27 Dec 2026): typing here used to re-render the whole home page
-   (doors, country cards, footer) on every keystroke. Now only this
-   small card re-renders; the rest of the page stays untouched. */
-function HeroSearch(props: {
+/* Residence-first hero start (28 Dec 2026 fix): the hero used to ask
+   for a destination before Step 1 asked where the user lives, which
+   broke the country-first flow and confused first-time users. The
+   hero now has NO destination search and NO second purpose selector:
+   it explains the order (residence -> passport -> purpose/destination)
+   and one button takes the user to the single EasyStart flow below,
+   where residence is Step 1 and destination search only appears
+   after residence + passport are known. */
+function HeroStart(props: { lang: Lang; residence: string; nationality: string }) {
+  const { lang, residence, nationality } = props;
+  const currentStep = !residence ? 1 : !nationality ? 2 : 3;
+  const steps: { n: number; label: Quad; value: string }[] = [
+    {
+      n: 1,
+      label: ["Which country do you live in now?", "Aap abhi kis mulk mein rehte hain?", "آپ ابھی کس ملک میں رہتے ہیں؟", "في أي بلد تقيم الآن؟"],
+      value: residence,
+    },
+    {
+      n: 2,
+      label: ["Which country's passport do you have? Your nationality.", "Aap ke paas kis mulk ka passport hai? Aap ki nationality.", "آپ کے پاس کس ملک کا پاسپورٹ ہے؟ آپ کی قومیت۔", "جواز أي بلد لديك؟ جنسيتك."],
+      value: nationality,
+    },
+    {
+      n: 3,
+      label: ["What do you want?", "Aap kya chahte hain?", "آپ کیا چاہتے ہیں؟", "ماذا تريد؟"],
+      value: "",
+    },
+  ];
+  const goToFlow = () => {
+    const el = document.getElementById("easy-start");
+    if (!el) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    window.setTimeout(() => el.focus({ preventScroll: true }), reduced ? 0 : 450);
+  };
+  return (
+    <div className="viyora-glass mt-5">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1 basis-64">
+          <h2 className="text-[19px] font-extrabold leading-tight text-[#0f2a5c] sm:text-[21px]">
+            {pick(lang, ["Start here — answer simple questions", "Yahan se shuru karein — asaan sawalon ke jawab dein", "یہاں سے شروع کریں — آسان سوالوں کے جواب دیں", "ابدأ هنا — أجب عن أسئلة بسيطة"])}
+          </h2>
+          <p className="mt-1.5 text-[14px] font-medium leading-relaxed text-[#334155] sm:text-[15px]">
+            {pick(lang, [
+              "Tell us where you live, your nationality and where you want to go. We show the path — you apply and pay yourself on the official website. No one can guarantee a visa.",
+              "Pehle batayein aap kahan rehte hain, aap ki nationality kya hai, phir kahan jana chahte hain. Hum rasta dikhate hain — apply aur payment aap khud official website par karte hain. Visa ki guarantee koi nahi de sakta.",
+              "پہلے بتائیں آپ کہاں رہتے ہیں، آپ کی قومیت کیا ہے، پھر کہاں جانا چاہتے ہیں۔ ہم راستہ دکھاتے ہیں — اپلائی اور ادائیگی آپ خود سرکاری ویب سائٹ پر کرتے ہیں۔ ویزا کی ضمانت کوئی نہیں دے سکتا۔",
+              "أخبرنا أولاً أين تقيم وما جنسيتك، ثم أين تريد الذهاب. نُريك الطريق — وأنت تقدّم وتدفع بنفسك في الموقع الرسمي. لا أحد يضمن التأشيرة.",
+            ])}
+          </p>
+        </div>
+        <button type="button" onClick={goToFlow}
+          aria-label={pick(lang, [
+            currentStep === 1 ? "Continue to Step 1 — which country do you live in now?" : currentStep === 2 ? "Continue to Step 2 — which country's passport do you have?" : "Continue to Step 3 — what do you want?",
+            currentStep === 1 ? "Step 1 par jayein — aap abhi kis mulk mein rehte hain?" : currentStep === 2 ? "Step 2 par jayein — aap ke paas kis mulk ka passport hai?" : "Step 3 par jayein — aap kya chahte hain?",
+            currentStep === 1 ? "قدم 1 پر جائیں — آپ ابھی کس ملک میں رہتے ہیں؟" : currentStep === 2 ? "قدم 2 پر جائیں — آپ کے پاس کس ملک کا پاسپورٹ ہے؟" : "قدم 3 پر جائیں — آپ کیا چاہتے ہیں؟",
+            currentStep === 1 ? "تابع إلى الخطوة 1 — في أي بلد تقيم الآن؟" : currentStep === 2 ? "تابع إلى الخطوة 2 — جواز أي بلد لديك؟" : "تابع إلى الخطوة 3 — ماذا تريد؟",
+          ])}
+          className="hero-start-btn flex min-h-12 w-full shrink-0 items-center justify-center rounded-xl px-5 py-2.5 text-[15px] font-extrabold sm:w-auto sm:px-6">
+          {pick(lang, ["Continue →", "Continue →", "جاری رکھیں ←", "متابعة ←"])}
+        </button>
+      </div>
+      <ol className="mt-3.5 grid gap-2 sm:grid-cols-3" aria-label={pick(lang, ["How it starts", "Shuruaat kaise hoti hai", "آغاز کیسے ہوتا ہے", "كيف تبدأ"])}>
+        {steps.map((step) => {
+          const done = step.n < currentStep || Boolean(step.value);
+          const current = step.n === currentStep;
+          return (
+            <li key={step.n} aria-current={current ? "step" : undefined}
+              className={`flex min-h-[64px] min-w-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 ${current ? "border-[#1d4ed8] bg-[#1d4ed8]/[0.07]" : "border-[#cbd5e1] bg-white/80"}`}>
+              <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[14px] font-extrabold ${done ? "bg-[#15803d] text-white" : current ? "bg-[#1d4ed8] text-white" : "bg-[#e2e8f0] text-[#475569]"}`}>
+                {done ? <CheckCircle2 size={18} aria-hidden /> : step.n}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[11px] font-extrabold uppercase tracking-wide text-[#64748b]">
+                  {pick(lang, [`Step ${step.n}`, `Step ${step.n}`, `قدم ${step.n}`, `الخطوة ${step.n}`])}
+                </span>
+                <span className="mt-0.5 block text-[13.5px] font-bold leading-snug text-[#0f2a5c]">
+                  {step.value || pick(lang, step.label)}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+/* Closing-soon strip (28 Dec 2026 upgrade, owner: "best wala upgrade,
+   or attractive banao"): the nearest REAL deadlines from the verified
+   catalogue, below the residence-first start flow on home, so
+   nobody misses a closing date and Step 1 residence stays first.
+   Honesty rules: only listings whose effective status is OPEN, only
+   the student's OWN deadline (deadlineChipLabel rows — institution /
+   course-dependent / unconfirmed dates — never appear here), within
+   30 days, soonest first, max 10 (29 Dec 2026: five Erasmus Mundus
+   programmes closing 3–8 Jan 2027 joined KAUST/CSC/Eiffel/Mundus/
+   MEXT, so the strip must hold all ten in date order). Renders
+   nothing when none qualify.
+   One named exception (29 Dec 2026): Eiffel's institution-only date
+   (closingSoonInclude) appears between CSC and Mundus ONLY with its
+   bold closingSoonWarning and an "Institution date" pill instead of
+   a days-left countdown, so nobody reads 6 Jan as their own date.
+   Narrow dates carry a closingSoonNote context line (Mundus
+   programme-only, MEXT school-teachers-only) and every card shows
+   its catalogue lastChecked date.
+   Multi-round fix (29 Dec 2026): a listing with a verified
+   nextRoundDeadline (KAUST Round 2, 3 Jan 2027) counts down to that
+   round even though its stored deadline is the final round
+   (21 Mar 2027) and it carries a deadlineChipLabel — otherwise the
+   nearest deadline on the whole catalogue was missing here. After
+   that round passes, the card falls back to the final deadline. */
+function ClosingSoonStrip(props: {
   lang: Lang;
   onPickCountry: (country: string, door: EasyDoor) => void;
   onGoTab: (tab: Tab) => void;
 }) {
   const { lang } = props;
-  const [heroTab, setHeroTab] = useState<Tab>("study");
-  const [heroQuery, setHeroQuery] = useState("");
-  const suggestions = heroQuery.trim().length >= 2
-    ? ALL_COUNTRIES_SORTED.filter((c) => c.toLowerCase().includes(heroQuery.trim().toLowerCase())).slice(0, 6)
-    : [];
+  const soon = STUDY
+    .filter((s) => effectiveStatus(s) === "open" && (!s.deadlineChipLabel || s.nextRoundDeadline || (s.closingSoonInclude && s.closingSoonWarning)))
+    .map((s) => {
+      const roundDays = daysUntil(s.nextRoundDeadline ?? null);
+      const usingRound = roundDays !== null && roundDays >= 0;
+      const date = usingRound ? s.nextRoundDeadline ?? null : s.deadline;
+      return { s, date, days: usingRound ? roundDays : daysUntil(s.deadline), usingRound };
+    })
+    .filter((x): x is { s: (typeof STUDY)[number]; date: string; days: number; usingRound: boolean } =>
+      x.date !== null && x.days !== null && x.days >= 0 && x.days <= 30)
+    .sort((a, b) => a.days - b.days || a.date.localeCompare(b.date)
+      || (a.s.closingSoonPriority ?? 99) - (b.s.closingSoonPriority ?? 99))
+    .slice(0, 10);
+  if (!soon.length) return null;
   return (
-            <div className="viyora-glass mt-5">
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label={pick(lang, ["Your purpose", "Aap ka purpose", "آپ کا مقصد", "هدفك"])}>
-                {([["study", GraduationCap, "#4338ca", ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", Briefcase, "#0f766e", ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", Plane, "#0369a1", ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", MoonStar, "#15803d", ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]]] as [Tab, typeof Plane, string, Quad][]).map(([id, Icon, color, label]) => (
-                  <button key={id} type="button" aria-pressed={heroTab === id} onClick={() => setHeroTab(id)}
-                    style={heroTab === id
-                      ? { backgroundColor: color, color: "#ffffff", boxShadow: `0 8px 20px ${color}55` }
-                      : { backgroundColor: `${color}14`, color }}
-                    className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-[14px] font-bold leading-tight sm:text-[15px]">
-                    <Icon size={17} aria-hidden />{pick(lang, label)}
-                  </button>
-                ))}
-              </div>
-              <form className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] gap-2" onSubmit={(e) => {
-                e.preventDefault();
-                const q = heroQuery.trim().toLowerCase();
-                const hit = q ? ALL_COUNTRIES_SORTED.find((c) => c.toLowerCase() === q) ?? ALL_COUNTRIES_SORTED.find((c) => c.toLowerCase().includes(q)) : undefined;
-                if (hit) { if (heroTab === "hajj") { props.onGoTab("hajj"); return; } props.onPickCountry(hit, heroTab as EasyDoor); return; }
-                props.onGoTab(heroTab);
-              }}>
-                <label className="flex min-h-12 min-w-0 items-center gap-2 rounded-xl border border-[#cbd5e1] bg-white px-3.5">
-                  <Search size={19} aria-hidden className="shrink-0 text-[#475569]" />
-                  <span className="sr-only">{pick(lang, ["Search country", "Mulk search karein", "ملک تلاش کریں", "ابحث عن بلد"])}</span>
-                  <input value={heroQuery} onChange={(e) => setHeroQuery(e.target.value)}
-                    placeholder={pick(lang, ["e.g. Germany", "maslan Germany", "مثلاً Germany", "مثل Germany"])}
-                    className="country-search-input w-full min-w-0 text-[16px] text-[#0f172a]" autoComplete="off" />
-                </label>
-                <button type="submit" className="hero-search-btn min-h-12 shrink-0 rounded-xl px-4 py-2 text-[15px] font-extrabold sm:px-6">
-                  {pick(lang, ["Search", "Search", "تلاش", "بحث"])}
-                </button>
-              </form>
-              {suggestions.length > 0 && (
-                <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                  {suggestions.map((c) => (
-                    <button key={c} type="button" onClick={() => { if (heroTab === "hajj") { props.onGoTab("hajj"); return; } props.onPickCountry(c, heroTab as EasyDoor); }}
-                      className="min-h-11 min-w-0 rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-center text-[14px] font-semibold leading-tight text-[#0f2a5c]">
-                      {c}
-                    </button>
-                  ))}
+    <section aria-label={pick(lang, ["Closing soon — nearest verified deadlines", "Jald band ho raha hai — sab se qareeb verified deadlines", "جلد بند ہو رہا ہے — قریب ترین تصدیق شدہ آخری تاریخیں", "يُغلق قريباً — أقرب المواعيد النهائية الموثقة"])}
+      className="closing-soon rounded-3xl border border-[#f0c35c]/70 bg-[var(--surface)] p-4 shadow-sm sm:p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#b3261e]/10 text-[var(--red)]">
+          <CalendarClock size={21} aria-hidden />
+        </span>
+        <h2 className="min-w-0 flex-1 text-lg font-extrabold leading-tight sm:text-xl">
+          {pick(lang, ["Closing soon — don't miss these", "Jald band ho raha hai — ye miss na karein", "جلد بند ہو رہا ہے — یہ ضائع نہ کریں", "يُغلق قريباً — لا تفوّت هذه"])}
+        </h2>
+        <span className="rounded-full bg-[#b3261e]/10 px-2.5 py-1 text-xs font-extrabold text-[var(--red)]">
+          {pick(lang, ["Verified deadlines", "Verified deadlines", "تصدیق شدہ تاریخیں", "مواعيد موثقة"])}
+        </span>
+      </div>
+      <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+        {soon.map(({ s, date, days, usingRound }, idx) => {
+          const singleCountry = regionOf(s.country) ? s.country : null;
+          const shortTitle = displayTitle(s).split(" — ")[0] ?? displayTitle(s);
+          return (
+            <article key={s.id} className={`flex min-w-0 flex-col gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface2)]/50 p-3.5 ${soon.length % 2 === 1 && idx === soon.length - 1 ? "sm:col-span-2" : ""}`}>
+              <div className="flex min-w-0 items-start gap-2.5">
+                {singleCountry
+                  ? <FlagCircle iso={countryIso(singleCountry)} fallback={flagEmoji(singleCountry)} size={34} className="mt-0.5 ring-2 ring-white/80" />
+                  : <span aria-hidden className="mt-0.5 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#155eef]/12 text-[#155eef]"><Globe2 size={18} aria-hidden /></span>}
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-extrabold leading-snug">{shortTitle}</p>
+                  <p className="mt-0.5 text-[13px] font-semibold text-[var(--dim)]">
+                    {s.country} · {fmtDate(date, localeForLang(lang))}
+                    {!usingRound && s.deadlineTimeLabel ? ` · ${s.deadlineTimeLabel}` : ""}
+                  </p>
                 </div>
+                {s.closingSoonInclude && s.deadlineChipLabel && !usingRound ? (
+                  <span className="shrink-0 rounded-full bg-[#b45309] px-2.5 py-1 text-xs font-extrabold leading-snug text-white">
+                    {pick(lang, ["Institution date", "Institution date", "ادارے کی تاریخ", "تاريخ المؤسسة"])}
+                  </span>
+                ) : (
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold leading-snug ${days <= 7 ? "bg-[#b3261e] text-white" : "bg-[#b3261e]/12 text-[var(--red)]"}`}>
+                    {days === 0
+                      ? pick(lang, ["Last day today", "Aaj aakhri din", "آج آخری دن", "اليوم الأخير اليوم"])
+                      : pick(lang, [`${days} days left`, `${days} din baqi`, `${days} دن باقی`, `${days} يوم متبقٍ`])}
+                  </span>
+                )}
+              </div>
+              {usingRound && s.nextRoundNote && (
+                <p className="text-[13px] font-semibold leading-relaxed text-[var(--text)]">{s.nextRoundNote}</p>
               )}
-              <p className="mt-2.5 text-[13px] font-medium leading-relaxed text-[#334155]">
-                {pick(lang, ["Choose a purpose, search a country — eligibility questions come first, only eligible options show.",
-                             "Purpose chunein, mulk search karein — pehle eligibility sawal, sirf eligible options dikhenge.",
-                             "مقصد چنیں، ملک تلاش کریں — پہلے اہلیت کے سوال، صرف اہل آپشنز دکھیں گے۔",
-                             "اختر هدفاً وابحث عن بلد — أسئلة الأهلية أولاً، وتظهر الخيارات المؤهلة فقط."])}
+              {!usingRound && s.closingSoonNote && (
+                <p className="text-[13px] font-semibold leading-relaxed text-[var(--text)]">{s.closingSoonNote}</p>
+              )}
+              {s.closingSoonWarning && (
+                <p className="rounded-xl bg-[#b3261e]/10 px-3 py-2 text-[13px] font-extrabold leading-relaxed text-[var(--red)]">{s.closingSoonWarning}</p>
+              )}
+              <p className="text-xs font-semibold text-[var(--dim)]">
+                {pick(lang, [`Checked ${s.lastChecked}`, `Checked ${s.lastChecked}`, `تصدیق ${s.lastChecked}`, `تم التحقق ${s.lastChecked}`])}
               </p>
-            </div>
+              <div className="mt-auto grid grid-cols-2 gap-2">
+                <button type="button"
+                  onClick={() => singleCountry ? props.onPickCountry(singleCountry, "study") : props.onGoTab("study")}
+                  className="min-h-11 min-w-0 rounded-xl bg-[#1d4ed8] px-3 py-2 text-[14px] font-extrabold leading-tight text-white">
+                  {pick(lang, ["Check eligibility", "Eligibility check karein", "اہلیت چیک کریں", "تحقق من الأهلية"])}
+                </button>
+                <a href={s.url} target="_blank" rel="noopener noreferrer"
+                  className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-center text-[14px] font-extrabold leading-tight text-[var(--text)]">
+                  {pick(lang, ["Official site", "Official site", "سرکاری سائٹ", "الموقع الرسمي"])}
+                  <ExternalLink size={15} aria-hidden className="shrink-0" />
+                </a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <p className="mt-3 text-[13px] font-medium leading-relaxed text-[var(--dim)]">
+        {pick(lang, [
+          "Dates are checked on the official pages. Always confirm the final date on the official site before you apply — and never pay any agent.",
+          "Dates official pages par check ki gayi hain. Apply karne se pehle final date official site par zaroor confirm karein — aur kisi agent ko paisay na dein.",
+          "تاریخیں سرکاری صفحات پر چیک کی گئی ہیں۔ اپلائی سے پہلے آخری تاریخ سرکاری سائٹ پر ضرور تصدیق کریں — اور کسی ایجنٹ کو پیسے نہ دیں۔",
+          "تم التحقق من التواريخ في الصفحات الرسمية. أكّد دائماً التاريخ النهائي في الموقع الرسمي قبل التقديم — ولا تدفع لأي وكيل.",
+        ])}
+      </p>
+    </section>
   );
 }
 
@@ -172,10 +321,14 @@ export function App() {
   // Separate Guide page (owner order 21 Dec 2026): after all fields are
   // filled, the response/guide opens as its own page, not inline.
   const [guideEntry, setGuideEntry] = useState<{ door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext; chosenKey?: string } | null>(null);
-  /* Mid-flow login (27 Dec 2026): steps first, login compulsory before
-     the Guide/result. The pending Guide (door + answers + context) is
-     kept in state AND on this device, so answers survive the login
-     screen and even a reload; after login the exact Guide opens. */
+  /* Optional login (owner order 29 Dec 2026, supersedes the 27 Dec
+     compulsory mid-flow login): the Guide/result and every page open
+     without login. Login is only a benefit — updates/deadline alerts,
+     all data saved in the account on every device, tools and saved
+     items kept in the account. The last Guide (door + answers +
+     context) is kept in state AND on this device, so if the user
+     chooses to log in later, their details + interest save to the
+     account and the exact Guide reopens. */
   const [pendingGuide, setPendingGuide] = useState<{ door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext; chosenKey?: string } | null>(() => {
     try {
       const raw = localStorage.getItem("viyora-pending-guide-v1");
@@ -205,9 +358,9 @@ export function App() {
      showed). Each PhotoImg refreshes itself on "gv-photos-ready";
      in the Muse space images are real files and this never fires. */
 
-  // Login rule (owner order 27 Dec 2026, supersedes the 24 Dec open
-  // rule): steps start freely; login is compulsory in the middle,
-  // before the Guide/result/save. Signed-in data lives in the server
+  // Login rule (owner order 29 Dec 2026): login is OPTIONAL. Guests
+  // use everything — steps, Guide, catalogue pages, tools — with
+  // saves kept on this device. Signed-in data lives in the server
   // database per account; data saved on this device before login is
   // merged into the account on login and never deleted.
   const dashboard = useQuery({
@@ -249,17 +402,10 @@ export function App() {
     }, 0);
   };
   const goTab = (id: Tab) => {
-    /* Results need login (27 Dec 2026): catalogue result pages and
-       the Guide wait for the mid-flow login. Home, steps, Updates,
-       Help, Hajj and Tools stay open so the user gets into the
-       process first and never hits a login wall at the start. */
-    if ((id === "study" || id === "work" || id === "visit") && !signedIn) {
-      setPendingTab(id);
-      setHistory((h) => [...h.slice(-11), tab]);
-      setTab("login"); setOpenId(null);
-      focusPageHeading();
-      return;
-    }
+    /* Optional login (29 Dec 2026): no page waits for login — Study,
+       Job, Visit, the Guide and Tools all open for guests. The login
+       page is reached only when the user chooses it for its benefits
+       (updates, account-saved data, tools in the account). */
     if (id === tab && !openId) { focusPageHeading(); return; }
     setHistory((h) => [...h.slice(-11), tab]);
     setTab(id); setOpenId(null);
@@ -277,33 +423,50 @@ export function App() {
   const goHome = () => {
     setHistory([]); setTab("start"); setOpenId(null); setShowMore(false); setOpenPopup(null);
     setEasyResume((prev) => ({ door: null, answers: {}, nonce: prev.nonce + 1 }));
-    setEasyPhase("purpose");
+    setEasyPhase(globalCtx.residence && globalCtx.nationality ? "purpose" : "origin");
     focusPageHeading();
   };
-  /* Open the Guide, or hold it behind the mid-flow login with every
-     answer preserved (state + this device, so a reload cannot lose
-     the user's place). */
+  /* Open the Guide straight away — login is optional (29 Dec 2026),
+     so guests and signed-in users alike see their result. The Guide
+     is remembered on this device either way: a guest who later
+     chooses to log in gets their details + interest saved to the
+     account; a signed-in user's interest saves to the account now
+     (alert consent left exactly as they set it before). */
   const openGuide = (entry: { door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext; chosenKey?: string }) => {
-    if (signedIn) {
-      setGuideEntry(entry);
-      setEasyResume((prev) => ({ door: entry.door, answers: entry.answers, qIndex: 99, nonce: prev.nonce + 1 }));
-      setHistory((h) => [...h.slice(-11), tab]);
-      setTab("result"); setOpenId(null);
-      focusPageHeading();
-      return;
-    }
     setPendingGuide(entry);
-    setEasyResume((prev) => ({ door: entry.door, answers: entry.answers, qIndex: 99, nonce: prev.nonce + 1 }));
     try { localStorage.setItem("viyora-pending-guide-v1", JSON.stringify(entry)); } catch { /* private mode */ }
+    setGuideEntry(entry);
+    setEasyResume((prev) => ({ door: entry.door, answers: entry.answers, qIndex: 99, nonce: prev.nonce + 1 }));
     setHistory((h) => [...h.slice(-11), tab]);
-    setTab("login"); setOpenId(null);
+    setTab("result"); setOpenId(null);
     focusPageHeading();
+    if (signedIn) {
+      void api.saveInterest({
+        token: getSessionToken() || undefined,
+        purpose: entry.door,
+        destination: entry.ctx.destination === "any" ? "" : entry.ctx.destination,
+        homeCountry: entry.ctx.nationality || entry.ctx.residence || "",
+        detailsJson: JSON.stringify({
+          answers: entry.answers, context: entry.ctx,
+          selectedFields: (entry.answers.field ?? "").split(",").filter(Boolean),
+          selectedCourses: (entry.answers.subfield ?? "").split(",").filter(Boolean),
+          selectedWork: (entry.answers.trade ?? "").split(",").filter(Boolean),
+          selectedExactWork: (entry.answers.subtrade ?? "").split(",").filter(Boolean),
+        }),
+        /* alertConsent omitted on purpose: the server keeps the
+           consent the user already gave (or did not give). */
+      }).then(() => {
+        setPendingGuide(null);
+        try { localStorage.removeItem("viyora-pending-guide-v1"); } catch { /* private mode */ }
+        void queryClient.invalidateQueries({ queryKey: ["my-interests"] });
+      }).catch(() => { /* Guide is open; pending Guide stays for a later retry */ });
+    }
   };
   /* After a real login: save details + interest to the database,
      merge anything saved on this device before login into the
      account (nothing deleted, no duplicates), then open the exact
      Guide the user was heading to. */
-  const handleLoggedIn = async (alertConsent: boolean) => {
+  const handleLoggedIn = async (alertConsent: boolean, navigate = false) => {
     const token = getSessionToken() || undefined;
     const pending = pendingGuide;
     let interestSaved = !pending;
@@ -422,6 +585,10 @@ export function App() {
       const dest = pendingTab;
       setPendingTab(null);
       setTab(dest); setOpenId(null);
+    } else if (navigate) {
+      /* Login chosen from the header with no Guide waiting: back home
+         with the signed-in notice, never stuck on the login page. */
+      setTab("start"); setOpenId(null);
     }
     focusPageHeading();
   };
@@ -432,7 +599,11 @@ export function App() {
     const ctx = { ...globalCtx, destination: c, destinationRegion: regionOf(c)?.id ?? "" };
     saveGlobalContext(ctx); setGlobalCtx(ctx);
     setEasyResume((prev) => ({ door: door ?? null, answers: {}, pickedCountry: c, nonce: prev.nonce + 1 }));
-    setEasyPhase("countryPurpose"); goTab("start");
+    /* Country-first guard: a tapped destination (deadline strip,
+       country card, Updates) is remembered, but residence + passport
+       are still asked first when they are not saved yet. */
+    setEasyPhase(ctx.residence && ctx.nationality ? "countryPurpose" : "origin");
+    goTab("start");
   };
   /* Recently viewed (26 Dec 2026): tapping a remembered option
      reopens the same Guide — same purpose, its country, the user's
@@ -547,20 +718,22 @@ export function App() {
             </span>
           </button>
           <nav className="mx-auto hidden items-center gap-1 lg:flex" aria-label={pick(lang, ["Main", "Main", "اہم", "الرئيسية"])}>
-            {([["study", ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]], ["updates", ["Updates", "Updates", "اپڈیٹس", "التحديثات"]], ["guide", ["Help", "Madad", "مدد", "المساعدة"]]] as [Tab, Quad][]).map(([id, label]) => (
+            {([["updates", ["Updates", "Updates", "اپڈیٹس", "التحديثات"]], ["guide", ["Help", "Madad", "مدد", "المساعدة"]], ["tools", ["Tools", "Tools", "ٹولز", "الأدوات"]]] as [Tab, Quad][]).map(([id, label]) => (
               <button key={id} type="button" onClick={() => goTab(id)} className="nav-link min-h-11 rounded-lg px-3 py-2 text-[15px] font-semibold text-[var(--text)]">
                 {pick(lang, label)}
               </button>
             ))}
           </nav>
           <span className="ms-auto shrink-0 lg:ms-0 [&_label]:ps-0 [&_select]:w-[7rem] [&_select]:max-w-none min-[420px]:[&_select]:w-[8.25rem] sm:[&_select]:w-auto sm:[&_select]:max-w-[11rem] [&_select]:text-sm [&_svg]:hidden"><LanguageSwitcher lang={lang} L={L} onChange={changeLang} dark /></span>
-          <button type="button" onClick={() => goTab("privacy")}
+          <button type="button" onClick={() => goTab(signedIn ? "privacy" : "login")}
             className="hidden min-h-11 shrink-0 items-center rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-[15px] font-semibold sm:flex">
-            {pick(lang, ["My Data", "Mera Data", "میرا ڈیٹا", "بياناتي"])}
+            {signedIn
+              ? pick(lang, ["My Data", "Mera Data", "میرا ڈیٹا", "بياناتي"])
+              : pick(lang, ["Login (optional)", "Login (optional)", "لاگ ان (اختیاری)", "تسجيل الدخول (اختياري)"])}
           </button>
         </header>
         <nav className="mt-2 grid grid-cols-3 gap-1.5 lg:hidden" aria-label={pick(lang, ["Main", "Main", "اہم", "الرئيسية"])}>
-          {([["study", ["Study", "Study", "اسٹڈی", "الدراسة"]], ["work", ["Jobs", "Jobs", "جابز", "الوظائف"]], ["visit", ["Visit", "Visit", "وزٹ", "الزيارة"]], ["hajj", ["Hajj & Umrah", "Hajj & Umrah", "حج و عمرہ", "الحج والعمرة"]], ["updates", ["Updates", "Updates", "اپڈیٹس", "التحديثات"]], ["privacy", ["My Data", "Mera Data", "میرا ڈیٹا", "بياناتي"]]] as [Tab, Quad][]).map(([id, label]) => (
+          {([["updates", ["Updates", "Updates", "اپڈیٹس", "التحديثات"]], ["guide", ["Help", "Madad", "مدد", "المساعدة"]], signedIn ? ["privacy", ["My Data", "Mera Data", "میرا ڈیٹا", "بياناتي"]] : ["login", ["Login (optional)", "Login (optional)", "لاگ ان (اختیاری)", "تسجيل الدخول (اختياري)"]]] as [Tab, Quad][]).map(([id, label]) => (
             <button key={id} type="button" onClick={() => goTab(id)}
               className="min-h-12 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-center text-[13.5px] font-semibold leading-tight shadow-sm">
               {pick(lang, label)}
@@ -568,13 +741,14 @@ export function App() {
           ))}
         </nav>
         {/* Viyora hero (26 Dec 2026, owner reference: GlobalVista-style
-            blue landmark hero + glass search card, adapted to our own
+            blue landmark hero + glass start card, adapted to our own
             brand/vision — not copied). Landmark collage uses our own
-            owned country photos; glass card tabs + country search go
-            straight into the eligibility flow; trust strip below. */}
+            owned country photos; the glass card is residence-first
+            (no destination search, no second purpose selector) and
+            leads into the single EasyStart flow; trust strip below. */}
         <section className="viyora-hero mt-3">
           <div className="viyora-hero-photos" aria-hidden="true">
-            {["France", "United States", "India", "Italy", "Egypt", "United Arab Emirates"].map((c, i) => {
+            {["France", "United States", "India", "United Arab Emirates"].map((c, i) => {
               const photo = countryPhoto(c);
               return photo ? <PhotoImg key={c} src={photo} alt="" decoding="async"
                 loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "low"} /> : null;
@@ -591,11 +765,9 @@ export function App() {
                            "ہر ملک کے لیے اسٹڈی، جابز، وزٹ اور حج/عمرہ — پہلے اہلیت چیک کریں، صرف وہی آپشنز دیکھیں جن کے لیے آپ واقعی اپلائی کر سکتے ہیں، پھر سرکاری ویب سائٹ پر خود اپلائی اور ادائیگی کریں۔",
                            "الدراسة والوظائف والزيارة والحج/العمرة لكل بلد — تحقق من أهليتك أولاً، وشاهد فقط الخيارات التي يمكنك التقديم عليها فعلاً، ثم قدّم وادفع بنفسك في الموقع الرسمي."])}
             </p>
-            <HeroSearch lang={lang}
-              onPickCountry={(c, door) => pickCountry(c, door)}
-              onGoTab={(t) => goTab(t)} />
+            <HeroStart lang={lang} residence={globalCtx.residence} nationality={globalCtx.nationality} />
             <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 lg:grid-cols-4">
-              {([[BadgeCheck, ["Free guidance", "Free guidance", "مفت رہنمائی", "إرشاد مجاني"]], [Landmark, ["Official links only", "Sirf official links", "صرف سرکاری لنکس", "روابط رسمية فقط"]], [ShieldCheck, ["No agent fee", "Agent fee nahi", "ایجنٹ فیس نہیں", "لا رسوم وكيل"]], [ListChecks, ["Login before your Guide — result saved", "Guide se pehle login — result save", "گائیڈ سے پہلے لاگ ان — نتیجہ محفوظ", "تسجيل الدخول قبل دليلك — النتيجة محفوظة"]]] as [typeof BadgeCheck, Quad][]).map(([Icon, label]) => (
+              {([[BadgeCheck, ["Free guidance", "Free guidance", "مفت رہنمائی", "إرشاد مجاني"]], [Landmark, ["Official links only", "Sirf official links", "صرف سرکاری لنکس", "روابط رسمية فقط"]], [ShieldCheck, ["No agent fee", "Agent fee nahi", "ایجنٹ فیس نہیں", "لا رسوم وكيل"]], [ListChecks, ["Login optional — updates + data saved", "Login optional — updates + data save", "لاگ ان اختیاری — اپڈیٹس + ڈیٹا محفوظ", "تسجيل الدخول اختياري — تحديثات + بيانات محفوظة"]]] as [typeof BadgeCheck, Quad][]).map(([Icon, label]) => (
                 <span key={label[0]} className="trust-pill flex min-w-0 items-center gap-1.5 text-[13.5px] font-bold leading-snug text-white">
                   <Icon size={16} aria-hidden className="shrink-0 text-[#f5c95c]" /><span className="min-w-0">{pick(lang, label)}</span>
                 </span>
@@ -684,23 +856,42 @@ export function App() {
                   onOpenUniversities={() => goTab("universities")}
                   onContextChange={setGlobalCtx}
                   onPhaseChange={setEasyPhase}
-                  onHome={() => { setEasyResume((prev) => ({ door: null, answers: {}, nonce: prev.nonce + 1 })); setEasyPhase("purpose"); setShowMore(false); window.scrollTo({ top: 0, behavior: "auto" }); }}
+                  onHome={() => { setEasyResume((prev) => ({ door: null, answers: {}, nonce: prev.nonce + 1 })); setEasyPhase(globalCtx.residence && globalCtx.nationality ? "purpose" : "origin"); setShowMore(false); window.scrollTo({ top: 0, behavior: "auto" }); }}
                   onComplete={(door, answers, ctx) => { setGlobalCtx(ctx); openGuide({ door, answers, ctx }); }}
                   onScanFirst={(goal, ctx) => { setGlobalCtx(ctx); setScanEntry((prev) => ({ goal, nonce: (prev?.nonce ?? 0) + 1, ctx })); goTab("file"); }} />
+                {/* Closing-soon deadlines stay on home, but AFTER the
+                    residence-first flow (28 Dec 2026): destination
+                    cards must never sit before Step 1 residence. */}
+                {(easyPhase === "purpose" || easyPhase === "origin") && (
+                  <ClosingSoonStrip lang={lang}
+                    onPickCountry={(c, door) => pickCountry(c, door)}
+                    onGoTab={(t) => goTab(t)} />
+                )}
                 {/* Recently viewed (26 Dec 2026): small section under
                     the purpose doors, only when this device has
                     viewed Guide options — otherwise it renders
                     nothing and the home page stays simple. */}
                 {pendingGuide && !signedIn && (
-                  <button type="button" onClick={() => openGuide(pendingGuide)}
-                    className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-5 py-3 text-center text-[16px] font-extrabold leading-snug text-white shadow-sm">
-                    {pick(lang, [
-                      `Your answers are saved (${pendingGuide.door} · ${pendingGuide.ctx.destination}) — login to see your Guide`,
-                      `Aap ke jawab save hain (${pendingGuide.door} · ${pendingGuide.ctx.destination}) — Guide dekhne ke liye login karein`,
-                      `آپ کے جواب محفوظ ہیں (${pendingGuide.door} · ${pendingGuide.ctx.destination}) — گائیڈ دیکھنے کے لیے لاگ ان کریں`,
-                      `إجاباتك محفوظة (${pendingGuide.door} · ${pendingGuide.ctx.destination}) — سجّل الدخول لرؤية دليلك`,
-                    ])}
-                  </button>
+                  <div className="space-y-2">
+                    <button type="button" onClick={() => openGuide(pendingGuide)}
+                      className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-5 py-3 text-center text-[16px] font-extrabold leading-snug text-white shadow-sm">
+                      {pick(lang, [
+                        `Your Guide is ready (${pendingGuide.door} · ${pendingGuide.ctx.destination}) — open it, no login needed`,
+                        `Aap ka Guide tayyar hai (${pendingGuide.door} · ${pendingGuide.ctx.destination}) — kholein, login zaroori nahi`,
+                        `آپ کا گائیڈ تیار ہے (${pendingGuide.door} · ${pendingGuide.ctx.destination}) — کھولیں، لاگ ان ضروری نہیں`,
+                        `دليلك جاهز (${pendingGuide.door} · ${pendingGuide.ctx.destination}) — افتحه، لا حاجة لتسجيل الدخول`,
+                      ])}
+                    </button>
+                    <button type="button" onClick={() => goTab("login")}
+                      className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3 text-center text-[15px] font-bold leading-snug shadow-sm">
+                      {pick(lang, [
+                        "Login (optional) — get updates, save all your data in your account",
+                        "Login (optional) — updates lein, saara data account mein save karein",
+                        "لاگ ان (اختیاری) — اپڈیٹس لیں، سارا ڈیٹا اکاؤنٹ میں محفوظ کریں",
+                        "تسجيل الدخول (اختياري) — احصل على التحديثات واحفظ كل بياناتك في حسابك",
+                      ])}
+                    </button>
+                  </div>
                 )}
                 {easyPhase === "purpose" && (
                   <RecentlyViewedSection lang={lang} onOpen={openRecentlyViewed} />
@@ -785,7 +976,8 @@ export function App() {
                 summary={pendingGuide
                   ? `${pendingGuide.door} · ${pendingGuide.ctx.destination}`
                   : pendingTab ?? undefined}
-                onLoggedIn={(consent) => void handleLoggedIn(consent)}
+                onLoggedIn={(consent) => void handleLoggedIn(consent, true)}
+                onSkip={() => { if (pendingGuide) openGuide(pendingGuide); else goBack(); }}
                 onBack={goBack} />
             )}
             {tab === "result" && (guideEntry ? (
@@ -793,6 +985,8 @@ export function App() {
                 onSeeMore={(door: EasyDoor) => goTab(door)}
                 onOpenFileBuilder={() => goTab("file")}
                 onOpenUniversities={() => goTab("universities")}
+                signedIn={signedIn}
+                onLoginOptional={() => goTab("login")}
                 onChangeAnswers={() => { setEasyResume((prev) => ({  door: guideEntry.door, answers: guideEntry.answers, gStep: -1, qIndex: 99, nonce: prev.nonce + 1 })); goTab("start"); }}
                 onChangeDestination={() => { setEasyResume((prev) => ({  door: guideEntry.door, answers: guideEntry.answers, gStep: 3, nonce: prev.nonce + 1 })); goTab("start"); }}
                 onContextChange={(ctx) => { saveGlobalContext(ctx); setGlobalCtx(ctx); setGuideEntry((prev) => prev ? { ...prev, ctx } : prev); }}
@@ -937,7 +1131,7 @@ export function App() {
           </div>
           <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4 text-[13px]">
             <p>© {new Date().getFullYear()} Viyora</p>
-            <p>{pick(lang, ["Free · Official links only · Login before your Guide", "Free · Sirf official links · Guide se pehle login", "مفت · صرف سرکاری لنکس · گائیڈ سے پہلے لاگ ان", "مجاني · روابط رسمية فقط · تسجيل الدخول قبل دليلك"])}</p>
+            <p>{pick(lang, ["Free · Official links only · Login optional", "Free · Sirf official links · Login optional", "مفت · صرف سرکاری لنکس · لاگ ان اختیاری", "مجاني · روابط رسمية فقط · تسجيل الدخول اختياري"])}</p>
           </div>
         </footer>
         )}
@@ -1902,7 +2096,7 @@ function Updates(props: {
               {displayTitle(u)}
             </a>
             {u.snippet && <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{u.snippet}</p>}
-            <ListingWarning warning={STUDY.find((x) => x.warning && (x.url === u.url || (domainOf(u.url) === "hec.gov.pk" && /chinese government scholarship|cgs/i.test(`${u.title} ${u.url}`))))?.warning} className="mt-2 text-sm" />
+            <ListingWarning warning={STUDY.find((x) => x.warning && (x.url === u.url || (domainOf(u.url) === "hec.gov.pk" && /chinese government scholarship|cgs/i.test(`${u.title} ${u.url}`)) || (x.id === "turkiye-burslari" && domainOf(u.url) === "turkiyeburslari.gov.tr" && /isdb/i.test(`${u.title} ${u.url}`))))?.warning} className="mt-2 text-sm" />
             {u.changeNote && (eff === "changed" || eff === "closed" || eff === "archived" || eff === "first-seen") && (
               <p className="mt-2 rounded-xl bg-[var(--surface2)] p-3 text-sm leading-relaxed">
                 <strong>{eff === "changed" ? L("What changed:", "Kya badla:") : L("Status note:", "Status note:")}</strong> {u.changeNote}

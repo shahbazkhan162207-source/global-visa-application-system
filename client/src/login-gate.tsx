@@ -1,10 +1,12 @@
-// Mid-flow login (owner rule 27 Dec 2026): the user starts the steps
-// freely — home country, purpose, destination, eligibility answers —
-// and login becomes compulsory only in the middle, before the
-// Guide/result/save. Never a login wall on the first screen, and no
-// "no login needed" wording anywhere. Answers are preserved across
-// login and the user returns to the exact Guide they were heading to;
-// their details + interest are saved to the database on login.
+// Optional login (owner rule 29 Dec 2026, supersedes the 27 Dec
+// compulsory mid-flow login): everything works without login — steps,
+// Guide/result, catalogue pages and tools, with saves on this device.
+// Login is offered only for its benefits: updates/deadline alerts,
+// all data saved in the account on every device, and tools/saved
+// items kept in the account. "Continue without login" is always
+// visible; answers are preserved either way, and on login the user's
+// details + interest are saved to the database and the exact Guide
+// they were viewing reopens.
 //
 // Honest states: Google sign-in is live only when the owner's Google
 // developer app is configured (auth-config.ts). Until then, where the
@@ -15,7 +17,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, BellRing, BookmarkCheck, ShieldCheck } from "lucide-react";
+import { BadgeCheck, BellRing, BookmarkCheck, ShieldCheck, Wrench } from "lucide-react";
 import { api, getSessionToken } from "./api";
 import { googleLoginConfigured, GOOGLE_CLIENT_ID } from "./auth-config";
 import { pick, type Lang } from "./i18n";
@@ -46,6 +48,8 @@ export function LoginGate(props: {
   /** Called after a real login; App saves interest + merges device
    *  data, then opens the exact Guide. */
   onLoggedIn: (alertConsent: boolean) => void;
+  /** Continue without login — the Guide/pages open as a guest. */
+  onSkip: () => void;
   onBack: () => void;
 }) {
   const { lang } = props;
@@ -120,38 +124,54 @@ export function LoginGate(props: {
 
   return (
     <section className="mx-auto mt-5 w-full max-w-xl rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7"
-      aria-label={pick(lang, ["Login to see your Guide", "Apna Guide dekhne ke liye login karein", "اپنا گائیڈ دیکھنے کے لیے لاگ ان کریں", "سجّل الدخول لرؤية دليلك"])}>
+      aria-label={pick(lang, ["Login (optional) and its benefits", "Login (optional) aur is ke faiday", "لاگ ان (اختیاری) اور اس کے فائدے", "تسجيل الدخول (اختياري) وفوائده"])}>
       <p className="flex items-center gap-2 text-[13px] font-extrabold uppercase tracking-wide text-[var(--teal)]">
         <BadgeCheck size={17} aria-hidden />
-        {pick(lang, ["Your answers are saved", "Aap ke jawab save hain", "آپ کے جواب محفوظ ہیں", "إجاباتك محفوظة"])}
+        {pick(lang, ["Login is optional", "Login optional hai", "لاگ ان اختیاری ہے", "تسجيل الدخول اختياري"])}
         {props.summary ? <span className="normal-case tracking-normal text-[var(--dim)]">· {props.summary}</span> : null}
       </p>
       <h2 data-page-heading tabIndex={-1} className="mt-2 text-[26px] font-extrabold leading-tight outline-none">
-        {pick(lang, ["One login — and your Guide is ready", "Bas ek login — aur aap ka Guide tayyar", "بس ایک لاگ ان — اور آپ کا گائیڈ تیار", "تسجيل دخول واحد — ودليلك جاهز"])}
+        {pick(lang, ["Use everything without login — login only for extra benefits", "Sab kuch login ke baghair use karein — login sirf extra faidon ke liye", "سب کچھ لاگ ان کے بغیر استعمال کریں — لاگ ان صرف اضافی فائدوں کے لیے", "استخدم كل شيء دون تسجيل دخول — سجّل فقط للمزايا الإضافية"])}
       </h2>
       <p className="mt-2 text-[15px] leading-relaxed text-[var(--dim)]">
         {pick(lang, [
-          "You have done the hard part. Login now so your result, details and interest are saved in your account — then your Guide opens right where you left off, with the same answers.",
-          "Mushkil hissa ho gaya. Ab login karein taake aap ka result, details aur interest aap ke account mein save ho jayein — phir aap ka Guide wahin se khulay ga jahan aap thay, unhi jawabon ke saath.",
-          "مشکل حصہ ہو گیا۔ اب لاگ ان کریں تاکہ آپ کا نتیجہ، تفصیلات اور دلچسپی آپ کے اکاؤنٹ میں محفوظ ہو جائیں — پھر آپ کا گائیڈ وہیں سے کھلے گا جہاں آپ تھے، انہی جوابوں کے ساتھ۔",
-          "لقد أنجزت الجزء الصعب. سجّل الدخول الآن لحفظ نتيجتك وتفاصيلك واهتمامك في حسابك — ثم يُفتح دليلك من حيث توقفت، بنفس الإجابات.",
+          "Your Guide, every country page and all tools work without login — your saves stay on this device. If you choose to log in, you get the benefits below and everything moves into your account.",
+          "Aap ka Guide, har mulk ka page aur saaray tools login ke baghair chaltay hain — aap ke saves is device par rehte hain. Agar aap login karna chahein to neeche walay faiday milenge aur sab kuch aap ke account mein chala jayega.",
+          "آپ کا گائیڈ، ہر ملک کا صفحہ اور تمام ٹولز لاگ ان کے بغیر چلتے ہیں — آپ کے سیوز اس ڈیوائس پر رہتے ہیں۔ اگر آپ لاگ ان کرنا چاہیں تو نیچے والے فائدے ملیں گے اور سب کچھ آپ کے اکاؤنٹ میں چلا جائے گا۔",
+          "دليلك وكل صفحات البلدان وكل الأدوات تعمل دون تسجيل دخول — وتبقى محفوظاتك على هذا الجهاز. إذا اخترت تسجيل الدخول تحصل على المزايا أدناه وينتقل كل شيء إلى حسابك.",
         ])}
       </p>
 
       <ul className="mt-4 space-y-2.5 text-[15px] font-medium leading-relaxed">
         <li className="flex items-start gap-2.5">
           <BookmarkCheck size={19} aria-hidden className="mt-0.5 shrink-0 text-[var(--teal)]" />
-          {pick(lang, ["Your Guide, saved options and checklist stay in your account on every device.", "Aap ka Guide, saved options aur checklist har device par aap ke account mein rahenge.", "آپ کا گائیڈ، محفوظ آپشنز اور چیک لسٹ ہر ڈیوائس پر آپ کے اکاؤنٹ میں رہیں گے۔", "يبقى دليلك وخياراتك المحفوظة وقائمتك في حسابك على كل جهاز."])}
+          {pick(lang, ["All your data saves in your account — Guide, details, saved options and checklist on every device.", "Aap ka saara data account mein save ho jata hai — Guide, details, saved options aur checklist har device par.", "آپ کا سارا ڈیٹا اکاؤنٹ میں محفوظ ہو جاتا ہے — گائیڈ، تفصیلات، محفوظ آپشنز اور چیک لسٹ ہر ڈیوائس پر۔", "تُحفظ كل بياناتك في حسابك — الدليل والتفاصيل والخيارات المحفوظة والقائمة على كل جهاز."])}
         </li>
         <li className="flex items-start gap-2.5">
           <BellRing size={19} aria-hidden className="mt-0.5 shrink-0 text-[var(--teal)]" />
-          {pick(lang, ["Deadline alerts for your interest group, so a last date never passes quietly.", "Aap ke interest group ki deadline alerts, taake koi last date chupke se na guzar jaye.", "آپ کے دلچسپی گروپ کی ڈیڈ لائن الرٹس، تاکہ کوئی آخری تاریخ خاموشی سے نہ گزر جائے۔", "تنبيهات المواعيد النهائية لمجموعة اهتمامك، حتى لا يمر أي موعد أخير بصمت."])}
+          {pick(lang, ["Our updates keep reaching you — deadline alerts for your interest group, so a last date never passes quietly.", "Hamari updates aap ko milti rahen gi — aap ke interest group ki deadline alerts, taake koi last date chupke se na guzar jaye.", "ہماری اپڈیٹس آپ کو ملتی رہیں گی — آپ کے دلچسپی گروپ کی ڈیڈ لائن الرٹس، تاکہ کوئی آخری تاریخ خاموشی سے نہ گزر جائے۔", "تصلك تحديثاتنا باستمرار — تنبيهات المواعيد النهائية لمجموعة اهتمامك، حتى لا يمر أي موعد أخير بصمت."])}
+        </li>
+        <li className="flex items-start gap-2.5">
+          <Wrench size={19} aria-hidden className="mt-0.5 shrink-0 text-[var(--teal)]" />
+          {pick(lang, ["Use our tools signed in — your saved results, checklists and file stay in your account, not just this phone.", "Hamare tools login karke use karein — aap ke saved results, checklists aur file sirf is phone par nahi, aap ke account mein rehte hain.", "ہمارے ٹولز لاگ ان کر کے استعمال کریں — آپ کے محفوظ نتائج، چیک لسٹیں اور فائل صرف اس فون پر نہیں، آپ کے اکاؤنٹ میں رہتے ہیں۔", "استخدم أدواتنا وأنت مسجل — تبقى نتائجك المحفوظة وقوائمك وملفك في حسابك، لا على هذا الهاتف فقط."])}
         </li>
         <li className="flex items-start gap-2.5">
           <ShieldCheck size={19} aria-hidden className="mt-0.5 shrink-0 text-[var(--teal)]" />
           {pick(lang, ["Only you see your data. Your Viyora password is only for this sign-in form — we never ask for passport, bank details, Gmail password or OTP.", "Aap ka data sirf aap dekhte hain. Aap ka Viyora password sirf is sign-in form ke liye hai — hum passport, bank details, Gmail password ya OTP kabhi nahi mangte.", "آپ کا ڈیٹا صرف آپ دیکھتے ہیں۔ آپ کا ویورا پاس ورڈ صرف اس سائن ان فارم کے لیے ہے — ہم پاسپورٹ، بینک تفصیلات، جی میل پاس ورڈ یا او ٹی پی کبھی نہیں مانگتے۔", "بياناتك تراها أنت فقط. كلمة مرور Viyora لهذا النموذج فقط — لا نطلب الجواز أو تفاصيل البنك أو كلمة مرور Gmail أو رمز التحقق أبداً."])}
         </li>
       </ul>
+
+      {!data?.authenticated && (
+        <button type="button" onClick={props.onSkip}
+          className="mt-5 flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-[#15803d] px-5 py-3 text-center text-[16px] font-extrabold leading-snug text-white">
+          {pick(lang, [
+            props.summary ? "Continue without login — open my Guide" : "Continue without login",
+            props.summary ? "Login ke baghair continue karein — mera Guide kholein" : "Login ke baghair continue karein",
+            props.summary ? "لاگ ان کے بغیر جاری رکھیں — میرا گائیڈ کھولیں" : "لاگ ان کے بغیر جاری رکھیں",
+            props.summary ? "المتابعة دون تسجيل دخول — افتح دليلي" : "المتابعة دون تسجيل دخول",
+          ])}
+        </button>
+      )}
 
       <label className="mt-4 flex items-start gap-2.5 rounded-2xl bg-[var(--surface2)] p-3.5 text-[14.5px] font-medium leading-relaxed">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)}
@@ -176,7 +196,7 @@ export function LoginGate(props: {
           </p>
           <button type="button" onClick={() => props.onLoggedIn(consent)}
             className="flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-[#15803d] px-5 py-3 text-[17px] font-extrabold text-white">
-            {pick(lang, ["Continue to my Guide", "Mere Guide par jayein", "میرے گائیڈ پر جائیں", "المتابعة إلى دليلي"])}
+            {pick(lang, [props.summary ? "Continue to my Guide" : "Continue", props.summary ? "Mere Guide par jayein" : "Continue karein", props.summary ? "میرے گائیڈ پر جائیں" : "جاری رکھیں", props.summary ? "المتابعة إلى دليلي" : "متابعة"])}
           </button>
           <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()}
             className="flex min-h-12 w-full items-center justify-center rounded-2xl border border-[var(--border)] px-5 py-2.5 font-bold disabled:opacity-50">
@@ -204,11 +224,8 @@ export function LoginGate(props: {
           {!googleLoginConfigured() && (
             <div className="border-t border-[var(--border)] pt-4">
               <button type="button" onClick={() => setShowGoogleNote((v) => !v)} aria-expanded={showGoogleNote}
-                className="flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl border border-[var(--border-strong)] bg-white px-5 py-3 text-[15px] font-bold text-[#1f1f1f] shadow-sm">
-                <GoogleMark /> Continue with Google
-                <span className="rounded-full bg-[var(--surface2)] px-2 py-0.5 text-[12px] font-extrabold text-[var(--dim)]">
-                  {pick(lang, ["at public launch", "public launch par", "عوامی لانچ پر", "عند الإطلاق العام"])}
-                </span>
+                className="mx-auto flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[13.5px] font-semibold text-[var(--dim)]">
+                <GoogleMark /> {pick(lang, ["Google login — at public launch", "Google login — public launch par", "گوگل لاگ ان — عوامی لانچ پر", "تسجيل الدخول عبر Google — عند الإطلاق العام"])}
               </button>
               <p role="status" className="mt-2.5 text-center text-[13.5px] leading-relaxed text-[var(--dim)]">
                 {pick(lang, [

@@ -129,15 +129,18 @@ export function maskEmail(email: string): string {
  *  A collaborator counts the same however they arrive (direct peer,
  *  or via the owner's Muse acting for them) and is checked before any
  *  owner/schedule exemption, so that path can never fall through
- *  unthrottled. Scheduled/agent runs are "system" and not throttled
- *  here (the refresh engine dedupes those itself). */
+ *  unthrottled. Only a verified owner schedule run is "system" and
+ *  not throttled here (the refresh engine dedupes those itself).
+ *  A caller with no viewer at all is a signed-out guest on a public
+ *  link — keyed "guest" and burst-limited like everyone else, never
+ *  exempt. */
 export function viewerKey(ctx: { viewer?: unknown }): string {
   const v = ctx.viewer as {
     source?: string; museId?: string; isOwner?: boolean;
     delegate?: string; shareId?: string;
     onBehalfOf?: { museId?: string };
   } | undefined;
-  if (!v) return "system";
+  if (!v) return "guest";
   if (v.onBehalfOf?.museId) return `peer:${v.onBehalfOf.museId}`;
   if (v.source === "peer" && v.museId) return `peer:${v.museId}`;
   if (v.delegate === "schedule" && v.isOwner) return "system";

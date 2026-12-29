@@ -20,7 +20,7 @@ import {
 import { GUIDES } from "./visa-data";
 import {
   ALL_COUNTRIES_SORTED, CountryPicker, REGIONS, VisaRatioCard, directoryCountryFor,
-  CountryChangeBar, countryIso, countryTheme, flagEmoji, isPakistanOnlyText, loadGlobalContext, regionOf, regionTheme, saveGlobalContext,
+  CountryChangeBar, countryIso, countryTheme, flagEmoji, isPakistanOnlyText, loadGlobalContext, regionOf, regionTheme, saveGlobalContext, studyCountryInScope,
   type GlobalContext,
 } from "./global-flow";
 import { downloadBlob, mergeToPdf, type MergeEntry } from "./file-tools";
@@ -1096,7 +1096,7 @@ export function studyResults(answers: Record<string, string>, t: (q: Quad) => st
     // shown as apply-able to another nationality — their country may have
     // its own route on the same official site.
     .filter((s) => ctx.nationality === "Pakistan" || !isPakistanOnlyText(`${s.title} ${s.eligibility}`))
-    .filter((s) => !dest || s.country === dest || s.country.includes("Multiple"))
+    .filter((s) => studyCountryInScope(s.country, dest))
     // Funding type chosen right after the country decides what shows:
     // Fully Funded never shows a discount/self-funded route, and so on.
     .filter((s) => fundingMatches(answers.funding, s))
@@ -1283,7 +1283,7 @@ export function workResults(answers: Record<string, string>, t: (q: Quad) => str
   const scored = JOB_CHANNELS
     // Pakistan-government channels (BEOE/OEC) are for Pakistani workers;
     // other nationalities get the global channels instead.
-    .filter((j) => ctx.nationality === "Pakistan" || !/beoe|oec|pakistan/i.test(`${j.id} ${j.title} ${j.source}`))
+    .filter((j) => ctx.nationality === "Pakistan" || !/^(beoe|oec)-/i.test(j.id))
     .filter((j) => !dest || j.countries.includes(dest))
     .map((j) => {
     let score = 0;
@@ -1388,10 +1388,17 @@ export function workResults(answers: Record<string, string>, t: (q: Quad) => str
     eligibility: verdict.state,
     key: j.id,
     title: j.title,
-    canApply: t([`Country: ${dest || j.countries.join(", ")}. Work: ${j.trades.join(", ")}.`, `Mulk: ${dest || j.countries.join(", ")}. Kaam: ${j.trades.join(", ")}.`, `ملک: ${dest || j.countries.join("، ")}۔ کام: ${j.trades.join("، ")}۔`, `البلد: ${dest || j.countries.join("، ")}. العمل: ${j.trades.join("، ")}.`]),
+    warning: j.warning,
+    canApply: `${t([`Country: ${dest || j.countries.join(", ")}. Work: ${j.trades.join(", ")}.`, `Mulk: ${dest || j.countries.join(", ")}. Kaam: ${j.trades.join(", ")}.`, `ملک: ${dest || j.countries.join("، ")}۔ کام: ${j.trades.join("، ")}۔`, `البلد: ${dest || j.countries.join("، ")}. العمل: ${j.trades.join("، ")}.`])}${j.whoCanApply ? ` ${j.whoCanApply}` : ""}${j.visaRoute ? ` ${j.visaRoute}` : ""}${j.sponsorship ? ` ${j.sponsorship}` : ""}`,
     cost: `${t(["Never pay anyone for a job. ", "Job ke liye kisi ko paisay kabhi na dein. ", "نوکری کے لیے کسی کو پیسے کبھی نہ دیں۔ ", "لا تدفع لأحد مقابل وظيفة أبداً. "])}${firstSentence(j.salaryNote)}`,
-    lastDate: t(["Jobs change every day. Check the official list today and apply fast to real jobs.", "Jobs roz badalti hain. Aaj hi official list check karein aur asal jobs mein jald apply karein.", "نوکریاں روز بدلتی ہیں۔ آج ہی سرکاری فہرست چیک کریں اور اصل نوکریوں میں جلد اپلائی کریں۔", "الوظائف تتغير كل يوم. تحقق من القائمة الرسمية اليوم وقدّم بسرعة للوظائف الحقيقية."]),
-    documents: t(["Passport, national ID card copy, experience papers, photos. Full list below.", "Passport, national ID card copy, tajurbay ke papers, photos. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تجربے کے کاغذات، تصاویر۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، أوراق خبرة، صور. القائمة الكاملة أدناه."]),
+    /* Date-rule routes (Germany/Netherlands 2027 thresholds, UK
+       Graduate application-date rule) show their own deadline note
+       + timeline label in the Guide, Compare and Timeline instead
+       of the generic jobs line (29 Dec 2026). */
+    lastDate: j.timelineLabel && j.deadlineNote ? j.deadlineNote
+      : t(["Jobs change every day. Check the official list today and apply fast to real jobs.", "Jobs roz badalti hain. Aaj hi official list check karein aur asal jobs mein jald apply karein.", "نوکریاں روز بدلتی ہیں۔ آج ہی سرکاری فہرست چیک کریں اور اصل نوکریوں میں جلد اپلائی کریں۔", "الوظائف تتغير كل يوم. تحقق من القائمة الرسمية اليوم وقدّم بسرعة للوظائف الحقيقية."]),
+    deadlineChipLabel: j.timelineLabel,
+    documents: `${t(["Passport, national ID card copy, experience papers, photos. Full list below.", "Passport, national ID card copy, tajurbay ke papers, photos. Poori list neeche hai.", "پاسپورٹ، شناختی کارڈ نقل، تجربے کے کاغذات، تصاویر۔ پوری فہرست نیچے ہے۔", "جواز، نسخة هوية، أوراق خبرة، صور. القائمة الكاملة أدناه."])}${j.documents ? ` ${j.documents}` : ""}`,
     nextStep: j.how[0] ?? t(["Open the official site below.", "Neeche official site kholein.", "نیچے سرکاری ویب سائٹ کھولیں۔", "افتح الموقع الرسمي أدناه."]),
     process: j.how.length ? j.how : officialProcess(t),
     why: [...verdict.notes, ...why], missing,
@@ -1652,7 +1659,7 @@ function DestinationSpotlight(props: {
   const studyRoutes = STUDY
     .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isExpired(s.deadline))
     .filter((s) => ctx.nationality === "Pakistan" || !isPakistanOnlyText(`${s.title} ${s.eligibility}`))
-    .filter((s) => s.country === dest || s.country.includes("Multiple"))
+    .filter((s) => studyCountryInScope(s.country, dest))
     .filter((s) => fundingMatches(props.funding, s))
     .filter((s) => listingMatchesFieldSelection(s, props.field, props.subfield))
     .filter((s) => listingMatchesLevel(s, props.level))
@@ -1682,7 +1689,7 @@ function DestinationSpotlight(props: {
   const workVerdicts = new Map(JOB_CHANNELS.map((j) => [j.id,
     workEligibility(j, workAnswers, t, workFamilyTrades ? { wantedTrades: workFamilyTrades } : undefined)]));
   const workChannels = JOB_CHANNELS
-    .filter((j) => ctx.nationality === "Pakistan" || !/beoe|oec|pakistan/i.test(`${j.id} ${j.title} ${j.source}`))
+    .filter((j) => ctx.nationality === "Pakistan" || !/^(beoe|oec)-/i.test(j.id))
     .filter((j) => j.countries.includes(dest))
     .filter((j) => workTierOf(j) !== "none")
     .filter((j) => workVerdicts.get(j.id)?.state !== "no")
@@ -1985,11 +1992,12 @@ function DestinationSpotlight(props: {
    checklist and official links. Rendered by App as its own tab/page,
    never inline under the questions. */
 
-/* Save result (27 Dec 2026 login rule): the Guide opens only
-   after the mid-flow login, and the result saves to the account
-   database. Email updates are not faked — nothing is sent until
-   the owner connects an email provider at launch. */
-function SaveResultCard(props: { t: (q: Quad) => string; door: EasyDoor; summary: string }) {
+/* Save result (optional login, 29 Dec 2026): the Guide opens for
+   everyone. A guest's save stays on this device and merges into the
+   account if they later choose to log in; a signed-in user's save
+   goes to their account database. Email updates are not faked —
+   nothing is sent until the owner connects an email provider. */
+function SaveResultCard(props: { t: (q: Quad) => string; door: EasyDoor; summary: string; signedIn?: boolean; onLoginOptional?: () => void }) {
   const { t } = props;
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -2004,17 +2012,34 @@ function SaveResultCard(props: { t: (q: Quad) => string; door: EasyDoor; summary
   };
   return (
     <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["Save your result", "Apna result save karein", "اپنا نتیجہ محفوظ کریں", "احفظ نتيجتك"])}>
-      <h3 className="text-lg font-bold">{t(["Save your result in your account", "Apna result apne account mein save karein", "اپنا نتیجہ اپنے اکاؤنٹ میں محفوظ کریں", "احفظ نتيجتك في حسابك"])}</h3>
+      <h3 className="text-lg font-bold">{props.signedIn
+        ? t(["Save your result in your account", "Apna result apne account mein save karein", "اپنا نتیجہ اپنے اکاؤنٹ میں محفوظ کریں", "احفظ نتيجتك في حسابك"])
+        : t(["Save your result on this device", "Apna result is device par save karein", "اپنا نتیجہ اس ڈیوائس پر محفوظ کریں", "احفظ نتيجتك على هذا الجهاز"])}</h3>
       <p className="mt-1 text-[15px] leading-relaxed text-[var(--dim)]">
-        {t(["Your result saves in your account, so you can come back to it anytime on any phone. Documents stay on your phone; Export/Delete My Data is in My Data & Privacy.",
-            "Aap ka result aap ke account mein save hota hai, taake aap kabhi bhi kisi bhi phone se wapas aa saken. Documents phone par rehte hain; Export/Delete My Data, My Data & Privacy mein hai.",
-            "آپ کا نتیجہ آپ کے اکاؤنٹ میں محفوظ ہوتا ہے۔ دستاویزات فون پر رہتی ہیں۔",
-            "تُحفظ نتيجتك في حسابك. المستندات تبقى على هاتفك."])}
+        {props.signedIn
+          ? t(["Your result saves in your account, so you can come back to it anytime on any phone. Documents stay on your phone; Export/Delete My Data is in My Data & Privacy.",
+              "Aap ka result aap ke account mein save hota hai, taake aap kabhi bhi kisi bhi phone se wapas aa saken. Documents phone par rehte hain; Export/Delete My Data, My Data & Privacy mein hai.",
+              "آپ کا نتیجہ آپ کے اکاؤنٹ میں محفوظ ہوتا ہے۔ دستاویزات فون پر رہتی ہیں۔",
+              "تُحفظ نتيجتك في حسابك. المستندات تبقى على هاتفك."])
+          : t(["No login needed — this saves on this device. Login is optional: if you log in, our updates keep reaching you, all your data saves in your account on every device, and you use our tools signed in.",
+              "Login zaroori nahi — ye is device par save hota hai. Login optional hai: agar login karein to hamari updates milti rahen gi, saara data account mein har device par save hoga, aur tools login karke use honge.",
+              "لاگ ان ضروری نہیں — یہ اس ڈیوائس پر محفوظ ہوتا ہے۔ لاگ ان اختیاری ہے: اگر لاگ ان کریں تو ہماری اپڈیٹس ملتی رہیں گی، سارا ڈیٹا اکاؤنٹ میں ہر ڈیوائس پر محفوظ ہوگا، اور ٹولز لاگ ان کر کے استعمال ہوں گے۔",
+              "لا حاجة لتسجيل الدخول — يُحفظ هذا على جهازك. تسجيل الدخول اختياري: إذا سجلت تصلك تحديثاتنا وتُحفظ كل بياناتك في حسابك على كل جهاز وتستخدم أدواتنا وأنت مسجل."])}
       </p>
       <button type="button" onClick={() => void save()} disabled={busy}
         className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-5 py-3 font-semibold text-white dark:bg-[#7cc4de] dark:text-[#0b1116] sm:w-auto">
-        <CheckCircle2 size={20} aria-hidden /> {saved ? t(["Saved in your account ✓ — tap again to remove", "Account mein save ho gaya ✓ — hatane ke liye dobara dabayein", "آپ کے اکاؤنٹ میں محفوظ ہو گیا ✓", "تم الحفظ في حسابك ✓"]) : busy ? t(["Saving…", "Save ho raha hai…", "محفوظ ہو رہا ہے…", "جارٍ الحفظ…"]) : t(["Save this result", "Ye result save karein", "یہ نتیجہ محفوظ کریں", "احفظ هذه النتيجة"])}
+        <CheckCircle2 size={20} aria-hidden /> {saved
+          ? (props.signedIn
+            ? t(["Saved in your account ✓ — tap again to remove", "Account mein save ho gaya ✓ — hatane ke liye dobara dabayein", "آپ کے اکاؤنٹ میں محفوظ ہو گیا ✓", "تم الحفظ في حسابك ✓"])
+            : t(["Saved on this device ✓ — tap again to remove", "Is device par save ho gaya ✓ — hatane ke liye dobara dabayein", "اس ڈیوائس پر محفوظ ہو گیا ✓", "تم الحفظ على هذا الجهاز ✓"]))
+          : busy ? t(["Saving…", "Save ho raha hai…", "محفوظ ہو رہا ہے…", "جارٍ الحفظ…"]) : t(["Save this result", "Ye result save karein", "یہ نتیجہ محفوظ کریں", "احفظ هذه النتيجة"])}
       </button>
+      {!props.signedIn && props.onLoginOptional && (
+        <button type="button" onClick={props.onLoginOptional}
+          className="mt-2.5 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-5 py-3 font-bold sm:w-auto">
+          {t(["Login (optional) — updates + data in my account", "Login (optional) — updates + data mere account mein", "لاگ ان (اختیاری) — اپڈیٹس + ڈیٹا میرے اکاؤنٹ میں", "تسجيل الدخول (اختياري) — التحديثات + البيانات في حسابي"])}
+        </button>
+      )}
       {note && <p role="alert" className="mt-2 text-[15px] font-semibold text-[var(--red)]">{note}</p>}
     </section>
   );
@@ -2131,6 +2156,10 @@ export function EasyResultGuide(props: {
   onOpenUniversities?: () => void;
   onChangeAnswers: () => void;
   onChangeDestination: () => void;
+  /* Optional login (29 Dec 2026): guests see the benefit offer in
+     the save card; signed-in users save straight to their account. */
+  signedIn?: boolean;
+  onLoginOptional?: () => void;
   /* Easy country change in the Guide (27 Dec 2026): tap a chip in
      the always-visible bar, change only that country, results
      recompute strictly for the new country, answers preserved. */
@@ -2291,7 +2320,7 @@ export function EasyResultGuide(props: {
             aria-label={t(["Your choices", "Aap ki choices", "آپ کی چوائسز", "اختياراتك"])}>
             {choiceChips.join(" · ")}
           </p>
-          <SaveResultCard t={t} door={door} summary={`${destLabel} — ${t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)}: ${choiceChips.join(" · ")}`} />
+          <SaveResultCard t={t} door={door} signedIn={props.signedIn} onLoginOptional={props.onLoginOptional} summary={`${destLabel} — ${t(ALL_DOORS.find((d) => d.id === door)?.label ?? DOORS[0]!.label)}: ${choiceChips.join(" · ")}`} />
           <div>
             <button type="button" onClick={() => setShowChange((v) => !v)} aria-expanded={showChange}
               className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-3 text-base font-semibold shadow-sm">
@@ -2908,7 +2937,11 @@ export function EasyStart(props: {
 }) {
   const { lang } = props;
   const t = (q: Quad) => pick(lang, q);
-  /* Final flow (owner order 21 Dec 2026), every select opens the next page:
+  /* Final flow (owner order 21 Dec 2026; residence-first guard
+     28 Dec 2026), every select opens the next page:
+     PAGE 0 residence -> passport (always first when not saved, even
+     if a destination/deadline card was tapped first — that choice is
+     remembered and resumed only after residence + passport)
      PAGE 1 purpose (Study / Job / Visit / Hajj-Umrah, each its own theme)
      PAGE 2 destination region -> specific country (region theme)
      PAGE 3 country page (flag + flag-colour theme) with purpose options
@@ -2919,18 +2952,36 @@ export function EasyStart(props: {
   type Phase = "origin" | "purpose" | "countryPurpose" | "region" | "country" | "home" | "questions";
   const [door, setDoor] = useState<EasyDoor | null>(props.initialDoor ?? null);
   const [answers, setAnswers] = useState<Record<string, string>>(props.initialAnswers ?? {});
-  const [phase, setPhase] = useState<Phase>(() => {
+  /* Country-first guard (28 Dec 2026): destination-first entry points
+     (deadline strip, country cards, category/help shortcuts) used to
+     jump straight to questions/region when residence + passport were
+     not saved yet. Now origin always comes first; the tapped choice
+     is remembered in props and resumed after Step 1 + Step 2. */
+  const [originWasIncompleteAtStart] = useState(() => {
+    const saved = loadGlobalContext();
+    return !(saved.residence && saved.nationality);
+  });
+  const resumeAfterOrigin = (): Phase => {
+    if (!originWasIncompleteAtStart) return "purpose";
     if (props.initialPickedCountry && props.initialDoor && props.initialDoor !== "hajj") return "questions";
     if (props.initialPickedCountry) return "countryPurpose";
     if (props.initialGStep === 3 && props.initialDoor) return "region";
     if (props.initialGStep === 4 && props.initialDoor) return "home";
     if (props.initialDoor) return "questions";
+    return "purpose";
+  };
+  const [phase, setPhase] = useState<Phase>(() => {
     /* Start mein hi user bata de (25 Dec 2026): a new visitor first
        tells where they live + their passport country, then purpose,
        tests, options, fees and documents all follow that country.
        No country is assumed — not Pakistan, not any other. */
-    const saved = loadGlobalContext();
-    return saved.residence && saved.nationality ? "purpose" : "origin";
+    if (originWasIncompleteAtStart) return "origin";
+    if (props.initialPickedCountry && props.initialDoor && props.initialDoor !== "hajj") return "questions";
+    if (props.initialPickedCountry) return "countryPurpose";
+    if (props.initialGStep === 3 && props.initialDoor) return "region";
+    if (props.initialGStep === 4 && props.initialDoor) return "home";
+    if (props.initialDoor) return "questions";
+    return "purpose";
   });
   const [qIndex, setQIndex] = useState(() => {
     if (!props.initialDoor || props.initialQIndex === undefined) return 0;
@@ -3219,7 +3270,7 @@ export function EasyStart(props: {
           )}
         </div>
         )}
-        <CountryChangeBar lang={lang} ctx={gctx} lockDestination={door === "hajj"}
+        <CountryChangeBar lang={lang} ctx={gctx} sticky lockDestination={door === "hajj"}
           onChange={(next) => {
             updateCtx(next);
             /* Changing a country mid-flow keeps every answer; only
@@ -3230,7 +3281,7 @@ export function EasyStart(props: {
                 !(next.destination !== "any" && (q.id === "country" || q.id === "region")));
               if (qIndex > qs.length - 1) setQIndex(Math.max(0, qs.length - 1));
             }
-            if (phase === "origin" && next.residence && next.nationality) { setEditHome(null); go("purpose"); }
+            if (phase === "origin" && next.residence && next.nationality) { setEditHome(null); go(resumeAfterOrigin()); }
           }} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3312,7 +3363,7 @@ export function EasyStart(props: {
               <h3 className="text-2xl font-extrabold leading-tight">{t(["Which country's passport do you have?", "Aap ke paas kis mulk ka passport hai?", "آپ کے پاس کس ملک کا پاسپورٹ ہے؟", "جواز أي بلد لديك؟"])}</h3>
               {gctx.residence && (
                 <button type="button" aria-label={`${t(["Same as above", "Oopar wala hi hai", "اوپر والا ہی ہے", "نفس ما سبق"])} — ${gctx.residence}`}
-                  onClick={() => { updateCtx({ nationality: gctx.residence }); setEditHome(null); go("purpose"); }}
+                  onClick={() => { updateCtx({ nationality: gctx.residence }); setEditHome(null); go(resumeAfterOrigin()); }}
                   className="mt-3 flex door-card min-h-[72px] w-full items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left shadow-sm sm:p-5">
                   <FlagCircle iso={countryIso(gctx.residence)} fallback={flagEmoji(gctx.residence)} size={48} className="ring-2 ring-[var(--border)]" />
                   <span>
@@ -3324,7 +3375,7 @@ export function EasyStart(props: {
               <div className="mt-3">
                 <CountryPicker lang={lang} value={gctx.nationality} countries={ALL_COUNTRIES_SORTED}
                   searchLabel={["Search passport country…", "Passport wala mulk search karein…", "پاسپورٹ والا ملک تلاش کریں…", "ابحث عن بلد الجواز…"]}
-                  onPick={(c) => { updateCtx({ nationality: c }); setEditHome(null); go("purpose"); }} />
+                  onPick={(c) => { updateCtx({ nationality: c }); setEditHome(null); go(resumeAfterOrigin()); }} />
               </div>
             </div>
           ) : (

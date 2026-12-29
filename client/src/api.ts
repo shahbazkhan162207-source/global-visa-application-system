@@ -6,8 +6,8 @@
 // pulls in any server runtime (bun:sqlite, file APIs, etc.). With
 // `verbatimModuleSyntax: true`, dropping `type` is a compile error.
 //
-// Mid-flow login (27 Dec 2026): steps first, compulsory login before
-// the Guide/result. `actionFetch` (see local-api.ts) routes signed-in
+// Optional login (29 Dec 2026): everything works as a guest; login
+// adds updates + account-saved data. `actionFetch` (see local-api.ts) routes signed-in
 // personal data to the server database, keeps pre-login saves on this
 // device (merged into the account at login), and runs the same action
 // contract locally on a static host (GitHub Pages), where Google

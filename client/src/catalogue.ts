@@ -32,6 +32,37 @@ export interface StudyListing {
    *  HEC date unconfirmed). The chip shows this label instead;
    *  the date still drives expiry/sorting. */
   deadlineChipLabel?: string;
+  /** Nearest actionable round deadline (ISO date) when the stored
+   *  `deadline` is a later final round (KAUST: Round 2 closes
+   *  3 Jan 2027, final Round 3 deadline 21 Mar 2027). The home
+   *  Closing Soon strip counts down to this round first, so a
+   *  multi-round listing is never hidden by its final date; after
+   *  this round passes it falls back to the stored final deadline. */
+  nextRoundDeadline?: string;
+  /** Short plain-words note shown with the next-round date on the
+   *  home Closing Soon card (what opens next, tentative dates). */
+  nextRoundNote?: string;
+  /** Verified closing time shown next to the date on the home
+   *  Closing Soon card, e.g. "4:00 PM Pakistan time (16:00 PKT)".
+   *  Only where the official page states a time — never guessed. */
+  deadlineTimeLabel?: string;
+  /** Short plain-words context line on the home Closing Soon card
+   *  (KAUST nextRoundNote style): who this date is for / what it is
+   *  NOT, so a narrow deadline is never read as a general one
+   *  (Mundus Journalism programme-only, MEXT school-teachers-only). */
+  closingSoonNote?: string;
+  /** Bold safety line on the home Closing Soon card, rendered as its
+   *  own alert (Eiffel institution-only, MEXT Research closed). */
+  closingSoonWarning?: string;
+  /** Opt-in: show this listing on the home Closing Soon strip even
+   *  though it carries a deadlineChipLabel (institution-only date).
+   *  Only honoured when closingSoonWarning is set, so the card can
+   *  never appear without its bold warning (Eiffel, 29 Dec 2026). */
+  closingSoonInclude?: boolean;
+  /** Same-day tie-break on the home Closing Soon strip (lower
+   *  first) when several verified deadlines share one date
+   *  (3 Jan 2027: KAUST Round 2, Flood Risk, GroundwatCh). */
+  closingSoonPriority?: number;
   /** Safety-critical warning that must be rendered as its own bold
    *  alert on every surface showing this listing (Guide card,
    *  compare popup, Personal Report, saved alerts, Official
@@ -116,6 +147,11 @@ export type FundingTag = "Government scholarship" | "University scholarship" | "
 const EXTRA_FUNDING_TAGS: Record<string, FundingTag[]> = {
   "erasmus-mundus": ["Exchange / programme funding", "Merit-based"],
   "mundus-journalism": ["Exchange / programme funding"],
+  "flood-risk-management": ["Exchange / programme funding"],
+  "groundwatch": ["Exchange / programme funding"],
+  "cybersure": ["Exchange / programme funding"],
+  "imsiss": ["Exchange / programme funding"],
+  "europubhealth-plus": ["Exchange / programme funding"],
   "slovakia-nsp": ["Exchange / programme funding"],
   "eiffel-france": ["Merit-based"],
   "hkpfs-hongkong": ["Merit-based"],
@@ -395,7 +431,7 @@ export function closestBroadRoutes(fieldLabel: string, listings: StudyListing[])
 export const STUDY: StudyListing[] = [
   {
     id: "stipendium-hungaricum",
-    title: "Stipendium Hungaricum Scholarship 2027/28 — OPEN (Hungary portal extended to 1 Feb 2027; Pakistan: confirm your HEC date yourself — do not wait for 1 Feb)", status: "open",
+    title: "Stipendium Hungaricum Scholarship 2027/28 — OPEN", status: "open",
     institution: "Hungarian Government (Tempus Public Foundation) + HEC Pakistan",
     country: "Hungary", region: "Europe", level: "Bachelor / Master / PhD",
     subjects: ["Engineering", "Computer Science", "Medicine", "Business", "Agriculture", "Social Sciences", "Arts"],
@@ -403,13 +439,12 @@ export const STUDY: StudyListing[] = [
     funding: "Official 2027/28 Calls (checked 23 Dec 2026): tuition-free education; monthly stipend HUF 43,700 for bachelor/master/one-tier master (12 months a year) and HUF 140,000 (doctoral first phase) rising to HUF 180,000 (second phase); free dormitory place if capacity allows or HUF 40,000/month accommodation contribution; medical cover plus supplementary insurance up to HUF 65,000/year. The Calls warn this is a contribution and does not fully cover living costs — you need some of your own money, especially in Budapest. Application has no additional costs; the official Call advises not applying through agencies. We have no link with this programme; apply yourself on the official portals.",
     ielts: "Check programme", minMarks: null, budget: "Free to apply",
     deadline: "2027-02-01",
-    deadlineChipLabel: "Pakistan: HEC date NOT confirmed — do not wait for 1 Feb",
-    warning: "PAKISTAN — DO NOT WAIT FOR 1 FEBRUARY. Nomination from Pakistan is routed through HEC, and applying on BOTH portals is mandatory: scholarship.hec.gov.pk AND apply.stipendiumhungaricum.hu — missing either one means your candidature will not be considered. A HAT/USAT score of minimum 50% is mandatory (HAT validity 2 years, USAT validity 1 year); without it your application will not be processed. Hungary (Tempus) extended its portal to 1 February 2027, but HEC's own deadline may be earlier and is NOT confirmed here: the official HEC How to Apply / Eligibility pages re-checked on 28 Dec 2026 still show the previous cycle (15 January 2026, HAT/USAT test 1 February 2026), so no 2027/28 HEC date can be confirmed from them — 15 January 2027 is NOT a confirmed HEC date. Confirm your HEC date yourself on the HEC portal and complete BOTH portals and your test registration as soon as possible.",
-    deadlineNote: "CHANGED — Hungary extended its portal to 1 February 2027; Pakistan HEC date NOT confirmed (last checked 28 Dec 2026). OPEN: the original official apply news (14 December 2026) set the Hungarian deadline at 15 January 2027, 2 p.m. Central European Time, and later official Stipendium Hungaricum news (22 December 2026) extended the Hungarian (Tempus) portal to 1 February 2027 — that 1 February date is the Hungarian portal date only, and the extension news states no closing time, so submit well before it. PAKISTAN: all nominations are routed through HEC and BOTH portals are mandatory (scholarship.hec.gov.pk and apply.stipendiumhungaricum.hu). HEC's own deadline may be earlier than 1 February and is not confirmed on this card: the official HEC How to Apply and Eligibility Criteria pages re-checked on 28 Dec 2026 still show the previous cycle (HEC portal closing 15 January 2026, 16:00 Pakistan time; HAT/USAT test 1 February 2026), so they do not confirm any 2027/28 HEC date — do not treat 15 January 2027 as a confirmed date. Confirm your date yourself on scholarship.hec.gov.pk / HEC announcements, register for HAT/USAT at etc.hec.gov.pk (minimum 50% score mandatory; HAT validity 2 years, USAT 1 year), and finish both portals and test registration as soon as possible — never plan around 1 February alone. The main website stipendiumhungaricum.hu is temporarily unavailable 23 December 2026 to 4 January 2027, but the application platform https://apply.stipendiumhungaricum.hu/ stays accessible for preparing and submitting. Sending partners forward nomination lists by 28 February 2027 (official Call — confirm any change on the official page); only nominated applicants are considered.",
-    eligibility: "Bachelor, master, one-tier master (e.g. Medicine, Dentistry, Pharmacy, Law, Architecture, Veterinary) and doctoral full-degree studies; Pakistan is a listed sending partner in both official 2027/28 Calls, and you may apply only for the scholarship types/study fields agreed for Pakistan. You must hold the citizenship of your sending country. Not eligible: Hungarian citizens including dual citizens, stateless persons and refugees/protected persons (official Call); applicants born after 31 August 2009 (under 18 on 31 August 2027, except Dance). Each Sending Partner (HEC for Pakistan) may set its own deadline, requirements and test — confirm the current HEC criteria, approved fields, HEC deadline and test requirement on hec.gov.pk / scholarship.hec.gov.pk for 2027/28 before applying; the official HEC How to Apply / Eligibility pages re-checked 28 Dec 2026 still show the previous cycle, so the 2027/28 HEC date is not confirmed there. HAT/USAT minimum 50% score is mandatory (HAT validity 2 years, USAT 1 year). Documents in the official Call include online form with recent photo, motivation letter (minimum 1 page), proof of language proficiency, school/degree certificates and transcripts with translations where needed, passport or national ID copy, and acceptance of the Statement for Application in the online system; doctoral applicants also need a research plan, recommendation letter and, where the doctoral school requires it, a supervisor statement. Up to two programme choices, in preference order.",
-    steps: ["Read the official 2027/28 Call for your level (bachelor/master/one-tier or doctoral) — note the main website stipendiumhungaricum.hu is temporarily unavailable 23 Dec 2026 to 4 Jan 2027, but https://apply.stipendiumhungaricum.hu/ stays accessible", "Check scholarship.hec.gov.pk / HEC announcements for approved fields, your HEC deadline (not confirmed on this card — HEC pages re-checked 28 Dec 2026 still show the previous cycle) and the HAT/USAT requirement (minimum 50%; HAT validity 2 years, USAT 1 year); register for the test at etc.hec.gov.pk as soon as possible", "Choose up to two programmes in preference order (full-degree mode, not partial/exchange, unless you want exchange)", "Submit the complete application on the Hungarian portal (apply.stipendiumhungaricum.hu) as soon as possible — Hungary extended its portal to 1 February 2027, but that is not a safe waiting date for Pakistan (see warning)", "Also submit on the HEC portal (scholarship.hec.gov.pk) by the HEC date you confirm yourself there, and complete HAT/USAT registration at etc.hec.gov.pk early — missing either portal means your candidature will not be considered"],
+    warning: "PAKISTAN — BOTH PORTALS CLOSE 1 FEBRUARY 2027 (HEC 16:00 PKT; Tempus 14:00 CET). 15 January 2027 was the original date — it was extended to 1 February 2027, so old pages showing 15 January are out of date. Do not leave it to the last day. Nomination from Pakistan is routed through HEC, and applying on BOTH portals is mandatory: scholarship.hec.gov.pk AND apply.stipendiumhungaricum.hu — missing either one means your candidature will not be considered. A HAT/USAT score of minimum 50% is mandatory (HAT validity 2 years, USAT validity 1 year); without it your application will not be processed. HEC confirmed its deadline in its 23 December 2026 announcement: 1 February 2027, 16:00 Pakistan time. Hungary (Tempus) also closes 1 February 2027, 14:00 CET. Finish BOTH portals well before 1 February — servers get busy on the last day.",
+    deadlineNote: "CONFIRMED — both deadlines are 1 February 2027: HEC Pakistan 16:00 PKT (HEC announcement 23 Dec 2026) and Tempus Hungary 14:00 CET. OPEN: the original official apply news (14 December 2026) set the Hungarian deadline at 15 January 2027, 2 p.m. Central European Time, and later official Stipendium Hungaricum news (22 December 2026) extended the Hungarian (Tempus) portal to 1 February 2027, closing 14:00 CET — submit well before it. PAKISTAN: all nominations are routed through HEC and BOTH portals are mandatory (scholarship.hec.gov.pk and apply.stipendiumhungaricum.hu). HEC's confirmed deadline is 1 February 2027, 16:00 PKT (HEC announcement 23 Dec 2026); Tempus closes the same day 14:00 CET. Register for HAT/USAT at etc.hec.gov.pk (minimum 50% mandatory; HAT validity 2 years, USAT 1 year) and finish both portals well before 1 February. Apply on https://apply.stipendiumhungaricum.hu/ and scholarship.hec.gov.pk — both portals are mandatory. Sending partners forward nomination lists by 28 February 2027 (official Call — confirm any change on the official page); only nominated applicants are considered.",
+    eligibility: "Bachelor, master, one-tier master (e.g. Medicine, Dentistry, Pharmacy, Law, Architecture, Veterinary) and doctoral full-degree studies; Pakistan is a listed sending partner in both official 2027/28 Calls, and you may apply only for the scholarship types/study fields agreed for Pakistan. You must hold the citizenship of your sending country. Not eligible: Hungarian citizens including dual citizens, stateless persons and refugees/protected persons (official Call); applicants born after 31 August 2009 (under 18 on 31 August 2027, except Dance). Each Sending Partner (HEC for Pakistan) may set its own deadline, requirements and test — confirm the current HEC criteria, approved fields, HEC deadline and test requirement on hec.gov.pk / scholarship.hec.gov.pk for 2027/28 before applying; HEC confirmed the 2027/28 deadline as 1 February 2027, 16:00 PKT (announcement 23 Dec 2026). HAT/USAT minimum 50% score is mandatory (HAT validity 2 years, USAT 1 year). Documents in the official Call include online form with recent photo, motivation letter (minimum 1 page), proof of language proficiency, school/degree certificates and transcripts with translations where needed, passport or national ID copy, and acceptance of the Statement for Application in the online system; doctoral applicants also need a research plan, recommendation letter and, where the doctoral school requires it, a supervisor statement. Up to two programme choices, in preference order.",
+    steps: ["Read the official 2027/28 Call for your level (bachelor/master/one-tier or doctoral) — apply at https://apply.stipendiumhungaricum.hu/", "Check scholarship.hec.gov.pk / HEC announcements for approved fields, your HEC deadline (confirmed: 1 February 2027, 16:00 PKT — HEC announcement 23 Dec 2026) and the HAT/USAT requirement (minimum 50%; HAT validity 2 years, USAT 1 year); register for the test at etc.hec.gov.pk as soon as possible", "Choose up to two programmes in preference order (full-degree mode, not partial/exchange, unless you want exchange)", "Submit the complete application on the Hungarian portal (apply.stipendiumhungaricum.hu) well before 1 February 2027, 14:00 CET — do not leave it to the last day", "Also submit on the HEC portal (scholarship.hec.gov.pk) by 1 February 2027, 16:00 PKT, and complete HAT/USAT registration at etc.hec.gov.pk early — missing either portal means your candidature will not be considered"],
     url: "https://stipendiumhungaricum.hu/news/application-deadline-extended-to-1-february-2027-important-updates-for-applicants/",
-    source: "stipendiumhungaricum.hu (official apply news 14 Dec 2026: 15 Jan 2027 2pm CET; official extension news 22 Dec 2026: Tempus portal extended to 1 Feb 2027) + hec.gov.pk How to Apply https://www.hec.gov.pk/english/scholarshipsgrants/lao/shsp/Pages/How-to-Apply.aspx and Eligibility Criteria https://www.hec.gov.pk/english/scholarshipsgrants/lao/SHSP/Pages/Eligibility-Criteria.aspx (re-checked 28 Dec 2026: both still previous cycle — 15 Jan 2026 / test 1 Feb 2026 — so 2027/28 HEC date NOT confirmed; both portals mandatory, HAT/USAT minimum 50%, HAT validity 2 years, USAT 1 year)", lastChecked: "28 Dec 2026",
+    source: "stipendiumhungaricum.hu (official apply news 14 Dec 2026: 15 Jan 2027 2pm CET; official extension news 22 Dec 2026: Tempus portal extended to 1 Feb 2027) + hec.gov.pk How to Apply https://www.hec.gov.pk/english/scholarshipsgrants/lao/shsp/Pages/How-to-Apply.aspx and Eligibility Criteria https://www.hec.gov.pk/english/scholarshipsgrants/lao/SHSP/Pages/Eligibility-Criteria.aspx (HEC announcement 23 Dec 2026: HEC deadline confirmed 1 Feb 2027 16:00 PKT; Tempus 1 Feb 2027 14:00 CET; both portals mandatory, HAT/USAT minimum 50%, HAT validity 2 years, USAT 1 year)", lastChecked: "28 Dec 2026",
     medicalFields: ["Medicine (MBBS / MD)", "Dentistry (BDS / DDS)", "Nursing & Midwifery", "Pharmacy (PharmD)", "Physiotherapy & Rehabilitation", "Public Health & Epidemiology", "Psychology", "Veterinary Medicine (DVM)"],
     medicalNote: "Verified on the official Study Finder (Tempus Public Foundation): English-taught one-tier Medicine, Dentistry/Dental Medicine, Pharmacy and Veterinary Medicine, plus Bachelor Nursing and Patient Care [Nurse], Nursing and Patient Care [Physiotherapist], MSc Public Health and Psychology — all marked available in Stipendium Hungaricum. Entrance exam/interview and B2 English apply per programme; check each programme page before choosing your two preferences.",
     medicalSourceUrl: "https://studyfinder.tpf.hu?level=one-tier-master&scholarship%5B0%5D=sh",
@@ -420,7 +455,7 @@ export const STUDY: StudyListing[] = [
   },
   {
     id: "turkiye-burslari", status: "upcoming",
-    title: "Türkiye Scholarships (Türkiye Bursları) — NEW/CHANGED: IsDB Joint Scholarship Program 2027 officially announced, applications 10 January–20 February 2027; general 2027 call not published yet (checked 26 Dec 2026)",
+    title: "Türkiye Scholarships (Türkiye Bursları) — IsDB Joint 2027: applications 10 January–20 February 2027, PAKISTAN = PhD high-technology ONLY (not Bachelor/Master); general 2027 call separate, not published yet (checked 28 Dec 2026)",
     institution: "Government of Türkiye (YTB) — IsDB Joint co-funded with the Islamic Development Bank",
     country: "Turkey (Türkiye)", region: "Europe + Gulf", level: "Bachelor / Master / PhD",
     subjects: ["Engineering", "Medicine", "Social Sciences", "Business", "Islamic Studies", "Arts", "Health Sciences"],
@@ -429,11 +464,11 @@ export const STUDY: StudyListing[] = [
     ielts: "Check programme", minMarks: null, budget: "Check official site",
     deadline: "2027-02-20",
     deadlineNote: "NEW/CHANGED (checked 26 Dec 2026): 20 February 2027 is ONLY the officially confirmed IsDB Joint closing date — the general Türkiye Scholarships 2027 dates are NOT announced yet. (a) IsDB Joint Scholarship Program 2027: application dates 10 January–20 February 2027 are official (YTB announcement dated 23 December 2026; the official page states no closing time, so submit well before 20 February); the window is not open yet. (b) General programme: the exact 2027 call/dates are NOT published yet — the latest general announcement on the official site is still the 2026 period (10 January–20 February 2026), checked 26 Dec 2026. The usual annual window is 10 January–20 February, but wait for the official general announcement before planning around those dates, and never pay anyone promising early/confirmed entry. Official IsDB announcement (with the eligible fields/countries list linked from it): https://www.turkiyeburslari.gov.tr/news/ytb-islamic-development-bank-isdb-joint-scholarship-program-2027-applicaiton-period-128",
-    warning: "WARNING: 20 February 2027 is confirmed ONLY for the IsDB Joint Scholarship Program 2027 (applications 10 January–20 February 2027, official YTB announcement 23 Dec 2026). The general Türkiye Scholarships 2027 call and its exact dates are NOT announced yet — never pay anyone promising early or confirmed entry.",
-    eligibility: "International students for associate, bachelor, graduate (master/PhD) and art scholarship programmes (official page). Check equivalence and validity of your chosen field in your own country before applying, as the official page advises. NEW — IsDB Joint Scholarship Program 2027: for high-achieving students from Islamic Development Bank (IsDB) member countries and Muslim communities in other countries, at Associate, Bachelor, Master's and PhD levels (official YTB announcement, 23 December 2026). The eligible fields/countries list is linked from that official announcement — check your country and field on that list before applying; do not assume any specific country or field is eligible unless the official list says so.",
+    warning: "PAKISTAN = PhD HIGH-TECHNOLOGY ONLY for the Türkiye Scholarships–IsDB Joint Program 2027 — Pakistan appears ONLY in the official PhD Merit/High Technology country list; Pakistan is NOT in the Associate, Bachelor's or Master's (LDMC) lists, so Pakistani Bachelor/Master applicants cannot use this joint programme. Applications 10 January–20 February 2027, only through the official Türkiye Scholarships website, select Yes under Joint Scholarship Programs (official YTB announcement 23 Dec 2026). The general Türkiye Scholarships 2027 call is a SEPARATE announcement and its dates are NOT confirmed by these IsDB dates — never pay anyone promising early or confirmed entry.",
+    eligibility: "International students for associate, bachelor, graduate (master/PhD) and art scholarship programmes (official page). Check equivalence and validity of your chosen field in your own country before applying, as the official page advises. NEW — IsDB Joint Scholarship Program 2027: for high-achieving students from Islamic Development Bank (IsDB) member countries and Muslim communities in other countries, at Associate, Bachelor, Master's and PhD levels (official YTB announcement, 23 December 2026). The eligible fields/countries list is linked from that official announcement — in that official PDF, Pakistan appears ONLY in the PhD Merit/High Technology list and is NOT in the Associate, Bachelor's or Master's (LDMC) country lists. So for Pakistan this joint programme is PhD high-technology only, not Bachelor/Master.",
     steps: ["Watch turkiyeburslari.gov.tr for the official general 2027 announcement; IsDB Joint applicants prepare documents now for the 10 January 2027 opening", "IsDB Joint: check your country and field on the eligible fields/countries list linked from the official announcement before applying — do not assume eligibility", "Create TBBS account only when applications officially open (IsDB Joint: 10 January 2027)", "Fill profile, education and programme choices", "Upload transcripts and documents", "Write letter of intent in your own words", "IsDB Joint applicants: select “Yes” under “Joint Scholarship Programs” on the application screen", "Submit yourself only through the official Türkiye Scholarships website before the announced closing date (IsDB Joint: 20 February 2027, no closing time stated — submit well before) and keep your application number"],
     url: "https://www.turkiyeburslari.gov.tr/fulltimeprograms",
-    source: "turkiyeburslari.gov.tr (official programme page + official YTB IsDB Joint announcement dated 23 Dec 2026: https://www.turkiyeburslari.gov.tr/news/ytb-islamic-development-bank-isdb-joint-scholarship-program-2027-applicaiton-period-128)", lastChecked: "26 Dec 2026",
+    source: "turkiyeburslari.gov.tr (official programme page + official YTB IsDB Joint announcement dated 23 Dec 2026: https://www.turkiyeburslari.gov.tr/news/ytb-islamic-development-bank-isdb-joint-scholarship-program-2027-applicaiton-period-128)", lastChecked: "28 Dec 2026",
     medicalFields: ["Medicine (MBBS / MD)", "Dentistry (BDS / DDS)", "Pharmacy (PharmD)"],
     medicalNote: "Official programme page: Bachelor's health sciences include Medicine, Dentistry and Pharmacy with a minimum 90% academic score. IMPORTANT: Türkiye Scholarships does NOT award graduate (Master's/PhD) scholarships in health sciences — do not plan a nursing/public-health/pharmacy master's on this scholarship. Check equivalence and validity of the field in Pakistan before applying, as the official page advises.",
     medicalSourceUrl: "https://turkiyeburslari.gov.tr/fulltimeprograms",
@@ -466,16 +501,141 @@ export const STUDY: StudyListing[] = [
     funding: "Official programme pages (checked 27 Dec 2026): 10–15 Erasmus Mundus scholarships are expected for the 2027–2029 intake, open to all nationalities. Confirm on the official programme page exactly what the scholarship covers before you apply — no amount or fee for this programme is stated here. We have no link with this programme; apply yourself on its official website — no agent, no guarantee.",
     ielts: "Check programme", minMarks: null, budget: "Check official site",
     deadline: "2027-01-10",
-    deadlineNote: "OPEN NOW — application period 1 November 2026 to 10 January 2027, 13:00 CET (official programme admissions pages, checked 27 Dec 2026). This deadline is ONLY for Mundus Journalism 2027–2029 — Erasmus Mundus as a whole has no single deadline, and every other programme has its own. Results are expected by 1 March 2027. IT support for this application is available only until 8 January 2027, 12:00 CET, so do not leave submission to the last day. Official pages: https://mundusjournalism.com/admissions and https://mundusjournalism.com/admissions/application-process — always re-check the exact requirements and closing time there before you submit.",
+    deadlineTimeLabel: "13:00 CET (5:00 PM Pakistan time)",
+    closingSoonNote: "This date is only for the Mundus Journalism programme — Erasmus Mundus has no single deadline; every programme has its own (most close October–January). Check your own programme's official site today.",
+    deadlineNote: "OPEN NOW — application period 1 November 2026 to 10 January 2027, 13:00 CET (5:00 PM Pakistan time) (official programme admissions pages, re-checked 29 Dec 2026). This deadline is ONLY for Mundus Journalism 2027–2029 — Erasmus Mundus as a whole has no single deadline, and every other programme has its own. Results are expected by 1 March 2027. IT support for this application is available only until 8 January 2027, 12:00 CET, so do not leave submission to the last day. Official pages: https://mundusjournalism.com/admissions and https://mundusjournalism.com/admissions/application-process — always re-check the exact requirements and closing time there before you submit.",
     warning: "This 10 January 2027, 13:00 CET deadline is ONLY for Mundus Journalism 2027–2029 — it is NOT a general Erasmus Mundus deadline. Every Erasmus Mundus programme has its own deadline; check your programme's official page. IT support for this application ends 8 January 2027, 12:00 CET — do not wait for the last day.",
     eligibility: "All nationalities may apply for the expected 10–15 Erasmus Mundus scholarships (official programme page, checked 27 Dec 2026). Your bachelor's degree must be complete before the programme starts. Check the exact entry requirements, English level and document list on the official admissions pages before applying — this listing does not replace them.",
     steps: ["Open the official admissions page: https://mundusjournalism.com/admissions", "Read the official application process: https://mundusjournalism.com/admissions/application-process", "Check your bachelor's will be complete before the programme starts, and prepare exactly the documents the official page lists", "Submit yourself on the official programme website well before 10 January 2027, 13:00 CET (IT support ends 8 January 2027, 12:00 CET)", "Results are expected by 1 March 2027 — keep checking the official programme page"],
     url: "https://mundusjournalism.com/admissions",
-    source: "mundusjournalism.com (official programme admissions: https://mundusjournalism.com/admissions + application process: https://mundusjournalism.com/admissions/application-process)", lastChecked: "27 Dec 2026",
+    source: "mundusjournalism.com (official programme admissions: https://mundusjournalism.com/admissions + application process: https://mundusjournalism.com/admissions/application-process); general Erasmus Mundus rule: https://erasmus-plus.ec.europa.eu/opportunities/individuals/students/erasmus-mundus-joint-masters", lastChecked: "29 Dec 2026",
     fieldTags: ["Journalism & Media"],
     fieldNote: "Verified on the official programme pages (checked 27 Dec 2026): Erasmus Mundus Master's in Journalism, Media and Globalisation, 2027–2029 intake. Programme existence is not proof of a scholarship place — 10–15 Erasmus Mundus scholarships are expected, all nationalities.",
     fieldSourceUrl: "https://mundusjournalism.com/admissions",
     fieldChecked: "27 Dec 2026",
+  },
+  {
+    id: "flood-risk-management", status: "open",
+    title: "Flood Risk Management (Erasmus Mundus Joint Master) — OPEN, Partner Countries scholarship deadline 3 January 2027, 23:59 CET; Programme Countries 7 February 2027 (this programme only)",
+    institution: "Flood Risk Management consortium (Erasmus Mundus Joint Master)",
+    country: "Multiple European countries", region: "Europe", level: "Master",
+    subjects: ["Civil Engineering", "Environmental Engineering", "Earth Science & Geology"],
+    scholarship: true,
+    funding: "Official programme page (checked 29 Dec 2026): Erasmus Mundus scholarships are competitive and final awarding depends on European Commission approval, with the outcome expected at the beginning of April 2027. No scholarship amount is stated in this listing — confirm exactly what the scholarship covers on the official programme page before you apply. We have no link with this programme; apply yourself on its official website — no agent, no guarantee.",
+    ielts: "Required", minMarks: null, budget: "Check official site",
+    deadline: "2027-02-07",
+    nextRoundDeadline: "2027-01-03",
+    closingSoonPriority: 2,
+    nextRoundNote: "Partner Countries scholarship deadline 3 January 2027, 23:59 CET. Programme Countries (and Albania, Bosnia and Herzegovina, Kosovo, Montenegro) close 7 February 2027, 23:59 CET — check which category your nationality falls in on the official Scholarships page; do not assume. This date is only for Flood Risk Management — Erasmus Mundus has no single deadline; every programme has its own.",
+    deadlineChipLabel: "Partner Countries scholarship deadline 3 Jan 2027, 23:59 CET · Programme Countries 7 Feb 2027, 23:59 CET — check your category on the official Scholarships page",
+    deadlineNote: "OPEN NOW — Partner Countries scholarship deadline 3 January 2027, 23:59 CET, and Programme Countries (and Albania, Bosnia and Herzegovina, Kosovo, Montenegro) 7 February 2027, 23:59 CET (official programme page, checked 29 Dec 2026). Check the Partner/Programme Country definition for your nationality on the official Scholarships page — do not assume which category you are in. These dates are ONLY for Flood Risk Management — Erasmus Mundus as a whole has no single deadline, and every other programme has its own; you apply to this programme/consortium, never to the European Commission. Applications after your scholarship deadline are considered only for academic admission, not for a scholarship. If your English test result is not ready by 3 January, the official page allows you to upload it by 1 February 2027, re-submit your application and email the programme so scholarship consideration can remain. Outcome expected beginning of April 2027; final awarding depends on European Commission approval. Official page: https://www.floodriskmaster.org/apply — always re-check the exact requirements and closing time there before you submit.",
+    warning: "This 3 January 2027, 23:59 CET Partner Countries deadline is ONLY for Flood Risk Management — it is NOT a general Erasmus Mundus deadline, and every programme has its own. Check whether your nationality is a Partner or Programme Country on the official Scholarships page before you plan around either date; applications after your scholarship deadline are considered only for academic admission, not for a scholarship.",
+    eligibility: "You need a first degree (BSc equivalent, 180 ECTS) with a GPA of at least B/B+ (US) or a UK 2nd upper, in civil/environmental engineering, geosciences, physical geography or a similar subject where mathematics and water subjects were studied, with mathematics and water knowledge and a recognised English test (official programme page, checked 29 Dec 2026). You may apply before your degree is complete if 120 ECTS are already done, but the degree must be complete by 15 August of the year the programme starts. If your English test result is not ready by 3 January, upload it by 1 February 2027, re-submit your application and email the programme so scholarship consideration can remain (official page condition).",
+    steps: ["Open the official apply page: https://www.floodriskmaster.org/apply", "Check on the official Scholarships page whether your nationality is a Partner or Programme Country — that decides whether your scholarship deadline is 3 January or 7 February 2027, 23:59 CET", "Check your degree subject, GPA, mathematics/water knowledge and recognised English test against the official requirements", "Submit yourself on the official programme website well before your category's scholarship deadline — after it, applications are only for academic admission, not a scholarship", "If your English result is late: upload it by 1 February 2027, re-submit the application and email the programme, exactly as the official page states"],
+    url: "https://www.floodriskmaster.org/apply",
+    source: "floodriskmaster.org (official programme apply page: https://www.floodriskmaster.org/apply); general Erasmus Mundus rule: https://erasmus-plus.ec.europa.eu/opportunities/opportunities-for-individuals/students/erasmus-mundus-joint-masters", lastChecked: "29 Dec 2026",
+    fieldTags: ["Civil Engineering", "Environmental Engineering", "Earth Science & Geology"],
+    fieldNote: "Verified on the official programme page (checked 29 Dec 2026): Erasmus Mundus Joint Master in Flood Risk Management for civil/environmental engineering, geosciences and physical geography backgrounds with mathematics and water subjects. Programme existence is not proof of a scholarship place — scholarships are competitive.",
+    fieldSourceUrl: "https://www.floodriskmaster.org/apply",
+    fieldChecked: "29 Dec 2026",
+  },
+  {
+    id: "groundwatch", status: "open",
+    title: "GroundwatCh — Groundwater and Global Change (Erasmus Mundus Joint Master) — OPEN, Partner Countries scholarship deadline 3 January 2027, 23:59 Dutch time; Programme Countries 7 February 2027 (this programme only)",
+    institution: "GroundwatCh consortium (Erasmus Mundus Joint Master)",
+    country: "Multiple European countries", region: "Europe", level: "Master",
+    subjects: ["Environmental Science", "Earth Science & Geology"],
+    scholarship: true,
+    funding: "Official programme page (checked 29 Dec 2026): about 15 Erasmus Mundus scholarships per year, competitive, covering participation costs (tuition, library/laboratory, full insurance and mandatory costs) plus €1,400 per month for 2 years. We have no link with this programme; apply yourself on its official website — no agent, no guarantee.",
+    ielts: "Check programme", minMarks: null, budget: "Check official site",
+    deadline: "2027-02-07",
+    nextRoundDeadline: "2027-01-03",
+    closingSoonPriority: 3,
+    nextRoundNote: "Partner Countries scholarship deadline 3 January 2027, 23:59 Dutch time. Programme Countries close 7 February 2027, 23:59 Dutch time — your nationality decides your category, so check the official list on the programme page. This date is only for GroundwatCh — Erasmus Mundus has no single deadline; every programme has its own.",
+    deadlineChipLabel: "Partner Countries scholarship deadline 3 Jan 2027, 23:59 Dutch time · Programme Countries 7 Feb 2027, 23:59 Dutch time — nationality decides your category",
+    deadlineNote: "OPEN NOW — Partner Countries scholarship deadline 3 January 2027, 23:59 Dutch time, and Programme Countries 7 February 2027, 23:59 Dutch time (official programme page, checked 29 Dec 2026). These dates are ONLY for GroundwatCh — Erasmus Mundus as a whole has no single deadline, and every other programme has its own; you apply to this programme/consortium, never to the European Commission. There is no separate scholarship form: in the admission application you must select 'Erasmus Mundus scholarship' at the funding question. Applications after your scholarship deadline are considered only for academic admission, not for a scholarship. Outcome expected April 2027. Official page: https://www.groundwatermaster.eu/scholarships — always re-check the exact requirements and closing time there before you submit.",
+    warning: "This 3 January 2027, 23:59 Dutch time Partner Countries deadline is ONLY for GroundwatCh — it is NOT a general Erasmus Mundus deadline, and every programme has its own. There is no separate scholarship form: you must select 'Erasmus Mundus scholarship' at the funding question in the admission application, and if you have already received an Erasmus Mundus Joint Master scholarship before, you are not eligible again.",
+    eligibility: "Check your exact academic entry requirements on the official programme page before applying — this listing does not replace them (checked 29 Dec 2026). Your nationality decides your deadline category: Programme Countries are Austria, Belgium, Bulgaria, Croatia, Cyprus, Czech Republic, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, Iceland, Italy, Latvia, Liechtenstein, Lithuania, Luxembourg, Malta, Netherlands, Norway, North Macedonia, Poland, Portugal, Romania, Serbia, Slovenia, Slovakia, Spain, Sweden and Türkiye, and Partner Countries are all other countries (official programme page). If you hold double nationality, state your chosen nationality in the application. If you have already received an Erasmus Mundus Joint Master scholarship before, you are not eligible again.",
+    steps: ["Open the official scholarships page: https://www.groundwatermaster.eu/scholarships", "Check your nationality against the official Programme Countries list — that decides whether your scholarship deadline is 3 January or 7 February 2027, 23:59 Dutch time", "In the admission application, select 'Erasmus Mundus scholarship' at the funding question — there is no separate scholarship form", "Submit yourself on the official programme website well before your category's scholarship deadline — after it, applications are only for academic admission, not a scholarship", "Outcome expected April 2027 — keep checking the official programme page"],
+    url: "https://www.groundwatermaster.eu/scholarships",
+    source: "groundwatermaster.eu (official programme scholarships page: https://www.groundwatermaster.eu/scholarships); general Erasmus Mundus rule: https://erasmus-plus.ec.europa.eu/opportunities/opportunities-for-individuals/students/erasmus-mundus-joint-masters", lastChecked: "29 Dec 2026",
+    fieldTags: ["Environmental Science", "Earth Science & Geology"],
+    fieldNote: "Verified on the official programme page (checked 29 Dec 2026): Erasmus Mundus Joint Master in Groundwater and Global Change — environmental science, geology/geosciences, water/groundwater and climate. Programme existence is not proof of a scholarship place — about 15 scholarships per year, competitive.",
+    fieldSourceUrl: "https://www.groundwatermaster.eu/scholarships",
+    fieldChecked: "29 Dec 2026",
+  },
+  {
+    id: "cybersure", status: "open",
+    title: "CYBERSURE — Cybersecurity and Assurance (Erasmus Mundus Joint Master) — OPEN, application deadline 4 January 2027, 23:59 GMT+1 (this programme only)",
+    institution: "CYBERSURE consortium (Erasmus Mundus Joint Master)",
+    country: "Multiple European countries", region: "Europe", level: "Master",
+    subjects: ["Cybersecurity", "Computer Science", "Information Systems"],
+    scholarship: true,
+    funding: "Official programme page (checked 29 Dec 2026): full and partial scholarships are offered, and the Erasmus Mundus scholarship covers tuition fees, travel costs and a monthly living allowance — the official page states no amount, so no amount is claimed here. Scholarships are competitive; confirm exactly what is covered on the official programme page before you apply. We have no link with this programme; apply yourself on its official website — no agent, no guarantee.",
+    ielts: "Required", minMarks: null, budget: "Check official site",
+    deadline: "2027-01-04",
+    deadlineTimeLabel: "23:59 GMT+1",
+    closingSoonNote: "This date is only for the CYBERSURE programme — Erasmus Mundus has no single deadline; every programme has its own (most close October–January). English test results must reach the CYBERSURE Admissions Office by 18 January 2027 — no exception after that.",
+    deadlineNote: "OPEN NOW — application deadline 4 January 2027, 23:59 GMT+1, when the online form closes with all documents (official programme page, checked 29 Dec 2026). This deadline is ONLY for CYBERSURE — Erasmus Mundus as a whole has no single deadline, and every other programme has its own; you apply to this programme/consortium, never to the European Commission. English test results must reach the CYBERSURE Admissions Office by 18 January 2027 — after that, no exception (official page). Official page: https://www.cybersure-master.eu/admission — always re-check the exact requirements and closing time there before you submit.",
+    warning: "This 4 January 2027, 23:59 GMT+1 deadline is ONLY for CYBERSURE — it is NOT a general Erasmus Mundus deadline, and every programme has its own. Applicants from outside the EU/EEA must submit their final degree certificate and consolidated transcripts by the 4 January deadline — if your degree is not complete yet, read the official page very carefully before applying. English test results must reach the Admissions Office by 18 January 2027, with no exception after that.",
+    eligibility: "You need a bachelor's degree in Computer Science, Information Technology or a related field (180 ECTS / at least 3 years) from a recognised institution, and all nationalities may apply for this English-taught programme across seven European universities with 25–35 students per year (official programme page, checked 29 Dec 2026). Applicants from outside the EU/EEA must submit the final degree certificate and consolidated transcripts by the 4 January 2027 deadline; EU/EEA final-year students must graduate by 31 July 2027. English: IELTS Academic 6.5 overall with Writing 6.0; or TOEFL iBT taken before 21 January 2026 scoring 92 with Writing 22; or the new TOEFL 4.5 in each component; or C1 Advanced grade A/B/C; or C2 Proficiency grade A/B/C/C1. Scores cannot be combined, validity is 2 years, and IELTS Online / TOEFL Home are accepted in the 2027 round; exemptions apply only on the official page's conditions.",
+    steps: ["Open the official admission page: https://www.cybersure-master.eu/admission", "Check your bachelor's field, degree documents and English score against the official requirements — outside EU/EEA, final degree certificate and consolidated transcripts are due by 4 January 2027", "Submit yourself on the official programme website well before 4 January 2027, 23:59 GMT+1, with all documents", "Make sure your English test results reach the CYBERSURE Admissions Office by 18 January 2027 — no exception after that"],
+    url: "https://www.cybersure-master.eu/admission",
+    source: "cybersure-master.eu (official programme admission page: https://www.cybersure-master.eu/admission); general Erasmus Mundus rule: https://erasmus-plus.ec.europa.eu/opportunities/opportunities-for-individuals/students/erasmus-mundus-joint-masters", lastChecked: "29 Dec 2026",
+    fieldTags: ["Cybersecurity", "Computer Science", "Information Systems"],
+    fieldNote: "Verified on the official programme page (checked 29 Dec 2026): Erasmus Mundus Joint Master in Cybersecurity and Assurance for Computer Science, Information Technology and related bachelor's degrees. Programme existence is not proof of a scholarship place — full and partial scholarships are competitive.",
+    fieldSourceUrl: "https://www.cybersure-master.eu/admission",
+    fieldChecked: "29 Dec 2026",
+  },
+  {
+    id: "imsiss", status: "open",
+    title: "IMSISS — International Master in Security, Intelligence and Strategic Studies (Erasmus Mundus) — OPEN, scholarship deadline 7 January 2027, 13:00 UK time (this programme only)",
+    institution: "IMSISS consortium (Erasmus Mundus Joint Master)",
+    country: "Multiple European countries", region: "Europe", level: "Master",
+    subjects: ["Political Science", "International Relations", "Social Sciences"],
+    scholarship: true,
+    funding: "Official programme pages (checked 29 Dec 2026): the Erasmus Mundus scholarship covers full tuition including the deposit (recipients are not liable for tuition), full insurance, an optional travel/installation contribution and monthly subsistence — either three €1,000 advances plus €1,275 per month, or €1,400 per month for 2 years. Scholarships are competitive, with geographical balance: in regular scholarships, a maximum of 6 per nationality over four editions. Results expected April 2027. We have no link with this programme; apply yourself on its official website — no agent, no guarantee.",
+    ielts: "Required", minMarks: null, budget: "Check official site",
+    deadline: "2027-01-07",
+    deadlineTimeLabel: "13:00 UK time",
+    closingSoonNote: "This date is only for the IMSISS programme — Erasmus Mundus has no single deadline; every programme has its own (most close October–January). A University of Glasgow offer must come first for the scholarship (see warning below).",
+    closingSoonWarning: "You must already hold a conditional or unconditional offer from the University of Glasgow to be considered for the scholarship — if your status is 'holding for documents' at the 7 January 2027 deadline, you will not be considered for a scholarship at all.",
+    deadlineNote: "OPEN NOW — scholarship deadline 7 January 2027, 13:00 UK time, with all documents including English proof submitted by then (official programme pages, checked 29 Dec 2026). This deadline is ONLY for IMSISS — Erasmus Mundus as a whole has no single deadline, and every other programme has its own; you apply to this programme/consortium, never to the European Commission. For the scholarship you must first hold a conditional or unconditional offer from the University of Glasgow; if your status is 'holding for documents' at the deadline, you will not be considered for a scholarship. Results expected April 2027. Official pages: https://www.securityintelligence-erasmusmundus.eu/apply/ and https://www.securityintelligence-erasmusmundus.eu/scholarships-fees-and-funding/other-funding-opportunities/ — always re-check the exact requirements and closing time there before you submit.",
+    warning: "This 7 January 2027, 13:00 UK time scholarship deadline is ONLY for IMSISS — it is NOT a general Erasmus Mundus deadline, and every programme has its own. You must already hold a conditional or unconditional offer from the University of Glasgow to be considered for the scholarship — if your status is 'holding for documents' at the deadline, you will not be considered for a scholarship at all. All documents including English proof are due by the deadline, and if you have already received an Erasmus Mundus Joint Master scholarship before, you are not eligible.",
+    eligibility: "You need a strict UK 2:1 Honours degree or international equivalent in a humanities or social sciences background (official programme pages, checked 29 Dec 2026). Eligible backgrounds include Politics, International Relations, History, Peace Studies, Area/Cultural Studies, Law, Sociology, Anthropology, Criminology, Human Geography, Computing Science, Literature, Philosophy, Organizational Studies, Social/Public Policy, Global Studies, Psychology, Media/Journalism, Modern Languages, Economics, Environmental Studies and Management/Business. For Pathway B (Trento), Computer Science, Engineering and Philosophy backgrounds are not eligible, and a second language other than English/Italian at B2 level is required. For the scholarship you must first hold a conditional or unconditional University of Glasgow offer, with all documents including English proof by the deadline; previous Erasmus Mundus Joint Master scholarship holders are not eligible.",
+    steps: ["Open the official apply page: https://www.securityintelligence-erasmusmundus.eu/apply/", "Apply for admission first and secure a conditional or unconditional University of Glasgow offer — without it, you cannot be considered for the scholarship", "Submit all documents including English proof yourself on the official programme website well before 7 January 2027, 13:00 UK time — 'holding for documents' status at the deadline means no scholarship consideration", "Read the official funding page: https://www.securityintelligence-erasmusmundus.eu/scholarships-fees-and-funding/other-funding-opportunities/", "Results expected April 2027 — keep checking the official programme page"],
+    url: "https://www.securityintelligence-erasmusmundus.eu/apply/",
+    source: "securityintelligence-erasmusmundus.eu (official programme apply page: https://www.securityintelligence-erasmusmundus.eu/apply/ + funding page: https://www.securityintelligence-erasmusmundus.eu/scholarships-fees-and-funding/other-funding-opportunities/); general Erasmus Mundus rule: https://erasmus-plus.ec.europa.eu/opportunities/opportunities-for-individuals/students/erasmus-mundus-joint-masters", lastChecked: "29 Dec 2026",
+    fieldTags: ["Political Science", "International Relations", "Social Sciences", "Law (LLB)"],
+    fieldNote: "Verified on the official programme pages (checked 29 Dec 2026): Erasmus Mundus International Master in Security, Intelligence and Strategic Studies for humanities/social sciences backgrounds including Politics, International Relations and Law. Programme existence is not proof of a scholarship place — scholarships are competitive and need a University of Glasgow offer first.",
+    fieldSourceUrl: "https://www.securityintelligence-erasmusmundus.eu/scholarships-fees-and-funding/other-funding-opportunities/",
+    fieldChecked: "29 Dec 2026",
+  },
+  {
+    id: "europubhealth-plus", status: "open",
+    title: "Europubhealth+ — European Master in Public Health (Erasmus Mundus Joint Master) — OPEN, scholarship deadline 8 January 2027, 13:00 CET, January round only (this programme only)",
+    institution: "Europubhealth+ consortium (Erasmus Mundus Joint Master)",
+    country: "Multiple European countries", region: "Europe", level: "Master",
+    subjects: ["Public Health"],
+    scholarship: true,
+    funding: "Official programme page (checked 29 Dec 2026): Erasmus Mundus scholarships are awarded only in the January (first) round — the 24 March 2027, 13:00 CET self-funded deadline is not a scholarship deadline, and no scholarship amount is stated in this listing. Scholarships are competitive; confirm exactly what the scholarship covers on the official programme page before you apply. We have no link with this programme; apply yourself on its official website — no agent, no guarantee.",
+    ielts: "Required", minMarks: null, budget: "Check official site",
+    deadline: "2027-01-08",
+    deadlineTimeLabel: "13:00 CET",
+    closingSoonNote: "This date is only for the Europubhealth+ programme — Erasmus Mundus has no single deadline; every programme has its own (most close October–January). Scholarships are only in this January round; the 24 March 2027 deadline is self-funded only, not for a scholarship.",
+    deadlineNote: "OPEN NOW — scholarship deadline 8 January 2027, 13:00 CET in the January (first) round; the self-funded deadline is 24 March 2027, 13:00 CET and a March application is not considered for a scholarship (official programme page, checked 29 Dec 2026). This deadline is ONLY for Europubhealth+ — Erasmus Mundus as a whole has no single deadline, and every other programme has its own; you apply to this programme/consortium, never to the European Commission. Applications are on eMundus in English with all documents uploaded. If you will need a visa, the official advice is to apply before the January deadline. Interviews for the best-ranked first-round candidates are on 18 February 2027, with results in mid-March 2027. Official page: https://www.europubhealth.org/application-procedure/ — always re-check the exact requirements and closing time there before you submit.",
+    warning: "This 8 January 2027, 13:00 CET scholarship deadline is ONLY for Europubhealth+ — it is NOT a general Erasmus Mundus deadline, and every programme has its own. Scholarships are awarded only in the January round: the 24 March 2027 deadline is self-funded only, so a March application cannot get a scholarship. Language proficiency is mandatory — without it, your application is not reviewed.",
+    eligibility: "Language proficiency is mandatory — without it your application is not reviewed — and you must choose two different countries for the two years, neither of which may be your country of residence at enrolment (official programme page, checked 29 Dec 2026). Book your language test early, as the official page advises, and check your exact academic entry requirements on the official application-procedure page before applying — this listing does not replace them. If you will need a visa, the official advice is to apply before the January deadline.",
+    steps: ["Open the official application-procedure page: https://www.europubhealth.org/application-procedure/", "Book your language test early — language proficiency is mandatory and without it your application is not reviewed", "Choose two different countries for the two years, neither being your country of residence at enrolment", "Submit yourself on eMundus in English, with all documents uploaded, well before 8 January 2027, 13:00 CET for scholarship consideration — March is self-funded only", "Interviews for best-ranked first-round candidates: 18 February 2027; results mid-March 2027"],
+    url: "https://www.europubhealth.org/application-procedure/",
+    source: "europubhealth.org (official programme application-procedure page: https://www.europubhealth.org/application-procedure/); general Erasmus Mundus rule: https://erasmus-plus.ec.europa.eu/opportunities/opportunities-for-individuals/students/erasmus-mundus-joint-masters", lastChecked: "29 Dec 2026",
+    medicalFields: ["Public Health & Epidemiology"],
+    medicalNote: "Verified on the official programme page (checked 29 Dec 2026): European Master in Public Health (Erasmus Mundus Joint Master) — a public-health master's, not an MBBS/BDS or clinical-degree route. Scholarships only in the January round (deadline 8 January 2027, 13:00 CET); March is self-funded only.",
+    medicalSourceUrl: "https://www.europubhealth.org/application-procedure/",
+    fieldTags: ["Public Health & Epidemiology"],
+    fieldNote: "Verified on the official programme page (checked 29 Dec 2026): Erasmus Mundus Joint Master European Master in Public Health. Programme existence is not proof of a scholarship place — scholarships are competitive and only in the January round.",
+    fieldSourceUrl: "https://www.europubhealth.org/application-procedure/",
+    fieldChecked: "29 Dec 2026",
   },
   {
     id: "daad-epos",
@@ -532,19 +692,24 @@ export const STUDY: StudyListing[] = [
   },
   {
     id: "kaust",
-    title: "KAUST Fellowship — MS / PhD (fully funded) — OPEN", status: "open",
+    title: "KAUST Fellowship — MS / PhD (fully funded) — OPEN (Round 2 to 3 Jan 2027; Round 3 opens 4 Jan, deadline 21 Mar 2027)", status: "open",
     institution: "King Abdullah University of Science and Technology", sector: "private", tuitionNote: "KAUST Fellowship: full tuition and bench fees (worth up to USD 35,000/year), monthly stipend, base accommodation, health insurance and relocation support (official Fees & Funding page, re-verified 21 Dec 2026). Some students with external sponsorship/funding may not be eligible for the Fellowship (official page).", recognitionNote: "Private research university. Before admission, verify HEC equivalence for your exact degree title in Pakistan.",
     country: "Saudi Arabia", region: "Gulf", level: "Master / PhD",
     subjects: ["Computer Science", "Engineering", "Environment", "Bioscience", "Mathematics", "Physical Sciences"],
     scholarship: true,
     funding: "KAUST Fellowship (official Fees & Funding page, re-verified 21 Dec 2026): full tuition and bench fee coverage (worth up to USD 35,000/year), monthly stipend worth USD 20,000/year for MS and USD 25,000–30,000/year for PhD depending on qualifications and academic progress, base accommodation, health insurance and relocation support — total value calculated by KAUST at USD 70,000–80,000/year. Some students with external sponsorship/funding may not be eligible.",
     ielts: "Required", minMarks: null, budget: "Check official site",
-    deadline: "2027-01-03",
-    deadlineNote: "OPEN NOW — Fall 2027 MS/MS-PhD/PhD Round 2 deadline 3 January 2027 (official timeline, re-verified 27 Dec 2026, no extension stated); warn your 3 referees now — KAUST expects all references within 7 calendar days after the deadline. Fall 2027 entry applications are open for MS, MS/PhD and PhD applicants. KAUST says these dates are tentative and may change based on application volume — always re-check the official timeline. No closing hour or timezone is stated on the official page, so submit well before 3 January. REFERENCES: KAUST expects to receive all 3 references within 7 calendar days of the application deadline, and late references may delay your application (official entry-requirements page, checked 24 Dec 2026) — tell your referees NOW, before you enter their details, because the reference request is sent to them immediately when you add them. Spring 2027 was PhD-only and its Round 1 deadline (27 September 2026) is CLOSED — do not apply for Spring 2027.",
+    deadline: "2027-03-21",
+    nextRoundDeadline: "2027-01-03",
+    closingSoonPriority: 1,
+    nextRoundNote: "Round 2 deadline 3 January 2027. Round 3 opens 4 January 2027, deadline 21 March 2027 — dates are tentative, and KAUST does NOT fully close on 3 January.",
+    deadlineChipLabel: "Round 2 deadline 3 Jan 2027 · Round 3 opens 4 Jan, deadline 21 Mar 2027 — KAUST does NOT fully close on 3 Jan (dates tentative)",
+    warning: "Round 2 deadline 3 January 2027; Round 3 opens 4 January 2027 with deadline 21 March 2027 — KAUST does NOT fully close on 3 January. KAUST says these dates are tentative and may change; no closing hour is stated, so submit well before your round deadline.",
+    deadlineNote: "OPEN NOW — Fall 2027 MS/PhD has TWO rounds left (official timeline checked 29 Dec 2026): Round 2 deadline 3 January 2027 (decisions by 17 March 2027), then Round 3 OPENS 4 January 2027 with deadline 21 March 2027 (decisions by 12 May 2027) — so KAUST does NOT fully close on 3 January; if you miss Round 2, apply in Round 3. The date above (21 March 2027) is the final Round 3 deadline. KAUST says all these dates are tentative and may change based on application volume. Warn your 3 referees now — KAUST expects all references within 7 calendar days after your round deadline. Fall 2027 entry applications are open for MS, MS/PhD and PhD applicants. No closing hour or timezone is stated on the official page, so submit well before your round deadline and always re-check the official timeline. REFERENCES: late references may delay your application (official entry-requirements page, checked 24 Dec 2026) — tell your referees NOW, before you enter their details, because the reference request is sent to them immediately when you add them. Spring 2027 was PhD-only and its Round 1 deadline (27 September 2026) is CLOSED — do not apply for Spring 2027.",
     eligibility: "Relevant bachelor's for MS, relevant master's for PhD (professional master's not automatically equivalent — declare it); minimum GPA 3.0/4.0, at least 18 years of age on entry, English proficiency evidence (official entry requirements, re-verified 24 Dec 2026). Strong academic record essential — competition is high.",
-    steps: ["Choose one MS/MS-PhD/PhD programme", "Create account on KAUST admissions portal", "Upload official transcripts (English or certified translation, with grading scale), CV and ~750-word statement of purpose", "Warn your 3 referees first, then add their contact details — reference requests are sent as soon as you enter them, and KAUST expects all references within 7 calendar days of the 3 January 2027 deadline", "Submit well before 3 January 2027 (dates tentative — re-check official timeline); fellowship terms are confirmed in the offer"],
+    steps: ["Choose one MS/MS-PhD/PhD programme", "Create account on KAUST admissions portal", "Upload official transcripts (English or certified translation, with grading scale), CV and ~750-word statement of purpose", "Warn your 3 referees first, then add their contact details — reference requests are sent as soon as you enter them, and KAUST expects all references within 7 calendar days of your round deadline (Round 2: 3 January 2027; Round 3: 21 March 2027)", "Submit well before your round deadline — Round 2: 3 January 2027, or Round 3 (opens 4 January 2027): 21 March 2027; dates are tentative, so re-check the official timeline; fellowship terms are confirmed in the offer"],
     url: "https://admissions.kaust.edu.sa/how-to-apply/admission-timelines",
-    source: "admissions.kaust.edu.sa (official timeline: https://admissions.kaust.edu.sa/how-to-apply/admission-timelines + entry-requirements page) + https://www.kaust.edu.sa/study/applying-to-kaust", lastChecked: "27 Dec 2026",
+    source: "admissions.kaust.edu.sa (official timeline checked 29 Dec 2026: https://admissions.kaust.edu.sa/how-to-apply/admission-timelines + entry-requirements page) + https://www.kaust.edu.sa/study/applying-to-kaust", lastChecked: "29 Dec 2026",
     medicalFields: ["Biomedical Sciences / Biotechnology"],
     medicalSourceUrl: "https://admissions.kaust.edu.sa/how-to-apply/admission-timelines",
     medicalNote: "Bioscience at KAUST is research-based (MS/PhD), not a clinical MBBS/BDS or licence to practise medicine. Check the exact programme and supervisor fit on the official admissions pages.",
@@ -812,14 +977,15 @@ export const STUDY: StudyListing[] = [
     id: "csc-china-hec", title: "Chinese Government Scholarship 2027–28 (via HEC) — OPEN",
     institution: "China Scholarship Council via HEC Pakistan", country: "China", region: "Asia", level: "Bachelor / Master / PhD",
     subjects: ["All subjects"], scholarship: true, status: "open",
-    funding: "Fully funded: tuition, dormitory or housing subsidy, monthly stipend, health insurance. Travel is your own cost. 61 seats for Pakistan (25 Bachelor, 21 Master, 15 PhD). No application fee; only USAT/HAT test fee.",
+    funding: "Fully funded: tuition, dormitory or housing subsidy, monthly stipend, health insurance. Travel is your own cost. 61 seats for Pakistan (25 Bachelors, 21 Masters, 15 PhD). No application fee; only USAT/HAT test fee.",
     ielts: "Sometimes", minMarks: null, budget: "Free to apply",
     deadline: "2027-01-05",
-    deadlineNote: "OPEN NOW — Type A (HEC route): HEC portal deadline Tuesday 5 January 2027, 4:00 PM Pakistan time; WARNING — only SUBMITTED applications are considered, SAVED ones are NOT. Official HEC announcement re-verified 26 Dec 2026; 61 seats: 25 Bachelor, 21 Master, 15 PhD. Submit on BOTH portals — scholarship.hec.gov.pk AND campuschina.org (Type A, Agency Number 5861). WARNING — ONLY applications marked SUBMITTED on the HEC portal will be considered; an application left as SAVED will NOT be considered, and one portal alone is not complete. Note: CSC 2027-28 may also appear in HEC inactive/archive lists, but the official announcement deadline above has not passed — do not treat it as closed; log in to the HEC portal yourself and confirm your own application shows SUBMITTED before the deadline. SEPARATE Type B (university) route: each Chinese university sets its own deadline — there is no single Type B date; see the separate Type B listing below and check your chosen university official page.",
+    deadlineTimeLabel: "4:00 PM Pakistan time (16:00 PKT)",
+    deadlineNote: "OPEN NOW — Type A (HEC route): HEC portal deadline Tuesday 5 January 2027, 4:00 PM Pakistan time; WARNING — only SUBMITTED applications are considered, SAVED ones are NOT. Official HEC announcement checked 29 Dec 2026; 61 seats: 25 Bachelors, 21 Masters, 15 PhD. Submit on BOTH portals — scholarship.hec.gov.pk AND campuschina.org (Type A, Agency Number 5861). WARNING — ONLY applications marked SUBMITTED on the HEC portal will be considered; an application left as SAVED will NOT be considered, and one portal alone is not complete. Note: CSC 2027-28 may also appear in HEC inactive/archive lists, but the official announcement deadline above has not passed — do not treat it as closed; log in to the HEC portal yourself and confirm your own application shows SUBMITTED before the deadline. SEPARATE Type B (university) route: each Chinese university sets its own deadline — there is no single Type B date; see the separate Type B listing below and check your chosen university official page.",
     warning: "WARNING: only SUBMITTED applications on the HEC portal are considered \u2014 SAVED applications are NOT considered. Submit on BOTH portals (scholarship.hec.gov.pk AND campuschina.org, Type A, Agency Number 5861) and confirm your HEC application shows SUBMITTED before Tuesday 5 January 2027, 4:00 PM Pakistan time.",
     eligibility: "Pakistani/AJ&K national; dual nationality holders are NOT eligible (official HEC eligibility page, re-verified 24 Dec 2026). An incomplete degree on the closing date makes you ineligible. Bachelor: Intermediate/A-level (12 years), under 25. Master: 16-year Bachelor, under 35. PhD: MS/MPhil, under 40. USAT (Bachelor) or HAT (Master/PhD) score at least 50/100 is mandatory — without it your application will not be considered. Valid scores for this call: USAT obtained 6 January-25 October 2026; HAT obtained 6 January 2025-25 October 2026; or the USAT/HAT test tentatively scheduled 13 December 2026. Bachelor applicants also need a valid CSCA score. Passport valid to 1 Mar 2028.",
     steps: ["Apply on HEC scholarship portal scholarship.hec.gov.pk and SUBMIT (not just save) — saved applications are not considered", "Apply on CSC portal campuschina.org — Type A, Agency Number 5861", "Upload clear documents and your valid USAT/HAT score; study plan/research proposal", "Before 5 Jan 2027 4:00 PM Pakistan time, log in again and confirm the HEC portal shows your application as SUBMITTED"],
-    url: "https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx", source: "hec.gov.pk (official announcement + eligibility page)", lastChecked: "26 Dec 2026",
+    url: "https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx", source: "hec.gov.pk (official announcement checked 29 Dec 2026: https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx + eligibility page)", lastChecked: "29 Dec 2026",
   },
   {
     id: "csc-china-type-b", title: "Chinese Government Scholarship Type B (University Route) — deadline set by each university",
@@ -853,11 +1019,13 @@ export const STUDY: StudyListing[] = [
     ielts: "Check programme", minMarks: null, budget: "Low",
     deadline: "2027-01-06",
     deadlineChipLabel: "Institution-only date 6 Jan 2027 — your deadline is earlier",
+    closingSoonInclude: true,
+    closingSoonWarning: "Institution-only date — students cannot apply directly to Campus France. A French university must nominate you, and its internal deadline is earlier (often already passed in November/December). Only continue if your university is already processing your file. One Campus France line says 8 Jan — treat 6 Jan as the safe date and confirm on the official page.",
     warning: "6 JANUARY 2027 IS NOT YOUR DEADLINE. That date is only for French higher education institutions to send applications to Campus France — the call is exclusively for French institutions and a student cannot apply directly. Your real deadline is your chosen French institution's own internal deadline, which is earlier than 6 January and for many institutions may already have passed in November–December 2026. Contact the institution's International Relations office immediately and confirm your internal deadline today. (The official Campus France call page headline says 8 January 2027 while its body says 6 January 2027 — treat 6 January as the safe institution date; results from 12 April 2027.)",
-    deadlineNote: "OPEN — institution-only submission; 6 January 2027 is NOT the student deadline (last checked 27 Dec 2026). The official Campus France call page https://www.campusfrance.org/en/actu/call-for-france-excellence-eiffel-applications-2027 says in its headline that the call is open until 8 January 2027, but its body says the call is open until 6 January 2027 and is exclusively for French higher education institutions, and that applications must be submitted solely by the institutions — a student cannot apply directly. Treat 6 January 2027 as the safe date for the INSTITUTION to send the file to Campus France (programme timeline: reception by Campus France 6 January 2027 included; call opened October 2026; results from 12 April 2027; the official 2027 Regulations PDF states no submission deadline, so it does not settle the 6 vs 8 January conflict). Your own deadline is your French institution's internal nomination deadline, which is earlier — many may already have closed in November–December 2026 — so confirm it with the institution's International Relations office immediately; if its internal date has passed, prepare for the next call.",
+    deadlineNote: "OPEN — institution-only submission; 6 January 2027 is NOT the student deadline (last checked 29 Dec 2026). The official Campus France call page https://www.campusfrance.org/en/actu/call-for-france-excellence-eiffel-applications-2027 says in its headline that the call is open until 8 January 2027, but its body says the call is open until 6 January 2027 and is exclusively for French higher education institutions, and that applications must be submitted solely by the institutions — a student cannot apply directly. Treat 6 January 2027 as the safe date for the INSTITUTION to send the file to Campus France (programme timeline: reception by Campus France 6 January 2027 included; call opened October 2026; results from 12 April 2027; the official 2027 Regulations PDF states no submission deadline, so it does not settle the 6 vs 8 January conflict). Your own deadline is your French institution's internal nomination deadline, which is earlier — many may already have closed in November–December 2026 — so confirm it with the institution's International Relations office immediately; if its internal date has passed, prepare for the next call.",
     eligibility: "International applicants up to 29 years old at Master's level and up to 35 at PhD level, in the seven official fields listed here, admitted or applying to a French institution that agrees to submit the Eiffel file. The institution submits; a direct student application is not accepted.",
     steps: ["Apply for admission to a French institution in one of the seven official Eiffel fields", "Ask its international office today whether it will nominate you, what its internal deadline is, and to confirm 6 January 2027 (not the 8 January line on the Campus France news page)", "Institution submits to Campus France by 6 Jan 2027 included — do not wait for 6 Jan yourself", "Results from 12 Apr 2027"],
-    url: "https://www.campusfrance.org/en/actu/call-for-france-excellence-eiffel-applications-2027", source: "campusfrance.org (official 2027 call page checked 27 Dec 2026: headline 8 Jan 2027 vs body 6 Jan 2027, exclusively for French higher education institutions, applications solely by institutions; programme page https://www.campusfrance.org/en/france-excellence-eiffel-scholarship-program : call opened Oct 2026, reception by Campus France 6 Jan 2027 included, results from 12 Apr 2027; 2027 Regulations PDF — no deadline stated)", lastChecked: "27 Dec 2026",
+    url: "https://www.campusfrance.org/en/actu/call-for-france-excellence-eiffel-applications-2027", source: "campusfrance.org (official 2027 call page checked 29 Dec 2026: headline 8 Jan 2027 vs body 6 Jan 2027, exclusively for French higher education institutions, applications solely by institutions; programme page https://www.campusfrance.org/en/france-excellence-eiffel-scholarship-program : call opened Oct 2026, reception by Campus France 6 Jan 2027 included, results from 12 Apr 2027; 2027 Regulations PDF — no deadline stated)", lastChecked: "29 Dec 2026",
   },
   {
     id: "us-pak-knowledge-corridor", title: "US–Pakistan Knowledge Corridor PhD Scholarship — OPEN",
@@ -890,10 +1058,13 @@ export const STUDY: StudyListing[] = [
     funding: "Japanese government MEXT teacher-training scholarship for Pakistani school teachers: non-degree training/research on school education in Japan (eighteen-month period, certificate on completion, courses usually start in October, Japanese language training provided beforehand — official Embassy of Japan in Pakistan page, re-checked 24 Dec 2026). This is NOT a Bachelor/Master/PhD degree course. No stipend amount is stated on the official embassy page read, so no figure is claimed here — check the official page. The Embassy charges no application fee and has no representatives/agents in Pakistan (official embassy pages, checked 21 Dec 2026).",
     ielts: "Check programme", minMarks: null, budget: "Free to apply",
     deadline: "2027-01-22",
-    deadlineNote: "OPEN NOW — last date to submit application is 22 January 2027 (official Embassy of Japan in Pakistan page, re-checked 25 Dec 2026; no closing hour is published, so post well before the date). POSTAL SUBMISSION ONLY: envelope marked \u2018MEXT Teachers Training Scholarship\u2019 to Public Affairs Section, Embassy of Japan, Diplomatic Enclave 1, Islamabad. If you wish to appear for test & interview in Karachi (if shortlisted), write \u2018MEXT Teachers Training Scholarship Application\u2019 outside the envelope and send it to Consulate General of Japan, 6/2 Civil Lines, Abdullah Haroon Road, Karachi. Do NOT send your application directly to MEXT in Japan. Only shortlisted candidates are contacted for the written test. No application fee — never pay an agent.",
+    closingSoonNote: "Only for Pakistan's serving school teachers: 5+ years teaching in primary/secondary or teacher-training schools (university faculty not eligible), born on or after 2 April 1992. Non-degree 18-month training via the Embassy of Japan in Pakistan — not Bachelor/Master/PhD. No closing time is stated on the official page.",
+    closingSoonWarning: "MEXT Research (Master/PhD) for Pakistan is CLOSED for 2027 — its last date was 26 May 2026. Do not read this card as a Master/PhD deadline.",
+    warning: "MEXT Research (Master/PhD) for Pakistan is CLOSED for 2027 — its last date was 26 May 2026. This 22 January 2027 date is ONLY for serving school teachers (non-degree teacher training) — do not read it as a Master/PhD deadline.",
+    deadlineNote: "OPEN NOW — last date to submit application is 22 January 2027 (official Embassy of Japan in Pakistan page, re-checked 29 Dec 2026; no closing hour is published, so post well before the date). POSTAL SUBMISSION ONLY: envelope marked \u2018MEXT Teachers Training Scholarship\u2019 to Public Affairs Section, Embassy of Japan, Diplomatic Enclave 1, Islamabad. If you wish to appear for test & interview in Karachi (if shortlisted), write \u2018MEXT Teachers Training Scholarship Application\u2019 outside the envelope and send it to Consulate General of Japan, 6/2 Civil Lines, Abdullah Haroon Road, Karachi. Do NOT send your application directly to MEXT in Japan. Only shortlisted candidates are contacted for the written test. No application fee — never pay an agent.",
     eligibility: "Pakistani teachers (official embassy page, re-checked 24 Dec 2026): born on or after 2 April 1992; graduate of a university or teacher-training school with five years or more total teaching at primary/secondary educational institutions or teacher-training schools (excluding universities) as of 1 October 2027; in-service university faculty members are NOT eligible. You must be willing to learn Japanese and receive research guidance in Japanese, as many universities conduct courses only in Japanese.",
     steps: ["Open the official Embassy of Japan in Pakistan page linked here and follow its REQUIRED DOCUMENTS section exactly — send only the initial documents listed there (check the official page; do not use an agent's list)", "Mark the envelope 'MEXT Teachers Training Scholarship'", "Post it to Public Affairs Section, Embassy of Japan, Diplomatic Enclave 1, Islamabad — or, for Karachi test/interview, to Consulate General of Japan, 6/2 Civil Lines, Abdullah Haroon Road, Karachi", "Post well before 22 Jan 2027 (no closing hour published); only shortlisted candidates are contacted for test/interview"],
-    url: "https://www.pk.emb-japan.go.jp/itpr_en/MEXT_Teachers_Training.html", source: "pk.emb-japan.go.jp (official Embassy of Japan in Pakistan — MEXT Teacher Training 2027)", lastChecked: "25 Dec 2026",
+    url: "https://www.pk.emb-japan.go.jp/itpr_en/MEXT_Teachers_Training.html", source: "pk.emb-japan.go.jp (official Embassy of Japan in Pakistan — MEXT Teacher Training 2027: https://www.pk.emb-japan.go.jp/itpr_en/MEXT_Teachers_Training.html; MEXT Research closed: https://www.pk.emb-japan.go.jp/itpr_en/MEXT_Research_Scholarship.html)", lastChecked: "29 Dec 2026",
     medicalFields: ["Education"], medicalNote: "Field named in the official call/programme list checked 21 Dec 2026 — admission, language of clinical training and licence/recognition must still be confirmed on the official programme page.",
   },
   {
@@ -1330,7 +1501,19 @@ export interface JobChannel {
   costNote?: string;
   documents?: string;
   deadlineNote?: string;
+  /** Short date-rule label for the Guide fact strip, Timeline line
+   *  and self-tracking "Apply by" (29 Dec 2026): routes whose
+   *  figures/length turn on a stated date (Germany/Netherlands
+   *  2027 thresholds, UK Graduate application-date rule) show that
+   *  rule instead of a generic "check official" timeline. Absent =
+   *  no stated date rule; never invent one. */
+  timelineLabel?: string;
   sponsorship?: string;
+  /** Safety-critical warning rendered as its own bold alert on the
+   *  Work card, Guide result and compare popup (same rule as
+   *  StudyListing.warning) — e.g. a route Pakistan is not eligible
+   *  for inside an otherwise open country route. */
+  warning?: string;
 }
 export function jobSector(j: JobChannel): "government" | "private" { return j.sector ?? "government"; }
 
@@ -1455,6 +1638,26 @@ export const JOB_CHANNELS: JobChannel[] = [
     lastChecked: CHECKED,
   },
   {
+    id: "denmark-work-siri",
+    title: "Denmark Work Permit (SIRI) — Pay Limit DKK 571,000/yr from 1 Jan 2027; new Collective Agreement Scheme (DKK 333,000) NOT open to Pakistan",
+    source: "SIRI / New to Denmark (nyidanmark.dk — official Collective Agreement Scheme page, checked 28 Dec 2026); 2027 amounts announced by SIRI in December 2026 as reported by Deloitte Denmark and KPMG Denmark — confirm on the official application pages launching 1 Jan 2027",
+    countries: ["Denmark"], region: "Europe",
+    trades: ["All trades", "Engineer", "IT", "Technician", "Electrician", "Nurse", "Chef", "Construction Worker", "Driver", "Cleaner"],
+    salaryNote: "Announced for 1 January 2027 (official SIRI application pages launch that day — confirm the amount there before applying; the official scheme page checked 28 Dec 2026 still states DKK 322,000 at 2026 level for the new scheme): Pay Limit Scheme and Fast Track pay-limit track at least DKK 571,000/year; Supplementary Pay Limit Scheme at least DKK 462,000/year. The NEW Collective Agreement Scheme (from 1 Jan 2027) allows at least DKK 333,000/year (2027 level) only with a SIRI-certified employer, a job covered by a collective agreement, and citizenship of one of 16 listed countries — Pakistan is NOT on that list, so this lower-salary route is NOT for Pakistani citizens. Other Denmark routes (Pay Limit, Supplementary Pay Limit, Fast Track, Positive Lists) stay open to Pakistanis who meet their own conditions.",
+    how: ["First check your citizenship against the official scheme rules — the Collective Agreement Scheme is only for citizens of the 16 listed countries; Pakistan is not listed", "Find a real Danish employer offer that meets the salary threshold of your scheme (Pay Limit DKK 571,000 or Supplementary Pay Limit DKK 462,000 from 1 Jan 2027)", "For Fast Track / Collective Agreement routes, the employer must be SIRI-certified for that scheme before you can apply", "Create a case order ID and pay the SIRI fee (DKK 6,395 from 1 Jan 2027) only inside the official application", "Submit the application yourself on nyidanmark.dk with the signed contract and documents (official scheme pages launch 1 Jan 2027)", "Wait for the SIRI decision — do not travel to Denmark to work before your permit is granted"],
+    scamCheck: "AGENT SCAM WARNING: any agent who asks a Pakistani citizen for money in the name of Denmark's Collective Agreement Scheme is cheating you — Pakistan is not on the 16-country list, so no agent can put you on that route. Nobody can sell a Danish job, employer certification or work permit.",
+    url: "https://www.nyidanmark.dk/en-GB/News-Front-Page/2026/10/New-work-scheme-at-SIRI-per-1-January-2027",
+    lastChecked: "28 Dec 2026",
+    warning: "Collective Agreement Scheme (DKK 333,000/year from 1 Jan 2027) is ONLY for citizens of 16 listed countries — check your citizenship on the official list before paying anyone. PAKISTAN IS NOT ELIGIBLE for Denmark's new Collective Agreement Scheme — this lower-salary route (DKK 333,000/year from 1 Jan 2027) is only for citizens of 16 listed countries and Pakistan is not one of them. Any agent who asks a Pakistani citizen for money in the name of this scheme is cheating you — do not pay. Other Denmark work routes are NOT closed for Pakistan: the Pay Limit (DKK 571,000/year) and Supplementary Pay Limit (DKK 462,000/year) schemes from 1 Jan 2027 still apply if you have a real employer offer meeting the threshold.",
+    skillLevel: "Salary-based permit schemes (the job offer decides)",
+    whoCanApply: "Pay Limit / Supplementary Pay Limit / Fast Track / Positive List routes: anyone with a real Danish job offer meeting that scheme's salary and conditions. Collective Agreement Scheme (from 1 Jan 2027, DKK 333,000/year): citizens of ONLY these 16 countries — Albania, Australia, Brazil, Canada, China (including Hong Kong), India, Japan, Malaysia, Moldova, Montenegro, North Macedonia, Serbia, Singapore, Ukraine, United Kingdom and United States — with a SIRI-certified employer and a job covered by a collective agreement. Pakistan is not on this list.",
+    visaRoute: "Residence and work permit via SIRI (Danish Agency for International Recruitment and Integration): Pay Limit Scheme, Supplementary Pay Limit Scheme, Fast Track Scheme, Positive Lists, and from 1 Jan 2027 the Collective Agreement Scheme for the 16 listed citizenships only.",
+    costNote: "SIRI work-scheme application fee DKK 6,395 from 1 January 2027 (2026 fee DKK 6,810), paid only inside the official application with your case order ID. Never pay an agent for a Denmark job or permit. WARNING: the Collective Agreement Scheme (DKK 333,000/year) is only for citizens of 16 listed countries — check your citizenship on the official list before paying anyone. Pakistan is NOT eligible, and any agent asking a Pakistani citizen for money in that scheme's name is cheating you. Pay Limit / Fast Track DKK 571,000/year and Supplementary Pay Limit DKK 462,000/year routes stay open with a real employer offer.",
+    documents: "Passport, signed employment contract / job offer stating salary and terms, qualification documents for the job, fee receipt with case order ID. Exact list on the official SIRI scheme page for your route.",
+    deadlineNote: "No single deadline — apply after a real job offer. The new thresholds (DKK 571,000 / 462,000 / 333,000) and fee (DKK 6,395) apply from 1 January 2027, and the official Collective Agreement application pages launch on nyidanmark.dk on 1 January 2027.",
+    sponsorship: "Employer offer required first — a real Danish employer must offer you the job; for Fast Track and Collective Agreement routes the employer must also be SIRI-certified for that scheme before you apply.",
+  },
+  {
     id: "germany-chancenkarte",
     title: "Germany Chancenkarte (Opportunity Card) — job search route",
     source: "Make it in Germany (Federal Government)",
@@ -1529,6 +1732,23 @@ export const JOB_CHANNELS: JobChannel[] = [
     documents: "Passport, certificate of sponsorship, English proof, funds evidence where required, TB certificate where required.",
     deadlineNote: "No fixed deadline — depends on job offer. Check official list.",
     sponsorship: "Sponsorship required — licensed sponsor employer only.",
+  },
+  {
+    id: "uk-graduate-visa", title: "UK Graduate visa — 18 months from 1 Jan 2027 for bachelor's/master's (2 years if you apply by 31 Dec 2026; PhD 3 years)",
+    source: "GOV.UK (gov.uk)", countries: ["United Kingdom"], region: "Europe",
+    trades: ["All trades"],
+    salaryNote: "No job offer or salary threshold: apply by 31 Dec 2026 for 2 years, or from 1 Jan 2027 for 18 months (bachelor's/master's/other eligible non-doctoral) or 3 years (PhD/doctorate). The application date decides the length — not your graduation date and not the decision date.",
+    how: ["Be in the United Kingdom on a Student visa (or Tier 4) and successfully complete an eligible course with a licensed sponsor that has a track record of compliance", "Wait until your education provider has told the Home Office you successfully completed the course — you do not have to wait for graduation or a certificate", "Apply online yourself on GOV.UK before your Student visa expires: on or before 31 Dec 2026 for 2 years, or on or after 1 Jan 2027 for 18 months (bachelor's/master's/other eligible non-doctoral) or 3 years (PhD/doctorate)", "Pay the £937 application fee plus the Immigration Health Surcharge on GOV.UK, prove your identity, and usually get a decision within 8 weeks"],
+    scamCheck: "Nobody can sell you a Graduate visa, a longer stay, or a place on a 'high-compliance university' list. The Budget announcement about 2 years for graduates of high-compliance universities is not in the Immigration Rules yet — do not pay anyone who promises it.",
+    url: "https://www.gov.uk/graduate-visa", lastChecked: "29 Dec 2026",
+    warning: "APPLICATION DATE DECIDES THE LENGTH — not your graduation date and not the decision date: apply on or before 31 Dec 2026 and the Graduate visa lasts 2 years; apply on or after 1 Jan 2027 and a bachelor's, master's or other eligible non-doctoral course gives 18 months, while a PhD or other doctorate gives 3 years. The Budget announcement about 2 years for graduates of high-compliance universities is NOT in the Immigration Rules yet — it is not promised and you must not plan on it.",
+    skillLevel: "Degree level — eligible course completed in the United Kingdom", whoCanApply: "People in the United Kingdom on a Student visa (or Tier 4) who successfully completed an eligible course (usually a bachelor's degree, master's degree, PhD/doctorate or other eligible course) with a licensed sponsor with a track record of compliance, and whose provider has told the Home Office they completed it. Apply before the Student visa expires.",
+    visaRoute: "Graduate visa: 2 years if you apply on or before 31 Dec 2026; 18 months from 1 Jan 2027 for bachelor's/master's/other eligible non-doctoral courses; 3 years for a PhD/doctorate. It cannot be extended.",
+    costNote: "Application fee £937 plus Immigration Health Surcharge: £2,070 for 2 years (apply by 31 Dec 2026), £1,552.50 for 18 months (apply from 1 Jan 2027), £3,105 for 3 years (PhD/doctorate). Pay only on GOV.UK.",
+    documents: "Valid passport or travel document, CAS reference number from your Student visa application, identity proof via the UK Immigration ID Check app or a UKVCAS service point; scholarship/sponsorship approval letter only where it applies.",
+    deadlineNote: "Apply before your Student visa expires. Length by application date: on or before 31 Dec 2026 = 2 years; on or after 1 Jan 2027 = 18 months for bachelor's/master's/other eligible non-doctoral courses, 3 years for a PhD/doctorate. The application date decides — not graduation or decision date.",
+    timelineLabel: "Apply by 31 Dec 2026 for 2 years; from 1 Jan 2027: 18 months (PhD 3 years)",
+    sponsorship: "No employer sponsorship needed — you apply yourself on GOV.UK after completing an eligible course.",
   },
   {
     id: "nhs-jobs", title: "NHS Jobs — official UK health service vacancies",
@@ -1621,18 +1841,20 @@ export const JOB_CHANNELS: JobChannel[] = [
     sponsorship: "UAE employer sponsorship required.",
   },
   {
-    id: "germany-blue-card", title: "Germany EU Blue Card — highly qualified professionals",
+    id: "germany-blue-card", title: "Germany EU Blue Card — €53,100/year from 1 Jan 2027 (reduced €48,108.60)",
     source: "Make it in Germany (Federal Government)", countries: ["Germany"], region: "Europe",
     trades: ["Engineer", "IT", "Doctor", "Technician"],
-    salaryNote: "2026 salary threshold €50,700/year general; €45,934.20/year for shortage occupations/new entrants with conditions (official).",
-    how: ["Get a qualified job offer in Germany meeting the salary threshold", "Prove recognised academic/comparable qualification", "Apply for EU Blue Card visa at German mission / Consular Services Portal", "Register and get residence permit after arrival"],
-    scamCheck: "Nobody can sell you a Blue Card or a fake degree recognition. Salary in contract must meet the official threshold.",
-    url: "https://www.make-it-in-germany.com/en/visa-recognition/visa-types/eu-blue-card", lastChecked: "17 Dec 2026",
-    skillLevel: "Highly qualified / degree level", whoCanApply: "Graduates with recognised qualification and a qualified German job offer.",
+    salaryNote: "From 1 Jan 2027: €53,100/year gross standard; €48,108.60/year reduced for shortage occupations, recent graduates (degree within 3 years) and qualifying IT specialists, with Federal Employment Agency approval. 2026 figures were €50,700/year standard and €45,934.20/year reduced — do not plan a 2027 application on the old 2026 figures.",
+    how: ["Get a qualified job offer in Germany paying at least the threshold for your case (€53,100/year standard, or €48,108.60/year reduced, from 1 Jan 2027)", "Prove recognised academic/comparable qualification (reduced rate: shortage occupation, degree within the last 3 years, or qualifying IT specialist — Federal Employment Agency approval applies)", "Apply for EU Blue Card visa at German mission / Consular Services Portal", "Register and get residence permit after arrival"],
+    scamCheck: "Nobody can sell you a Blue Card or a fake degree recognition. Salary in contract must meet the official threshold — from 1 Jan 2027 that is €53,100/year standard or €48,108.60/year reduced, not the old 2026 figures.",
+    url: "https://www.make-it-in-germany.com/en/visa-recognition/visa-types/eu-blue-card", lastChecked: "29 Dec 2026",
+    warning: "2027 SALARY THRESHOLDS: from 1 Jan 2027 the Germany EU Blue Card needs €53,100/year gross (standard) or €48,108.60/year (reduced: shortage occupations, recent graduates whose degree is within 3 years, and qualifying IT specialists, with Federal Employment Agency approval). The 2026 figures (€50,700 / €45,934.20) are old — a contract that only meets the 2026 figure does not meet the 2027 threshold.",
+    skillLevel: "Highly qualified / degree level", whoCanApply: "Graduates with recognised qualification and a qualified German job offer paying at least €53,100/year gross from 1 Jan 2027, or €48,108.60/year on the reduced rate (shortage occupation, degree within 3 years, or qualifying IT specialist, with Federal Employment Agency approval).",
     visaRoute: "EU Blue Card residence permit",
-    costNote: "National visa fee normally €75 (verify on German mission page).",
-    documents: "Passport, degree + recognition evidence, job contract, health insurance, photos.",
-    deadlineNote: "No fixed deadline — job-offer based. Check official list.",
+    costNote: "National visa fee normally €75 (verify on German mission page). The €53,100 / €48,108.60 from 1 Jan 2027 is the gross salary your contract must pay you — it is not a fee you pay anyone.",
+    documents: "Passport, degree + recognition evidence, job contract stating gross salary, health insurance, photos.",
+    deadlineNote: "No fixed deadline — job-offer based. Salary thresholds from 1 Jan 2027: €53,100/year standard, €48,108.60/year reduced (2026 figures were €50,700 / €45,934.20).",
+    timelineLabel: "2027 thresholds from 1 Jan 2027: €53,100 / €48,108.60",
     sponsorship: "German employer job offer required.",
   },
   {
@@ -1651,18 +1873,20 @@ export const JOB_CHANNELS: JobChannel[] = [
     sponsorship: "Irish employer job offer required.",
   },
   {
-    id: "netherlands-hsm", title: "Netherlands Highly Skilled Migrant / EU Blue Card",
+    id: "netherlands-hsm", title: "Netherlands Highly Skilled Migrant / EU Blue Card — 2027 salary criteria from 1 Jan 2027",
     source: "IND Netherlands (ind.nl)", countries: ["Netherlands"], region: "Europe",
     trades: ["IT", "Engineer", "Technician", "Doctor"],
-    salaryNote: "2026 gross monthly salary criteria (without holiday allowance): age 30+ €5,942; under 30 €4,357; reduced €3,122; EU Blue Card €5,942, reduced Blue Card €4,754 (official IND).",
-    how: ["Get a job with a recognised sponsor employer in the Netherlands", "Employer applies to IND for your residence permit", "Collect MVV/entry visa if required", "Register in the Netherlands after arrival"],
-    scamCheck: "Only recognised sponsors can hire Highly Skilled Migrants. A random company promising this visa is a red flag.",
-    url: "https://ind.nl/en/required-amounts-income-requirements", lastChecked: "17 Dec 2026",
-    skillLevel: "Highly skilled", whoCanApply: "Highly skilled workers hired by a recognised Dutch sponsor at market-rate salary.",
+    salaryNote: "From 1 Jan 2027, gross per month without holiday allowance: Highly Skilled Migrant €6,168 (age 30+), €4,523 (under 30), €3,241 reduced; EU Blue Card €6,168, reduced €4,935. Your application date decides which year's figures apply. 2026 figures were: Highly Skilled Migrant €5,942 (30+), €4,357 (under 30), €3,122 reduced; EU Blue Card €5,942, reduced €4,754 (official IND).",
+    how: ["Get a job with a recognised sponsor employer in the Netherlands paying at least the salary criterion for your case", "Check your application date: applications from 1 Jan 2027 use the 2027 figures (€6,168 / €4,523 / €3,241 Highly Skilled Migrant; €6,168 / €4,935 EU Blue Card, gross per month without holiday allowance)", "Employer applies to IND for your residence permit", "Collect MVV/entry visa if required", "Register in the Netherlands after arrival"],
+    scamCheck: "Only recognised sponsors can hire Highly Skilled Migrants. A random company promising this visa is a red flag. From 1 Jan 2027 the contract salary must meet the 2027 criteria — the old 2026 figures no longer apply to new applications.",
+    url: "https://ind.nl/en/required-amounts-income-requirements", lastChecked: "29 Dec 2026",
+    warning: "APPLICATION DATE DECIDES THE FIGURES: Netherlands applications from 1 Jan 2027 use the 2027 gross monthly salary criteria without holiday allowance — Highly Skilled Migrant €6,168 (age 30+), €4,523 (under 30), €3,241 reduced; EU Blue Card €6,168, reduced €4,935. The 2026 figures (€5,942 / €4,357 / €3,122 and €5,942 / €4,754) are old and do not apply to a 2027 application.",
+    skillLevel: "Highly skilled", whoCanApply: "Highly skilled workers hired by a recognised Dutch sponsor at market-rate salary meeting the criterion for their case (from 1 Jan 2027: €6,168/month age 30+, €4,523 under 30, €3,241 reduced; EU Blue Card €6,168, reduced €4,935 — gross, without holiday allowance).",
     visaRoute: "Highly Skilled Migrant / EU Blue Card residence permit",
-    costNote: "IND fees shown on ind.nl; sponsor usually handles the application.",
-    documents: "Passport, employment contract, degree evidence, employer sponsor details.",
-    deadlineNote: "No fixed deadline — employer-led. Check official list.",
+    costNote: "IND application fee €438 from 1 Jan 2027 for Highly Skilled Migrant / EU Blue Card (2026 fee €423) — verify on ind.nl; sponsor usually handles the application. The salary criteria are pay your contract must give you, not a fee you pay.",
+    documents: "Passport, employment contract stating gross monthly salary, degree evidence, employer sponsor details.",
+    deadlineNote: "No fixed deadline — employer-led. Your application date decides the year's salary figures: from 1 Jan 2027 use €6,168 / €4,523 / €3,241 (Highly Skilled Migrant) and €6,168 / €4,935 (EU Blue Card); 2026 figures were €5,942 / €4,357 / €3,122 and €5,942 / €4,754.",
+    timelineLabel: "Application date decides: 2027 figures from 1 Jan 2027",
     sponsorship: "Recognised sponsor employer required.",
   },
   {
@@ -1807,15 +2031,42 @@ export interface FeeRoute {
 
 export const FEE_ROUTES: FeeRoute[] = [
   {
+    id: "denmark-work",
+    title: "Denmark Work Permit (SIRI schemes)",
+    official: [
+      { item: "SIRI work-scheme application fee (from 1 Jan 2027)", amount: "DKK 6,395 announced (2026 fee: DKK 6,810) — confirm on official page from 1 Jan 2027" },
+      { item: "Salary threshold — Pay Limit / Fast Track (from 1 Jan 2027)", amount: "At least DKK 571,000/year (announced for 2027)" },
+      { item: "Salary threshold — Supplementary Pay Limit (from 1 Jan 2027)", amount: "At least DKK 462,000/year (announced for 2027)" },
+      { item: "Salary threshold — NEW Collective Agreement Scheme (from 1 Jan 2027)", amount: "At least DKK 333,000/year announced for 2027 (official page: DKK 322,000 at 2026 level) — ONLY for citizens of 16 listed countries; Pakistan is NOT eligible" },
+    ],
+    note: "WARNING: Pakistan is not on the Collective Agreement Scheme's 16-country list (Albania, Australia, Brazil, Canada, China incl. Hong Kong, India, Japan, Malaysia, Moldova, Montenegro, North Macedonia, Serbia, Singapore, Ukraine, UK, USA) — any agent asking a Pakistani citizen for money in this scheme's name is cheating you. Pay the SIRI fee only inside the official application on nyidanmark.dk with your case order ID; 2027 amounts were announced by SIRI in December 2026 (reported by Deloitte/KPMG Denmark) — confirm on the official application pages launching 1 Jan 2027.",
+    url: "https://www.nyidanmark.dk/en-GB/News-Front-Page/2026/10/New-work-scheme-at-SIRI-per-1-January-2027",
+  },
+  {
     id: "germany-national",
     title: "Germany National Visa (study / work / family, long stay)",
     official: [
       { item: "National visa fee", amount: "Normally €75" },
-      
+      { item: "EU Blue Card salary threshold from 1 Jan 2027 — standard (salary paid to you, not a fee)", amount: "€53,100/year gross (2026 figure was €50,700/year)" },
+      { item: "EU Blue Card salary threshold from 1 Jan 2027 — reduced: shortage occupations, recent graduates (degree within 3 years), qualifying IT specialists, with Federal Employment Agency approval (salary paid to you, not a fee)", amount: "€48,108.60/year gross (2026 figure was €45,934.20/year)" },
       { item: "Blocked account / proof of funds (study)", amount: "€11,904/year figure to re-verify on your German mission page before relying on it" },
     ],
-    note: "Germany Foreign Office figures. Verify before paying; fees are paid only officially.",
+    note: "Germany Foreign Office figures, checked 29 Dec 2026. From 1 Jan 2027 the EU Blue Card salary threshold is €53,100/year gross standard and €48,108.60/year reduced — that is salary your contract must pay you, never a fee to an agent. Verify before paying; fees are paid only officially.",
     url: "https://www.auswaertiges-amt.de/en/visa-service/215870-215870",
+  },
+  {
+    id: "netherlands-hsm-blue-card",
+    title: "Netherlands Highly Skilled Migrant / EU Blue Card",
+    official: [
+      { item: "IND application fee — Highly Skilled Migrant / EU Blue Card (from 1 Jan 2027)", amount: "€438 (2026 fee was €423) — verify on ind.nl" },
+      { item: "Salary criterion from 1 Jan 2027 — Highly Skilled Migrant age 30+ (gross per month, without holiday allowance; salary paid to you, not a fee)", amount: "€6,168/month (2026 figure was €5,942/month)" },
+      { item: "Salary criterion from 1 Jan 2027 — Highly Skilled Migrant under 30 (gross per month, without holiday allowance)", amount: "€4,523/month (2026 figure was €4,357/month)" },
+      { item: "Salary criterion from 1 Jan 2027 — Highly Skilled Migrant reduced (gross per month, without holiday allowance)", amount: "€3,241/month (2026 figure was €3,122/month)" },
+      { item: "Salary criterion from 1 Jan 2027 — EU Blue Card (gross per month, without holiday allowance)", amount: "€6,168/month (2026 figure was €5,942/month)" },
+      { item: "Salary criterion from 1 Jan 2027 — EU Blue Card reduced (gross per month, without holiday allowance)", amount: "€4,935/month (2026 figure was €4,754/month)" },
+    ],
+    note: "IND figures, checked 29 Dec 2026. Your application date decides which year's salary criteria apply: applications from 1 Jan 2027 use the 2027 figures above. Only a recognised sponsor employer can apply for a Highly Skilled Migrant — the salary criteria are pay your contract must give you, never a fee to an agent. Verify the IND fee on ind.nl before paying.",
+    url: "https://ind.nl/en/required-amounts-income-requirements",
   },
   {
     id: "hungary-scholarship",
@@ -1825,7 +2076,7 @@ export const FEE_ROUTES: FeeRoute[] = [
       { item: "HEC Pakistan application/test", amount: "As announced by HEC — verify" },
       { item: "Tuition if selected", amount: "Tuition-free (scholarship)" },
     ],
-    note: "CHANGED (checked 28 Dec 2026): Hungary (Tempus) extended its portal from 15 January 2027 to 1 February 2027 (official news 22 Dec 2026), but for Pakistan do not wait for 1 February — nomination is through HEC, BOTH portals (scholarship.hec.gov.pk and apply.stipendiumhungaricum.hu) are mandatory, HAT/USAT minimum 50% is mandatory (HAT validity 2 years, USAT 1 year), and HEC's own deadline may be earlier and is not confirmed: official HEC How to Apply / Eligibility pages re-checked 28 Dec 2026 still show the previous cycle (15 January 2026, test 1 February 2026). Confirm your HEC date yourself on the HEC portal and finish both portals + test registration as soon as possible. Main website unavailable 23 Dec 2026–4 Jan 2027 but apply.stipendiumhungaricum.hu stays accessible. Anyone charging you to 'get' this scholarship is selling something the state gives free.",
+    note: "CONFIRMED — both portals close 1 February 2027: HEC Pakistan 16:00 PKT (HEC announcement 23 Dec 2026) and Tempus Hungary 14:00 CET (official news 22 Dec 2026). Nomination from Pakistan is through HEC, BOTH portals (scholarship.hec.gov.pk and apply.stipendiumhungaricum.hu) are mandatory, and HAT/USAT minimum 50% is mandatory (HAT validity 2 years, USAT validity 1 year). Finish both portals well before 1 February. Anyone charging you to 'get' this scholarship is selling something the state gives free.",
     url: "https://stipendiumhungaricum.hu/news/application-deadline-extended-to-1-february-2027-important-updates-for-applicants/",
   },
   {
@@ -1835,7 +2086,7 @@ export const FEE_ROUTES: FeeRoute[] = [
       { item: "TBBS online application", amount: "Free of charge" },
       { item: "Tuition if selected", amount: "Covered by scholarship (see official call)" },
     ],
-    note: "No agent is authorised to apply for you. UPCOMING — NEW/CHANGED (checked 26 Dec 2026): IsDB Joint Scholarship Program 2027 is officially announced with applications 10 January–20 February 2027, but the general Türkiye Scholarships 2027 call/dates are not published yet (usual window January–February) — apply yourself on the official portal only, and never pay anyone promising early/confirmed entry.",
+    note: "No agent is authorised to apply for you. UPCOMING (checked 28 Dec 2026): IsDB Joint Scholarship Program 2027 applications 10 January–20 February 2027, only via the official Türkiye Scholarships website (select Yes under Joint Scholarship Programs). PAKISTAN = PhD high-technology ONLY — Pakistan is not in the Associate/Bachelor/Master (LDMC) lists. The general Türkiye Scholarships 2027 call is separate and not published yet — never pay anyone promising early/confirmed entry.",
     url: "https://www.turkiyeburslari.gov.tr/fulltimeprograms",
   },
   {
@@ -1846,8 +2097,21 @@ export const FEE_ROUTES: FeeRoute[] = [
       { item: "Immigration Health Surcharge (longer visas)", amount: "Shown in GOV.UK application" },
       { item: "Document upload (self-service)", amount: "Normally free" },
     ],
-    note: "Never trust an agent's UK fee figure — GOV.UK shows your exact fee before payment.",
+    note: "Never trust an agent's UK fee figure — GOV.UK shows your exact fee before payment. Finishing an eligible course in the United Kingdom? The Graduate visa has its own fee route below — its length depends on your application date (2 years if you apply by 31 Dec 2026; 18 months from 1 Jan 2027 for bachelor's/master's/other eligible non-doctoral courses; 3 years for a PhD/doctorate).",
     url: "https://www.gov.uk/apply-to-come-to-the-uk/print",
+  },
+  {
+    id: "uk-graduate-visa",
+    title: "UK Graduate Visa (after an eligible course in the United Kingdom)",
+    official: [
+      { item: "Total to pay on GOV.UK — 18 months, apply on or after 1 Jan 2027 (bachelor's/master's/other eligible non-doctoral)", amount: "£2,489.50 total = £937 application fee + £1,552.50 Immigration Health Surcharge" },
+      { item: "Total to pay on GOV.UK — 2 years, apply on or before 31 Dec 2026", amount: "£3,007 total = £937 application fee + £2,070 Immigration Health Surcharge" },
+      { item: "Total to pay on GOV.UK — 3 years, PhD/doctorate", amount: "£4,042 total = £937 application fee + £3,105 Immigration Health Surcharge" },
+      { item: "Application fee (every length)", amount: "£937" },
+      { item: "Immigration Health Surcharge by length", amount: "£1,552.50 for 18 months; £2,070 for 2 years; £3,105 for 3 years" },
+    ],
+    note: "GOV.UK figures, checked 29 Dec 2026. The application date decides the length — not your graduation date and not the decision date: apply on or before 31 Dec 2026 for 2 years; apply on or after 1 Jan 2027 for 18 months (bachelor's/master's/other eligible non-doctoral) or 3 years (PhD/doctorate). Apply in the United Kingdom before your Student visa expires. The Budget announcement about 2 years for graduates of high-compliance universities is not in the Immigration Rules yet — do not plan on it and do not pay anyone who promises it.",
+    url: "https://www.gov.uk/graduate-visa",
   },
   {
     id: "gulf-work",
@@ -1939,6 +2203,16 @@ export function effectiveStatus(s: StudyListing): EffectiveStatus {
   return s.deadline ? "open" : "unconfirmed";
 }
 /** Title as displayed: a passed deadline strips any "— OPEN…" claim. */
+/** Short card title + separate detail (28 Dec 2026 audit): long
+ *  catalogue titles split at the first " — " so cards stay scannable;
+ *  the detail part renders as its own line, never lost. */
+export function shortTitle(s: StudyListing): string {
+  return displayTitle(s).split(" — ")[0] ?? displayTitle(s);
+}
+export function titleDetail(s: StudyListing): string {
+  const parts = displayTitle(s).split(" — ");
+  return parts.length > 1 ? parts.slice(1).join(" — ") : "";
+}
 export function displayTitle(s: StudyListing): string {
   if (!isExpired(s.deadline)) return s.title;
   if (/closed/i.test(s.title)) return s.title;

@@ -132,9 +132,12 @@ export function CountryPhotoCard(props: {
         aria-label={`${props.country} — ${t(["check my eligibility", "meri eligibility check karein", "میری اہلیت چیک کریں", "تحقق من أهليتي"])}`}
         aria-pressed={!!props.selected}
         className={`group relative block aspect-[3/5] w-full overflow-hidden rounded-[1.4rem] bg-[#1e293b] text-left shadow-md transition-transform active:scale-[0.99] sm:aspect-[2/3] lg:aspect-[3/4] ${props.selected ? "ring-4 ring-[var(--accent)]" : ""}`}>
+        {!photo && (
+          <span aria-hidden className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#0f2a5c] to-[#1d4ed8] text-6xl font-extrabold text-[#f5c95c]">{display.charAt(0)}</span>
+        )}
         {photo && (
           <PhotoImg src={photo} alt={`${display} — famous place`} decoding="async"
-            loading={(props.index ?? 99) < 4 ? "eager" : "lazy"}
+            loading={(props.index ?? 99) < 2 ? "eager" : "lazy"}
             onError={(e) => {
               const img = e.currentTarget;
               const fallback = REGION_PHOTOS[regionOf(props.country)?.id ?? ""];
@@ -202,7 +205,9 @@ export function CountryPhotoCard(props: {
       {opp ? (
         <p className="px-1 pt-2 text-[13px] font-medium leading-snug text-[var(--dim)]">
           <strong className="text-[var(--text)]">{opp.title}</strong>
-          {opp.deadline && (
+          {opp.deadlineChipLabel ? (
+            <> — <strong className="text-[var(--text)]">{opp.deadlineChipLabel}</strong></>
+          ) : opp.deadline && (
             <> — {t(["deadline", "aakhri tareekh", "آخری تاریخ", "الموعد النهائي"])} <strong className="text-[var(--text)]">{formatDeadline(opp.deadline)}</strong>
             {opp.daysLeft !== null && opp.daysLeft >= 0 && (
               <> ({opp.daysLeft === 0
@@ -326,8 +331,8 @@ export function PopularCountryCards(props: {
         ))}
       </div>
       <p className="mt-3 text-[13px] leading-relaxed text-[var(--dim)]">
-        {t(["* Fee/time from our verified guides (checked 16–17 Dec 2026). PKR amount software Fees Calculator mein dated rate par khud batata hai (SBP 24 Dec 2026, checked 27 Dec 2026) — aap ko rate likhna nahi. Always verify the exact fee on the official website before paying — we never take visa fees.",
-            "* Fee/time hamari verified guides se hai (16–17 Dec 2026 check). PKR raqam software Fees Calculator mein dated rate par khud batata hai (SBP 24 Dec 2026, checked 27 Dec 2026) — aap ko rate likhna nahi. Pay karne se pehle exact fee hamesha official website par verify karein — hum visa fees kabhi nahi lete.",
+        {t(["197 countries & territories in total (including Hong Kong, Kosovo, Palestine, Taiwan and Vatican City) — search any of them in Step 1. * Fee/time from our verified guides (checked 16–17 Dec 2026). PKR amount software Fees Calculator mein dated rate par khud batata hai (SBP 24 Dec 2026, checked 27 Dec 2026) — aap ko rate likhna nahi. Always verify the exact fee on the official website before paying — we never take visa fees.",
+            "Kul 197 countries & territories hain (Hong Kong, Kosovo, Palestine, Taiwan, Vatican City shamil) — Step 1 mein koi bhi search karein. * Fee/time hamari verified guides se hai (16–17 Dec 2026 check). PKR raqam software Fees Calculator mein dated rate par khud batata hai (SBP 24 Dec 2026, checked 27 Dec 2026) — aap ko rate likhna nahi. Pay karne se pehle exact fee hamesha official website par verify karein — hum visa fees kabhi nahi lete.",
             "* فیس/وقت ہماری تصدیق شدہ گائیڈز سے ہے۔ ادائیگی سے پہلے درست فیس ہمیشہ سرکاری ویب سائٹ پر تصدیق کریں — ہم ویزا فیس کبھی نہیں لیتے۔",
             "* الرسوم/الوقت من أدلتنا الموثقة. تحقق دائماً من الرسوم الدقيقة في الموقع الرسمي قبل الدفع — لا نأخذ رسوم تأشيرة أبداً."])}
       </p>

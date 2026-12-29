@@ -15,7 +15,7 @@ import { ageFromDob, type ScanFields } from "./document-scan";
 import { api, getSessionToken, type ApiResponse } from "./api";
 import { parseCv, parseProfile } from "./doors";
 import { GUIDES } from "./visa-data";
-import { VisaRatioCard, globalSummary, isPakistanOnlyText, type GlobalContext } from "./global-flow";
+import { VisaRatioCard, globalSummary, isPakistanOnlyText, studyCountryInScope, type GlobalContext } from "./global-flow";
 import { ListingWarning } from "./compare";
 import {
   eligibilityBadge, eligibilityBadgeClass, hajjEligibility, loadEligibilityAnswers,
@@ -939,7 +939,7 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
   const studyScored = STUDY
     .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isExpired(s.deadline))
     .filter((s) => nationality === "Pakistan" || !isPakistanOnlyText(`${s.title} ${s.eligibility}`))
-    .filter((s) => p.country === "any" || s.country === p.country || s.country.includes("Multiple"))
+    .filter((s) => studyCountryInScope(s.country, p.country))
     .filter((s) => !p.field || listingFieldTier(s, p.field) !== "none" || s.subjects.includes("All subjects"))
     .filter((s) => p.budget !== "scholarship" || s.scholarship)
     .filter((s) => !desiredLevel || listingMatchesLevel(s, desiredLevel) || /\ball\b/i.test(s.level))
@@ -1026,7 +1026,7 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
 
   /* Work */
   const workScored = JOB_CHANNELS
-    .filter((j) => nationality === "Pakistan" || !/beoe|oec|pakistan/i.test(`${j.id} ${j.title} ${j.source}`))
+    .filter((j) => nationality === "Pakistan" || !/^(beoe|oec)-/i.test(j.id))
     .filter((j) => p.country === "any" || j.countries.includes(p.country))
     .map((j) => {
     let score = 0;
@@ -1070,7 +1070,8 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
       key: `work-${j.id}`, door: "work", closest: false, eligibility: verdict.state,
       title: j.title, why: merged.why, missing: merged.missing,
       cost: `${t(["Never pay anyone for a job. ", "Job ke liye kisi ko paisay kabhi na dein. ", "نوکری کے لیے کسی کو پیسے کبھی نہ دیں۔ ", "لا تدفع لأحد مقابل وظيفة أبداً. "])}${firstSentence(j.salaryNote)}`,
-      lastDate: t(["Jobs change every day. Check the official list today.", "Jobs roz badalti hain. Aaj hi official list check karein.", "نوکریاں روز بدلتی ہیں۔ آج ہی سرکاری فہرست چیک کریں۔", "الوظائف تتغير كل يوم. تحقق من القائمة الرسمية اليوم."]),
+      lastDate: j.timelineLabel && j.deadlineNote ? j.deadlineNote
+        : t(["Jobs change every day. Check the official list today.", "Jobs roz badalti hain. Aaj hi official list check karein.", "نوکریاں روز بدلتی ہیں۔ آج ہی سرکاری فہرست چیک کریں۔", "الوظائف تتغير كل يوم. تحقق من القائمة الرسمية اليوم."]),
       nextStep: j.how[0] ?? t(["Open the official site below.", "Neeche official site kholein.", "نیچے سرکاری ویب سائٹ کھولیں۔", "افتح الموقع الرسمي أدناه."]),
       process: [...j.how, ...finalSteps],
       url: j.url, source: j.source, checked: j.lastChecked,

@@ -26,5 +26,5 @@ export function PhotoImg(props: ImgHTMLAttributes<HTMLImageElement>) {
   // props.src may be a lazy reference object on the Pages copy —
   // String() inside the hook resolves it fresh on every chunk arrival.
   const src = usePhotoSrc(props.src);
-  return <img {...props} src={src} />;
+  return <img loading="lazy" decoding="async" {...props} alt={props.alt ?? ""} src={src} />;
 }

@@ -77,7 +77,7 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
-    destination: "Germany", lastChecked: "16 Dec 2026", schengen: true, authority: "German embassy / consulate (mission) for your area of residence",
+    destination: "Germany", lastChecked: "29 Dec 2026", schengen: true, authority: "German embassy / consulate (mission) for your area of residence",
     formName: "VIDEX / Consular Services Portal online application (long-stay routes)",
     whereApply: "Apply through the German mission responsible for where you normally live, often via its authorised visa centre. Many long-stay visas (work, study, family) start online on the Consular Services Portal; you still attend in person for biometrics and originals.",
     feeNote: "Germany's Foreign Office states the Schengen fee is normally €90 and the national (long-stay) visa fee normally €75. Verify on the official page before paying.",
@@ -85,25 +85,31 @@ export const GUIDES: Guide[] = [
     special: [
       "Up to 90 days = Schengen visa. Longer study/work/family = national visa.",
       "Work routes usually need a real job offer / recognised qualification; study routes need admission + proof of funds (often a blocked account) + health insurance.",
+      "EU Blue Card salary thresholds from 1 Jan 2027: €53,100/year gross standard; €48,108.60/year reduced for shortage occupations, recent graduates whose degree is within 3 years, and qualifying IT specialists — the reduced rate needs Federal Employment Agency approval. The 2026 figures were €50,700 / €45,934.20 (checked 29 Dec 2026).",
       "Anyone guaranteeing a German visa or selling appointments for cash is a scam — fees are paid only officially.",
     ],
     links: [
       { label: "Visas for Germany — Federal Foreign Office (official)", url: "https://www.auswaertiges-amt.de/en/visa-service/215870-215870" },
+      { label: "EU Blue Card — Make it in Germany, Federal Government (official)", url: "https://www.make-it-in-germany.com/en/visa-recognition/visa-types/eu-blue-card" },
       EU_LINK,
     ],
   },
   {
-    destination: "United Kingdom", lastChecked: "16 Dec 2026", authority: "UK Visas and Immigration (UKVI) on GOV.UK",
+    destination: "United Kingdom", lastChecked: "29 Dec 2026", authority: "UK Visas and Immigration (UKVI) on GOV.UK",
     formName: "Online application on GOV.UK for your exact route",
     whereApply: "Check if you need a visa and which route fits on GOV.UK, apply and pay online yourself, then give biometrics at a visa application centre (or ID-check app if offered).",
     feeNote: "Fees depend on the route and length; longer visas may also require the Immigration Health Surcharge. See the exact amount inside your GOV.UK application before paying — verify there, not from any agent.",
     timeNote: "GOV.UK says decisions usually take between 3 and 12 weeks depending on the visa; settlement can take up to 6 months. Earliest application is usually 3 months before travel (visit/work) or 6 months before a course (Student).",
     special: [
       "Study needs a licensed sponsor and CAS; work usually needs a licensed sponsor job offer; visit visas do not allow work and cannot be switched into work inside the UK.",
+      "Graduate visa (only if you are in the UK on a Student visa and completed an eligible course; apply before it expires): length is decided by application date — 2 years if you apply on or before 31 Dec 2026; 18 months if you apply on or after 1 Jan 2027 after a bachelor's, master's or other eligible non-doctoral course; 3 years after a PhD or other doctorate. Fee £937 plus Immigration Health Surcharge £2,070 (2 years) / £1,552.50 (18 months) / £3,105 (3 years). The Budget announcement about 2 years for high-compliance universities is not in the Immigration Rules yet — do not plan on it (checked 29 Dec 2026).",
       "Upload documents yourself where offered — it is normally free; paid scanning at a centre is optional.",
       "Never pay anyone who promises a UK visa, a sponsor licence job, or a 'guaranteed' CAS.",
     ],
-    links: [{ label: "How to apply for a visa to come to the UK — GOV.UK (official)", url: "https://www.gov.uk/apply-to-come-to-the-uk/print" }],
+    links: [
+      { label: "How to apply for a visa to come to the UK — GOV.UK (official)", url: "https://www.gov.uk/apply-to-come-to-the-uk/print" },
+      { label: "Graduate visa — GOV.UK (official)", url: "https://www.gov.uk/graduate-visa" },
+    ],
   },
   {
     destination: "United States", lastChecked: "17 Dec 2026", authority: "U.S. Department of State / U.S. embassy or consulate",
@@ -234,7 +240,7 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
-    destination: "Netherlands", lastChecked: "16 Dec 2026", schengen: true, authority: "Dutch embassy/consulate or VFS Global / TLScontact centre",
+    destination: "Netherlands", lastChecked: "29 Dec 2026", schengen: true, authority: "Dutch embassy/consulate or VFS Global / TLScontact centre",
     formName: "Online Schengen application form (printed and signed) / MVV for long stay",
     whereApply: "Fill the online form, gather your checklist documents, book an appointment at VFS Global/TLScontact or the Dutch embassy in your country of residence, submit passport + documents + fingerprints, and pay the fee there.",
     feeNote: "NetherlandsWorldwide states the Schengen fee is normally €90, plus any VFS/TLS service fee. Verify before paying.",
@@ -242,9 +248,11 @@ export const GUIDES: Guide[] = [
     special: [
       "Do not make appointments through intermediaries — the Dutch government warns this is a scam pattern.",
       "Long-stay study/work/family usually goes through a sponsor (university/employer/partner) and an MVV entry visa, then a residence permit.",
+      "Highly Skilled Migrant / EU Blue Card salary criteria from 1 Jan 2027, gross per month without holiday allowance: Highly Skilled Migrant €6,168 (age 30+), €4,523 (under 30), €3,241 reduced; EU Blue Card €6,168, reduced €4,935. Your application date decides which year's figures apply; the 2026 figures were €5,942 / €4,357 / €3,122 and €5,942 / €4,754. IND application fee €438 from 1 Jan 2027 (2026 fee €423) — verify on ind.nl (checked 29 Dec 2026).",
     ],
     links: [
       { label: "Step-by-step: Schengen visa for the Netherlands (official)", url: "https://www.netherlandsworldwide.nl/visa-the-netherlands/step-by-step-schengen-visa" },
+      { label: "Required amounts: income requirements — IND (official)", url: "https://ind.nl/en/required-amounts-income-requirements" },
       EU_LINK,
     ],
   },

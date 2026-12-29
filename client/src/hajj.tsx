@@ -57,6 +57,11 @@ function OfficialLink({ href, children }: { href: string; children: React.ReactN
    date logic only, never a fake live seat count (seat count and
    closing date were not announced). */
 const HAJJ_REOPEN_UTC = Date.UTC(2026, 11, 21, 5, 0, 0);
+/* Honest expiry (28 Dec 2026 audit): MoRA announced no closing date,
+   so "open" must not stay hardcoded forever. 21 days after reopening
+   (few refund seats, FCFS) the banner switches to "verify on MoRA"
+   unless a fresh official check updates HAJJ_VERIFIED_UNTIL. */
+const HAJJ_VERIFIED_UNTIL_UTC = Date.UTC(2027, 0, 11, 5, 0, 0);
 function HajjReopenCountdown({ lang }: { lang: Lang }) {
   const t = (q: Quad) => pick(lang, q);
   const [now, setNow] = useState(() => Date.now());
@@ -89,11 +94,14 @@ function HajjReopenCountdown({ lang }: { lang: Lang }) {
       </p>
     );
   }
+  const stale = now > HAJJ_VERIFIED_UNTIL_UTC;
   return (
     <p className="mt-3 rounded-2xl bg-[#0b3d2e] p-4 text-center text-white" role="status">
       <span className="flex items-center justify-center gap-2 text-sm font-extrabold uppercase tracking-wide text-[#d9b45c]">
         <CalendarClock size={18} aria-hidden />
-        {t(["Registration is now open", "Registration ab khul chuki hai", "رجسٹریشن اب کھل چکی ہے", "التسجيل مفتوح الآن"])}
+        {stale
+          ? t(["Check MoRA — seats may have finished", "MoRA check karein — seats khatam ho sakti hain", "وزارت چیک کریں — سیٹیں ختم ہو سکتی ہیں", "تحقق من الوزارة — قد تكون المقاعد انتهت"])
+          : t(["Registration is now open", "Registration ab khul chuki hai", "رجسٹریشن اب کھل چکی ہے", "التسجيل مفتوح الآن"])}
       </span>
       <span className="mt-1 block text-sm leading-relaxed text-white/90">
         {t(["Registration reopened on 21 December 2026 at 10:00am PKT for a few refund-vacated seats. Seats may finish at any time and no live seat count is announced — check the official Pak Hajj app / hajj.mora.gov.pk and the MoRA announcements page right now. Guidance only: register and pay the full lump sum (1LINK PSID) yourself on the official app/portal.",

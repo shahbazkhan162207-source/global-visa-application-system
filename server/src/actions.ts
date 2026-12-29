@@ -165,7 +165,9 @@ const OFFICIAL_SUFFIXES = [
   "universitaly.it", "tpf.hu", "hec.gov.pk",
   "home-affairs.ec.europa.eu", "travel.state.gov", "campusfrance.org",
   "a-star.edu.sg", "emb-japan.go.jp", "adb.org", "apu.ac.jp",
-  "mundusjournalism.com", "chevening.org",
+  "mundusjournalism.com", "chevening.org", "nyidanmark.dk",
+  "floodriskmaster.org", "groundwatermaster.eu", "cybersure-master.eu",
+  "securityintelligence-erasmusmundus.eu", "europubhealth.org",
 ];
 function isOfficialUrl(url: string): boolean {
   try {
@@ -360,6 +362,22 @@ function stripHtml(html: string): string {
     .replace(/&quot;/g, '"').replace(/&nbsp;/g, " ")
     .replace(/\s+/g, " ").trim();
 }
+/* Snippets must never end mid-word (29 Dec 2026 fix: the old hard
+   slice(0, 420) cut the Türkiye–IsDB and KAUST notes mid-word and
+   could hide the safety fact after the cut). Trim to the last full
+   sentence inside the limit when one ends reasonably late, else to
+   the last whole word with an ellipsis. Watchlist notes below are
+   also written key-facts-first so the safety facts survive. */
+function cleanSnippet(text: string, max = 420): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const sentenceEnd = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  if (sentenceEnd >= max * 0.55) return cut.slice(0, sentenceEnd + 1).trim();
+  const wordEnd = cut.lastIndexOf(" ");
+  const head = (wordEnd > 0 ? cut.slice(0, wordEnd) : cut).trim().replace(/[,;:—-]+$/, "");
+  return `${head}…`;
+}
 interface FeedRow {
   title: string; snippet: string; url: string; source: string; category: string;
   publishedAt: Date | null; signature: string; closureText: string; watchlist: boolean; openUntil?: string; verifiedAt?: string; fetchFailed?: boolean;
@@ -372,12 +390,17 @@ const WATCHLIST: { title: string; url: string; source: string; category: string;
   { title: "Umrah visa and permits — Nusuk (official Saudi platform)", url: "https://www.nusuk.sa/en/umrah-visa/", source: "nusuk.sa", category: "hajj-umrah", note: "Official Umrah visa route and free permits. Never pay anyone for a permit." },
   { title: "Umrah visa fees and rules — KSA Visa (official)", url: "https://ksavisa.sa/visa/umrah/details", source: "ksavisa.sa", category: "hajj-umrah", note: "Official Umrah visa fee and validity rules." },
   { title: "Hajj/Umrah services and permits — Saudi Ministry of Hajj and Umrah", url: "https://haj.gov.sa/en/E-Services/Umrah-Permit-Application?sc_lang=en", source: "haj.gov.sa", category: "hajj-umrah", note: "Official Umrah permit service (free)." },
-  { title: "KAUST Fall 2027 admission — application deadline 3 January 2027 (Saudi Arabia)", url: "https://admissions.kaust.edu.sa/how-to-apply/admission-timelines", source: "admissions.kaust.edu.sa", category: "scholarship", note: "OPEN (checked 27 Dec 2026): Fall 2027 Round 2 application deadline 3 January 2027; decisions by 17 March 2027. KAUST says dates are tentative and may change, and no closing hour/timezone is stated — submit well before 3 January and re-check the official timeline. References expected within 7 calendar days after the deadline — warn your 3 referees now.", openUntil: "2027-01-03", verifiedAt: "2026-12-27" },
+  { title: "KAUST Fall 2027 admission — Round 2 deadline 3 January 2027; Round 3 opens 4 January, deadline 21 March 2027 (Saudi Arabia)", url: "https://admissions.kaust.edu.sa/how-to-apply/admission-timelines", source: "admissions.kaust.edu.sa", category: "scholarship", note: "OPEN (checked 28 Dec 2026): Round 2 deadline 3 January 2027, then Round 3 opens 4 January 2027 with deadline 21 March 2027 — KAUST does NOT fully close on 3 January. Dates are tentative and may change; no closing hour is stated, so submit well before your round deadline. References are expected within 7 calendar days after your round deadline — warn your 3 referees now.", openUntil: "2027-03-21", verifiedAt: "2026-12-28" },
   { title: "Erasmus Mundus Joint Masters — no single deadline, each programme has its own (Multiple countries (Erasmus+))", url: "https://erasmus-plus.ec.europa.eu/opportunities/opportunities-for-individuals/students/erasmus-mundus-joint-masters", source: "erasmus-plus.ec.europa.eu", category: "scholarship", note: "OPEN SEASON (checked 27 Dec 2026): No single deadline — each programme has its own; most close Oct–Jan; check your programme's official page. Apply directly to the programme/consortium, never to the European Commission; scholarship deadlines are often earlier than self-funded deadlines. Official catalogue: https://www.eacea.ec.europa.eu/scholarships/erasmus-mundus-catalogue_en", verifiedAt: "2026-12-27" },
-  { title: "Mundus Journalism 2027–2029 (Erasmus Mundus) — application deadline 10 January 2027, 13:00 CET (Multiple countries (Erasmus+))", url: "https://mundusjournalism.com/admissions", source: "mundusjournalism.com", category: "scholarship", note: "OPEN (checked 27 Dec 2026): Mundus Journalism (Erasmus Mundus Master's in Journalism, Media and Globalisation) 2027–2029 applications 1 November 2026–10 January 2027, 13:00 CET; results by 1 March 2027; 10–15 Erasmus Mundus scholarships expected, all nationalities; bachelor's complete before programme start; IT support only until 8 January 2027, 12:00 CET. This deadline is for this one programme only, not Erasmus Mundus as a whole.", openUntil: "2027-01-10", verifiedAt: "2026-12-27" },
-    { title: "Stipendium Hungaricum 2027/28 — Hungary portal extended to 1 Feb 2027; Pakistan: HEC date NOT confirmed, do not wait (Hungary)", url: "https://stipendiumhungaricum.hu/news/application-deadline-extended-to-1-february-2027-important-updates-for-applicants/", source: "stipendiumhungaricum.hu", category: "scholarship", note: "CHANGED (checked 28 Dec 2026): Hungary (Tempus) extended its portal from 15 January 2027 to 1 February 2027 (official news 22 Dec 2026). PAKISTAN — DO NOT WAIT FOR 1 FEBRUARY: nomination is through HEC, BOTH portals are mandatory (scholarship.hec.gov.pk and apply.stipendiumhungaricum.hu), HAT/USAT minimum 50% is mandatory (HAT validity 2 years, USAT 1 year), and HEC's own deadline may be earlier and is NOT confirmed — official HEC How to Apply / Eligibility pages re-checked 28 Dec 2026 still show the previous cycle (15 January 2026, HAT/USAT test 1 February 2026), so 15 January 2027 is not a confirmed HEC date. Confirm your HEC date yourself on the HEC portal and finish both portals + test registration as soon as possible. Main website unavailable 23 Dec 2026 to 4 Jan 2027, apply.stipendiumhungaricum.hu stays accessible.", openUntil: "2027-02-01", verifiedAt: "2026-12-28" },
-  { title: "Chinese Government Scholarship (CSC) 2027-28 via HEC — 61 seats for Pakistan, HEC portal deadline 5 January 2027, 4:00 PM Pakistan time (China)", url: "https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx", source: "hec.gov.pk", category: "scholarship", note: "OPEN (checked 26 Dec 2026): 61 seats for Pakistan (25 Bachelors, 21 Masters, 15 PhD). Apply on BOTH portals: HEC scholarship portal (scholarship.hec.gov.pk) AND campuschina.org (Type A) — one portal alone is not complete. Only applications marked SUBMITTED on the HEC portal are considered; SAVED ones are not. HEC deadline 5 January 2027, 4:00 PM Pakistan time.", openUntil: "2027-01-05", verifiedAt: "2026-12-26" },
-    { title: "France Excellence Eiffel Scholarship 2027 — 6 January 2027 is institution-only, NOT the student deadline (France)", url: "https://www.campusfrance.org/en/actu/call-for-france-excellence-eiffel-applications-2027", source: "campusfrance.org", category: "scholarship", note: "OPEN (checked 27 Dec 2026, official Campus France call page): headline says open until 8 January 2027, body says 6 January 2027 and exclusively for French higher education institutions — applications must be submitted solely by the institutions, a student cannot apply directly. 6 JANUARY 2027 IS NOT YOUR DEADLINE: it is the institution's date to send the file to Campus France (treat 6 January as the safe institution date). Your real deadline is your French institution's earlier internal deadline, and many may already have passed in November–December 2026 — contact its International Relations office immediately and confirm your internal deadline. Results from 12 April 2027.", openUntil: "2027-01-06", verifiedAt: "2026-12-27" },
+  { title: "Mundus Journalism 2027–2029 (Erasmus Mundus) — application deadline 10 January 2027, 13:00 CET (Multiple countries (Erasmus+))", url: "https://mundusjournalism.com/admissions", source: "mundusjournalism.com", category: "scholarship", note: "OPEN (checked 29 Dec 2026): Mundus Journalism 2027–2029 applications 1 November 2026–10 January 2027, 13:00 CET (5:00 PM Pakistan time). This date is ONLY for the Mundus Journalism programme — Erasmus Mundus has no single deadline; every programme has its own (most close October–January), so check your programme's official site today. 10–15 Erasmus Mundus scholarships expected, all nationalities; results by 1 March 2027; IT support only until 8 January 2027, 12:00 CET.", openUntil: "2027-01-10", verifiedAt: "2026-12-29" },
+  { title: "Flood Risk Management (Erasmus Mundus) — Partner Countries scholarship deadline 3 January 2027, 23:59 CET; Programme Countries 7 February 2027 (Multiple countries (Erasmus+))", url: "https://www.floodriskmaster.org/apply", source: "floodriskmaster.org", category: "scholarship", note: "OPEN (checked 29 Dec 2026): Flood Risk Management scholarship deadline for Partner Countries is 3 January 2027, 23:59 CET; Programme Countries (and Albania, Bosnia and Herzegovina, Kosovo, Montenegro) close 7 February 2027, 23:59 CET — check your category on the official Scholarships page, do not assume. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. After your scholarship deadline, applications are only for academic admission, not a scholarship. English result late? Upload by 1 February 2027, re-submit and email the programme. Outcome beginning of April 2027.", openUntil: "2027-02-07", verifiedAt: "2026-12-29" },
+  { title: "GroundwatCh — Groundwater and Global Change (Erasmus Mundus) — Partner Countries scholarship deadline 3 January 2027, 23:59 Dutch time; Programme Countries 7 February 2027 (Multiple countries (Erasmus+))", url: "https://www.groundwatermaster.eu/scholarships", source: "groundwatermaster.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): GroundwatCh scholarship deadline for Partner Countries is 3 January 2027, 23:59 Dutch time; Programme Countries close 7 February 2027, 23:59 Dutch time — nationality decides your category (official list on the programme page; Partner Countries are all other countries). This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. No separate scholarship form: select 'Erasmus Mundus scholarship' at the funding question. About 15 scholarships per year, participation costs plus €1,400/month for 2 years. Outcome April 2027.", openUntil: "2027-02-07", verifiedAt: "2026-12-29" },
+  { title: "CYBERSURE — Cybersecurity and Assurance (Erasmus Mundus) — application deadline 4 January 2027, 23:59 GMT+1 (Multiple countries (Erasmus+))", url: "https://www.cybersure-master.eu/admission", source: "cybersure-master.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): CYBERSURE application deadline 4 January 2027, 23:59 GMT+1 with all documents. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. English test results must reach the Admissions Office by 18 January 2027, no exception. Outside EU/EEA: final degree certificate + consolidated transcripts due by 4 January. Full and partial scholarships; Erasmus Mundus scholarship covers tuition, travel and monthly living allowance (no amount stated on the official page).", openUntil: "2027-01-04", verifiedAt: "2026-12-29" },
+  { title: "IMSISS — Security, Intelligence and Strategic Studies (Erasmus Mundus) — scholarship deadline 7 January 2027, 13:00 UK time (Multiple countries (Erasmus+))", url: "https://www.securityintelligence-erasmusmundus.eu/apply/", source: "securityintelligence-erasmusmundus.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): IMSISS scholarship deadline 7 January 2027, 13:00 UK time, all documents including English proof by then. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. WARNING: you must first hold a conditional or unconditional University of Glasgow offer — 'holding for documents' status at the deadline means you will not be considered for a scholarship at all. Full tuition incl. deposit, insurance and monthly subsistence options on the official funding page. Results April 2027.", openUntil: "2027-01-07", verifiedAt: "2026-12-29" },
+  { title: "Europubhealth+ — European Master in Public Health (Erasmus Mundus) — scholarship deadline 8 January 2027, 13:00 CET, January round only (Multiple countries (Erasmus+))", url: "https://www.europubhealth.org/application-procedure/", source: "europubhealth.org", category: "scholarship", note: "OPEN (checked 29 Dec 2026): Europubhealth+ scholarship deadline 8 January 2027, 13:00 CET — scholarships only in the January round; the 24 March 2027, 13:00 CET deadline is self-funded only, not for a scholarship. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. Language proficiency is mandatory (no review without it), apply on eMundus in English, choose two different countries (neither your residence country at enrolment). Interview 18 February 2027, results mid-March 2027.", openUntil: "2027-01-08", verifiedAt: "2026-12-29" },
+    { title: "Stipendium Hungaricum 2027/28 — both portals close 1 Feb 2027: HEC 16:00 PKT, Tempus 14:00 CET (Hungary)", url: "https://stipendiumhungaricum.hu/news/application-deadline-extended-to-1-february-2027-important-updates-for-applicants/", source: "stipendiumhungaricum.hu", category: "scholarship", note: "OPEN — CONFIRMED (HEC announcement 23 Dec 2026; Tempus news 22 Dec 2026): both portals close 1 February 2027 (HEC 16:00 PKT; Tempus 14:00 CET). 15 January 2027 was the original date — extended to 1 February 2027. BOTH portals mandatory (scholarship.hec.gov.pk and apply.stipendiumhungaricum.hu); HAT/USAT minimum 50% mandatory (HAT validity 2 years, USAT 1 year). Finish both well before 1 February.", openUntil: "2027-02-01", verifiedAt: "2026-12-28" },
+  { title: "Chinese Government Scholarship (CSC) 2027-28 via HEC — 61 seats for Pakistan, HEC portal deadline 5 January 2027, 4:00 PM Pakistan time (China)", url: "https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx", source: "hec.gov.pk", category: "scholarship", note: "OPEN (checked 28 Dec 2026): 61 seats for Pakistan (25 Bachelors, 21 Masters, 15 PhD). Apply on BOTH portals: HEC scholarship portal (scholarship.hec.gov.pk) AND campuschina.org (Type A) — one portal alone is not complete. Only applications marked SUBMITTED on the HEC portal are considered; SAVED ones are not. HEC deadline 5 January 2027, 4:00 PM Pakistan time.", openUntil: "2027-01-05", verifiedAt: "2026-12-26" },
+    { title: "France Excellence Eiffel Scholarship 2027 — 6 January 2027 is institution-only, NOT the student deadline (France)", url: "https://www.campusfrance.org/en/actu/call-for-france-excellence-eiffel-applications-2027", source: "campusfrance.org", category: "scholarship", note: "OPEN (checked 29 Dec 2026, official Campus France call page): headline says open until 8 January 2027, body says 6 January 2027 and exclusively for French higher education institutions — applications must be submitted solely by the institutions, a student cannot apply directly. 6 JANUARY 2027 IS NOT YOUR DEADLINE: it is the institution's date to send the file to Campus France (treat 6 January as the safe institution date). Your real deadline is your French institution's earlier internal deadline, and many may already have passed in November–December 2026 — contact its International Relations office immediately and confirm your internal deadline. Results from 12 April 2027.", openUntil: "2027-01-06", verifiedAt: "2026-12-29" },
   { title: "ADB-Japan Scholarship (ADB-JSP) — deadline depends on the designated institution (Japan + Asia-Pacific)", url: "https://www.adb.org/work-with-us/careers/japan-scholarship-program/institutions", source: "adb.org", category: "scholarship", note: "OPEN via designated institutions (checked 26 Dec 2026): NO single ADB deadline — each institution sets its own (official ADB list examples: early January, November, early April), so check your exact institution on this official list and apply to the institution, not ADB. Example only: Ritsumeikan APU (ADB list: September intake / January) — its official 2027 handbook confirms 8 January 2027, 23:59 Japan time, no extension; that date is APU-only.", verifiedAt: "2026-12-26" },
     { title: "Gates Cambridge Scholarship 2027/8 entry — course-dependent deadline, 6 January 2027 is NOT for every course (United Kingdom)", url: "https://www.gatescambridge.org/apply/timeline/", source: "gatescambridge.org", category: "scholarship", note: "Course-dependent (checked 27 Dec 2026, official timeline): usually either Tuesday 8 December 2026 or Wednesday 6 January 2027, 23:59 UK time, according to your course's Course Funding Deadline in the Cambridge Course Directory. 6 January is NOT a universal deadline — many courses had the 8 December 2026 deadline and that date has passed. Check your exact course in the Course Directory; if the Course Application Deadline is earlier than the funding deadline, your whole application including funding sections and references must be complete by that earlier date.", openUntil: "2027-01-06", verifiedAt: "2026-12-27" },
   { title: "Australia Awards Scholarship (Pakistan) — CLOSED 30 April 2026, next intake not yet announced (Australia)", url: "https://www.dfat.gov.au/people-to-people/australia-awards/australia-awards-scholarships-opening-and-closing-dates", source: "dfat.gov.au", category: "scholarship", note: "CLOSED (checked 27 Dec 2026, official DFAT opening/closing page): study-commencing-2027 intake for Pakistan opened 1 Feb 2026 09:00 AEDT and closed 30 Apr 2026 14:00 AEST. Next (2028) intake dates are NOT yet announced on the official page — do not guess a February 2027 reopening and do not pay anyone promising a place while closed.", verifiedAt: "2026-12-27" },
@@ -387,7 +410,7 @@ const WATCHLIST: { title: string; url: string; source: string; category: string;
   { title: "Brunei BDGS Scholarship — CLOSED 15 February 2026, next cycle not announced (Brunei)", url: "https://www.mfa.gov.bn/pages/ONLINE-BDGS.aspx", source: "mfa.gov.bn", category: "scholarship", note: "CLOSED (checked 24 Dec 2026): official MFA Brunei page still shows the 2026/2027 session with closing date 15 February 2026; no 2027/2028 announcement found on the official page. Do not apply and do not pay anyone who says BDGS is open now — wait for a new announcement on this official page." },
   { title: "Joint Japan/World Bank Graduate Scholarship (JJ/WBGSP) 2027 — admission first (World Bank)", url: "https://www.worldbank.org/en/programs/scholarships/jj-wbgsp", source: "worldbank.org", category: "scholarship", note: "UPCOMING (re-verified 27 Dec 2026, unchanged): Window #1 18 January–26 February 2027, Window #2 29 March–21 May 2027; only for 44 Participating Master's Programs in 24 universities. Pakistan is on the official 2027 eligible-countries list. ADMISSION FIRST: the application-form link is sent only to candidates admitted unconditionally (except finance) to a participating programme AND shortlisted by that university — you cannot apply to the World Bank directly; never pay an agent for a form/link." },
   { title: "Global Korea Scholarship (GKS) Graduate 2027 — UPCOMING, not yet open (South Korea)", url: "https://www.studyinkorea.go.kr/ko/plan/scholarship.do", source: "studyinkorea.go.kr", category: "scholarship", note: "UPCOMING / not yet open as of 27 Dec 2026 (official Study in Korea schedule table): guidelines posted in February, announcement expected February, application submission February–March (Embassy Track via Korean Embassy / University Track direct), screening April–June, final results June. Exact 2027 dates/deadline per embassy/university to be confirmed when announced — no exact deadline or Pakistan quota published yet. Apply only via the official embassy/university route, no agent fee." },
-  { title: "MEXT Teacher Training Scholarship 2027 — Pakistan deadline 22 January 2027 (Japan)", url: "https://www.pk.emb-japan.go.jp/itpr_en/MEXT_Teachers_Training.html", source: "pk.emb-japan.go.jp", category: "scholarship", note: "OPEN (checked 25 Dec 2026): last date to submit application 22 January 2027 (no closing hour published — post early). Graduate teachers with 5+ years primary/secondary teaching experience (excluding universities), born on or after 2 April 1992. Send the application by post to the Embassy of Japan, Islamabad, or Consulate General of Japan, Karachi for Karachi test/interview. Do not send directly to MEXT Japan.", openUntil: "2027-01-22", verifiedAt: "2026-12-25" },
+  { title: "MEXT Teacher Training Scholarship 2027 — Pakistan deadline 22 January 2027 (Japan)", url: "https://www.pk.emb-japan.go.jp/itpr_en/MEXT_Teachers_Training.html", source: "pk.emb-japan.go.jp", category: "scholarship", note: "OPEN (checked 29 Dec 2026): MEXT Teacher Training 2027 for Pakistan's serving school teachers ONLY — last date 22 January 2027, no closing hour published (post early). Non-degree 18-month training, NOT Bachelor/Master/PhD: MEXT Research (Master/PhD) 2027 is CLOSED (last date was 26 May 2026). 5+ years primary/secondary or teacher-training-school teaching (university faculty not eligible), born on or after 2 April 1992. Post to Embassy of Japan, Islamabad (or Consulate General, Karachi for Karachi test/interview); never pay an agent.", openUntil: "2027-01-22", verifiedAt: "2026-12-29" },
   { title: "DAAD scholarship database — Germany (check Pakistan eligibility)", url: "https://www2.daad.de/deutschland/stipendium/datenbank/en/21148-scholarship-database?detail=50076777", source: "daad.de", category: "scholarship", note: "Official DAAD programme page. Set country of origin to Pakistan in the DAAD database before planning." },
   { title: "UK Health and Care Worker visa — official rules", url: "https://www.gov.uk/health-care-worker-visa/print", source: "gov.uk", category: "job", note: "Official UK Health and Care Worker visa rules, salary and sponsorship." },
   { title: "UK Standard Visitor visa — official rules and fee", url: "https://www.gov.uk/standard-visitor", source: "gov.uk", category: "visa", note: "Official UK Standard Visitor visa rules and fee." },
@@ -395,8 +418,26 @@ const WATCHLIST: { title: string; url: string; source: string; category: string;
   { title: "Australia Visitor visa (subclass 600) — official rules", url: "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/visitor-600", source: "immi.homeaffairs.gov.au", category: "visa", note: "Official Australian Visitor visa rules and charge." },
   { title: "BEOE — how to get emigrant protection (Pakistan)", url: "https://beoe.gov.pk/how-to-get-emigrants-protection", source: "beoe.gov.pk", category: "job", note: "Official Bureau of Emigration and Overseas Employment protector guidance." },
   { title: "Germany Opportunity Card (Chancenkarte) — official points and funds", url: "https://www.make-it-in-germany.com/en/visa-recognition/opportunity-card", source: "make-it-in-germany.com", category: "job", note: "Official Chancenkarte points, funds and application rules." },
+  { title: "Denmark Work (SIRI) — new Collective Agreement Scheme from 1 Jan 2027, DKK 333,000, 16 countries only; Pakistan NOT eligible (Denmark)", url: "https://www.nyidanmark.dk/en-GB/News-Front-Page/2026/10/New-work-scheme-at-SIRI-per-1-January-2027", source: "nyidanmark.dk", category: "job", note: "UPCOMING (checked 28 Dec 2026, official SIRI page): Denmark's new Collective Agreement Scheme starts 1 January 2027 — at least DKK 333,000/year (2027 level), SIRI-certified employer, job covered by a collective agreement, and citizenship of one of 16 listed countries only (Albania, Australia, Brazil, Canada, China incl. Hong Kong, India, Japan, Malaysia, Moldova, Montenegro, North Macedonia, Serbia, Singapore, Ukraine, UK, USA). PAKISTAN IS NOT ON THE LIST — this lower-salary route is not for Pakistani citizens, and any agent asking a Pakistani for money in this scheme's name is cheating you. From 1 Jan 2027 the other Denmark thresholds are Pay Limit / Fast Track DKK 571,000/year and Supplementary Pay Limit DKK 462,000/year, and the announced SIRI work-scheme fee is DKK 6,395 (2027 amounts announced by SIRI in Dec 2026, reported by Deloitte/KPMG Denmark; official application pages launch 1 Jan 2027 — confirm there before applying).", verifiedAt: "2026-12-28" },
+  { title: "Türkiye Scholarships–IsDB Joint 2027 — applications 10 Jan–20 Feb 2027; PAKISTAN = PhD high-technology ONLY, not Bachelor/Master (Turkey (Türkiye))", url: "https://turkiyeburslari.gov.tr/news/ytb-islamic-development-bank-isdb-joint-scholarship-program-2027-applicaiton-period-128", source: "turkiyeburslari.gov.tr", category: "scholarship", note: "UPCOMING (checked 28 Dec 2026): Türkiye Scholarships–IsDB Joint 2027 applications 10 January–20 February 2027, only through the official website (select Yes under Joint Scholarship Programs). PAKISTAN = PhD HIGH-TECHNOLOGY ONLY — not Bachelor/Master: Pakistan is only in the PhD Merit/High Technology list, not the Associate, Bachelor's or Master's lists. The general Türkiye 2027 call is separate.", openUntil: "2027-02-20", verifiedAt: "2026-12-28" },
+  { title: "Denmark Pay Limit Scheme — official SIRI rules and fee (Denmark)", url: "https://www.nyidanmark.dk/en-GB/Applying/Work/Pay-limit-scheme", source: "nyidanmark.dk", category: "job", note: "Official SIRI Pay Limit Scheme page — salary threshold, fee and application steps. From 1 January 2027: threshold DKK 571,000/year, SIRI work-scheme fee DKK 6,395 (announced Dec 2026; confirm the updated official page before applying).", verifiedAt: "2026-12-28" },
+  { title: "Denmark Supplementary Pay Limit Scheme — official SIRI rules (Denmark)", url: "https://www.nyidanmark.dk/en-GB/Applying/Work/Beloebsordningerne/Supplementary%20Pay%20Limit%20scheme", source: "nyidanmark.dk", category: "job", note: "Official SIRI Supplementary Pay Limit Scheme page. From 1 January 2027: threshold DKK 462,000/year (announced Dec 2026; confirm the updated official page before applying).", verifiedAt: "2026-12-28" },
 ];
 
+
+/* Display repair for rows stored before cleanSnippet (29 Dec 2026):
+   a watchlist row always shows its current verified note (key facts
+   first, clean sentence ending) instead of an old mid-word-truncated
+   stored snippet; any other stored snippet that was hard-cut at the
+   old 420 limit is re-trimmed to a sentence/word boundary. Stored
+   rows and user data are never rewritten by this. */
+function displaySnippet(u: { url: string; snippet: string }): string {
+  const w = WATCHLIST.find((x) => canonicalUrl(x.url) === canonicalUrl(u.url));
+  if (w && /^(OPEN|CHANGED|CLOSED|UPCOMING)\b/.test(w.note)) return cleanSnippet(w.note);
+  const stored = u.snippet.trim();
+  if (stored.length >= 420 && !/[.!?…]$/.test(stored)) return cleanSnippet(stored, 419);
+  return u.snippet;
+}
 
 /* ---------- Launch backend: email alerts + admin (25 Dec 2026) ----------
    Professional backend for public launch: consent-based email
@@ -548,7 +589,7 @@ export const Actions = {
         updates: updates.map((u) => ({
           id: u.id,
           title: u.title,
-          snippet: u.snippet,
+          snippet: displaySnippet(u),
           url: u.url,
           source: u.source,
           category: u.category,
@@ -772,7 +813,15 @@ export const Actions = {
     request: z.object({}),
     response: z.object({ status: refreshStatusSchema }),
     async handler(ctx) {
-      assertSearchBudget(ctx, "refresh", 1, 10 * 60 * 1000);
+      /* Auto-refresh fires on page open when updates are stale, so
+         two tabs/viewports can call this at once. The burst limit
+         still stops the second run, but it must answer with the
+         current status instead of a 500 the page shows as broken. */
+      try {
+        assertSearchBudget(ctx, "refresh", 1, 10 * 60 * 1000);
+      } catch {
+        return { status: await refreshStatus(ctx, UPDATES_KEY) };
+      }
       const db = ctx.db<typeof schema>();
       const failedCategories = new Set<string>();
       const failedWatchlistUrls = new Set<string>();
@@ -800,8 +849,8 @@ export const Actions = {
                 // A verified status note (OPEN/CHANGED/CLOSED/UPCOMING, checked
                 // on the official page) is shown as-is; a generic meta
                 // description must never hide its deadline/warning.
-                const snippet = (/^(OPEN|CHANGED|CLOSED|UPCOMING)\b/.test(w.note)
-                  ? w.note : meta ? stripHtml(meta) : w.note).slice(0, 420);
+                const snippet = cleanSnippet(/^(OPEN|CHANGED|CLOSED|UPCOMING)\b/.test(w.note)
+                  ? w.note : meta ? stripHtml(meta) : w.note);
                 // Signature from keyword sentences only, so page chrome,
                 // counters and rotating banners never mark CHANGED.
                 const keywordText = text.split(/(?<=[.!?])\s+/)
@@ -826,7 +875,7 @@ export const Actions = {
                 if (w.verifiedAt && /^(OPEN|CHANGED|CLOSED|UPCOMING)\b/.test(w.note) &&
                     (!w.openUntil || w.openUntil >= todayIso)) {
                   found.push({
-                    title: w.title, snippet: w.note.slice(0, 420), url: w.url,
+                    title: w.title, snippet: cleanSnippet(w.note), url: w.url,
                     source: w.source, category: w.category,
                     publishedAt: extractPublishedDate(`${w.title} ${w.note}`, w.url),
                     signature: meaningfulSignature(`${w.title} ${w.note}`),
@@ -850,6 +899,7 @@ export const Actions = {
             { category: "scholarship", q: "site:studyfinder.tpf.hu OR site:qu.edu.qa OR site:hbku.edu.qa OR site:kaust.edu.sa engineering computer science artificial intelligence business law scholarship programme" },
             { category: "job", q: "site:beoe.gov.pk OR site:oec.gov.pk OR site:eures.europa.eu foreign jobs overseas employment" },
             { category: "job", q: "site:make-it-in-germany.com OR site:eures.europa.eu Chancenkarte Ausbildung jobs application" },
+            { category: "job", q: "site:nyidanmark.dk SIRI work scheme pay limit collective agreement fee announcement" },
             { category: "hajj-umrah", q: "site:mora.gov.pk Hajj scheme announcement registration" },
             { category: "hajj-umrah", q: "site:haj.gov.sa OR site:nusuk.sa OR site:ksavisa.sa Umrah visa permit Rawdah announcement" },
             { category: "job", q: "site:gov.uk OR site:jobs.nhs.uk OR site:canada.ca OR site:immigration.govt.nz skilled worker health care visa salary sponsorship" },
@@ -874,10 +924,10 @@ export const Actions = {
                 for (const r of searchHits(res.content)) {
                   if (!r.url || !r.title) continue;
                   if (!isOfficialUrl(r.url)) continue; // official domains only
-                  const snippet = (r.snippet ?? "")
+                  const snippet = cleanSnippet((r.snippet ?? "")
                     .replace(/Last Updated:[^\n]*/gi, "")
                     .replace(/Last Crawl:[^\n]*/gi, "")
-                    .replace(/\n{2,}/g, "\n").trim().slice(0, 420);
+                    .replace(/\n{2,}/g, "\n").trim());
                   const cleanTitle = enrichTitle(
                     r.title.replace(/\s*[|\u2013-]\s*(Last Updated|Last Crawl)[^|]*$/i, "").trim(),
                     r.url, snippet);
@@ -1055,7 +1105,7 @@ export const Actions = {
           await db.delete(schema.visaUpdates);
           await db.insert(schema.visaUpdates).values(deduped);
         },
-      });
+      }).catch(async () => refreshStatus(ctx, UPDATES_KEY));
       ctx.invalidateQueries();
       return { status };
     },
@@ -1295,7 +1345,7 @@ export const Actions = {
             if (title.length < 8) continue;
             found.push({
               title: title.slice(0, 220),
-              snippet: (r.snippet ?? "").replace(/Last Updated:[^\n]*/gi, "").replace(/Last Crawl:[^\n]*/gi, "").replace(/^#+\s*/gm, "").replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").replace(/\n{2,}/g, "\n").trim().slice(0, 420),
+              snippet: cleanSnippet((r.snippet ?? "").replace(/Last Updated:[^\n]*/gi, "").replace(/Last Crawl:[^\n]*/gi, "").replace(/^#+\s*/gm, "").replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").replace(/\n{2,}/g, "\n").trim()),
               url: r.url,
               source: (r.source ?? "").slice(0, 120),
             });
@@ -1584,14 +1634,14 @@ export const Actions = {
 
   saveInterest: defineAction({
     description:
-      "Saves the signed-in user's interest after the mid-flow login: purpose, destination, home country and their eligibility answers, placed in the automatic matching group (e.g. study:germany) for deadline follow-ups. Login required. Alert consent is stored exactly as given; without consent nobody emails them.",
+      "Saves the signed-in user's interest (login is optional for using Viyora; this is one of its benefits): purpose, destination, home country and their eligibility answers, placed in the automatic matching group (e.g. study:germany) for deadline follow-ups. Login required for this save. Alert consent is stored exactly as given, and kept unchanged when omitted; without consent nobody emails them.",
     request: z.object({
       token: z.string().max(200).optional(),
       purpose: z.string().trim().min(1).max(40).regex(/^[a-z][a-z-]*$/),
       destination: z.string().trim().max(80).default(""),
       homeCountry: z.string().trim().max(80).default(""),
       detailsJson: jsonObjectString(6000).default("{}"),
-      alertConsent: z.boolean().default(false),
+      alertConsent: z.boolean().optional(),
     }),
     response: z.object({ ok: z.boolean(), groupKey: z.string() }),
     async handler(ctx, args) {
@@ -1603,11 +1653,15 @@ export const Actions = {
         eq(schema.userInterests.accountId, accountId),
         eq(schema.userInterests.groupKey, groupKey),
       )))[0];
+      /* Omitted consent = keep what the user already chose (the
+         signed-in auto-save on Guide open must never silently turn
+         their deadline alerts off — or on). */
+      const consent = args.alertConsent ?? (existing?.alertConsent === 1);
       if (existing) {
         await db.update(schema.userInterests).set({
           purpose: args.purpose, destination: args.destination,
           homeCountry: args.homeCountry, detailsJson: args.detailsJson,
-          alertConsent: args.alertConsent ? 1 : 0, updatedAt: now,
+          alertConsent: consent ? 1 : 0, updatedAt: now,
         }).where(and(
           eq(schema.userInterests.id, existing.id),
           eq(schema.userInterests.accountId, accountId),
@@ -1617,7 +1671,7 @@ export const Actions = {
           accountId, purpose: args.purpose, destination: args.destination,
           homeCountry: args.homeCountry, groupKey,
           detailsJson: args.detailsJson,
-          alertConsent: args.alertConsent ? 1 : 0,
+          alertConsent: consent ? 1 : 0,
           createdAt: now, updatedAt: now,
         });
       }

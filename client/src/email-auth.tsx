@@ -1,7 +1,7 @@
 // Email + password account form — the working sign-in today.
 //
-// Owner rule (27 Dec 2026): steps first, compulsory login in the
-// middle before the Guide. Google login goes live at public launch
+// Owner rule (29 Dec 2026): login is optional — this form is only
+// for users who want updates + account-saved data. Google login goes live at public launch
 // (owner's Google developer app + domain); until then this real
 // email account is how login actually works end-to-end: account +
 // session in the database, reload persistence, sign-out, and the
@@ -250,6 +250,16 @@ export function EmailAuthForm(props: {
           className="mt-2 flex min-h-11 w-full items-center justify-center px-4 py-2 font-bold text-[var(--dim)]">
           {pick(lang, ["Forgot password? Use your recovery key", "Password bhool gaye? Recovery key istemal karein", "پاس ورڈ بھول گئے؟ ریکوری کی استعمال کریں", "نسيت كلمة المرور؟ استخدم مفتاح الاسترداد"])}
         </button>
+      )}
+      {mode === "recover" && (
+        <p className="mt-2 rounded-xl bg-[var(--surface2)] p-3 text-[13.5px] leading-relaxed text-[var(--dim)]">
+          {pick(lang, [
+            "Lost your recovery key too? For your safety nobody can reset this account without it — not even us. Create a new account with the same email below (Create account); your old saved Guide stays locked in the old account, and the new account starts fresh. Never pay anyone who promises to recover it.",
+            "Recovery key bhi kho gayi? Aap ki hifazat ke liye is ke baghair koi account reset nahi kar sakta — hum bhi nahi. Neeche isi email se naya account banayein (Create account); purana saved Guide purane account mein band rahega, naya account fresh shuru hoga. Jo recover karne ka wada kare use paisay kabhi na dein.",
+            "ریکوری کی بھی کھو گئی؟ آپ کی حفاظت کے لیے اس کے بغیر کوئی اکاؤنٹ ری سیٹ نہیں کر سکتا — ہم بھی نہیں۔ نیچے اسی ای میل سے نیا اکاؤنٹ بنائیں؛ پرانا محفوظ گائیڈ پرانے اکاؤنٹ میں بند رہے گا۔ جو بحالی کا وعدہ کرے اسے پیسے کبھی نہ دیں۔",
+            "فقدت مفتاح الاسترداد أيضاً؟ لحمايتك لا يمكن لأحد إعادة تعيين الحساب بدونه — ولا نحن. أنشئ حساباً جديداً بنفس البريد أدناه؛ يبقى دليلك القديم مقفلاً في الحساب القديم. لا تدفع أبداً لمن يعد بالاسترداد.",
+          ])}
+        </p>
       )}
       {mode === "recover" && (
         <button type="button" onClick={() => { setMode("signin"); setError(""); }}

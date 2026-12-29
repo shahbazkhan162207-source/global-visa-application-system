@@ -47,8 +47,9 @@ export function GoogleMark() {
   );
 }
 
-/* Account card (owner login rule 27 Dec 2026): steps first, then
-   compulsory login in the middle before the Guide/result. Google is
+/* Account card (owner login rule 29 Dec 2026): login is optional —
+   everything works as a guest; login adds updates, account-saved
+   data and signed-in tools. Google is
    the public login; it goes live when the owner's Google developer
    app is configured at launch (auth-config.ts). Where the hosting
    environment already has a signed-in account, that real account
@@ -94,7 +95,7 @@ export function GoogleLoginCard(props: { L: LFn; lang?: Lang; onLogin?: () => vo
         <ShieldCheck className="text-[var(--teal)]" aria-hidden />
         {data?.authenticated
           ? L("You are signed in", "Aap signed in hain")
-          : L("Login in the middle — your result saved", "Login darmiyan mein — aap ka result save")}
+          : L("Login (optional) — updates + your data in your account", "Login (optional) — updates + aap ka data aap ke account mein")}
       </h2>
       {data?.authenticated ? (
         <>
@@ -132,8 +133,8 @@ export function GoogleLoginCard(props: { L: LFn; lang?: Lang; onLogin?: () => vo
       ) : (
         <>
           <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--dim)]">
-            {L("Start the steps freely — country, purpose, destination and eligibility answers. Before your Guide and result, one login saves your details and interest in your account, and your Guide opens with the same answers.",
-               "Steps aaram se shuru karein — mulk, purpose, destination aur eligibility jawab. Aap ke Guide aur result se pehle, ek login aap ki details aur interest aap ke account mein save kar dega, aur Guide unhi jawabon ke saath khulay ga.")}
+            {L("Everything works without login — steps, Guide, country pages and tools, with saves on this device. Login only if you want the benefits: our updates keep reaching you, all your data saves in your account on every device, and you use our tools signed in.",
+               "Sab kuch login ke baghair chalta hai — steps, Guide, mulk walay pages aur tools, saves is device par. Login sirf tab karein jab faiday chahein: hamari updates milti rahen gi, saara data account mein har device par save hoga, aur tools login karke use honge.")}
           </p>
           {error && <p role="alert" className="mt-3 rounded-2xl bg-[#b91c1c]/10 p-3.5 text-[14.5px] font-semibold text-[var(--red)]">{error}</p>}
           <div className="mt-4 space-y-4">
@@ -250,7 +251,7 @@ export function PrivacySection(props: { data: Dashboard | undefined; L: LFn; lan
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
               <li>{L("Basic profile details you write yourself (education, subject, budget, etc.) — for matching.", "Profile ki basic maloomat jo aap khud likhte hain (education, subject, budget waghera) — matching ke liye.")}</li>
               <li>{L("Checklist progress, tracker dates/notes, and saved scholarships/jobs — so you can continue anytime.", "Checklist progress, tracker dates/notes, saved scholarships/jobs — taake aap continue kar saken.")}</li>
-              <li>{L("Your login identity (Google at public launch) and your interest group, saved when you log in before your Guide — so your result and deadline alerts stay yours.", "Aap ki login pehchan (public launch par Google) aur aap ka interest group, jo Guide se pehle login par save hota hai — taake aap ka result aur deadline alerts aap ke hi rahen.")}</li>
+              <li>{L("Your login identity (Google at public launch) and your interest group, saved when you choose to log in — so your result and deadline alerts stay yours.", "Aap ki login pehchan (public launch par Google) aur aap ka interest group, jo login karne par save hota hai — taake aap ka result aur deadline alerts aap ke hi rahen.")}</li>
             </ul>
           </div>
           <div className="rounded-2xl bg-[#b3261e]/5 p-4">
@@ -277,7 +278,7 @@ export function PrivacySection(props: { data: Dashboard | undefined; L: LFn; lan
           </p>
           <p className="rounded-2xl bg-[var(--surface2)] p-4">
             <strong>{L("Simply: ", "Saaf baat: ")}</strong>
-            {L("Steps start freely; login comes in the middle, before your Guide, so your answers and interest are saved to your account. The Private Vault is encrypted with your own PIN. If you forget the PIN, only your saved recovery key can open it. We cannot open it either. That is why you should write the recovery key on paper and keep it safe.", "Steps aaram se shuru hotay hain; login darmiyan mein aata hai, aap ke Guide se pehle, taake aap ke jawab aur interest aap ke account mein save ho jayein. Private Vault aap ke apnay PIN se encrypted hai; PIN bhool jayein to sirf aap ki saved recovery key kholegi, hum bhi nahi khol saktay. Isi liye recovery key kagaz par likh kar mehfooz rakhein.")}
+            {L("Login is optional; if you log in, your answers and interest are saved to your account. The Private Vault is encrypted with your own PIN. If you forget the PIN, only your saved recovery key can open it. We cannot open it either. That is why you should write the recovery key on paper and keep it safe.", "Login optional hai; agar login karein to aap ke jawab aur interest aap ke account mein save ho jayein ge. Private Vault aap ke apnay PIN se encrypted hai; PIN bhool jayein to sirf aap ki saved recovery key kholegi, hum bhi nahi khol saktay. Isi liye recovery key kagaz par likh kar mehfooz rakhein.")}
           </p>
           <p className="rounded-2xl bg-[var(--surface2)] p-4">
             <strong>{L("A clear word about NADRA: ", "NADRA ke baray mein saaf baat: ")}</strong>
@@ -683,8 +684,8 @@ export function SystemStatusCard(props: { L: LFn }) {
         <>
           <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--dim)]">
             {d.backendLive
-              ? L(`Backend is connected. Official updates stored: ${d.updatesTotal}${d.updatesLatestAt ? ` · last checked ${new Date(d.updatesLatestAt).toLocaleString()}` : ""}. Steps start freely; login comes before the Guide, and a signed-in account's details, interest and saved data live in the server database, separate for every user.`,
-                  `Backend connected hai. Official updates stored: ${d.updatesTotal}${d.updatesLatestAt ? ` · aakhri check ${new Date(d.updatesLatestAt).toLocaleString()}` : ""}. Steps aaram se shuru hotay hain; login Guide se pehle aata hai, aur signed-in account ki details, interest aur saved data server database mein rehte hain, har user ke alag.`)
+              ? L(`Backend is connected. Official updates stored: ${d.updatesTotal}${d.updatesLatestAt ? ` · last checked ${new Date(d.updatesLatestAt).toLocaleString()}` : ""}. Login is optional, and a signed-in account's details, interest and saved data live in the server database, separate for every user.`,
+                  `Backend connected hai. Official updates stored: ${d.updatesTotal}${d.updatesLatestAt ? ` · aakhri check ${new Date(d.updatesLatestAt).toLocaleString()}` : ""}. Login optional hai, aur signed-in account ki details, interest aur saved data server database mein rehte hain, har user ke alag.`)
               : L("This copy runs on this device only (no server). Everything works here; saved data stays in this browser. The live website connects the same system to the server backend.",
                   "Yeh copy sirf isi device par chalti hai (server nahi). Sab kuch yahin chalta hai; saved data isi browser mein rehta hai. Live website par yehi system server backend se connected hota hai.")}
           </p>
