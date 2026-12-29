@@ -122,7 +122,7 @@ export function SelfTrackingTimeline({ t, storageKey, applyBy }: { t: T; storage
       </p>
       {applyBy && (
         <p className="mt-2 rounded-xl bg-[#a67c1f]/12 px-3 py-2 text-sm font-bold leading-relaxed">
-          {t(["Apply by:", "Apply by:", "اپلائی کی آخری تاریخ:", "قدّم قبل:"])} {applyBy}
+          {t(["Deadline / apply timing:", "Deadline / apply timing:", "آخری تاریخ / اپلائی وقت:", "الموعد النهائي / توقيت التقديم:"])} {applyBy}
         </p>
       )}
       <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar"

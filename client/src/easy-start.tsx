@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft, BookOpen, Briefcase, Building2, CalendarClock, Car, CheckCircle2,
   ChefHat, CircleHelp, Clock, Cpu, Crown, ExternalLink, FileCheck2, Globe2,
   FlaskConical, GraduationCap, Hammer, HardHat, Home, Leaf, ListChecks, MoonStar, Palette, Plane,
   RotateCcw, Scale, ScanSearch, ShieldAlert, ShieldCheck, Sparkles, Stethoscope, User, Users,
-  Volume2, Wallet, Wrench, type LucideIcon,
+  Heart, Volume2, Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
 import { fmtDate, isRtl, localeForLang, pick, type Lang, type Quad, speechLangFor } from "./i18n";
 import { FUNDING_LABELS, JOB_CHANNELS, STUDY, WORK_SUB_TRADE, WORK_TRADE_FAMILIES, effectiveStatus, fundingKind, fundingTags, isExpired, jobMatchTier, type FundingKind, type JobMatchTier, type StudyListing } from "./catalogue";
@@ -26,7 +26,7 @@ import {
 import { downloadBlob, mergeToPdf, type MergeEntry } from "./file-tools";
 import { ProcessSteps, scopeTextToDestination, mentionedCountries } from "./process-steps";
 import { CATEGORY_CHECKLISTS, CATEGORY_DOORS, CATEGORY_META, CATEGORY_QUESTIONS, categoryResults, type CategoryDoor } from "./visa-categories";
-import { LEVEL_LABELS, SUBFIELD_TITLES, directoryMatchTier, directoryMatchedSubfields, directoryMatchesFieldSelection, exactSubfieldsOf, fieldGroup, groupDirectoryByField, groupListingsByField, joinSelection, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, listingMatchesLevel, parseSelection } from "./field-groups";
+import { LEVEL_LABELS, SUBFIELD_TITLES, directoryMatchTier, directoryMatchedSubfields, exactSubfieldsOf, fieldGroup, groupDirectoryByField, groupListingsByField, joinSelection, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, listingMatchesLevel, parseSelection } from "./field-groups";
 import {
   eligibilityBadge, eligibilityBadgeClass, hajjEligibility,
   saveEligibilityAnswers, studyEligibility, visitEligibility, workEligibility,
@@ -40,6 +40,8 @@ import { PhotoImg } from "./photo-img";
 import { FilterChips, HomeSearch, type ChipId, type SearchRoute } from "./compare-shift";
 import { recordRecentlyViewed } from "./recently-viewed";
 import { FeeTransparencyCard, SelfTrackingTimeline } from "./certainty";
+import { DeadlineFeeBox, DIRECTORY_UNIVERSITY_FACTS, HAJJ_PAKISTAN_FACTS, UMRAH_OFFICIAL_FACTS, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
+import { StepByStepLinks, guideStepLinks, hajjPakistanStepLinks, jobStepLinks, singleLinkStepLinks, studyStepLinks, umrahStepLinks, type OrderedStep } from "./step-links";
 
 // Easy Start — the main entry for a simple applicant.
 // One question per screen, very large tap targets, plain words, Listen
@@ -939,6 +941,8 @@ interface EasyResult {
   canApply: string;
   cost: string;
   lastDate: string;
+  deadlineText: string;
+  applicationFee: string;
   documents: string;
   nextStep: string;
   process: string[];
@@ -1069,7 +1073,9 @@ function scopeResultText(r: EasyResult, door: string, dest: string, ctx: GlobalC
   return { ...r, url, title: sc(r.title) ?? r.title, canApply: sc(r.canApply) ?? "", cost: sc(r.cost) ?? "",
     lastDate: sc(r.lastDate) ?? "", documents: sc(r.documents) ?? "", nextStep: sc(r.nextStep) ?? "",
     process: scArr(r.process) ?? [], why: scArr(r.why) ?? [], missing: scArr(r.missing) ?? [],
-    source: sc(r.source) ?? r.source, warning: sc(r.warning), fee: sc(r.fee), english: sc(r.english),
+    source: sc(r.source) ?? r.source, warning: sc(r.warning), fee: sc(r.fee),
+    deadlineText: sc(r.deadlineText) ?? "No single confirmed deadline here — check the official page.",
+    applicationFee: sc(r.applicationFee) ?? "Exact applying fee not confirmed here — check the official page before paying.", english: sc(r.english),
     levelField: sc(r.levelField), fundingType: sc(r.fundingType), matchLabel: sc(r.matchLabel),
     requiredTests: r.requiredTests?.map((x) => ({ ...x,
       name: scopeTextToDestination(x.name, door, dest, origin) || x.name,
@@ -1148,7 +1154,10 @@ export function studyResults(answers: Record<string, string>, t: (q: Quad) => st
   const eligible = withVerdict.filter((x) => x.verdict.state === "yes");
   const checkFirst = withVerdict.filter((x) => x.verdict.state === "check");
   const hiddenCount = withVerdict.length - eligible.length - checkFirst.length;
-  const strong = [...eligible, ...checkFirst].slice(0, 6).map((x) => ({ ...x, why: [...x.verdict.notes, ...x.why], missing: x.verdict.state === "check" ? [t(["Check the official page first — some criteria for this route are not fully stated in our catalogue, so we do not call it confirmed eligible.", "Pehle official page check karein — is route ke kuch criteria catalogue mein mukammal nahi, is liye hum ise confirmed eligible nahi kehte.", "پہلے سرکاری صفحہ چیک کریں — کچھ معیار کیٹلاگ میں مکمل نہیں۔", "تحقق في الصفحة الرسمية أولاً — بعض المعايير غير مذكورة بالكامل في كتالوجنا."]), ...x.missing] : x.missing }));
+  // Owner order 29 Dec 2026: a chosen country's universities/routes
+  // ALL show (France CS/AI/Data/Cyber included) — the 6-card cap is
+  // only for any-country browsing.
+  const strong = (dest ? [...eligible, ...checkFirst] : [...eligible, ...checkFirst].slice(0, 6)).map((x) => ({ ...x, why: [...x.verdict.notes, ...x.why], missing: x.verdict.state === "check" ? [t(["Check the official page first — some criteria for this route are not fully stated in our catalogue, so we do not call it confirmed eligible.", "Pehle official page check karein — is route ke kuch criteria catalogue mein mukammal nahi, is liye hum ise confirmed eligible nahi kehte.", "پہلے سرکاری صفحہ چیک کریں — کچھ معیار کیٹلاگ میں مکمل نہیں۔", "تحقق في الصفحة الرسمية أولاً — بعض المعايير غير مذكورة بالكامل في كتالوجنا."]), ...x.missing] : x.missing }));
   // A specific chosen country must never end in an empty screen: show its
   // closest verified routes, or an honest country roadmap when we have
   // no verified route loaded for it yet (never an invented one).
@@ -1157,7 +1166,7 @@ export function studyResults(answers: Record<string, string>, t: (q: Quad) => st
   const fieldLabel = [subLabel || parseSelection(field).filter((id) => id !== "all").map((id) => t(fieldGroup(id).label)).join(" + "), levelLabel].filter(Boolean).join(" · ");
   if (eligActive && picked.length === 0 && scored.length > 0) {
     return [{
-      key: "study-eligibility-none",
+      key: "study-eligibility-none", deadlineText: "No eligible route/deadline is shown for these answers — deadlines differ per university and must be checked on the official programme page.", applicationFee: "No applying fee is confirmed for an ineligible/unshown route — do not pay any agent for admission or a seat.",
       title: t(["No eligible university found for your criteria yet", "Aap ke criteria ke liye abhi koi eligible university nahi mili", "آپ کے معیار کے لیے ابھی کوئی اہل یونیورسٹی نہیں ملی", "لا جامعة مؤهلة لمعاييرك بعد"]),
       canApply: t([
         `${hiddenCount} route(s) were hidden because their stated criteria (qualification, marks/GPA or IELTS) do not match what you told us — we show only universities you can actually apply to. Go Back and change one answer (for example IELTS preference, funding type or country), or improve the missing piece first (IELTS, marks/GPA, previous qualification), then check again. Selection is never guaranteed anywhere.`,
@@ -1177,7 +1186,7 @@ export function studyResults(answers: Record<string, string>, t: (q: Quad) => st
   if (dest && picked.length === 0) {
     const guideLink = officialGuideLink(dest);
     return [{
-      key: `study-generic-${dest}-${field}-${subfield}-${answers.level ?? ""}`, eligibility: "check" as const,
+      key: `study-generic-${dest}-${field}-${subfield}-${answers.level ?? ""}`, eligibility: "check" as const, deadlineText: `No verified ${dest} deadline is loaded here — each university/programme sets its own; check the official programme page and apply early.`, applicationFee: `Exact ${dest} applying fee not confirmed here — pay only the fee shown inside the official university/government portal.`,
       title: `${dest} — ${t(["Study", "Parhai (Study)", "پڑھائی (اسٹڈی)", "الدراسة"])}`,
       canApply: t([
         `We do not have a verified ${fundingAnswerLabel(answers.funding, t)}${fieldLabel ? ` ${fieldLabel}` : ""} study route loaded for ${dest} yet — neither the exact course nor any related course from the same field family is verified here, and other fields are never shown for your field, so this list is honestly empty rather than filled with unrelated options. We will not invent fees, deadlines or links. Go Back and choose another funding type or a related course in your field to see other routes in ${dest}. Use the universities in ${dest} shown on this page: open the official university website, find Admissions / Apply, and check your exact programme, teaching language, fees and deadline there.`,
@@ -1230,10 +1239,10 @@ export function studyResults(answers: Record<string, string>, t: (q: Quad) => st
         ? t(["Related same-field course", "Related same-field course", "متعلقہ ہم فیلڈ کورس", "برنامج مرتبط في المجال نفسه"])
         : undefined,
     eligibility: verdict.state,
-    key: s.id,
+    key: s.id, deadlineText: studyDeadlineFee(s).deadline, applicationFee: studyDeadlineFee(s).applicationFee,
     title: `${s.title} — ${s.country}`,
     canApply: firstSentence(s.eligibility),
-    cost: `${s.budget === "Free to apply" ? t(["Applying is free. ", "Apply free hai. ", "اپلائی مفت ہے۔ ", "التقديم مجاني. "]) : ""}${firstSentence(s.funding)}`,
+    cost: `${/^FREE\b/.test(studyDeadlineFee(s).applicationFee) ? t(["Applying is free. ", "Apply free hai. ", "اپلائی مفت ہے۔ ", "التقديم مجاني. "]) : ""}${firstSentence(s.funding)}`,
     lastDate: s.deadlineChipLabel
       ? `${s.deadlineChipLabel}. ${s.deadlineNote}`
       : s.deadline
@@ -1256,7 +1265,7 @@ export function studyResults(answers: Record<string, string>, t: (q: Quad) => st
     deadlineChipLabel: s.deadlineChipLabel,
     scholarship: s.scholarship,
     fullyFunded: fundingKind(s) === "fully-funded",
-    noFee: s.budget === "Free to apply",
+    noFee: /^FREE\b/.test(studyDeadlineFee(s).applicationFee),
     warning: s.warning,
     requiredTests: studyRequiredTests(s, ctx.nationality),
   }, "study", dest, ctx));
@@ -1324,7 +1333,7 @@ export function workResults(answers: Record<string, string>, t: (q: Quad) => str
   const pickedWork = gatedWork.slice(0, 6);
   if (pickedWork.length === 0 && scored.length > 0) {
     return [{
-      key: "work-eligibility-none", eligibility: "no" as const,
+      key: "work-eligibility-none", eligibility: "no" as const, deadlineText: "No eligible job/deadline is shown for these answers — live official adverts control closing dates.", applicationFee: "Never pay anyone for a job, work permit or offer letter; exact official fee only where a real official listing states it.",
       title: t(["No eligible job channel found for your answers yet", "Aap ke jawabon ke liye abhi koi eligible job channel nahi mila", "آپ کے جوابوں کے لیے ابھی کوئی اہل جاب چینل نہیں ملا", "لا قناة وظائف مؤهلة لإجاباتك بعد"]),
       canApply: t([
         "Channels that do not match your trade or qualification were hidden — we show only work routes you can actually use. Go Back and change one answer (trade, region or country), or improve the missing piece first: a skill/diploma certificate, experience letters, English, or a real employer offer. Never pay anyone for a job or offer letter.",
@@ -1344,7 +1353,7 @@ export function workResults(answers: Record<string, string>, t: (q: Quad) => str
   if (dest && pickedWork.length === 0) {
     const guideLink = officialGuideLink(dest);
     return [{
-      key: `work-generic-${dest}`, eligibility: "check" as const,
+      key: `work-generic-${dest}`, eligibility: "check" as const, deadlineText: `No verified ${dest} job deadline is loaded here — each live official advert controls its closing date.`, applicationFee: `Exact ${dest} applying fee not confirmed here — never pay anyone for a job; pay only an official fee stated in a real official listing.`,
       title: `${dest} — ${t(["Job / Work", "Naukri (Job)", "نوکری (جاب)", "وظيفة / عمل"])}`,
       canApply: t([
         `We do not have a verified work channel loaded for ${dest} yet, so we will not invent jobs or links. A legal work route normally needs a real employer offer first, then a work permit/visa from the official ${dest} immigration authority. Check the official ${dest} government immigration/labour website and its embassy in ${ctx.residence || "your country of residence"}.`,
@@ -1386,7 +1395,7 @@ export function workResults(answers: Record<string, string>, t: (q: Quad) => str
   }
   return pickedWork.map(({ j, why, missing, verdict, tier }) => scopeResultText({
     eligibility: verdict.state,
-    key: j.id,
+    key: j.id, deadlineText: jobDeadlineFee(j).deadline, applicationFee: jobDeadlineFee(j).applicationFee,
     title: j.title,
     warning: j.warning,
     canApply: `${t([`Country: ${dest || j.countries.join(", ")}. Work: ${j.trades.join(", ")}.`, `Mulk: ${dest || j.countries.join(", ")}. Kaam: ${j.trades.join(", ")}.`, `ملک: ${dest || j.countries.join("، ")}۔ کام: ${j.trades.join("، ")}۔`, `البلد: ${dest || j.countries.join("، ")}. العمل: ${j.trades.join("، ")}.`])}${j.whoCanApply ? ` ${j.whoCanApply}` : ""}${j.visaRoute ? ` ${j.visaRoute}` : ""}${j.sponsorship ? ` ${j.sponsorship}` : ""}`,
@@ -1428,7 +1437,7 @@ export function visitResults(answers: Record<string, string>, t: (q: Quad) => st
   const verdict = visitEligibility(answers, t);
   if (verdict.state === "no") {
     return [{
-      key: "visit-eligibility-none", eligibility: "no" as const,
+      key: "visit-eligibility-none", eligibility: "no" as const, deadlineText: "No eligible visit route/deadline is shown for these answers — apply only when funds and home-tie proof are real and ready.", applicationFee: "Exact applying fee not confirmed for an unshown route — do not pay an agent or buy fake documents.",
       title: t(["Visit visa — not ready yet", "Visit visa — abhi tayyar nahi", "وزٹ ویزا — ابھی تیار نہیں", "تأشيرة زيارة — غير جاهز بعد"]),
       canApply: verdict.notes.join(" "),
       cost: t(["Do not pay any agent or buy fake bank statements/bookings — that causes refusal and bans.", "Kisi agent ko paisay na dein aur jaali bank statement/booking na lein — is se refusal aur ban hota hai.", "کسی ایجنٹ کو پیسے نہ دیں اور جعلی بینک اسٹیٹمنٹ/بکنگ نہ لیں۔", "لا تدفع لوكيل ولا تشترِ كشوف حساب/حجوزات مزورة."]),
@@ -1445,7 +1454,7 @@ export function visitResults(answers: Record<string, string>, t: (q: Quad) => st
     // Honest global fallback: no verified guide loaded for this destination
     // yet — safe roadmap, no invented link, fee or ratio.
     return [{
-      key: `visit-generic-${dest}`,
+      key: `visit-generic-${dest}`, deadlineText: `No verified ${dest} visit deadline/timing is loaded here — apply early through the official channel; appointment waiting time is extra.`, applicationFee: `Exact ${dest} applying fee not confirmed here — pay only the fee shown inside the official portal.`,
       title: `${dest} — ${t(["Visit visa", "Visit visa", "وزٹ ویزا", "تأشيرة زيارة"])}`,
       canApply: t([
         `We do not have a verified ${dest} guide loaded yet, so we will not invent fees or links. Check on the official ${dest} government/embassy website whether a ${ctx.nationality || "your"} passport needs a visa, an eVisa/ETA, or is visa-free — this depends on your nationality.`,
@@ -1481,7 +1490,7 @@ export function visitResults(answers: Record<string, string>, t: (q: Quad) => st
   return chosen.slice(0, 3).map((g) => {
     const first = g.links[0];
     return {
-      key: `visit-${g.destination}`,
+      key: `visit-${g.destination}`, deadlineText: guideDeadlineFee(g).deadline, applicationFee: guideDeadlineFee(g).applicationFee,
       title: `${g.destination} — ${t(["Visit visa", "Visit visa", "وزٹ ویزا", "تأشيرة زيارة"])}`,
       canApply: `${g.authority}. ${g.formName}.`,
       cost: g.feeNote,
@@ -1509,7 +1518,7 @@ export function hajjResults(answers: Record<string, string>, t: (q: Quad) => str
   if (!pakOrigin) {
     const home = ctx?.nationality ?? "";
     return [scopeResultText({
-      key: umrah ? "umrah-official-intl" : "hajj-official-intl", eligibility: verdict.state,
+      key: umrah ? "umrah-official-intl" : "hajj-official-intl", eligibility: verdict.state, deadlineText: umrah ? UMRAH_OFFICIAL_FACTS.deadline : "Hajj season/registration dates are announced officially each year — confirm your exact country route on Nusuk/Saudi Ministry pages; Pakistan government registration is a separate route.", applicationFee: umrah ? UMRAH_OFFICIAL_FACTS.applicationFee : "Exact Hajj package/applying amount depends on your country/operator and is not confirmed here — pay only official amounts; Nusuk permits are FREE.",
       title: t([umrah ? "Umrah — official Saudi route" : "Hajj — official Saudi route",
                 umrah ? "Umrah — official Saudi route" : "Hajj — official Saudi route",
                 umrah ? "عمرہ — سرکاری سعودی راستہ" : "حج — سرکاری سعودی راستہ",
@@ -1545,7 +1554,7 @@ export function hajjResults(answers: Record<string, string>, t: (q: Quad) => str
     }, "hajj", "Saudi Arabia", ctx ?? { region: "", residence: home, nationality: home, destinationRegion: "", destination: "Saudi Arabia" })];
   }
   if (umrah) return [{
-    key: "umrah-official", eligibility: verdict.state,
+    key: "umrah-official", eligibility: verdict.state, deadlineText: UMRAH_OFFICIAL_FACTS.deadline, applicationFee: UMRAH_OFFICIAL_FACTS.applicationFee,
     title: t(["Umrah — official route", "Umrah — official route", "عمرہ — سرکاری راستہ", "العمرة — المسار الرسمي"]),
     canApply: t(["Check your exact route on Nusuk / KSA Visa / MoRA before paying anyone. Pakistan routes may require a MoRA-attested operator; eligibility depends on passport and residence.", "Kisi ko pay karne se pehle apna exact route Nusuk / KSA Visa / MoRA par check karein. Pakistan route mein MoRA-attested operator lazmi ho sakta hai; eligibility passport aur residence par depend karti hai.", "کسی کو ادائیگی سے پہلے اپنا درست راستہ نسک / KSA Visa / وزارت پر چیک کریں۔ پاکستان راستے میں وزارت سے تصدیق شدہ آپریٹر لازم ہو سکتا ہے؛ اہلیت پاسپورٹ اور رہائش پر منحصر ہے۔", "تحقق من مسارك الدقيق في نسك / KSA Visa / الوزارة قبل الدفع لأي شخص. قد يتطلب مسار باكستان مشغّلاً معتمداً؛ وتعتمد الأهلية على الجواز والإقامة."]),
     cost: t(["Official Umrah visa: USD 80 + USD 10.50 + USD 10.50 + medical insurance (KSA Visa). Hotel/transport/package prices are operator estimates — get the split in writing.", "Official Umrah visa: USD 80 + USD 10.50 + USD 10.50 + medical insurance (KSA Visa). Hotel/transport/package prices operator estimates hain — split likh kar lein.", "سرکاری عمرہ ویزا: 80 + 10.50 + 10.50 ڈالر + طبی انشورنس (KSA Visa)۔ ہوٹل/ٹرانسپورٹ/پیکج قیمتیں آپریٹر تخمینے ہیں — تقسیم لکھ کر لیں۔", "تأشيرة العمرة الرسمية: 80 + 10.50 + 10.50 دولاراً + تأمين طبي (KSA Visa). أسعار الفندق/النقل/الباقة تقديرات مشغّل — خذ التفصيل كتابة."]),
@@ -1559,7 +1568,7 @@ export function hajjResults(answers: Record<string, string>, t: (q: Quad) => str
     country: "Saudi Arabia", deadline: "2027-03-09", deadlineStatus: "open",
   }];
   return [{
-    key: "hajj-official", eligibility: verdict.state,
+    key: "hajj-official", eligibility: verdict.state, deadlineText: HAJJ_PAKISTAN_FACTS.deadline, applicationFee: HAJJ_PAKISTAN_FACTS.applicationFee,
     title: t(["Hajj — official Pakistan route", "Hajj — official Pakistan route", "حج — سرکاری پاکستان راستہ", "الحج — مسار باكستان الرسمي"]),
     canApply: t(["CHANGED (MoRA notice 17/18 Dec 2026, checked 21 Dec 2026): Government Hajj Scheme 2027 registration REOPENED 21 December 2026 at 10:00am PKT for a few refund-vacated long/short seats and is OPEN now, first-come first-served, only through the Pak Hajj app / hajj.mora.gov.pk, full lump sum via 1LINK PSID. Seat count and closing date are not announced. We never register or take payment — you do it yourself on the official app/portal.", "CHANGED (MoRA notice 17/18 Dec 2026, checked 21 Dec 2026): Government Hajj Scheme 2027 registration 21 December 2026 subah 10:00 PKT dobara KHUL chuki hai aur ab OPEN hai, refund se khali chand long/short seats, first-come first-served, sirf Pak Hajj app / hajj.mora.gov.pk se, poori raqam ek saath 1LINK PSID se. Seat count aur closing date announce nahi hui. Hum registration/payment kabhi nahi karte — aap khud official app/portal par karein.", "تبدیل شدہ (وزارت اعلان 17/18 دسمبر 2026، تصدیق 21 دسمبر 2026): سرکاری حج اسکیم 2027 رجسٹریشن 21 دسمبر 2026 صبح 10:00 دوبارہ کھل چکی ہے اور اب کھلی ہے، ریفنڈ سے خالی چند طویل/مختصر سیٹیں، پہلے آئیے پہلے پائیے، صرف Pak Hajj ایپ / hajj.mora.gov.pk سے، پوری رقم ایک ساتھ 1LINK PSID سے۔ سیٹ تعداد اور اختتامی تاریخ کا اعلان نہیں ہوا۔ ہم رجسٹریشن/ادائیگی کبھی نہیں کرتے — آپ خود سرکاری ایپ/پورٹل پر کریں۔", "تغيّر (إعلان الوزارة 17/18 ديسمبر 2026، تحقق 21 ديسمبر 2026): أُعيد فتح تسجيل حصة الحج الحكومية 2027 في 21 ديسمبر 2026 الساعة 10:00 لمقاعد قليلة طويلة/قصيرة شغرت بالاسترداد وهو مفتوح الآن، بالأسبقية، فقط عبر Pak Hajj / hajj.mora.gov.pk، دفعة واحدة عبر 1LINK PSID. لم يُعلن عدد المقاعد وتاريخ الإغلاق. لا نسجّل ولا نأخذ دفعاً أبداً — أنت تفعل ذلك بنفسك في التطبيق/البوابة الرسمية."]),
     cost: t(["Hajj 2027 official cost was Rs 1,200,000 long / Rs 1,300,000 short. Re-verify next cycle before budgeting; private prices are operator estimates, never official.", "Hajj 2027 official cost Rs 12,00,000 long / Rs 13,00,000 short thi. Budget se pehle next cycle dobara verify karein; private prices operator estimates hain, official kabhi nahi.", "حج 2027 سرکاری لاگت 12,00,000 روپے طویل / 13,00,000 مختصر تھی۔ بجٹ سے پہلے اگلا سائیکل دوبارہ تصدیق کریں؛ نجی قیمتیں آپریٹر تخمینے ہیں، سرکاری کبھی نہیں۔", "كانت تكلفة حج 2027 الرسمية 1,200,000 روبية طويل / 1,300,000 قصير. تحقق للدورة التالية قبل الميزانية؛ الأسعار الخاصة تقديرات مشغّلين، ليست رسمية أبداً."]),
@@ -1702,11 +1711,16 @@ function DestinationSpotlight(props: {
     .slice(0, 6);
   const uniLoading = showStudy && (countriesQ.isPending || (!!dirCountry && uniQ.isPending));
   const allUniversities = uniQ.data?.merged ?? [];
-  const universities = allUniversities
-    .filter((u) => directoryMatchesFieldSelection(u.name, props.field, props.subfield))
-    // Exact-course-named universities first, related same-field after.
-    .sort((a, b) => (directoryMatchTier(a.name, props.field, props.subfield) === "exact" ? 0 : 1)
-      - (directoryMatchTier(b.name, props.field, props.subfield) === "exact" ? 0 : 1));
+  // Owner order 29 Dec 2026: universities must show in EVERY
+  // country, France included. A field selection never hides this
+  // country's universities: exact-name first, related same-field
+  // next, then the remaining directory universities labelled
+  // check-official (never claimed exact/related).
+  const uniTierRank = (name: string, sub: string) =>
+    directoryMatchTier(name, props.field, sub) === "exact" ? 0
+      : directoryMatchTier(name, props.field, sub) === "related" ? 1 : 2;
+  const universities = [...allUniversities]
+    .sort((a, b) => uniTierRank(a.name, props.subfield ?? "") - uniTierRank(b.name, props.subfield ?? ""));
   const uniTotal = uniQ.data?.totalMatches ?? 0;
   const tickedFieldIds = parseSelection(props.field).filter((id) => id !== "all");
   const fieldSelected = tickedFieldIds.length > 0;
@@ -1722,7 +1736,7 @@ function DestinationSpotlight(props: {
   const chipSubs = fieldChip === "all-selected" ? tickedSubIds : [fieldChip];
   const chipSubfield = joinSelection(chipSubs);
   const chipUniversities = fieldChip === "all-selected" ? universities
-    : universities.filter((u) => directoryMatchesFieldSelection(u.name, props.field, chipSubfield));
+    : [...universities].sort((a, b) => uniTierRank(a.name, chipSubfield) - uniTierRank(b.name, chipSubfield));
   const chipRoutes = fieldChip === "all-selected" ? studyRoutes
     : studyRoutes.filter((x) => listingMatchesFieldSelection(x, props.field, chipSubfield));
   const chipExactUniCount = chipUniversities.filter((u) =>
@@ -1766,7 +1780,7 @@ function DestinationSpotlight(props: {
           )}
           <h4 className="flex items-center gap-2 text-lg font-extrabold">
             <GraduationCap className="shrink-0 text-[var(--gold)]" aria-hidden />
-            {fieldLabel ? t([`${fieldLabel} universities in ${dest} — exact course first, then related same-field`, `${dest} mein ${fieldLabel} universities — exact course pehle, phir related same-field`, `${dest} میں ${fieldLabel} یونیورسٹیاں — درست کورس پہلے، پھر متعلقہ ہم فیلڈ`, `جامعات ${fieldLabel} في ${dest} — البرنامج الدقيق أولاً، ثم المرتبط في المجال نفسه`]) : t([`Universities in ${dest}`, `${dest} ki universities`, `${dest} کی یونیورسٹیاں`, `جامعات ${dest}`])}
+            {fieldLabel ? t([`${fieldLabel} universities in ${dest} — exact course first, related next, then check-official`, `${dest} mein ${fieldLabel} universities — exact course pehle, related baad mein, phir check-official`, `${dest} میں ${fieldLabel} یونیورسٹیاں — درست کورس پہلے، پھر متعلقہ ہم فیلڈ`, `جامعات ${fieldLabel} في ${dest} — البرنامج الدقيق أولاً، ثم المرتبط في المجال نفسه`]) : t([`Universities in ${dest}`, `${dest} ki universities`, `${dest} کی یونیورسٹیاں`, `جامعات ${dest}`])}
           </h4>
           {uniLoading ? (
             <p role="status" className="mt-2 text-base font-semibold text-[var(--dim)]">
@@ -1776,10 +1790,10 @@ function DestinationSpotlight(props: {
             <>
               <p className="mt-1.5 text-base leading-relaxed">
                 {fieldLabel
-                  ? t([`Showing ${chipUniversities.length} universities in your field family for ${dest} (${chipExactUniCount} named for your exact course, ${chipUniversities.length - chipExactUniCount} related same-field), found by field words in the university name, out of ${uniTotal} in our directory. Exact-course universities come first; if the exact course is not there, every related course university in the same field still shows — other fields and general universities stay hidden. A related university is not proof your exact programme is offered: open the official university website and confirm the exact ${fieldLabel} programme and level there yourself.`,
-                       `${dest} ke liye aap ki field family ki ${chipUniversities.length} universities dikh rahi hain (${chipExactUniCount} exact course ke naam wali, ${chipUniversities.length - chipExactUniCount} related same-field), university ke naam ke field alfaz se mili, directory ki kul ${uniTotal} mein se. Exact course wali universities pehle aati hain; exact course na ho to usi field ki related course universities sab dikhti hain — doosri fields aur general universities chhupi rehti hain. Related university yeh saboot nahi ke exact programme wahan hai: official university website khol kar exact ${fieldLabel} programme aur level khud confirm karein.`,
-                       `صرف ${fieldLabel} یونیورسٹیاں دکھائی جا رہی ہیں (${chipUniversities.length} ملیں، یونیورسٹی کے نام کے فیلڈ الفاظ سے) — ${dest} کی ڈائریکٹری کی کل ${uniTotal} میں سے۔ دوسری فیلڈز اور عمومی یونیورسٹیاں چھپائی گئی ہیں کیونکہ آپ نے ${fieldLabel} منتخب کیا۔ سرکاری یونیورسٹی ویب سائٹ کھول کر درست ${fieldLabel} پروگرام خود تصدیق کریں۔`,
-                       `تظهر جامعات ${fieldLabel} فقط (${chipUniversities.length} وُجدت بكلمات المجال في اسم الجامعة) من أصل ${uniTotal} في دليلنا لـ${dest}. المجالات الأخرى والجامعات العامة مخفية لأنك اخترت ${fieldLabel}. افتح موقع الجامعة الرسمي وأكّد برنامج ${fieldLabel} الدقيق بنفسك.`])
+                  ? t([`Showing ${chipUniversities.length} universities for ${dest} (${chipExactUniCount} named for your exact course first, related same-field next, then this country's other directory universities labelled check-official), out of ${uniTotal} in our directory. Universities always show — never an empty page. A check-official university is not claimed to offer your field: open its official website and confirm the exact ${fieldLabel} programme, deadline and fee there yourself.`,
+                       `${dest} ke liye ${chipUniversities.length} universities dikh rahi hain (${chipExactUniCount} exact course ke naam wali pehle, related same-field baad mein, phir is mulk ki baaki directory universities check-official label ke saath), directory ki kul ${uniTotal} mein se. Universities hamesha dikhti hain — khaali page kabhi nahi. Check-official university ke baray mein dawa nahi ke wahan aap ki field hai: us ki official website khol kar exact ${fieldLabel} programme, deadline aur fee khud confirm karein.`,
+                       `${fieldLabel} یونیورسٹیاں دکھائی جا رہی ہیں (${chipUniversities.length} ملیں، یونیورسٹی کے نام کے فیلڈ الفاظ سے) — ${dest} کی ڈائریکٹری کی کل ${uniTotal} میں سے۔ یونیورسٹیاں ہمیشہ دکھتی ہیں — درست پہلے، متعلقہ بعد میں، پھر اس ملک کی باقی یونیورسٹیاں چیک-آفیشل لیبل کے ساتھ۔ سرکاری یونیورسٹی ویب سائٹ کھول کر درست ${fieldLabel} پروگرام خود تصدیق کریں۔`,
+                       `تظهر جامعات ${fieldLabel} (${chipUniversities.length} وُجدت بكلمات المجال في اسم الجامعة) من أصل ${uniTotal} في دليلنا لـ${dest}. الجامعات تظهر دائماً — الدقيقة أولاً، والمرتبطة بعدها، ثم بقية جامعات هذا البلد بوسم التحقق الرسمي. افتح موقع الجامعة الرسمي وأكّد برنامج ${fieldLabel} الدقيق بنفسك.`])
                   : t([`${uniTotal} universities in our directory for ${dest}. Open the official university website and find Admissions / Apply there yourself.`,
                     `${dest} ke liye hamari directory mein ${uniTotal} universities hain. Official university website khol kar Admissions / Apply khud dhoondhein.`,
                     `${dest} کے لیے ہماری ڈائریکٹری میں ${uniTotal} یونیورسٹیاں ہیں۔ سرکاری یونیورسٹی ویب سائٹ کھول کر داخلہ/اپلائی خود تلاش کریں۔`,
@@ -1802,7 +1816,7 @@ function DestinationSpotlight(props: {
                       <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white" style={{ backgroundColor: colour }}>
                         <Icon size={19} />
                       </span>
-                      {fieldLabel ? `${fieldLabel} — ${t(["exact first, related same-field after", "exact pehle, related same-field baad mein", "درست پہلے، متعلقہ ہم فیلڈ بعد میں", "الدقيق أولاً، والمرتبط في المجال نفسه بعده"])}` : t(group.label)} ({items.length})
+                      {fieldLabel ? `${fieldLabel} — ${t(["exact first, related next, then check-official", "exact pehle, related baad mein, phir check-official", "درست پہلے، متعلقہ بعد میں، پھر چیک-آفیشل", "الدقيق أولاً، والمرتبط بعده، ثم التحقق الرسمي"])}` : t(group.label)} ({items.length})
                     </h5>
                     <ul className="mt-2 space-y-2">
                       {items.map((u) => {
@@ -1815,19 +1829,23 @@ function DestinationSpotlight(props: {
                               <span className="ml-1.5 mt-1.5 inline-block rounded-full bg-[#1d4ed8]/10 px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">
                                 {directoryMatchedSubfields(u.name, props.subfield).length
                                   ? `${t(["Exact course field in the name", "Exact course field naam mein hai", "درست کورس فیلڈ نام میں ہے", "مجال البرنامج الدقيق في الاسم"])}: ${directoryMatchedSubfields(u.name, props.subfield).map((id) => subLabelFor("study", id, lang)).join(" + ")}`
-                                  : t(["Related same-field university — exact course not proven", "Related same-field university — exact course proven nahi", "متعلقہ ہم فیلڈ یونیورسٹی — درست کورس ثابت نہیں", "جامعة مرتبطة في المجال نفسه — البرنامج الدقيق غير مثبت"])}
+                                  : directoryMatchTier(u.name, props.field, chipSubfield) === "related"
+                                    ? t(["Related same-field university — exact course not proven", "Related same-field university — exact course proven nahi", "متعلقہ ہم فیلڈ یونیورسٹی — درست کورس ثابت نہیں", "جامعة مرتبطة في المجال نفسه — البرنامج الدقيق غير مثبت"])
+                                    : t([`Directory university in ${dest} — your exact programme is not verified here, check the official site`, `Directory university ${dest} mein — aap ka exact programme yahan verified nahi, official site check karein`, `ڈائریکٹری یونیورسٹی ${dest} میں — آپ کا درست پروگرام یہاں تصدیق شدہ نہیں، سرکاری سائٹ چیک کریں`, `جامعة دليل في ${dest} — برنامجك الدقيق غير موثّق هنا، تحقق من الموقع الرسمي`])}
                               </span>
                             )}
                             <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{t(["Directory entry only — programme eligibility (marks/GPA, IELTS, subjects) is not stated here. Confirm your exact programme on the official website before applying or paying.", "Sirf directory entry hai — programme eligibility (marks/GPA, IELTS, subjects) yahan nahi likhi. Apply ya pay karne se pehle exact programme official website par confirm karein.", "صرف ڈائریکٹری اندراج ہے — پروگرام اہلیت یہاں نہیں لکھی۔", "إدخال دليل فقط — أهلية البرنامج غير مذكورة هنا."])}</p>
                             {u.stateProvince && <p className="text-sm font-semibold text-[var(--dim)]">{u.stateProvince} · {dest}</p>}
-                            {site && (
+                            {site && (<>
+                              <DeadlineFeeBox facts={DIRECTORY_UNIVERSITY_FACTS} lang={lang} compact className="mb-2" />
+                              <StepByStepLinks lang={lang} className="mb-2" steps={singleLinkStepLinks({ title: u.name, url: site, source: dest, facts: DIRECTORY_UNIVERSITY_FACTS })} />
                               <a href={site} target="_blank" rel="noreferrer"
                                 aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(site)}`}
                                 className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#1d4ed8] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
                                 <span className="break-all" dir="ltr">{domainOf(site)}</span>
                                 <ExternalLink size={20} className="shrink-0" aria-hidden />
                               </a>
-                            )}
+                            </>)}
                           </li>
                         );
                       })}
@@ -1839,8 +1857,8 @@ function DestinationSpotlight(props: {
           ) : (
             <p className="mt-2 rounded-2xl bg-[var(--surface2)] p-3.5 text-base leading-relaxed">
               {fieldLabel
-                ? t([`No university named for your exact course or any related course in the same field was found for ${dest} in the directory list shown here, so this section is honestly empty — we will not fill it with other fields or general universities. Search the full directory below by name, or change your field.`,
-                     `${dest} ke liye yahan dikhayi directory list mein na exact course ke naam wali university mili, na usi field ke related course wali, is liye yeh section sach mein khaali hai — hum ise doosri fields ya general universities se nahi bharenge. Neeche poori directory naam se search karein, ya field badlein.`,
+                ? t([`The directory has no university loaded for ${dest} yet — that is why this section is empty. We will not invent one. Search the full directory below by name; the verified routes below still show.`,
+                     `Directory mein ${dest} ke liye abhi koi university load nahi — is liye yeh section khaali hai. Hum jhooti university nahi banayenge. Neeche poori directory naam se search karein; verified routes neeche phir bhi dikhte hain.`,
                      `${dest} کے لیے یہاں دکھائی ڈائریکٹری فہرست میں ${fieldLabel} نام والی یونیورسٹی نہیں ملی، اس لیے یہ سیکشن سچ میں خالی ہے — ہم اسے دوسری فیلڈز یا عمومی یونیورسٹیوں سے نہیں بھریں گے۔ نیچے پوری ڈائریکٹری نام سے تلاش کریں، یا فیلڈ بدلیں۔`,
                      `لم تُوجد جامعة باسم ${fieldLabel} لـ${dest} في قائمة الدليل المعروضة هنا، فهذا القسم فارغ بصدق — لن نملأه بمجالات أخرى أو جامعات عامة. ابحث في الدليل الكامل أدناه بالاسم، أو غيّر مجالك.`])
                 : t([`No universities loaded for ${dest} in our directory yet. This is the truth — we will not invent one. Search the full directory below.`,
@@ -1905,6 +1923,8 @@ function DestinationSpotlight(props: {
                         {s.country} · {s.level}
                         {s.deadlineChipLabel ? <> · {s.deadlineChipLabel}</> : s.deadline ? <> · {t(["Last date", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"])}: {fmtDate(s.deadline, localeForLang(lang))}</> : <> · {t(["Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein", "آخری تاریخ تصدیق شدہ نہیں — سرکاری صفحہ دیکھیں", "الموعد غير مؤكد — تحقق من الصفحة الرسمية"])}</>}
                       </p>
+                      <DeadlineFeeBox facts={studyDeadlineFee(s)} lang={lang} compact className="mb-2" />
+                      <StepByStepLinks lang={lang} className="mb-2" steps={studyStepLinks(s)} />
                       <a href={s.url} target="_blank" rel="noreferrer"
                         aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(s.url)}`}
                         className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#1d4ed8] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
@@ -1963,6 +1983,8 @@ function DestinationSpotlight(props: {
                   <p className="mt-0.5 text-sm font-semibold text-[var(--dim)]">
                     {t(["Work", "Kaam", "کام", "العمل"])}: {j.trades.join(", ")}
                   </p>
+                  <DeadlineFeeBox facts={jobDeadlineFee(j)} lang={lang} compact className="mb-2" />
+                  <StepByStepLinks lang={lang} className="mb-2" steps={jobStepLinks(j)} />
                   <a href={j.url} target="_blank" rel="noreferrer"
                     aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(j.url)}`}
                     className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#1d4ed8] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
@@ -2011,7 +2033,7 @@ function SaveResultCard(props: { t: (q: Quad) => string; door: EasyDoor; summary
     setBusy(false);
   };
   return (
-    <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["Save your result", "Apna result save karein", "اپنا نتیجہ محفوظ کریں", "احفظ نتيجتك"])}>
+    <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={t(["Add your result to Favourites", "Apna result Favourites mein dalen", "اپنا نتیجہ پسندیدہ میں شامل کریں", "أضف نتيجتك إلى المفضلة"])}>
       <h3 className="text-lg font-bold">{props.signedIn
         ? t(["Save your result in your account", "Apna result apne account mein save karein", "اپنا نتیجہ اپنے اکاؤنٹ میں محفوظ کریں", "احفظ نتيجتك في حسابك"])
         : t(["Save your result on this device", "Apna result is device par save karein", "اپنا نتیجہ اس ڈیوائس پر محفوظ کریں", "احفظ نتيجتك على هذا الجهاز"])}</h3>
@@ -2032,7 +2054,7 @@ function SaveResultCard(props: { t: (q: Quad) => string; door: EasyDoor; summary
           ? (props.signedIn
             ? t(["Saved in your account ✓ — tap again to remove", "Account mein save ho gaya ✓ — hatane ke liye dobara dabayein", "آپ کے اکاؤنٹ میں محفوظ ہو گیا ✓", "تم الحفظ في حسابك ✓"])
             : t(["Saved on this device ✓ — tap again to remove", "Is device par save ho gaya ✓ — hatane ke liye dobara dabayein", "اس ڈیوائس پر محفوظ ہو گیا ✓", "تم الحفظ على هذا الجهاز ✓"]))
-          : busy ? t(["Saving…", "Save ho raha hai…", "محفوظ ہو رہا ہے…", "جارٍ الحفظ…"]) : t(["Save this result", "Ye result save karein", "یہ نتیجہ محفوظ کریں", "احفظ هذه النتيجة"])}
+          : busy ? t(["Saving…", "Save ho raha hai…", "محفوظ ہو رہا ہے…", "جارٍ الحفظ…"]) : t(["Add this result to Favourites", "Ye result Favourites mein dalen", "یہ نتیجہ پسندیدہ میں شامل کریں", "أضف هذه النتيجة إلى المفضلة"])}
       </button>
       {!props.signedIn && props.onLoginOptional && (
         <button type="button" onClick={props.onLoginOptional}
@@ -2096,10 +2118,9 @@ const ROUTE_LABEL: Record<"direct" | "depends", Quad> = {
 /* Short fee for the card strip: only a figure the route itself
    states; otherwise honest "Check official", never invented. */
 function shortFee(r: EasyResult, t: (q: Quad) => string): string {
-  const text = r.fee ?? r.cost;
-  if (/free to apply/i.test(text)) return t(["Free to apply*", "Apply free hai*", "اپلائی مفت ہے*", "التقديم مجاني*"]);
-  const m = text.match(/(?:€|US\$|\$|CAD|AUD|PKR|Rs\.?|£|S\$)\s?[\d,]+(?:\.\d+)?/);
-  return m ? `${m[0]}*` : t(["Check official", "Official check karein", "سرکاری چیک کریں", "تحقق رسمياً"]);
+  if (/^FREE\b/i.test(r.applicationFee)) return t(["FREE*", "FREE*", "مفت*", "مجاني*"]);
+  const m = r.applicationFee.match(/(?:US\$|USD|EUR|€|£|QR|QAR|AED|JPY|DKK|CAD|AUD|NZD|Rs\.?|PKR)\s?[\d,]+(?:\.\d+)?/i);
+  return m ? `${m[0]}*` : t(["Check official*", "Official check karein*", "سرکاری چیک کریں*", "تحقق رسمياً*"]);
 }
 
 /* Verified timeline line (25 Dec 2026): only a real catalogue
@@ -2159,6 +2180,8 @@ export function EasyResultGuide(props: {
   /* Optional login (29 Dec 2026): guests see the benefit offer in
      the save card; signed-in users save straight to their account. */
   signedIn?: boolean;
+  saved?: { kind: string; refId: string }[];
+  onSavedChange?: () => void;
   onLoginOptional?: () => void;
   /* Easy country change in the Guide (27 Dec 2026): tap a chip in
      the always-visible bar, change only that country, results
@@ -2179,6 +2202,12 @@ export function EasyResultGuide(props: {
      university/option — not at the start. Files stay on this device:
      only names are kept in page state, nothing is uploaded. */
   const [chosenKey, setChosenKey] = useState<string | null>(props.initialChosenKey ?? null);
+  const queryClient = useQueryClient();
+  const [favouriteOverrides, setFavouriteOverrides] = useState<Record<string, boolean>>({});
+  const toggleFavourite = useMutation({
+    mutationFn: (r: EasyResult) => api.toggleSaved({ token: getSessionToken() || undefined, kind: door, refId: r.key, title: r.title.slice(0, 200), deadline: r.deadline ?? null }),
+    onSuccess: (res, r) => { setFavouriteOverrides((prev) => ({ ...prev, [r.key]: res.saved })); props.onSavedChange?.(); void queryClient.invalidateQueries({ queryKey: ["dashboard"] }); },
+  });
   /* Recently viewed reopen: bring the same option card into view
      once. If it is no longer in the results (answers changed), the
      Guide simply opens at the top — nothing is invented. */
@@ -2502,7 +2531,7 @@ export function EasyResultGuide(props: {
                   exact fee/time/validity always confirmed official. */}
               <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--surface2)] px-3 py-2.5 text-center" aria-label={t(["Fee, time and route", "Fee, time aur route", "فیس، وقت اور راستہ", "الرسوم والوقت والمسار"])}>
                 <span className="min-w-0">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">{t(["Fee", "Fee", "فیس", "الرسوم"])}</span>
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">{t(["Applying fee", "Applying fee", "اپلائی فیس", "رسوم التقديم"])}</span>
                   <span className="mt-0.5 block break-words text-sm font-bold leading-tight">{shortFee(r, t)}</span>
                 </span>
                 <span className="min-w-0">
@@ -2522,9 +2551,10 @@ export function EasyResultGuide(props: {
                 {([
                   [CheckCircle2, t(["1. Can you apply?", "1. Kya aap apply kar sakte hain?", "1۔ کیا آپ اپلائی کر سکتے ہیں؟", "1. هل يمكنك التقديم؟"]), r.canApply],
                   [Wallet, t(["2. Total real cost", "2. Kul asal kharcha", "2۔ کل اصل خرچہ", "2. التكلفة الحقيقية الكاملة"]), r.cost],
-                  [CalendarClock, t(["3. Last date", "3. Aakhri tareekh", "3۔ آخری تاریخ", "3. آخر موعد"]), r.lastDate],
-                  [FileCheck2, t(["4. Documents needed", "4. Documents chahiye", "4۔ دستاویزات چاہئیں", "4. المستندات المطلوبة"]), r.documents],
-                  [Sparkles, t(["5. Your next step", "5. Aap ka agla step", "5۔ آپ کا اگلا قدم", "5. خطوتك التالية"]), r.nextStep],
+                  [CalendarClock, t(["3. Deadline / apply timing", "3. Deadline / apply timing", "3۔ آخری تاریخ / اپلائی وقت", "3. الموعد النهائي / توقيت التقديم"]), r.deadlineText],
+                  [Wallet, t(["4. Applying fee", "4. Applying fee", "4۔ اپلائی فیس", "4. رسوم التقديم"]), r.applicationFee],
+                  [FileCheck2, t(["5. Documents needed", "5. Documents chahiye", "5۔ دستاویزات چاہئیں", "5. المستندات المطلوبة"]), r.documents],
+                  [Sparkles, t(["6. Your next step", "6. Aap ka agla step", "6۔ آپ کا اگلا قدم", "6. خطوتك التالية"]), r.nextStep],
                 ] as const).map(([Icon, label, value]) => (
                   <div key={label} className="flex gap-3">
                     <Icon className="mt-1 shrink-0 text-[var(--teal)]" size={22} aria-hidden />
@@ -2535,7 +2565,7 @@ export function EasyResultGuide(props: {
                   </div>
                 ))}
               </dl>
-              <FeeTransparencyCard t={t} feeText={r.fee ?? r.cost} />
+              <FeeTransparencyCard t={t} feeText={r.applicationFee} />
               <RequiredTestsBlock tests={r.requiredTests} t={t} />
               <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4">
                 <p className="text-base font-extrabold">{t(["Full step-by-step process for this option", "Is option ka poora step-by-step process", "اس آپشن کا پورا قدم بہ قدم عمل", "العملية كاملة خطوة بخطوة لهذا الخيار"])}</p>
@@ -2575,6 +2605,13 @@ export function EasyResultGuide(props: {
               </button>
               {results.length > 0 && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button type="button" disabled={toggleFavourite.isPending} aria-pressed={favouriteOverrides[r.key] ?? (props.saved ?? []).some((x) => x.kind === door && x.refId === r.key)}
+                    aria-label={`${(favouriteOverrides[r.key] ?? (props.saved ?? []).some((x) => x.kind === door && x.refId === r.key)) ? t(["Remove from Favourites", "Favourites se hatayein", "پسندیدہ سے ہٹائیں", "إزالة من المفضلة"]) : t(["Add to Favourites", "Favourites mein dalen", "پسندیدہ میں شامل کریں", "أضف إلى المفضلة"])}: ${r.title}`}
+                    onClick={() => toggleFavourite.mutate(r)}
+                    className="flex min-h-12 items-center gap-2 rounded-2xl border border-[var(--border)] px-4 py-3 font-extrabold">
+                    <Heart size={19} aria-hidden className={(favouriteOverrides[r.key] ?? (props.saved ?? []).some((x) => x.kind === door && x.refId === r.key)) ? "fill-[#b3261e] text-[#b3261e]" : ""} />
+                    {(favouriteOverrides[r.key] ?? (props.saved ?? []).some((x) => x.kind === door && x.refId === r.key)) ? t(["In Favourites", "Favourites mein hai", "پسندیدہ میں ہے", "في المفضلة"]) : t(["Add to Favourites", "Favourites mein dalen", "پسندیدہ میں شامل کریں", "أضف إلى المفضلة"])}
+                  </button>
                   <CompareButton active={compare.ids.includes(r.key)} title={r.title} labels={compareLabels}
                     onToggle={() => compare.toggle(r.key, compareLabels.maxThree)} />
                   <span className="text-sm font-semibold text-[var(--dim)]">
@@ -2582,7 +2619,21 @@ export function EasyResultGuide(props: {
                   </span>
                 </div>
               )}
-              {r.url && (
+              <StepByStepLinks lang={lang} className="mt-4" onOpen={() => rememberViewed(r)} steps={((): OrderedStep[] => {
+                const study = STUDY.find((x) => x.id === r.key);
+                if (study) return studyStepLinks(study);
+                const job = JOB_CHANNELS.find((x) => x.id === r.key);
+                if (job) return jobStepLinks(job);
+                if (r.key.startsWith("visit-")) {
+                  const guide = GUIDES.find((x) => `visit-${x.destination}` === r.key);
+                  if (guide) return guideStepLinks(guide);
+                }
+                if (r.key === "hajj-official") return hajjPakistanStepLinks();
+                if (r.key === "umrah-official" || r.key === "umrah-official-intl") return umrahStepLinks();
+                return singleLinkStepLinks({ title: r.title, url: r.url, source: r.source, facts: { deadline: r.deadlineText, applicationFee: r.applicationFee } });
+              })()} />
+              {r.url && (<>
+                <DeadlineFeeBox facts={{ deadline: r.deadlineText, applicationFee: r.applicationFee }} lang={lang} className="mt-4" />
                 <a href={r.url} target="_blank" rel="noreferrer" onClick={() => rememberViewed(r)}
                   aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(r.url)}`}
                   className="mt-4 flex min-h-[64px] items-center justify-between gap-3 rounded-2xl bg-[#1d4ed8] px-5 py-4 text-lg font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
@@ -2592,7 +2643,7 @@ export function EasyResultGuide(props: {
                   </span>
                   <ExternalLink size={24} className="shrink-0" aria-hidden />
                 </a>
-              )}
+              </>)}
               <p className="mt-2.5 text-sm leading-relaxed text-[var(--dim)]">
                 {t(["Source", "Source", "ماخذ", "المصدر"])}: {r.source} · {t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])} {r.checked}.{" "}
                 {t(["Check again on the official site before paying anyone.", "Kisi ko pay karne se pehle official site par dobara check karein.", "کسی کو ادائیگی سے پہلے سرکاری ویب سائٹ پر دوبارہ چیک کریں۔", "تحقق مجدداً في الموقع الرسمي قبل الدفع لأي شخص."])}
@@ -2611,12 +2662,12 @@ export function EasyResultGuide(props: {
                   id: r.key, title: r.title,
                   subtitle: [r.country, r.levelField].filter(Boolean).join(" · ") || check,
                   url: r.url, source: `${r.source} · ${t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])} ${r.checked}`,
-                  deadline: r.deadline ?? null, deadlineStatus: r.deadlineStatus, deadlineChipLabel: r.deadlineChipLabel, warning: r.warning,
+                  deadline: r.deadline ?? null, deadlineStatus: r.deadlineStatus, deadlineChipLabel: r.deadlineChipLabel, warning: r.warning, deadlineText: r.deadlineText, applicationFee: r.applicationFee,
                   rows: [
                     { label: t(["Country", "Mulk", "ملک", "الدولة"]), value: r.country ?? check },
                     { label: t(["Funding type", "Funding type", "فنڈنگ قسم", "نوع التمويل"]), value: r.fundingType ?? check },
-                    { label: t(["Deadline", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"]), value: r.lastDate },
-                    { label: t(["Fee / cost", "Fee / kharcha", "فیس / خرچہ", "الرسوم / التكلفة"]), value: r.fee ?? r.cost },
+                    { label: t(["Deadline", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"]), value: r.deadlineText },
+                    { label: t(["Fee / cost", "Fee / kharcha", "فیس / خرچہ", "الرسوم / التكلفة"]), value: r.applicationFee },
                     { label: t(["Total real cost", "Kul asal kharcha", "کل اصل خرچہ", "التكلفة الحقيقية الكاملة"]), value: r.cost },
                     { label: t(["IELTS / English", "IELTS / English", "IELTS / انگریزی", "IELTS / الإنجليزية"]), value: r.english ?? check },
                     { label: t(["Required tests", "Required tests", "لازمی ٹیسٹ", "الاختبارات المطلوبة"]), value: r.requiredTests?.length ? requiredTestsSummary(r.requiredTests) : check },
@@ -2655,7 +2706,9 @@ export function EasyResultGuide(props: {
                   `${t(["Source", "Source", "ماخذ", "المصدر"])}: ${chosen.source} · ${t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])} ${chosen.checked}`,
                   "", t(["Requirements", "Requirements", "تقاضے", "المتطلبات"]), chosen.canApply, chosen.documents,
                   "", t(["Cost", "Kharcha", "خرچہ", "التكلفة"]), chosen.cost,
-                  "", t(["Last date", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"]), chosen.lastDate,
+                  "", t(["Deadline / apply timing", "Deadline / apply timing", "آخری تاریخ / اپلائی وقت", "الموعد النهائي / توقيت التقديم"]), chosen.deadlineText,
+                  "", t(["Applying fee", "Applying fee", "اپلائی فیس", "رسوم التقديم"]), chosen.applicationFee,
+                  "", t(["Last date / timing detail", "Aakhri tareekh / timing detail", "آخری تاریخ / وقت تفصیل", "تفاصيل الموعد"]), chosen.lastDate,
                   ...(chosen.warning ? ["", chosen.warning] : []),
                   "", t(["Documents added / ready", "Documents dalay / tayyar", "دستاویزات ڈالیں / تیار", "المستندات المضافة / الجاهزة"]),
                   ...items.map((item, i) => `${ticked[`${door}-${i}`] || attached[`${door}-${i}`] ? "[x]" : "[ ]"} ${t(item)}${attached[`${door}-${i}`] ? ` — ${attached[`${door}-${i}`]}` : ""}`),
@@ -2729,7 +2782,9 @@ export function EasyResultGuide(props: {
                   <div><dt className="font-extrabold">{t(["Who can apply", "Kon apply kar sakta hai", "کون اپلائی کر سکتا ہے", "من يمكنه التقديم"])}</dt><dd className="text-[var(--dim)]">{chosen.canApply}</dd></div>
                   <div><dt className="font-extrabold">{t(["Documents needed for this option", "Is option ke liye documents chahiye", "اس آپشن کے لیے دستاویزات چاہئیں", "المستندات المطلوبة لهذا الخيار"])}</dt><dd className="text-[var(--dim)]">{chosen.documents}</dd></div>
                   <div><dt className="font-extrabold">{t(["Total real cost", "Kul asal kharcha", "کل اصل خرچہ", "التكلفة الحقيقية الكاملة"])}</dt><dd className="text-[var(--dim)]">{chosen.cost}</dd></div>
-                  <div><dt className="font-extrabold">{t(["Last date", "Aakhri tareekh", "آخری تاریخ", "آخر موعد"])}</dt><dd className="text-[var(--dim)]">{chosen.lastDate}</dd></div>
+                  <div><dt className="font-extrabold">{t(["Deadline / apply timing", "Deadline / apply timing", "آخری تاریخ / اپلائی وقت", "الموعد النهائي / توقيت التقديم"])}</dt><dd className="text-[var(--dim)]">{chosen.deadlineText}</dd></div>
+                  <div><dt className="font-extrabold">{t(["Applying fee", "Applying fee", "اپلائی فیس", "رسوم التقديم"])}</dt><dd className="text-[var(--dim)]">{chosen.applicationFee}</dd></div>
+                  <div><dt className="font-extrabold">{t(["Timing detail", "Timing detail", "وقت تفصیل", "تفاصيل التوقيت"])}</dt><dd className="text-[var(--dim)]">{chosen.lastDate}</dd></div>
                 </dl>
                 <RequiredTestsBlock tests={chosen.requiredTests} t={t} />
                 {chosen.missing.length > 0 && (
@@ -2784,7 +2839,7 @@ export function EasyResultGuide(props: {
                   )}
                 </div>
                 <SelfTrackingTimeline t={t} storageKey={chosen.key}
-                  applyBy={chosen.deadlineChipLabel ?? chosen.lastDate} />
+                  applyBy={chosen.deadlineText} />
                 <p className="mt-3 text-sm font-semibold leading-relaxed text-[var(--dim)]">
                   {t(["Documents stay on your phone — files are kept only in this page on your device and merged here; nothing is uploaded to any server. PDF, JPG and PNG files merge into the PDF; other types (Word etc.) cannot merge — convert them to PDF first, or use the File Builder.",
                       "Documents phone par hi rehte hain — files sirf is page mein aap ke device par rehti hain aur yahin merge hoti hain; server par kuch upload nahi hota. PDF, JPG aur PNG files PDF mein merge hoti hain; doosri types (Word waghera) merge nahi hotin — pehle PDF bana lein, ya File Builder use karein.",

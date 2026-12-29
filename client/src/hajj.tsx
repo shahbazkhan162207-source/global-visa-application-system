@@ -7,6 +7,8 @@ import { fmtDate, fmtMoney, localeForLang, pick, profileFor, type Lang, type Qua
 import { CompareButton, CompareTray, useCompare, type CompareItem, type CompareLabels } from "./compare";
 import { PopupForm } from "./popup-form";
 import { HotelDirectory, MyHajjPlan, OperatorPayCheck } from "./hajj-hotels";
+import { DeadlineFeeBox, HAJJ_PAKISTAN_FACTS, HAJJ_UMRAH_INFO_FACTS, HOTEL_BOOKING_FACTS, UMRAH_OFFICIAL_FACTS } from "./deadline-fee";
+import { StepByStepLinks, hajjPakistanStepLinks, umrahStepLinks } from "./step-links";
 
 // Guidance only. No booking, payment, submission, document collection,
 // partnership or paid ranking. Every CTA shows the full official domain.
@@ -28,13 +30,17 @@ const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surf
 
 function FactMeta({ source, url, checked, lang }: { source: string; url: string; checked: string; lang: Lang }) {
   const t = (q: Quad) => pick(lang, q);
+  const facts = url.includes("mora.gov.pk") ? HAJJ_PAKISTAN_FACTS : UMRAH_OFFICIAL_FACTS;
   return (
-    <p className="mt-3 text-xs leading-relaxed text-[var(--dim)]">
+    <div className="mt-3">
+      <DeadlineFeeBox facts={facts} lang={lang} compact />
+      <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]">
       {t(["Source", "Source", "ماخذ", "المصدر"])}:{" "}
       <a href={url} target="_blank" rel="noreferrer" className="font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">{source}</a>
       {" · "}{t(["Last verified", "Last verified", "آخری تصدیق", "آخر تحقق"])} {checked}
       {" · "}{t(["Verify again on the official site before paying anyone.", "Kisi ko pay karne se pehle official site par dobara verify karein.", "کسی کو ادائیگی سے پہلے سرکاری ویب سائٹ پر دوبارہ تصدیق کریں۔", "تحقق مجدداً من الموقع الرسمي قبل الدفع لأي شخص."])}
-    </p>
+      </p>
+    </div>
   );
 }
 
@@ -202,7 +208,9 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
                   "صرف رہنمائی ہے: ہم آپ کی رجسٹریشن، بکنگ یا ادائیگی/دستاویزات نہیں کرتے۔ رجسٹریشن اور ادائیگی آپ خود سرکاری ایپ/پورٹل پر کریں۔ مرکزی سائیکل کی پرانی تاریخیں (اسکیم اگست 2026 میں بھری، پرائیویٹ آخری تاریخ 20 نومبر 2026، دوسری قسط 10 دسمبر 2026) اس سائیکل کے لیے ویسے ہی ہیں۔",
                   "إرشاد فقط: لا نسجّلك ولا نحجز لك ولا نأخذ مالاً أو مستندات. أنت تسجّل وتدفع بنفسك في التطبيق/البوابة الرسمية. تواريخ الدورة الرئيسية السابقة (امتلأت الحصة في أغسطس 2026، آخر موعد خاص 20 نوفمبر 2026، القسط الثاني 10 ديسمبر 2026) قائمة لتلك الدورة."])}</li>
         </ul>
+        <StepByStepLinks steps={hajjPakistanStepLinks()} lang={lang} className="mt-4" />
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          <DeadlineFeeBox facts={HAJJ_PAKISTAN_FACTS} lang={lang} compact className="mb-2" />
           <OfficialLink href="https://www.mora.gov.pk/NewsDetail/ZWFjMTE4OWEtNTk2Mi00Y2Q0LTllOTYtNDZiZWU3YTg0ZTkz">{t(["Official MoRA reopening notice (18 Dec 2026)", "Official MoRA reopening notice (18 Dec 2026)", "سرکاری وزارت دوبارہ کھولنے کا اعلان (18 دسمبر 2026)", "إعلان الوزارة الرسمي لإعادة الفتح (18 ديسمبر 2026)"])}</OfficialLink>
           <OfficialLink href={SRC.mora}>{t(["MoRA latest Hajj announcements", "MoRA ki latest Hajj announcements", "وزارت مذہبی امور کی تازہ اعلانات", "أحدث إعلانات وزارة الشؤون الدينية"])}</OfficialLink>
           <OfficialLink href={SRC.moraApply}>{t(["Government Hajj online registration", "Sarkari Hajj online registration", "سرکاری حج آن لائن رجسٹریشن", "التسجيل الحكومي للحج عبر الإنترنت"])}</OfficialLink>
@@ -381,7 +389,9 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
                 "میننگوکوکل ACYW/ACYWX ویکسین آمد سے کم از کم 10 دن پہلے، اور پاکستان سے آنے والوں کے لیے پولیو خوراک، سعودی صحت تقاضوں کے مطابق — اپنے سیزن کا موجودہ سعودی وزارت صحت ایڈیشن تصدیق کریں۔ ایئرپورٹ پر ویکسین کا منصوبہ نہ بنائیں۔ ہم طبی کلیئرنس نہیں دے سکتے؛ اپنے ڈاکٹر سے ملیں، خاص طور پر دائمی بیماری یا حمل میں۔",
                 "تطعيم المكورات السحائية ACYW/ACYWX قبل الوصول بعشرة أيام على الأقل، وجرعة شلل أطفال للقادمين من باكستان، وفق المتطلبات الصحية السعودية — تحقق من إصدار وزارة الصحة السعودية الحالي لموسمك. لا تخطط للتطعيم في المطار. لا نمنح تصريحاً طبياً؛ راجع طبيبك، خاصة مع مرض مزمن أو حمل."])}</p>
         </div>
+        <StepByStepLinks steps={umrahStepLinks()} lang={lang} className="mt-4" />
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          <DeadlineFeeBox facts={UMRAH_OFFICIAL_FACTS} lang={lang} compact className="mb-2" />
           <OfficialLink href={SRC.nusukUmrahVisa}>{t(["Nusuk — apply for Umrah visa", "Nusuk — Umrah visa apply karein", "نسک — عمرہ ویزا اپلائی کریں", "نسك — قدّم لتأشيرة العمرة"])}</OfficialLink>
           <OfficialLink href={SRC.ksaVisaUmrah}>{t(["KSA Visa — Umrah visa fees & rules", "KSA Visa — Umrah visa fees aur rules", "KSA Visa — عمرہ ویزا فیس اور قواعد", "KSA Visa — رسوم وقواعد تأشيرة العمرة"])}</OfficialLink>
           <OfficialLink href={SRC.rawdah}>{t(["Nusuk — book Rawdah visit (free)", "Nusuk — Rawdah visit book karein (free)", "نسک — روضہ زیارت بک کریں (مفت)", "نسك — احجز زيارة الروضة (مجاني)"])}</OfficialLink>
@@ -419,6 +429,7 @@ export function HajjDoor(props: { lang: Lang; nationality: string; residence: st
           ].map((x) => <li key={x}>{x}</li>)}
         </ul>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          <DeadlineFeeBox facts={HAJJ_UMRAH_INFO_FACTS} lang={lang} compact className="mb-2" />
           <OfficialLink href={SRC.umrahGuide}>{t(["Official Umrah & visit guide (PDF)", "Official Umrah & visit guide (PDF)", "سرکاری عمرہ و زیارت گائیڈ (PDF)", "الدليل الرسمي للعمرة والزيارة (PDF)"])}</OfficialLink>
           <OfficialLink href={SRC.hajjGuide}>{t(["Official Hajj guide (PDF)", "Official Hajj guide (PDF)", "سرکاری حج گائیڈ (PDF)", "الدليل الرسمي للحج (PDF)"])}</OfficialLink>
         </div>
@@ -445,6 +456,8 @@ function HajjCompare({ lang }: { lang: Lang }) {
     needTwo: t(["Pick at least 2 options to compare.", "Compare ke liye kam az kam 2 options chunein.", "موازنہ کے لیے کم از کم 2 آپشن چنیں۔", "اختر خيارين على الأقل للمقارنة."]),
     maxThree: t(["Compare holds up to 3 options. Remove one to add another.", "Compare mein zyada se zyada 3 options aate hain. Naya jorne ke liye ek hatayein.", "موازنہ میں زیادہ سے زیادہ 3 آپشن آتے ہیں۔ نیا جوڑنے کے لیے ایک ہٹائیں۔", "المقارنة تستوعب 3 خيارات كحد أقصى. أزل واحداً لإضافة آخر."]),
     officialSource: t(["Official source", "Official source", "سرکاری ماخذ", "المصدر الرسمي"]),
+    deadlineLabel: t(["Deadline / apply timing", "Deadline / apply timing", "آخری تاریخ / اپلائی وقت", "الموعد النهائي / توقيت التقديم"]),
+    applyingFeeLabel: t(["Applying fee", "Applying fee", "اپلائی فیس", "رسوم التقديم"]),
     note: t([
       "Side-by-side facts only — no ranking, no booking, no guarantee of visa, quota seat or Rawdah slot. Verify cost and dates on the official source, and apply/book/pay yourself only there. We have no link with any ministry, operator, hotel or agent.",
       "Sirf side-by-side facts hain — koi ranking, booking ya visa/quota/Rawdah slot ki guarantee nahi. Cost aur dates official source par verify karein, aur apply/booking/payment sirf wahin khud karein. Kisi ministry, operator, hotel ya agent se hamara koi link nahi.",
@@ -454,7 +467,8 @@ function HajjCompare({ lang }: { lang: Lang }) {
   const row = (en: string, ur: string, urd: string, ar: string): Quad => [en, ur, urd, ar];
   const options: (CompareItem & { blurb: Quad })[] = [
     {
-      id: "hajj-govt-long", title: t(row("Hajj — Government long package (Pakistan)", "Hajj — Government long package (Pakistan)", "حج — سرکاری طویل پیکج (پاکستان)", "الحج — الباقة الحكومية الطويلة (باكستان)")),
+      id: "hajj-govt-long",
+      deadlineText: HAJJ_PAKISTAN_FACTS.deadline, applicationFee: HAJJ_PAKISTAN_FACTS.applicationFee, title: t(row("Hajj — Government long package (Pakistan)", "Hajj — Government long package (Pakistan)", "حج — سرکاری طویل پیکج (پاکستان)", "الحج — الباقة الحكومية الطويلة (باكستان)")),
       subtitle: "MoRA · 38–42 days", url: SRC.mora, source: "mora.gov.pk",
       blurb: row("That cycle: Rs 1,200,000 all-in. CHANGED (checked 21 Dec 2026): a few refund-vacated seats REOPENED 21 Dec 2026, 10:00am PKT and registration is OPEN now, first-come first-served, lump sum via 1LINK PSID (MoRA). Seat count/closing date not announced.", "Us cycle mein: Rs 12,00,000 sab shamil. CHANGED (checked 21 Dec 2026): refund se khali chand seats 21 Dec 2026 subah 10:00 PKT dobara KHUL chuki hain, registration ab OPEN hai, first-come first-served, poori raqam ek saath 1LINK PSID se (MoRA). Seat count/closing date announce nahi hui.", "اس سائیکل میں: 12,00,000 روپے سب شامل۔ تبدیل شدہ، تصدیق 21 دسمبر 2026: ریفنڈ سے خالی چند سیٹیں 21 دسمبر 2026 صبح 10:00 دوبارہ کھل چکی ہیں، رجسٹریشن اب کھلی ہے، پہلے آئیے پہلے پائیے، پوری رقم ایک ساتھ 1LINK PSID سے (وزارت)۔ سیٹ تعداد/اختتامی تاریخ کا اعلان نہیں ہوا۔", "تلك الدورة: 1,200,000 روبية شاملاً كل شيء. تغيّر، تحقق 21 ديسمبر 2026: مقاعد قليلة شغرت بالاسترداد أُعيد فتحها 21 ديسمبر 2026 الساعة 10:00 والتسجيل مفتوح الآن، بالأسبقية، دفعة واحدة عبر 1LINK PSID (الوزارة). لم يُعلن عدد المقاعد/تاريخ الإغلاق."),
       rows: [
@@ -466,7 +480,8 @@ function HajjCompare({ lang }: { lang: Lang }) {
       ],
     },
     {
-      id: "hajj-govt-short", title: t(row("Hajj — Government short package (Pakistan)", "Hajj — Government short package (Pakistan)", "حج — سرکاری مختصر پیکج (پاکستان)", "الحج — الباقة الحكومية القصيرة (باكستان)")),
+      id: "hajj-govt-short",
+      deadlineText: HAJJ_PAKISTAN_FACTS.deadline, applicationFee: HAJJ_PAKISTAN_FACTS.applicationFee, title: t(row("Hajj — Government short package (Pakistan)", "Hajj — Government short package (Pakistan)", "حج — سرکاری مختصر پیکج (پاکستان)", "الحج — الباقة الحكومية القصيرة (باكستان)")),
       subtitle: "MoRA · 20–25 days", url: SRC.mora, source: "mora.gov.pk",
       blurb: row("That cycle: Rs 1,300,000, fewer days. CHANGED: a few refund-vacated short seats REOPENED 21 Dec 2026, 10:00am PKT — registration OPEN now, first-come first-served (MoRA, checked 21 Dec 2026).", "Us cycle mein: Rs 13,00,000, kam din. CHANGED: refund se khali chand short seats 21 Dec 2026 subah 10:00 PKT dobara KHUL chuki hain — registration ab OPEN hai, first-come first-served (MoRA, checked 21 Dec 2026).", "اس سائیکل میں: 13,00,000 روپے، کم دن۔ تبدیل شدہ: ریفنڈ سے خالی چند مختصر سیٹیں 21 دسمبر 2026 صبح 10:00 دوبارہ کھل چکی ہیں، رجسٹریشن اب کھلی ہے، پہلے آئیے پہلے پائیے (وزارت، تصدیق 21 دسمبر 2026)۔", "تلك الدورة: 1,300,000 روبية، أيام أقل. تغيّر: مقاعد قصيرة قليلة شغرت بالاسترداد أُعيد فتحها 21 ديسمبر 2026 الساعة 10:00 والتسجيل مفتوح الآن، بالأسبقية (الوزارة، تحقق 21 ديسمبر 2026)."),
       rows: [
@@ -478,7 +493,8 @@ function HajjCompare({ lang }: { lang: Lang }) {
       ],
     },
     {
-      id: "umrah-operator", title: t(row("Umrah — via MoRA-attested operator (Pakistan route)", "Umrah — MoRA-attested operator se (Pakistan route)", "عمرہ — وزارت سے تصدیق شدہ آپریٹر سے (پاکستان راستہ)", "العمرة — عبر مشغّل معتمد من الوزارة (مسار باكستان)")),
+      id: "umrah-operator",
+      deadlineText: UMRAH_OFFICIAL_FACTS.deadline, applicationFee: UMRAH_OFFICIAL_FACTS.applicationFee, title: t(row("Umrah — via MoRA-attested operator (Pakistan route)", "Umrah — MoRA-attested operator se (Pakistan route)", "عمرہ — وزارت سے تصدیق شدہ آپریٹر سے (پاکستان راستہ)", "العمرة — عبر مشغّل معتمد من الوزارة (مسار باكستان)")),
       subtitle: "Umrah 1448 · open", url: SRC.ksaVisaUmrah, source: "ksavisa.sa",
       blurb: row("Official visa fee US$80 + service/insurance items; package price is an operator estimate.", "Official visa fee US$80 + service/insurance items; package price operator estimate hai.", "سرکاری ویزا فیس 80 امریکی ڈالر + سروس/انشورنس؛ پیکج قیمت آپریٹر تخمینہ ہے۔", "رسوم التأشيرة الرسمية 80 دولاراً + خدمات/تأمين؛ سعر الباقة تقدير مشغّل."),
       rows: [
@@ -490,7 +506,8 @@ function HajjCompare({ lang }: { lang: Lang }) {
       ],
     },
     {
-      id: "umrah-nusuk", title: t(row("Umrah — Nusuk / tourist eVisa route (eligible passports)", "Umrah — Nusuk / tourist eVisa route (eligible passports)", "عمرہ — نسک / سیاحتی ای ویزا راستہ (اہل پاسپورٹ)", "العمرة — مسار نسك / التأشيرة السياحية الإلكترونية (جوازات مؤهلة)")),
+      id: "umrah-nusuk",
+      deadlineText: UMRAH_OFFICIAL_FACTS.deadline, applicationFee: UMRAH_OFFICIAL_FACTS.applicationFee, title: t(row("Umrah — Nusuk / tourist eVisa route (eligible passports)", "Umrah — Nusuk / tourist eVisa route (eligible passports)", "عمرہ — نسک / سیاحتی ای ویزا راستہ (اہل پاسپورٹ)", "العمرة — مسار نسك / التأشيرة السياحية الإلكترونية (جوازات مؤهلة)")),
       subtitle: "Nusuk · eligibility varies", url: SRC.nusukUmrahVisa, source: "nusuk.sa",
       blurb: row("Direct route only where officially eligible — Pakistan eligibility is conflicting, never assume.", "Direct route sirf jahan officially eligible ho — Pakistan eligibility mutazaad hai, kabhi assume na karein.", "براہ راست راستہ صرف جہاں سرکاری طور پر اہل ہو — پاکستان اہلیت متضاد ہے، کبھی فرض نہ کریں۔", "مسار مباشر فقط حيث الأهلية رسمية — أهلية باكستان متضاربة، لا تفترض أبداً."),
       rows: [
@@ -502,7 +519,8 @@ function HajjCompare({ lang }: { lang: Lang }) {
       ],
     },
     {
-      id: "hotel-vip", title: t(row("Hotel area — VIP (closest to Haram)", "Hotel area — VIP (Haram ke sab se qareeb)", "ہوٹل علاقہ — VIP (حرم کے سب سے قریب)", "منطقة فندق — VIP (الأقرب للحرم)")),
+      id: "hotel-vip",
+      deadlineText: HOTEL_BOOKING_FACTS.deadline, applicationFee: HOTEL_BOOKING_FACTS.applicationFee, title: t(row("Hotel area — VIP (closest to Haram)", "Hotel area — VIP (Haram ke sab se qareeb)", "ہوٹل علاقہ — VIP (حرم کے سب سے قریب)", "منطقة فندق — VIP (الأقرب للحرم)")),
       subtitle: "Makkah 0–150 m · Madinah 50–400 m", url: SRC.nusuk, source: "nusuk.sa",
       blurb: row("Clock Tower/Jabal Omar; Markaziyah inner. Premium price, flat walk.", "Clock Tower/Jabal Omar; Markaziyah inner. Premium price, seedha paidal rasta.", "کلاک ٹاور/جبل عمر؛ مرکزیہ اندرونی۔ پریمیم قیمت، ہموار پیدل راستہ۔", "برج الساعة/جبل عمر؛ المركزية الداخلية. سعر مرتفع ومشي مستوٍ."),
       rows: [
@@ -514,7 +532,8 @@ function HajjCompare({ lang }: { lang: Lang }) {
       ],
     },
     {
-      id: "hotel-simple", title: t(row("Hotel area — Simple / budget", "Hotel area — Simple / budget", "ہوٹل علاقہ — سادہ / بجٹ", "منطقة فندق — بسيطة / اقتصادية")),
+      id: "hotel-simple",
+      deadlineText: HOTEL_BOOKING_FACTS.deadline, applicationFee: HOTEL_BOOKING_FACTS.applicationFee, title: t(row("Hotel area — Simple / budget", "Hotel area — Simple / budget", "ہوٹل علاقہ — سادہ / بجٹ", "منطقة فندق — بسيطة / اقتصادية")),
       subtitle: "Makkah 700 m–6 km · Madinah 400–900 m", url: SRC.nusuk, source: "nusuk.sa",
       blurb: row("Misfalah/Jarwal walk or Aziziyah shuttle; Markaziyah outer. Cheapest rooms.", "Misfalah/Jarwal paidal ya Aziziyah shuttle; Markaziyah outer. Sab se saste rooms.", "مسفلہ/جرول پیدل یا عزیزیہ شٹل؛ مرکزیہ بیرونی۔ سب سے سستے کمرے۔", "مشي المسفلة/جرول أو نقل العزيزية؛ المركزية الخارجية. أرخص الغرف."),
       rows: [
@@ -541,6 +560,7 @@ function HajjCompare({ lang }: { lang: Lang }) {
             <h4 className="font-extrabold leading-snug">{o.title}</h4>
             <p className="mt-0.5 text-xs font-semibold text-[var(--dim)]">{o.subtitle}</p>
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">{t(o.blurb)}</p>
+            <DeadlineFeeBox facts={{ deadline: o.deadlineText, applicationFee: o.applicationFee }} lang={lang} compact className="mt-2.5" />
             <div className="mt-2.5">
               <CompareButton active={compare.ids.includes(o.id)} title={o.title} labels={labels}
                 onToggle={() => compare.toggle(o.id, labels.maxThree)} />
@@ -1357,6 +1377,7 @@ function CostCalculator({ lang, currency, locale }: { lang: Lang; currency: stri
                 "قبل الدفع: خذ اسم الفندق والبُعد عن الحرم والمشاركة والطعام والنقل والأضحية كتابة. تحقق من باقة الحج في Pak Hajj والعمرة على نسك/الوزارة. الدفع عبر النظام الرسمي فقط."])}
           </p>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            <DeadlineFeeBox facts={HAJJ_UMRAH_INFO_FACTS} lang={lang} compact className="mb-2" />
             <OfficialLink href={SRC.ksaVisaUmrah}>{t(["KSA Visa — Umrah visa fees & rules", "KSA Visa — Umrah visa fees aur rules", "KSA Visa — عمرہ ویزا فیس اور قواعد", "KSA Visa — رسوم وقواعد تأشيرة العمرة"])}</OfficialLink>
             <OfficialLink href={SRC.mora}>{t(["MoRA — Hajj announcements & policy", "MoRA — Hajj announcements aur policy", "وزارت مذہبی امور — حج اعلانات اور پالیسی", "وزارة الشؤون الدينية — إعلانات وسياسة الحج"])}</OfficialLink>
             <OfficialLink href={SRC.nusukUmrahVisa}>{t(["Nusuk — Umrah visa & free permits", "Nusuk — Umrah visa aur free permits", "نسک — عمرہ ویزا اور مفت پرمٹ", "نسك — تأشيرة العمرة والتصاريح المجانية"])}</OfficialLink>

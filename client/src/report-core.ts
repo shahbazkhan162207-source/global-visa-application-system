@@ -11,6 +11,7 @@ import {
 } from "./eligibility";
 import { listingMatchesLevel } from "./field-groups";
 import type { Quad } from "./i18n";
+import { jobDeadlineFee, studyDeadlineFee } from "./deadline-fee-core";
 const reportT = (q: Quad) => q[0];
 
 export interface ReportInput {
@@ -282,8 +283,9 @@ export function buildReportText(input: ReportInput, generatedOn: string, testMar
       L.push(`- Your eligibility: ${r.fit}.`);
       L.push(`- Institution/route: ${s.institution}; level ${s.level}; subjects ${s.subjects.join(", ")}`);
       L.push(`- Funding [Official]: ${s.funding}`);
-      L.push(`- Application cost [Official]: ${s.budget}${s.tuitionNote ? `; tuition: ${s.tuitionNote}` : ""}`);
-      L.push(`- Deadline: ${s.deadlineChipLabel ?? (s.deadline ? `${s.deadline} (${daysUntil(s.deadline)} day(s) left)` : "no single verified date")} — ${s.deadlineNote}`);
+      L.push(`- Deadline / apply timing: ${studyDeadlineFee(s).deadline}`);
+      L.push(`- Applying fee: ${studyDeadlineFee(s).applicationFee}`);
+      L.push(`- Budget level (not applying fee): ${s.budget}${s.tuitionNote ? `; tuition / total cost (not applying fee): ${s.tuitionNote}` : ""}`);
       if (s.warning) L.push(`- ${s.warning}`);
       L.push(`- Eligibility: ${s.eligibility}`);
       L.push(`- Documents + IELTS each and every detail:`);
@@ -326,8 +328,9 @@ export function buildReportText(input: ReportInput, generatedOn: string, testMar
       L.push(`### ${i + 1}. ${j.title} (${r.fit})`);
       L.push(`- Your eligibility: ${r.fit}.`);
       L.push(`- Countries: ${j.countries.join(", ")}; trades: ${j.trades.join(", ")}`);
-      L.push(`- Salary note: ${j.salaryNote}`);
-      if (j.costNote) L.push(`- Cost note: ${j.costNote}`);
+      L.push(`- Salary (paid to you, not a fee): ${j.salaryNote}`);
+      L.push(`- Deadline / apply timing: ${jobDeadlineFee(j).deadline}`);
+      L.push(`- Applying fee: ${jobDeadlineFee(j).applicationFee}`);
       if (r.reasons.length) L.push(`- Why it fits you: ${r.reasons.join("; ")}`);
       if (r.gaps.length) L.push(`- Check / fix first: ${r.gaps.join("; ")}`);
       L.push(`- CV that suits this: ${cvSuitability(j.countries[0] ?? "", "")}`);
@@ -339,7 +342,7 @@ export function buildReportText(input: ReportInput, generatedOn: string, testMar
   L.push("");
   L.push("## 5. Expense picture (total vs your personal expense)");
   L.push("- Covered by funding [Official]: exactly what each opportunity above states under Funding — tuition/stipend/housing only where the official text says so. Anything not stated is not covered.");
-  L.push(`- Application fees: shown per opportunity above ("Free to apply" only where official). Visa, medical, ticket and first-month costs are [Check official] unless you entered your own estimate below.`);
+  L.push(`- Applying fees: shown per opportunity above (FREE only where official; otherwise exact fee or check official page). Visa, medical, ticket and first-month costs are [Check official] unless you entered your own estimate below.`);
   if (monthly || oneTime) {
     L.push(`- Your personal expense estimate [Estimate — your figures]:${oneTime ? ` one-time ${pkr(oneTime)}` : ""}${monthly ? `; living ${pkr(monthly)}/month = ${pkr(monthly * 12)}/year` : ""}${monthly && oneTime ? `; first-year personal total about ${pkr(oneTime + monthly * 12)}` : ""}.`);
     L.push("- Monthly/one-time figures software ke andaza (masalan) se shuru hue thay — apne mulk ke asal kharchay se badal kar dobara banayein. If your scholarship pays a monthly stipend, subtract it from the living figure above. Never borrow against expected part-time work income.");
@@ -353,9 +356,7 @@ export function buildReportText(input: ReportInput, generatedOn: string, testMar
   L.push("");
   L.push("## 7. Timeline and next steps");
   const dated = study.filter((r) => r.listing.deadline).sort((a, b) => (a.listing.deadline ?? "").localeCompare(b.listing.deadline ?? ""));
-  if (dated.length) for (const r of dated) L.push(r.listing.deadlineChipLabel
-    ? `- ${r.listing.title}: ${r.listing.deadlineChipLabel} — act now, do not count days to the outer date.`
-    : `- ${r.listing.deadline}: ${r.listing.title} deadline (${daysUntil(r.listing.deadline)} day(s) left)`);
+  if (dated.length) for (const r of dated) L.push(`- ${r.listing.title}: ${studyDeadlineFee(r.listing).deadline} Applying fee: ${studyDeadlineFee(r.listing).applicationFee}`);
   else L.push("- No fixed verified deadlines in your shortlist — check each official call for its cycle dates.");
   L.push("- Next 7 days: confirm missing documents, book IELTS if required, shortlist your top 3 and open their official pages.");
   L.push("- Next 30 days: tailor CV + SOP per opportunity, ask referees early, submit the earliest deadline first — yourself, on the official portal.");

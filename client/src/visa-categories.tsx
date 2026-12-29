@@ -5,12 +5,15 @@ import {
 } from "lucide-react";
 import { pick, type Lang, type Quad } from "./i18n";
 import { GUIDES } from "./visa-data";
+import { DeadlineFeeBox, categoryDeadlineFee } from "./deadline-fee";
+import { StepByStepLinks, singleLinkStepLinks } from "./step-links";
 import { CHINA_APPLY, ProcessSteps, scopeTextToDestination } from "./process-steps";
 import {
   categoryEligibility, eligibilityBadge, eligibilityBadgeClass, eligibilityBanner,
-  loadEligibilityAnswers, type EligibilityState,
+  eligibilityHidesRoute, loadEligibilityAnswers, showAllEligibilityBanner,
+  type EligibilityState,
 } from "./eligibility";
-import { loadGlobalContext, type GlobalContext } from "./global-flow";
+import { browseScopeDestination, loadGlobalContext, type GlobalContext } from "./global-flow";
 
 /* New visa categories (owner order 22 Dec 2026): Business, Family/Spouse,
    Medical and Transit join Study / Job / Visit behind "More visa types"
@@ -259,6 +262,7 @@ export const CATEGORY_CHECKLISTS: Record<CategoryDoor, Quad[]> = {
 
 export interface CatResult {
   key: string; title: string; canApply: string; cost: string; lastDate: string;
+  deadlineText: string; applicationFee: string;
   documents: string; nextStep: string; process: string[]; why: string[];
   missing: string[]; url: string; source: string; checked: string;
   /* Compare facts where known; absent = "Check official page". */
@@ -477,7 +481,7 @@ export function categoryResults(door: CategoryDoor, answers: Record<string, stri
   const verdict = categoryEligibility(door, answers, t);
   if (verdict.state === "no") {
     return [{
-      key: `${door}-eligibility-none`, eligibility: "no" as const,
+      key: `${door}-eligibility-none`, eligibility: "no" as const, deadlineText: "No eligible route/deadline is shown for these answers — apply only when the missing piece is real and ready.", applicationFee: "Exact applying fee not confirmed for an unshown route — do not pay an agent or buy fake papers.",
       title: t(["Not ready / not eligible yet — fix this first", "Abhi tayyar / eligible nahi — pehle yeh theek karein", "ابھی تیار / اہل نہیں — پہلے یہ ٹھیک کریں", "غير جاهز / غير مؤهل بعد — أصلح هذا أولاً"]),
       canApply: verdict.notes.join(" "),
       cost: t(["Do not pay any agent or buy fake papers — that causes refusal and bans.", "Kisi agent ko paisay na dein aur jaali papers na lein — is se refusal aur ban hota hai.", "کسی ایجنٹ کو پیسے نہ دیں اور جعلی کاغذات نہ لیں۔", "لا تدفع لوكيل ولا تشترِ أوراقاً مزورة."]),
@@ -498,7 +502,7 @@ export function categoryResults(door: CategoryDoor, answers: Record<string, stri
        "پوری چیک لسٹ نیچے ہے — آپشن منتخب کرنے کے بعد وہاں اپنی دستاویزات ڈالیں، کمی ہم وہیں بتائیں گے۔",
        "القائمة الكاملة أدناه — بعد اختيار خيار، أضف مستنداتك هناك وسنخبرك بالناقص."]);
   const make = (c: VerifiedCard): CatResult => ({
-    key: `${door}-${c.dest}`, title: c.title, canApply: c.canApply, cost: c.cost,
+    key: `${door}-${c.dest}`, title: c.title, canApply: c.canApply, cost: c.cost, deadlineText: categoryDeadlineFee(c.cost, c.lastDate, door).deadline, applicationFee: categoryDeadlineFee(c.cost, c.lastDate, door).applicationFee,
     lastDate: c.lastDate, documents: docsText,
     nextStep: t(["Open the official website below, confirm eligibility and fees for your nationality, then apply and pay yourself there.",
       "Neeche official website kholein, apni nationality ke liye eligibility aur fees confirm karein, phir khud apply aur payment wahin karein.",
@@ -513,7 +517,7 @@ export function categoryResults(door: CategoryDoor, answers: Record<string, stri
     const card = verifiedCard(door, dest, answers);
     if (card) return [make(card)];
     return [{
-      key: `${door}-generic-${dest}`,
+      key: `${door}-generic-${dest}`, deadlineText: `No verified ${dest} ${door} deadline/timing is loaded here — apply early through the official channel; appointment waiting time is extra.`, applicationFee: `Exact ${dest} ${door} applying fee not confirmed here — pay only the fee shown inside the official portal.${door === "medical" ? " Hospital/treatment cost is separate from the visa applying fee." : ""}`,
       title: `${dest} — ${t(CATEGORY_META[door].label)}`,
       canApply: t([
         `We do not have a verified ${dest} ${door} guide loaded yet, so we will not invent fees or links. Check on the official ${dest} government/embassy website whether a ${ctx.nationality || "your"} passport needs a visa, an eVisa/ETA, or is visa-free for this purpose — it depends on your nationality and exact purpose.`,
@@ -558,20 +562,28 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
   const meta = CATEGORY_META[door];
   const Icon = meta.icon;
   const [query, setQuery] = useState("");
+  const [showAllCards, setShowAllCards] = useState(false);
+  const showEveryCard = () => { setShowAllCards(true); setQuery(""); };
   const savedAnswers = useMemo(() => loadEligibilityAnswers(door), [door]);
   const verdict = categoryEligibility(door, savedAnswers ?? {}, t);
+  const selectedDest = (() => {
+    const d = loadGlobalContext().destination;
+    return d && d !== "any" ? d : "";
+  })();
   const cards = useMemo(() => {
     const dests = ["United Kingdom", "United States", "Canada", "Germany", "France", "Spain", "Italy", "Netherlands", "Portugal",
       ...(door === "medical" ? ["India"] : []), ...(door === "business" ? ["United Arab Emirates"] : []),
       "Australia", "Thailand", "Singapore", "Turkey (Türkiye)"];
     const answers: Record<string, string> = savedAnswers ?? (door === "family" ? { goal: "live" } : {});
     /* Country-mismatch fix (27 Dec 2026): selected destination
-       strictly controls cards — China selected means no UK card. */
-    const selected = loadGlobalContext().destination;
-    const scoped = selected && selected !== "any" ? dests.filter((d) => d === selected) : dests;
+       strictly controls cards — China selected means no UK card.
+       "Show all" turns that scope off (29 Dec 2026 owner report:
+       show-all still showed only France), as does typing a search. */
+    const scopedTo = browseScopeDestination(loadGlobalContext().destination, query, showAllCards);
+    const scoped = scopedTo ? dests.filter((d) => d === scopedTo) : dests;
     return scoped.map((d) => verifiedCard(door, d, answers)).filter((c): c is VerifiedCard => !!c)
       .filter((c) => !query.trim() || `${c.dest} ${c.title}`.toLowerCase().includes(query.trim().toLowerCase()));
-  }, [door, query, savedAnswers]);
+  }, [door, query, savedAnswers, showAllCards]);
   return (
     <div className="mt-5 space-y-4">
       <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
@@ -591,14 +603,49 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
         {t([`Start ${t(meta.label)} — simple questions`, `${t(meta.label)} shuru karein — asaan sawal`, `${t(meta.label)} شروع کریں — آسان سوال`, `ابدأ ${t(meta.label)} — أسئلة بسيطة`])}
         <ArrowRight size={22} aria-hidden />
       </button>
+      {(selectedDest || showAllCards) && !query.trim() && (
+        <section className="rounded-3xl border-2 border-[#a67c1f]/60 bg-[#a67c1f]/5 p-4 sm:p-5" role="status">
+          <p className="font-extrabold leading-relaxed">
+            {showAllCards
+              ? t([`All countries: ${cards.length} verified country cards shown below — every country, not only ${selectedDest || "one country"}.`,
+                   `Saaray mulk: neeche ${cards.length} verified country cards dikh rahe hain — har mulk ke, sirf ${selectedDest || "ek mulk"} ke nahi.`,
+                   `تمام ممالک: نیچے ${cards.length} کارڈز دکھ رہے ہیں — ہر ملک کے۔`,
+                   `كل الدول: ${cards.length} بطاقة ظاهرة أدناه — كل دولة.`])
+              : t([`Right now only ${selectedDest} is shown, because ${selectedDest} is your selected destination. That is why other countries are not below.`,
+                   `Abhi sirf ${selectedDest} dikh raha hai, kyun ke aap ka selected destination ${selectedDest} hai. Isi liye doosray mulk neeche nahi hain.`,
+                   `ابھی صرف ${selectedDest} دکھ رہا ہے کیونکہ یہی آپ کی منتخب منزل ہے۔`,
+                   `يظهر الآن ${selectedDest} فقط لأنه وجهتك المختارة.`])}
+          </p>
+          {showAllCards ? (
+            selectedDest && (
+              <button type="button" onClick={() => setShowAllCards(false)}
+                aria-label={t([`Show only ${selectedDest} again`, `Sirf ${selectedDest} dobara dikhayein`, `صرف ${selectedDest} دوبارہ دکھائیں`, `أظهر ${selectedDest} فقط مجدداً`])}
+                className="mt-3 min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2.5 font-extrabold">
+                {t([`Show only ${selectedDest} again`, `Sirf ${selectedDest} dobara dikhayein`, `صرف ${selectedDest} دوبارہ دکھائیں`, `أظهر ${selectedDest} فقط مجدداً`])}
+              </button>
+            )
+          ) : (
+            <button type="button" onClick={showEveryCard}
+              aria-label={t(["Show all routes — every country", "Saaray routes dikhayein — har mulk ke", "تمام راستے دکھائیں — ہر ملک کے", "أظهر كل المسارات — كل دولة"])}
+              className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
+              {t(["Show all routes — every country", "Saaray routes dikhayein — har mulk ke", "تمام راستے دکھائیں — ہر ملک کے", "أظهر كل المسارات — كل دولة"])}
+            </button>
+          )}
+        </section>
+      )}
       <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-bold leading-relaxed" role="status">
-        {eligibilityBanner(!!savedAnswers, t)}
+        {showAllCards && savedAnswers ? showAllEligibilityBanner(t) : eligibilityBanner(!!savedAnswers, t)}
         {savedAnswers && verdict.notes.length > 0 && <span className="mt-1 block font-semibold">{verdict.notes.join(" ")}</span>}
       </p>
-      {savedAnswers && verdict.state === "no" ? (
-        <p className="rounded-2xl border-2 border-[#b3261e]/50 bg-[#b3261e]/5 p-4 text-base font-bold leading-relaxed" role="alert">
-          {t(["No eligible option to show yet — fix the missing piece above, then start the questions again. Ineligible options are hidden, not shown as if you could apply.", "Abhi dikhane ke liye koi eligible option nahi — oopar wali kami puri karein, phir sawal dobara shuru karein. Ineligible options chhupaye jatay hain.", "ابھی دکھانے کے لیے کوئی اہل آپشن نہیں — کمی پوری کریں۔", "لا خيار مؤهل لعرضه بعد — أكمل النقص أعلاه."])}
-        </p>
+      {eligibilityHidesRoute(!!savedAnswers, verdict.state, showAllCards) ? (
+        <section className="rounded-2xl border-2 border-[#b3261e]/50 bg-[#b3261e]/5 p-4 text-base font-bold leading-relaxed" role="alert">
+          <p>{t(["No eligible option to show yet — fix the missing piece above, then start the questions again. Ineligible options are hidden until you tap show all, and then they carry a red not-eligible label.", "Abhi dikhane ke liye koi eligible option nahi — oopar wali kami puri karein, phir sawal dobara shuru karein. Ineligible options show all dabane tak chhupaye jatay hain, phir laal not-eligible label ke saath dikhte hain.", "ابھی دکھانے کے لیے کوئی اہل آپشن نہیں — کمی پوری کریں۔", "لا خيار مؤهل لعرضه بعد — أكمل النقص أعلاه."])}</p>
+          <button type="button" onClick={showEveryCard}
+            aria-label={t(["Show all routes anyway — labelled not eligible", "Phir bhi saaray routes dikhayein — not eligible label ke saath", "پھر بھی تمام راستے دکھائیں", "أظهر كل المسارات على أي حال"])}
+            className="mt-3 min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2.5 font-extrabold">
+            {t(["Show all routes anyway (labelled not eligible)", "Phir bhi saaray routes dikhayein (not eligible label ke saath)", "پھر بھی تمام راستے دکھائیں (لیبل کے ساتھ)", "أظهر كل المسارات على أي حال (مع ملصق)"])}
+          </button>
+        </section>
       ) : (<>
       <label className="block">
         <span className="mb-1.5 flex items-center gap-2 text-base font-extrabold"><Search size={20} aria-hidden />
@@ -609,12 +656,17 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
           className="min-h-[56px] w-full rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-base font-semibold" />
       </label>
       {cards.length === 0 && (
-        <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base leading-relaxed">
-          {t(["No verified card for that search yet. Use Start above and choose your country — we show an honest roadmap and never invent fees or links.",
+        <section className="rounded-2xl bg-[var(--surface2)] p-4 text-center text-base leading-relaxed">
+          <p>{t(["No verified card for that search yet. Use Start above and choose your country — we show an honest roadmap and never invent fees or links.",
             "Us search ke liye abhi verified card nahi hai. Upar Start use karein aur apna mulk choose karein — hum sachha roadmap dikhayenge, fees ya links invent nahi karenge.",
             "اس تلاش کے لیے ابھی تصدیق شدہ کارڈ نہیں ہے۔ اوپر اسٹارٹ استعمال کریں اور اپنا ملک منتخب کریں — ہم سچا روڈ میپ دکھائیں گے، فیس یا لنکس ایجاد نہیں کریں گے۔",
-            "لا بطاقة موثّقة لهذا البحث بعد. استخدم ابدأ أعلاه واختر بلدك — نعرض خارطة صادقة ولا نخترع رسوماً أو روابط."])}
-        </p>
+            "لا بطاقة موثّقة لهذا البحث بعد. استخدم ابدأ أعلاه واختر بلدك — نعرض خارطة صادقة ولا نخترع رسوماً أو روابط."])}</p>
+          <button type="button" onClick={showEveryCard}
+            aria-label={t(["Show all routes — every country", "Saaray routes dikhayein — har mulk ke", "تمام راستے دکھائیں — ہر ملک کے", "أظهر كل المسارات — كل دولة"])}
+            className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
+            {t(["Show all routes — every country", "Saaray routes dikhayein — har mulk ke", "تمام راستے دکھائیں — ہر ملک کے", "أظهر كل المسارات — كل دولة"])}
+          </button>
+        </section>
       )}
       {cards.map((c) => (
         <article key={`${door}-${c.dest}`} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
@@ -623,7 +675,9 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
           <p className="mt-2 text-base leading-relaxed">{c.canApply}</p>
           <p className="mt-2 text-base leading-relaxed"><strong>{t(["Cost", "Kharcha", "خرچہ", "التكلفة"])}:</strong> {c.cost}</p>
           <p className="mt-1 text-base leading-relaxed"><strong>{t(["Timing", "Waqt", "وقت", "التوقيت"])}:</strong> {c.lastDate}</p>
-          {c.url && (
+          <StepByStepLinks lang={lang} className="mt-3" steps={singleLinkStepLinks({ title: c.title, url: c.url, source: c.source, facts: categoryDeadlineFee(c.cost, c.lastDate, door) })} />
+          {c.url && (<>
+            <DeadlineFeeBox facts={categoryDeadlineFee(c.cost, c.lastDate, door)} lang={lang} compact className="mt-3" />
             <a href={c.url} target="_blank" rel="noreferrer"
               aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(c.url)}`}
               className="mt-3 flex min-h-[56px] items-center justify-between gap-3 rounded-2xl bg-[#1d4ed8] px-5 py-3.5 text-base font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
@@ -631,7 +685,7 @@ export function CategoryDoorPage(props: { lang: Lang; door: CategoryDoor; onStar
                 <span className="block text-sm font-bold opacity-80" dir="ltr">{domainOf(c.url)}</span></span>
               <ExternalLink size={22} className="shrink-0" aria-hidden />
             </a>
-          )}
+          </>)}
           <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
             {t(["Source", "Source", "ماخذ", "المصدر"])}: {c.source} · {t(["Last checked", "Last checked", "آخری جانچ", "آخر تحقق"])} {c.checked ?? CHECKED}.{" "}
             {t(["Verify on the official site before paying.", "Pay karne se pehle official site par verify karein.", "ادائیگی سے پہلے سرکاری سائٹ پر تصدیق کریں۔", "تحقق في الموقع الرسمي قبل الدفع."])}

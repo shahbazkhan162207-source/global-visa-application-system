@@ -18,6 +18,7 @@ import { ExternalLink } from "lucide-react";
 import { pick, type Lang, type Quad } from "./i18n";
 import { COUNTRIES } from "./visa-data";
 import { loadGlobalContext } from "./global-flow";
+import { DeadlineFeeBox, genericDeadlineFee } from "./deadline-fee";
 
 export interface ScopedStep {
   text: Quad;
@@ -864,6 +865,16 @@ export function ProcessSteps({ lang, door, destination, origin }: {
                 {s.fee && <span className="rounded-full bg-[#a67c1f]/15 px-3 py-1.5 text-sm font-extrabold">💰 {pick(lang, s.fee)}</span>}
                 {s.time && <span className="rounded-full bg-[#15803d]/12 px-3 py-1.5 text-sm font-extrabold">⏱ {pick(lang, s.time)}</span>}
               </span>
+            )}
+            {s.links.length > 0 && (
+              <DeadlineFeeBox lang={lang} compact className="mt-2" facts={genericDeadlineFee(
+                s.time ? pick(lang, s.time) : hasDest
+                  ? pick(lang, [`Deadline / apply timing for this ${dest} route is not confirmed in this step — check the exact official ${dest} page below before applying.`, `Is ${dest} route ki deadline / apply timing is step mein confirm nahi — apply se pehle neeche exact official ${dest} page check karein.`, `اس ${dest} راستے کی آخری تاریخ / اپلائی وقت اس قدم میں تصدیق شدہ نہیں — اپلائی سے پہلے نیچے درست سرکاری ${dest} صفحہ دیکھیں۔`, `الموعد النهائي / توقيت التقديم لمسار ${dest} غير مؤكد في هذه الخطوة — تحقق من صفحة ${dest} الرسمية الدقيقة أدناه قبل التقديم.`])
+                  : pick(lang, ["Deadline / apply timing depends on the destination country and exact route — choose your country, then check its official page.", "Deadline / apply timing destination mulk aur exact route par depend karta hai — apna mulk choose karein, phir us ka official page check karein.", "آخری تاریخ / اپلائی وقت منزل ملک اور درست راستے پر منحصر ہے — اپنا ملک منتخب کریں، پھر اس کا سرکاری صفحہ دیکھیں۔", "الموعد النهائي / توقيت التقديم يعتمد على بلد الوجهة والمسار الدقيق — اختر بلدك ثم تحقق من صفحته الرسمية."]),
+                s.fee ? pick(lang, s.fee) : hasDest
+                  ? pick(lang, [`Exact applying fee for this ${dest} route is not confirmed in this step — check the exact official ${dest} page below before paying. Never pay an agent.`, `Is ${dest} route ki exact applying fee is step mein confirm nahi — pay karne se pehle neeche exact official ${dest} page check karein. Agent ko kabhi pay na karein.`, `اس ${dest} راستے کی درست اپلائی فیس اس قدم میں تصدیق شدہ نہیں — ادائیگی سے پہلے نیچے درست سرکاری ${dest} صفحہ دیکھیں۔ ایجنٹ کو کبھی ادائیگی نہ کریں۔`, `رسوم التقديم الدقيقة لمسار ${dest} غير مؤكدة في هذه الخطوة — تحقق من صفحة ${dest} الرسمية الدقيقة أدناه قبل الدفع. لا تدفع لوكيل أبداً.`])
+                  : pick(lang, ["Exact applying fee depends on the destination country and exact route — choose your country, then check its official page before paying.", "Exact applying fee destination mulk aur exact route par depend karti hai — apna mulk choose karein, phir pay karne se pehle us ka official page check karein.", "درست اپلائی فیس منزل ملک اور درست راستے پر منحصر ہے — اپنا ملک منتخب کریں، پھر ادائیگی سے پہلے اس کا سرکاری صفحہ دیکھیں۔", "رسوم التقديم الدقيقة تعتمد على بلد الوجهة والمسار الدقيق — اختر بلدك ثم تحقق من صفحته الرسمية قبل الدفع."]),
+              )} />
             )}
             {s.links.map((l) => (
               <a key={l.url} href={l.url} target="_blank" rel="noreferrer"

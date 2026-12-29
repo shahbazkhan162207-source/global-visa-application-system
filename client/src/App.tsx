@@ -3,16 +3,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshStatusLine, SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import {
-ArrowLeft, BadgeCheck, CalendarClock, CheckCircle2, ChevronDown, ClipboardCheck, ExternalLink,
-FileCheck2, Globe2, GraduationCap, Landmark, ListChecks, MapPinned, MessageCircleQuestion,
-Briefcase, Building2, HeartPulse, Home, MoonStar, Volume2, Plane, RefreshCw, Route, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, Users, Wallet, Wrench,
+  ArrowLeft, BadgeCheck, CalendarClock, CheckCircle2, ChevronDown, ClipboardCheck, ExternalLink,
+  FileCheck2, Globe2, GraduationCap, Landmark, ListChecks, MapPinned, MessageCircleQuestion,
+  Briefcase, Building2, HeartPulse, Home, MoonStar, Volume2, Plane, RefreshCw, Route, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, Users, Wrench
 } from "lucide-react";
 import { ALL_LANGS, COUNTRY_PROFILES, LANGUAGES, fmtDate, isRtl, localeForLang, makeL, pick, profileFor, speechLangFor, type Lang, type Quad } from "./i18n";
 import type { Actions } from "../../server/src/actions";
 import { api, getSessionToken, type ApiResponse } from "./api";
 import {
-AlertsAndAdmin, FeesCalculator, FileBuilder, ProfileForm, ScamChecker,
-StudyDoor, VisitDoor, WorkDoor,
+  AlertsAndAdmin, FeesCalculator, FileBuilder, ProfileForm, ScamChecker,
+  StudyDoor, VisitDoor, WorkDoor,
 } from "./doors";
 import { LocalFileBuilder } from "./file-builder";
 import { EasyResultGuide, EasyStart, HelpExtras, type EasyDoor } from "./easy-start";
@@ -32,20 +32,24 @@ import { PersonalReport } from "./personal-report";
 import { PopupForm } from "./popup-form";
 import { BrandIntro } from "./brand-intro";
 import { QualityPanel, trackUsage } from "./quality";
-import { JOB_CHANNELS, STUDY, daysUntil, displayTitle, effectiveStatus, isExpired } from "./catalogue";
+import { FEE_ROUTES, JOB_CHANNELS, STUDY, daysUntil, displayTitle, effectiveStatus, isExpired } from "./catalogue";
+import { DeadlineFeeBox, RESEARCH_RESULT_FACTS, feeRouteDeadlineFee, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
+import { StepByStepLinks, guideStepLinks, studyStepLinks } from "./step-links";
 import { DaysLeftChip, ListingWarning, defaultCompareLabels } from "./compare";
 import { JourneyTracker } from "./best-of";
 import { AdminPanel, EmailAlertsCard, GoogleLoginCard, PrivacySection, SystemStatusCard, TermsCard, useLoginState } from "./privacy";
 import { LoginGate } from "./login-gate";
+import { AccountHome, type GuideEntry } from "./account-home";
+import { InstallAppCard, setupPwa } from "./pwa-install";
 import { runLocalAction } from "./local-api";
 import {
-  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner,
-  loadEligibilityAnswers, visitEligibility,
+  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, eligibilityHidesRoute,
+  loadEligibilityAnswers, showAllEligibilityBanner, visitEligibility,
 } from "./eligibility";
 import {
-COUNTRIES, GUIDES, PROFILE_QUESTIONS, PURPOSES, STAGES,
-buildChecklist, guideFor, interviewQuestions, readiness, roadmap,
-type Profile, type Purpose,
+  COUNTRIES, GUIDES, PROFILE_QUESTIONS, PURPOSES, STAGES,
+  buildChecklist, guideFor, interviewQuestions, readiness, roadmap,
+  type Profile, type Purpose,
 } from "./visa-data";
 
 const FIELDS = actionFields<typeof Actions>();
@@ -185,9 +189,10 @@ function HeroStart(props: { lang: Lang; residence: string; nationality: string }
    Honesty rules: only listings whose effective status is OPEN, only
    the student's OWN deadline (deadlineChipLabel rows — institution /
    course-dependent / unconfirmed dates — never appear here), within
-   30 days, soonest first, max 10 (29 Dec 2026: five Erasmus Mundus
-   programmes closing 3–8 Jan 2027 joined KAUST/CSC/Eiffel/Mundus/
-   MEXT, so the strip must hold all ten in date order). Renders
+   30 days, soonest first, with NO silent cap (29 Dec 2026: seven
+   more Erasmus Mundus programmes closing 14–31 Jan 2027 joined the
+   strip; every qualifying card in the 30-day window is shown in
+   date order, none silently dropped). Renders
    nothing when none qualify.
    One named exception (29 Dec 2026): Eiffel's institution-only date
    (closingSoonInclude) appears between CSC and Mundus ONLY with its
@@ -219,8 +224,7 @@ function ClosingSoonStrip(props: {
     .filter((x): x is { s: (typeof STUDY)[number]; date: string; days: number; usingRound: boolean } =>
       x.date !== null && x.days !== null && x.days >= 0 && x.days <= 30)
     .sort((a, b) => a.days - b.days || a.date.localeCompare(b.date)
-      || (a.s.closingSoonPriority ?? 99) - (b.s.closingSoonPriority ?? 99))
-    .slice(0, 10);
+      || (a.s.closingSoonPriority ?? 99) - (b.s.closingSoonPriority ?? 99));
   if (!soon.length) return null;
   return (
     <section aria-label={pick(lang, ["Closing soon — nearest verified deadlines", "Jald band ho raha hai — sab se qareeb verified deadlines", "جلد بند ہو رہا ہے — قریب ترین تصدیق شدہ آخری تاریخیں", "يُغلق قريباً — أقرب المواعيد النهائية الموثقة"])}
@@ -277,6 +281,8 @@ function ClosingSoonStrip(props: {
               <p className="text-xs font-semibold text-[var(--dim)]">
                 {pick(lang, [`Checked ${s.lastChecked}`, `Checked ${s.lastChecked}`, `تصدیق ${s.lastChecked}`, `تم التحقق ${s.lastChecked}`])}
               </p>
+              <DeadlineFeeBox facts={studyDeadlineFee(s)} lang={lang} compact />
+              <StepByStepLinks lang={lang} steps={studyStepLinks(s)} />
               <div className="mt-auto grid grid-cols-2 gap-2">
                 <button type="button"
                   onClick={() => singleCountry ? props.onPickCountry(singleCountry, "study") : props.onGoTab("study")}
@@ -352,6 +358,7 @@ export function App() {
   const L = makeL(lang);
   const changeLang = (v: Lang) => { setLang(v); localStorage.setItem("lang", v); trackUsage(`lang:${v}`); };
   useEffect(() => { trackUsage(`tab:${tab}`); }, [tab]);
+  useEffect(() => { setupPwa(); }, []);
   useEffect(() => { ensureScriptFont(lang); }, [lang]);
   /* GitHub Pages copy: country photos/flags stream in AFTER first
      paint (they used to block the whole page — ~10 MB before anything
@@ -462,6 +469,47 @@ export function App() {
       }).catch(() => { /* Guide is open; pending Guide stays for a later retry */ });
     }
   };
+  /* Account Guide edit/new (29 Dec 2026): edit reopens the saved
+     answers for updating; new clears only the current flow so a
+     fresh Guide/data can be created — account, Favourites,
+     applications and other saved Guides are never touched. */
+  const editSavedGuide = (entry: GuideEntry) => {
+    setGlobalCtx(entry.ctx);
+    setEasyResume((prev) => ({ door: entry.door, answers: entry.answers, gStep: -1, qIndex: 99, nonce: prev.nonce + 1 }));
+    goTab("start");
+  };
+  const startNewGuide = () => {
+    setPendingGuide(null);
+    setGuideEntry(null);
+    try { localStorage.removeItem("viyora-pending-guide-v1"); } catch { /* private mode */ }
+    setEasyResume((prev) => ({ door: null, answers: {}, gStep: 0, nonce: prev.nonce + 1 }));
+    setEasyPhase(globalCtx.residence && globalCtx.nationality ? "purpose" : "origin");
+    goTab("start");
+  };
+  /* Per-user partition on sign-out/account switch: once a signed-in
+     session ends or changes account, the previous person's Guide and
+     answers leave the screen and device pending slot immediately.
+     A guest who never signed in keeps their pending Guide. */
+  const prevAccountKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!loginState.data) return;
+    const key = loginState.data.authenticated
+      ? `${loginState.data.provider ?? ""}:${loginState.data.emailMasked ?? ""}:${loginState.data.displayName ?? ""}`
+      : "";
+    const prev = prevAccountKey.current;
+    prevAccountKey.current = key;
+    if (prev && prev !== key) {
+      setPendingGuide(null);
+      setGuideEntry(null);
+      try { localStorage.removeItem("viyora-pending-guide-v1"); } catch { /* private mode */ }
+      setEasyResume((r) => ({ door: null, answers: {}, nonce: r.nonce + 1 }));
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-interests"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-inbox"] });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loginState.data]);
+
   /* After a real login: save details + interest to the database,
      merge anything saved on this device before login into the
      account (nothing deleted, no duplicates), then open the exact
@@ -893,6 +941,12 @@ export function App() {
                     </button>
                   </div>
                 )}
+                {easyPhase === "purpose" && signedIn && (
+                  <AccountHome compact L={L} lang={lang} signedIn={signedIn}
+                    saved={dashboard.data?.saved ?? []} invalidate={invalidate}
+                    onOpenGuide={openGuide} onEditGuide={editSavedGuide}
+                    onNewGuide={startNewGuide} onGoMyData={() => goTab("privacy")} />
+                )}
                 {easyPhase === "purpose" && (
                   <RecentlyViewedSection lang={lang} onOpen={openRecentlyViewed} />
                 )}
@@ -985,7 +1039,7 @@ export function App() {
                 onSeeMore={(door: EasyDoor) => goTab(door)}
                 onOpenFileBuilder={() => goTab("file")}
                 onOpenUniversities={() => goTab("universities")}
-                signedIn={signedIn}
+                signedIn={signedIn} saved={dashboard.data?.saved ?? []} onSavedChange={invalidate}
                 onLoginOptional={() => goTab("login")}
                 onChangeAnswers={() => { setEasyResume((prev) => ({  door: guideEntry.door, answers: guideEntry.answers, gStep: -1, qIndex: 99, nonce: prev.nonce + 1 })); goTab("start"); }}
                 onChangeDestination={() => { setEasyResume((prev) => ({  door: guideEntry.door, answers: guideEntry.answers, gStep: 3, nonce: prev.nonce + 1 })); goTab("start"); }}
@@ -1033,6 +1087,11 @@ export function App() {
               <div className="mt-5 space-y-5">
                 <SystemStatusCard L={L} />
                 <GoogleLoginCard L={L} lang={lang} onLogin={() => void handleLoggedIn(false)} />
+                <AccountHome L={L} lang={lang} signedIn={signedIn}
+                  saved={dashboard.data?.saved ?? []} invalidate={invalidate}
+                  onOpenGuide={openGuide} onEditGuide={editSavedGuide}
+                  onNewGuide={startNewGuide} onGoMyData={() => goTab("privacy")} />
+                <InstallAppCard L={L} />
                 <ProfileForm data={dashboard.data} L={L} invalidate={invalidate} />
                 <EmailAlertsCard L={L} />
                 <AdminPanel L={L} />
@@ -1657,8 +1716,8 @@ function ApplicationDetail(props: {
         {guide ? (
           <>
             <p className="mt-2 text-sm leading-relaxed"><strong>{L("Where to apply:", "Kahan apply karein:")}</strong> {guide.whereApply} <span className="text-[var(--dim)]">({L("Guide last checked", "Guide last check")} {guide.lastChecked})</span></p>
-            <p className="mt-2 flex items-start gap-2 text-sm leading-relaxed"><Wallet size={17} className="mt-0.5 shrink-0 text-[var(--gold)]" aria-hidden /><span><strong>{L("Fee:", "Fee:")}</strong> {guide.feeNote}</span></p>
-            <p className="mt-2 flex items-start gap-2 text-sm leading-relaxed"><CalendarClock size={17} className="mt-0.5 shrink-0 text-[var(--gold)]" aria-hidden /><span><strong>{L("Timing:", "Timing:")}</strong> {guide.timeNote}</span></p>
+            <DeadlineFeeBox facts={guideDeadlineFee(guide)} L={L} className="mt-3" />
+            <StepByStepLinks steps={guideStepLinks(guide)} L={L} className="mt-3" />
             <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[var(--dim)]">
               {guide.special.map((s) => <li key={s} className="flex gap-2"><FileCheck2 size={15} className="mt-0.5 shrink-0" aria-hidden />{s}</li>)}
             </ul>
@@ -1674,6 +1733,10 @@ function ApplicationDetail(props: {
         ) : (
           <div className="mt-2 space-y-2 text-sm leading-relaxed">
             <p>{L(`Detailed guide for ${app.destination} is coming. Until then, use only these official channels:`, `${app.destination} ki detailed guide aa rahi hai. Tab tak sirf yeh official channels use karein:`)}</p>
+            <DeadlineFeeBox L={L} facts={{
+              deadline: `No verified ${app.destination} deadline is loaded here — confirm the exact route deadline/apply timing on the official ${app.destination} government/embassy page.`,
+              applicationFee: `Exact ${app.destination} applying fee not confirmed here — pay only the fee shown inside the official portal/centre.`,
+            }} />
             <ul className="list-disc space-y-1.5 pl-5 text-[var(--dim)]">
               <li>{L(`The official embassy/consulate of ${app.destination} in ${app.residence} — find it through ${app.destination}'s foreign-ministry website, typed by you, not from ads or WhatsApp forwards.`, `${app.residence} mein ${app.destination} ki official embassy/consulate — usay ${app.destination} ki foreign ministry website se khud dhoondhein, ads ya WhatsApp forwards se nahi.`)}</li>
               <li>{L("The visa centre (VFS/TLS/BLS etc.) only if that embassy's own official page names it for your country.", "Visa centre (VFS/TLS/BLS waghera) sirf tab jab embassy ki apni official page usay aap ke mulk ke liye name kare.")}</li>
@@ -1762,10 +1825,11 @@ function ApplicationDetail(props: {
 function Guides(props: { L: (en: string, ur: string) => string }) {
   const { L } = props;
   const [query, setQuery] = useState("");
+  const [showAllGuides, setShowAllGuides] = useState(false);
   const savedAnswers = useMemo(() => loadEligibilityAnswers("visit"), []);
   const quadT = (q: Quad) => L(q[0], q[1]);
   const verdict = visitEligibility(savedAnswers ?? {}, quadT);
-  const list = savedAnswers && verdict.state === "no" ? []
+  const list = eligibilityHidesRoute(!!savedAnswers, verdict.state, showAllGuides) ? []
     : GUIDES.filter((g) => g.destination.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="mt-5 space-y-3">
@@ -1780,9 +1844,14 @@ function Guides(props: { L: (en: string, ur: string) => string }) {
           placeholder={L("Search country… e.g. Portugal", "Mulk search karein… masalan Portugal")}
           className="mt-3 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3" />
         <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed" role="status">
-          {eligibilityBanner(!!savedAnswers, quadT)}
+          {showAllGuides && savedAnswers ? showAllEligibilityBanner(quadT) : eligibilityBanner(!!savedAnswers, quadT)}
           {savedAnswers && verdict.notes.length > 0 && <span className="mt-1 block font-semibold">{verdict.notes.join(" ")}</span>}
         </p>
+        <button type="button" aria-label={L("Show all guides — every country", "Saaray guides dikhayein — har mulk ke")}
+          onClick={() => { setShowAllGuides(true); setQuery(""); }}
+          className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
+          {L(`Show all guides — every country (${GUIDES.length})`, `Saaray guides dikhayein — har mulk ke (${GUIDES.length})`)}
+        </button>
       </section>
       {list.map((g) => (
         <details key={g.destination} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
@@ -1797,8 +1866,8 @@ function Guides(props: { L: (en: string, ur: string) => string }) {
             <p><strong>{L("Authority:", "Authority:")}</strong> {g.authority} · <strong>{L("Last checked", "Last check")} {g.lastChecked}</strong></p>
             <p><strong>{L("Form:", "Form:")}</strong> {g.formName}</p>
             <p><strong>{L("Where to apply:", "Kahan apply karein:")}</strong> {g.whereApply}</p>
-            <p><strong>{L("Fee:", "Fee:")}</strong> {g.feeNote}</p>
-            <p><strong>{L("Timing:", "Timing:")}</strong> {g.timeNote}</p>
+            <DeadlineFeeBox facts={guideDeadlineFee(g)} L={L} />
+            <StepByStepLinks steps={guideStepLinks(g)} L={L} className="mt-3" />
             <ul className="list-disc space-y-1.5 pl-5 text-[var(--dim)]">
               {g.special.map((s) => <li key={s}>{s}</li>)}
             </ul>
@@ -1813,9 +1882,9 @@ function Guides(props: { L: (en: string, ur: string) => string }) {
           </div>
         </details>
       ))}
-      {list.length === 0 && <p className="rounded-2xl bg-[var(--surface)] p-4 font-semibold text-[var(--dim)]" role="status">{savedAnswers && verdict.state === "no"
-        ? L("No eligible visit guide to show yet — first build real funds and home-tie proof, then check again. Ineligible options are hidden, never shown as apply-able.", "Abhi dikhane ko koi eligible visit guide nahi — pehle asli funds aur home-tie saboot banayein, phir dobara check karein. Ineligible options chhupaye gaye hain.")
-        : L("No detailed guide matches — use the route builder for a general safe roadmap for any country.", "Koi detailed guide match nahi hui — kisi bhi mulk ke general safe roadmap ke liye route builder use karein.")}</p>}
+      {list.length === 0 && <p className="rounded-2xl bg-[var(--surface)] p-4 font-semibold text-[var(--dim)]" role="status">{savedAnswers && verdict.state === "no" && !showAllGuides
+        ? L("No eligible visit guide to show yet — first build real funds and home-tie proof, then check again. Tap show all above to see every guide with its red not-eligible label.", "Abhi dikhane ko koi eligible visit guide nahi — pehle asli funds aur home-tie saboot banayein, phir dobara check karein. Har guide laal not-eligible label ke saath dekhne ke liye oopar show all dabayein.")
+        : L("No detailed guide matches that search — tap show all above, or use the route builder for a general safe roadmap for any country.", "Us search par koi detailed guide match nahi hui — oopar show all dabayein, ya kisi bhi mulk ke general safe roadmap ke liye route builder use karein.")}</p>}
     </div>
   );
 }
@@ -2017,6 +2086,10 @@ function Updates(props: {
     if (d !== null && d < 0) out.push(`${liveTitle} — ${L("deadline passed (CLOSED). Apply button removed; prepare for the next cycle.", "deadline guzar gayi (CLOSED). Apply button hata diya; agli dafa ki tayari karein.")}`);
     else if (study?.deadlineChipLabel) out.push(`${liveTitle} — ${study.deadlineChipLabel}`);
     else if (d !== null && d <= 30) out.push(`${liveTitle} — ${L(`deadline in ${d} day(s).`, `deadline ${d} din mein hai.`)}`);
+    const savedJob = s.kind === "work" ? JOB_CHANNELS.find((x) => x.id === s.refId) : undefined;
+    const savedGuide = s.kind === "visit" ? GUIDES.find((x) => x.destination === s.refId) : undefined;
+    const savedFacts = study ? studyDeadlineFee(study) : savedJob ? jobDeadlineFee(savedJob) : savedGuide ? guideDeadlineFee(savedGuide) : null;
+    if (savedFacts) out.push(`${liveTitle} — ${L("Deadline / apply timing", "Deadline / apply timing")}: ${savedFacts.deadline} ${L("Applying fee", "Applying fee")}: ${savedFacts.applicationFee}`);
     const savedWarning = study?.warning;
     if (savedWarning) out.push(`${liveTitle} — ${savedWarning}`);
     for (const m of matched.slice(0, 2)) out.push(`${liveTitle} — ${effective(m).toUpperCase()}: ${m.title}`);
@@ -2043,8 +2116,21 @@ function Updates(props: {
     const eff = effective(u);
     // Same honest days-left chip as the Study cards, from the matched
     // catalogue listing's verified deadline/status (official URL match).
-    const matchedStudy = STUDY.find((x) => x.url === u.url && x.deadline)
-      ?? (/eiffel/i.test(`${u.title} ${u.url}`) ? STUDY.find((x) => x.id === "eiffel-france") : undefined);
+    const matchedStudy = STUDY.find((x) => x.url === u.url)
+      ?? (/eiffel/i.test(`${u.title} ${u.url}`) ? STUDY.find((x) => x.id === "eiffel-france") : undefined)
+      ?? (domainOf(u.url) === "hec.gov.pk" && /chinese government scholarship|cgs/i.test(`${u.title} ${u.url}`) ? STUDY.find((x) => x.id === "csc-china-hec") : undefined)
+      ?? (domainOf(u.url) === "turkiyeburslari.gov.tr" && /isdb/i.test(`${u.title} ${u.url}`) ? STUDY.find((x) => x.id === "turkiye-burslari") : undefined);
+    const matchedJob = !matchedStudy ? JOB_CHANNELS.find((x) => x.url === u.url) : undefined;
+    const matchedGuide = !matchedStudy && !matchedJob ? GUIDES.find((g) => g.links.some((l) => l.url === u.url)) : undefined;
+    const matchedFeeRoute = !matchedStudy && !matchedJob && !matchedGuide ? FEE_ROUTES.find((x) => x.url === u.url) : undefined;
+    const baseFacts = matchedStudy ? studyDeadlineFee(matchedStudy)
+      : matchedJob ? jobDeadlineFee(matchedJob)
+      : matchedGuide ? guideDeadlineFee(matchedGuide)
+      : matchedFeeRoute ? feeRouteDeadlineFee(matchedFeeRoute)
+      : RESEARCH_RESULT_FACTS;
+    const updateFacts = eff === "closed"
+      ? { deadline: `Official update says CLOSED — do not apply/pay. Catalogue/status: ${baseFacts.deadline}`, applicationFee: baseFacts.applicationFee }
+      : baseFacts;
     /* Country this update belongs to (owner order 27 Dec 2026): flag +
        country name first on every card, so a university/scholarship/job
        update always says which country it is for. Multi-country
@@ -2092,6 +2178,7 @@ function Updates(props: {
                 </span>
               )}
             </div>
+            <DeadlineFeeBox facts={updateFacts} L={L} compact className="mt-3" />
             <a href={u.url} target="_blank" rel="noreferrer" className="mt-2.5 block text-[17px] font-bold leading-snug underline decoration-[#a67c1f] decoration-2 underline-offset-2">
               {displayTitle(u)}
             </a>

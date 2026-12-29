@@ -12,11 +12,12 @@ DocumentTranslationTool, ProposalBuilderTool, SavingsPlanTool, SupervisorFinder,
 import { PopupForm } from "./popup-form";
 import { ListingWarning } from "./compare";
 import {
-  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner,
-  loadEligibilityAnswers, studyEligibility,
+  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, eligibilityHidesRoute,
+  loadEligibilityAnswers, showAllEligibilityBanner, studyEligibility,
 } from "./eligibility";
 import type { Quad } from "./i18n";
 import { FX_CHECKED, FX_SOURCE, PKR_PER, pkrPer } from "./fx-rates";
+import { DeadlineFeeBox, genericDeadlineFee, studyDeadlineFee, type DeadlineFeeFacts } from "./deadline-fee";
 
 type LFn = (en: string, ur: string) => string;
 
@@ -47,9 +48,11 @@ function downloadText(filename: string, text: string) {
   a.href = url; a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-function SourceNote({ L, children, href }: { L: LFn; children: string; href?: string }) {
+function SourceNote({ L, children, href, facts }: { L: LFn; children: string; href?: string; facts?: DeadlineFeeFacts }) {
   return (
-    <p className="mt-3 text-xs leading-relaxed text-[var(--dim)]">
+    <div className="mt-3">
+      {facts && <DeadlineFeeBox facts={facts} L={L} compact className="mb-2" />}
+    <p className="text-xs leading-relaxed text-[var(--dim)]">
       {children}{" "}
       {href && (
         <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold text-[var(--teal)] underline">
@@ -57,6 +60,7 @@ function SourceNote({ L, children, href }: { L: LFn; children: string; href?: st
         </a>
       )}
     </p>
+    </div>
   );
 }
 
@@ -410,7 +414,7 @@ function ChancenkarteTool({ L }: { L: LFn }) {
                   `Aap ko ${6 - total} aur point(s) chahiye. Sab se tez sachay tareeqay: German B1 (+2), experience proof, ya partial recognition (+4).`)}
         </p>
       </div>
-      <SourceNote L={L} href="https://www.make-it-in-germany.com/en/visa-recognition/opportunity-card">
+      <SourceNote L={L} facts={genericDeadlineFee("No single fixed deadline is confirmed here — Germany Opportunity Card timing depends on the German mission appointment and your documents; check the official page before applying.", "Germany national visa fee is normally €75 — verify the exact fee on the official mission page before paying. The €1,091/month funds proof is not the applying fee.")} href="https://www.make-it-in-germany.com/en/visa-recognition/opportunity-card">
         {L("Official points table (Residence Act §20b) via Make it in Germany, checked 17 Dec 2026. Rules can change by regulation — official source prevails.",
            "Official points table (Residence Act §20b) Make it in Germany se, 17 Dec 2026 check. Rules badal saktay hain — official source hi final hai.")}
       </SourceNote>
@@ -421,6 +425,7 @@ function ChancenkarteTool({ L }: { L: LFn }) {
 /* ---------- 7. Deadline calendar ---------- */
 function DeadlinesTool({ L }: { L: LFn }) {
   const [query, setQuery] = useState("");
+  const [showAllDeadlines, setShowAllDeadlines] = useState(false);
   const savedAnswers = useMemo(() => loadEligibilityAnswers("study"), []);
   const quadT = (q: Quad) => L(q[0], q[1]);
   const rows = useMemo(() => STUDY
@@ -430,20 +435,25 @@ function DeadlinesTool({ L }: { L: LFn }) {
        is not eligible for are hidden here too. Closed/not-open
        warnings stay, labelled not eligible, so no agent can sell
        them. Without answers everything is "check official page". */
-    .filter(({ s, verdict }) => !(savedAnswers && verdict.state === "no"
-      && !["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))))
+    .filter(({ s, verdict }) => !eligibilityHidesRoute(!!savedAnswers, verdict.state, showAllDeadlines,
+      ["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))))
     .filter(({ s }) => !query || `${s.title} ${s.country}`.toLowerCase().includes(query.toLowerCase()))
     // Near-deadline first; no-confirmed-deadline next; passed deadlines last.
     .sort((a, b) => deadlineSortKey(a.s) - deadlineSortKey(b.s)),
-  [query, savedAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
+  [query, savedAnswers, showAllDeadlines]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div>
       <label htmlFor="dl-search" className={labelCls}>{L("Search deadlines", "Deadlines search karein")}</label>
       <input id="dl-search" aria-label="Search deadlines" value={query} onChange={(e) => setQuery(e.target.value)}
         placeholder={L("e.g. Hungary, Erasmus, KAUST…", "masalan Hungary, Erasmus, KAUST…")} className={inputCls} />
       <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed" role="status">
-        {eligibilityBanner(!!savedAnswers, quadT)}
+        {showAllDeadlines && savedAnswers ? showAllEligibilityBanner(quadT) : eligibilityBanner(!!savedAnswers, quadT)}
       </p>
+      <button type="button" aria-label={L("Show all deadlines — every country", "Saari deadlines dikhayein — har mulk ki")}
+        onClick={() => { setShowAllDeadlines(true); setQuery(""); }}
+        className={`${btnCls} mt-3`}>
+        {L(`Show all deadlines — every country (${STUDY.length})`, `Saari deadlines dikhayein — har mulk ki (${STUDY.length})`)}
+      </button>
       <ul className="mt-4 space-y-2">
         {rows.map(({ s, days, verdict }) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] p-3.5">
@@ -452,6 +462,7 @@ function DeadlinesTool({ L }: { L: LFn }) {
               <span className={`mt-1.5 inline-block ${eligibilityBadgeClass(savedAnswers ? verdict.state : "check")}`}>{eligibilityBadge(savedAnswers ? verdict.state : "check", quadT)}</span>
               <p className="text-sm text-[var(--dim)]">{s.country} · {s.deadline ? `${effectiveStatus(s) === "not-open-pakistan" ? L("Eligible-country closing date", "Eligible mulkon ki closing date") : L("Deadline", "Deadline")} ${s.deadline}${isExpired(s.deadline) ? ` — ${L("passed (CLOSED)", "guzar gayi (BAND)")}` : ""}` : `${effectiveStatus(s) === "discontinued" ? L("Discontinued — no deadline.", "Discontinued — koi deadline nahi.") : L("Deadline not confirmed — check official page.", "Deadline confirm nahi — official page check karein.")} ${s.deadlineNote}`}</p>
               <ListingWarning warning={s.warning} className="mt-2 text-sm" />
+              <DeadlineFeeBox facts={studyDeadlineFee(s)} L={L} compact className="mt-2" />
               <a href={s.url} target="_blank" rel="noreferrer" className="text-sm font-bold text-[var(--teal)] underline">
                 {L("Official page", "Official page")} · {L("last checked", "last checked")} {s.lastChecked}
               </a>
@@ -468,10 +479,12 @@ function DeadlinesTool({ L }: { L: LFn }) {
             </span>
           </li>
         ))}
-        {rows.length === 0 && <li className="py-6 text-center font-semibold text-[var(--dim)]">{L("No eligible deadline to show for your answers/search. Ineligible open routes are hidden — change your search, or improve the missing piece (IELTS, marks/GPA, qualification) and check again.", "Aap ke jawabon/search ke liye dikhane ko koi eligible deadline nahi. Ineligible open routes chhupaye gaye hain — search badlein, ya kami puri karke (IELTS, marks/GPA, qualification) dobara check karein.")}</li>}
+        {rows.length === 0 && <li className="py-6 text-center font-semibold text-[var(--dim)]">{showAllDeadlines
+          ? L("No deadline matches that search — show all is on, so nothing is hidden. Clear the search to see every country's deadlines.", "Us search par koi deadline match nahi — show all on hai, is liye kuch chhupa nahi. Har mulk ki deadlines dekhne ke liye search clear karein.")
+          : L("No eligible deadline to show for your answers/search. Ineligible open routes are hidden until you tap show all above — or improve the missing piece (IELTS, marks/GPA, qualification) and check again.", "Aap ke jawabon/search ke liye dikhane ko koi eligible deadline nahi. Ineligible open routes oopar show all dabane tak chhupaye gaye hain — ya kami puri karke (IELTS, marks/GPA, qualification) dobara check karein.")}</li>}
       </ul>
       <button type="button" className={`${btnCls} mt-4`}
-        onClick={() => downloadIcs("scholarship-deadlines.ics", rows.filter((r) => r.s.deadline && !isExpired(r.s.deadline) && effectiveStatus(r.s) === "open").map((r) => ({ date: r.s.deadline!, title: `Deadline: ${r.s.title}`, description: r.s.warning })))}>
+        onClick={() => downloadIcs("scholarship-deadlines.ics", rows.filter((r) => r.s.deadline && !isExpired(r.s.deadline) && effectiveStatus(r.s) === "open").map((r) => ({ date: r.s.deadline!, title: `Deadline: ${r.s.title}`, description: `${studyDeadlineFee(r.s).deadline} Applying fee: ${studyDeadlineFee(r.s).applicationFee}${r.s.warning ? ` ${r.s.warning}` : ""}` })))}>
         {L("Add deadlines to my phone calendar (.ics)", "Deadlines phone calendar mein jorein (.ics)")}
       </button>
       <SourceNote L={L}>{L("Only verified deadlines from our catalogue are counted down. 'TBA' items show the official pattern — never trust an agent's invented closing date.",
@@ -748,7 +761,7 @@ function SchengenTool({ L }: { L: LFn }) {
                 "Ehtiyaat se ginein aur boarding pass/stamps sambhal kar rakhein. Entry ka faisla border officer ka hota hai; yeh planning help hai, permission nahi.")}</p>
         </div>
       )}
-      <SourceNote L={L} href="https://home-affairs.ec.europa.eu/policies/schengen/visa-policy/applying-schengen-visa_en?prefLang=de">
+      <SourceNote L={L} facts={genericDeadlineFee("Schengen short-stay: apply no earlier than 6 months and normally no later than 15 calendar days before travel; decisions normally take about 15 calendar days — check the exact consulate/VFS page.", "Schengen short-stay visa fee is normally €90 for adults and €45 for children aged 6–12 — verify exemptions and service charges on the official page before paying.")} href="https://home-affairs.ec.europa.eu/policies/schengen/visa-policy/applying-schengen-visa_en?prefLang=de">
         {L("90/180 rule: European Commission Schengen visa policy (checked 16 Dec 2026).", "90/180 rule: European Commission Schengen visa policy (16 Dec 2026 check).")}
       </SourceNote>
     </div>

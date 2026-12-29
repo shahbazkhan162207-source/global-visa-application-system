@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { BedDouble, CheckCircle2, Download, ExternalLink, ListChecks, MoonStar, Search, ShieldAlert, Users } from "lucide-react";
 import { pick, type Lang, type Quad } from "./i18n";
+import { DeadlineFeeBox, HAJJ_UMRAH_INFO_FACTS, HOTEL_BOOKING_FACTS } from "./deadline-fee";
 
 /* Hajj/Umrah professional help (owner orders 22 Dec 2026): hotels with
    names, distance and charges; a simple personal plan; and a
@@ -141,6 +142,7 @@ export function HotelDirectory({ lang }: { lang: Lang }) {
             <p className="mt-1.5 text-base leading-relaxed"><strong>{t(["Distance", "Doori", "فاصلہ", "المسافة"])}:</strong> {h.distance}</p>
             <p className="mt-1 text-base leading-relaxed"><strong>{t(["Charges", "Charges", "چارجز", "الأسعار"])}:</strong> {h.charge}</p>
             <p className="mt-1 text-base leading-relaxed text-[var(--dim)]">{h.note}</p>
+            <DeadlineFeeBox facts={HOTEL_BOOKING_FACTS} lang={lang} compact className="mt-2" />
             <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
               {t(["Source", "Source", "ماخذ", "المصدر"])}:{" "}
               <a href={h.url} target="_blank" rel="noreferrer" className="font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
@@ -283,6 +285,7 @@ export function MyHajjPlan({ lang }: { lang: Lang }) {
           </li>
         ))}
       </ol>
+      <DeadlineFeeBox facts={HAJJ_UMRAH_INFO_FACTS} lang={lang} compact className="mt-4" />
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         {([["https://hajj.mora.gov.pk/login", ["Pak Hajj official registration", "Pak Hajj official registration", "پاک حج سرکاری رجسٹریشن", "تسجيل Pak Hajj الرسمي"]],
            ["https://www.nusuk.sa/en/umrah-visa/", ["Nusuk — Umrah visa & permits (free)", "Nusuk — Umrah visa aur permits (free)", "نسک — عمرہ ویزا اور پرمٹ (مفت)", "نسك — تأشيرة العمرة والتصاريح (مجاني)"]]] as [string, Quad][]).map(([href, label]) => (

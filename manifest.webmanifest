@@ -1,0 +1,25 @@
+{
+  "name": "Viyora — Apply yourself. No agent.",
+  "short_name": "Viyora",
+  "description": "Global self-apply visa guidance: Study, Job, Visit, Hajj/Umrah, Business, Family, Medical and Transit. Official links, deadlines and applying fees.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f2a5c",
+  "theme_color": "#0f2a5c",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

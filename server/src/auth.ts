@@ -204,6 +204,17 @@ export function googleClientId(): string {
 }
 export const googleConfigured = (): boolean => googleClientId().length > 0;
 
+/** Sign in with Apple Services ID (public identifier, not a secret).
+ *  Empty until the owner enrols in the Apple Developer Program,
+ *  creates a Services ID for this website's own domain, verifies the
+ *  domain with Apple and sets the same value here and in
+ *  client/src/auth-config.ts (APPLE_CLIENT_ID / APPLE_REDIRECT_URI).
+ *  Until then Apple login honestly stays in launch setup and no fake
+ *  Apple button is shown; email login is the working sign-in. */
+export const APPLE_CLIENT_ID = "";
+export function appleClientId(): string { return APPLE_CLIENT_ID.trim(); }
+export const appleConfigured = (): boolean => appleClientId().length > 0;
+
 /** The hosting environment's verified signed-in identity, if any.
  *  Returns a stable subject string (hashed before storage) and
  *  whether this is the Space owner. Group-chat runs with no named
@@ -221,7 +232,7 @@ export function platformSubject(ctx: Ctx): { subject: string; isOwner: boolean }
 }
 
 interface ProviderProfile {
-  provider: "google" | "platform";
+  provider: "google" | "apple" | "platform";
   subjectHash: string;
   email?: string;
   displayName?: string;
@@ -233,7 +244,9 @@ async function loginWithProvider(ctx: Ctx, profile: ProviderProfile) {
   const db = ctx.db<typeof schema>();
   const subjectColumn = profile.provider === "google"
     ? schema.userAccount.googleSubjectHash
-    : schema.userAccount.platformSubjectHash;
+    : profile.provider === "apple"
+      ? schema.userAccount.appleSubjectHash
+      : schema.userAccount.platformSubjectHash;
   let account = (await db.select().from(schema.userAccount)
     .where(eq(subjectColumn, profile.subjectHash)))[0];
   const email = profile.email?.trim().toLowerCase() ?? "";
@@ -241,6 +254,7 @@ async function loginWithProvider(ctx: Ctx, profile: ProviderProfile) {
     const [created] = await db.insert(schema.userAccount).values({
       authProvider: profile.provider,
       googleSubjectHash: profile.provider === "google" ? profile.subjectHash : null,
+      appleSubjectHash: profile.provider === "apple" ? profile.subjectHash : null,
       platformSubjectHash: profile.provider === "platform" ? profile.subjectHash : null,
       emailHash: email ? await sha256Hex(`email:${email}`) : null,
       emailMasked: email ? maskEmail(email) : null,
@@ -354,13 +368,67 @@ async function verifyGoogleIdToken(idToken: string): Promise<{ sub: string; emai
   return { sub, email, name: typeof payload["name"] === "string" ? payload["name"] : "" };
 }
 
+
+/* Sign in with Apple ID-token verification: signature checked against
+   Apple's published JWKS (RS256), then issuer, audience (our Services
+   ID), expiry and subject. Email may be an Apple private-relay address
+   and may be absent on later sign-ins; identity is the subject only. */
+let appleKeysCache: { keys: Record<string, unknown>[]; fetchedAt: number } | null = null;
+async function appleKeys(): Promise<Record<string, unknown>[]> {
+  if (appleKeysCache && Date.now() - appleKeysCache.fetchedAt < 3600_000) return appleKeysCache.keys;
+  const res = await fetch("https://appleid.apple.com/auth/keys", { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error("Apple login abhi verify nahi ho saka — kuch dair baad dobara koshish karein. / Apple login could not be verified just now — please try again shortly.");
+  const body = (await res.json()) as { keys?: Record<string, unknown>[] };
+  const keys = Array.isArray(body.keys) ? body.keys : [];
+  appleKeysCache = { keys, fetchedAt: Date.now() };
+  return keys;
+}
+async function verifyAppleIdToken(idToken: string): Promise<{ sub: string; email: string }> {
+  const clientId = appleClientId();
+  if (!clientId) {
+    throw new Error("Sign in with Apple public launch par live hoga (owner ke Apple Developer account aur domain setup ke baad). Abhi koi fake Apple login nahi dikhaya jata — email login asal chalta hai. / Sign in with Apple goes live at public launch, after the owner's Apple Developer account and domain setup. No fake Apple login is ever shown — email login works now.");
+  }
+  const fail = () => new Error("Apple login verify nahi hua — dobara Apple se login karein. / Apple login could not be verified — please sign in with Apple again.");
+  const parts = idToken.split(".");
+  if (parts.length !== 3) throw fail();
+  const [headPart = "", payloadPart = "", sigPart = ""] = parts;
+  let header: { kid?: string; alg?: string };
+  let payload: Record<string, unknown>;
+  try {
+    header = JSON.parse(new TextDecoder().decode(b64UrlToBytes(headPart))) as { kid?: string; alg?: string };
+    payload = JSON.parse(new TextDecoder().decode(b64UrlToBytes(payloadPart))) as Record<string, unknown>;
+  } catch { throw fail(); }
+  if (header.alg !== "RS256" || !header.kid) throw fail();
+  const jwk = (await appleKeys()).find((k) => k["kid"] === header.kid);
+  if (!jwk) throw fail();
+  const importJwk = crypto.subtle.importKey as unknown as (
+    format: "jwk", keyData: Record<string, unknown>,
+    algorithm: { name: string; hash: string },
+    extractable: boolean, keyUsages: string[],
+  ) => Promise<unknown>;
+  const key = await importJwk("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const verifySig = crypto.subtle.verify as unknown as (
+    algorithm: string, key: unknown, signature: Uint8Array, data: Uint8Array,
+  ) => Promise<boolean>;
+  const ok = await verifySig("RSASSA-PKCS1-v1_5", key, b64UrlToBytes(sigPart), enc.encode(`${headPart}.${payloadPart}`));
+  if (!ok) throw fail();
+  if (payload["iss"] !== "https://appleid.apple.com") throw fail();
+  if (payload["aud"] !== clientId) throw fail();
+  if (typeof payload["exp"] !== "number" || payload["exp"] * 1000 <= Date.now()) throw fail();
+  const sub = typeof payload["sub"] === "string" ? payload["sub"] : "";
+  if (!sub) throw fail();
+  const email = typeof payload["email"] === "string" ? payload["email"] : "";
+  const verified = payload["email_verified"] === true || payload["email_verified"] === "true";
+  return { sub, email: verified ? email : "" };
+}
+
 const statusResponse = z.object({
   hasAccount: z.boolean(), authenticated: z.boolean(),
   accountId: z.number().nullable(), provider: z.string(),
   displayName: z.string(), emailMasked: z.string(),
   cnicMasked: z.string(), mobileMasked: z.string(),
   gmailMasked: z.string(), gmailVerified: z.boolean(),
-  smsConfigured: z.boolean(), googleConfigured: z.boolean(),
+  smsConfigured: z.boolean(), googleConfigured: z.boolean(), appleConfigured: z.boolean(),
   platformAvailable: z.boolean(), isOwner: z.boolean(),
 });
 
@@ -386,6 +454,7 @@ export const AuthActions = {
         gmailVerified: account?.gmailVerified === 1,
         smsConfigured: SMS_CONFIGURED,
         googleConfigured: googleConfigured(),
+        appleConfigured: appleConfigured(),
         platformAvailable: platform !== null,
         isOwner: platform?.isOwner === true,
       };
@@ -425,6 +494,25 @@ export const AuthActions = {
         subjectHash: await sha256Hex(`google:${verified.sub}`),
         email: verified.email,
         displayName: verified.name,
+      });
+      return loginResponse(account, token);
+    },
+  }),
+
+
+  completeAppleLogin: defineAction({
+    description: "Completes Sign in with Apple: verifies the Apple ID token's signature against Apple's published keys and checks issuer, audience (the owner's Services ID), expiry and subject, then creates/finds the user's account and returns a session token. Refuses honestly until the owner configures APPLE_CLIENT_ID with an Apple Developer account and verified domain at public launch — never creates a fake signed-in user.",
+    request: z.object({ idToken: z.string().min(50).max(8192), displayName: z.string().trim().max(80).default("") }),
+    response: loginResponseSchema,
+    async handler(ctx, args) {
+      assertBurst(ctx, "login", 20, 10 * 60 * 1000,
+        "Bohat zyada login koshishain — kuch minute ruk kar dobara koshish karein. / Too many login attempts — please wait a few minutes and try again.");
+      const verified = await verifyAppleIdToken(args.idToken);
+      const { account, token } = await loginWithProvider(ctx, {
+        provider: "apple",
+        subjectHash: await sha256Hex(`apple:${verified.sub}`),
+        email: verified.email,
+        displayName: args.displayName,
       });
       return loginResponse(account, token);
     },

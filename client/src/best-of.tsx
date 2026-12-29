@@ -104,11 +104,8 @@ export function intakeText(s: StudyListing, L: LFn): string {
 }
 export function tuitionText(s: StudyListing, L: LFn): string {
   if (s.tuitionNote) return s.tuitionNote;
-  if (s.budget === "Free to apply")
-    return L("Free to apply — confirm any tuition/programme fee on the official page before paying.",
-             "Apply free hai — tuition/programme fee pay karne se pehle official page par confirm karein.");
-  return L(`Budget level: ${s.budget}. Exact tuition/fee — check the official page; never pay an agent's quoted fee.`,
-           `Budget level: ${s.budget}. Exact tuition/fee — official page check karein; agent ki batayi fee kabhi na dein.`);
+  return L(`Tuition / total cost is not stated in the verified listing — check the official page. Budget level (not applying fee): ${s.budget}. Never pay an agent's quoted fee.`,
+           `Tuition / total cost verified listing mein nahi likha — official page check karein. Budget level (applying fee nahi): ${s.budget}. Agent ki batayi fee kabhi na dein.`);
 }
 
 /* Before-you-submit warning (ApplyBoard document-check feel). */

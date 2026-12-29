@@ -10,6 +10,7 @@ import { downloadBlob, textDocumentPdf } from "./file-tools";
 import { pick, type Lang, type Quad, speechLangFor } from "./i18n";
 import { ListingWarning } from "./compare";
 import { eligibilityBadge, eligibilityBadgeClass } from "./eligibility";
+import { DeadlineFeeBox, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
 
 type LFn = (en: string, ur: string) => string;
 const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3.5 text-base outline-none focus:border-[#a67c1f]";
@@ -238,7 +239,7 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
                   <li key={r.listing.id}>
                     <strong>{r.listing.title}</strong> — {r.listing.country}
                     <span className={`ml-2 inline-block ${eligibilityBadgeClass(r.eligibility)}`}>{eligibilityBadge(r.eligibility, t)}</span>
-                    {r.listing.deadlineChipLabel ? ` · ${r.listing.deadlineChipLabel}` : r.listing.deadline ? ` · ${L("last date", "aakhri tareekh")} ${r.listing.deadline}` : ""}
+                    <DeadlineFeeBox facts={studyDeadlineFee(r.listing)} L={L} compact className="my-2" />
                     <ListingWarning warning={r.listing.warning} className="my-2 text-sm" />
                     <span className="block text-sm"><strong>IELTS:</strong> {req.ieltsAnswer} <strong>{L("Minimum:", "Minimum:")}</strong> {req.ieltsOverall}; {L("each module", "har module")}: {req.ieltsEachModule}</span>
                     <span className="block text-sm"><strong>{L("Documents:", "Documents:")}</strong> {req.documents.slice(0, 4).join("; ")}…</span>
@@ -246,7 +247,8 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
                   </li>); })}
                 {jobs.map((r) => (
                   <li key={r.channel.id}><strong>{r.channel.title}</strong> — {r.channel.countries.join(", ")}
-                    <span className={`ml-2 inline-block ${eligibilityBadgeClass(r.eligibility)}`}>{eligibilityBadge(r.eligibility, t)}</span></li>
+                    <span className={`ml-2 inline-block ${eligibilityBadgeClass(r.eligibility)}`}>{eligibilityBadge(r.eligibility, t)}</span>
+                    <DeadlineFeeBox facts={jobDeadlineFee(r.channel)} L={L} compact className="my-2" /></li>
                 ))}
               </ol>
               <p className="mt-2 text-sm text-[var(--dim)]">

@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { ChevronRight, Clock3, Trash2 } from "lucide-react";
 import { fmtDate, isRtl, localeForLang, type Lang } from "./i18n";
 import { deadlineChipKind } from "./compare";
-import { STUDY, effectiveStatus } from "./catalogue";
+import { JOB_CHANNELS, STUDY, effectiveStatus } from "./catalogue";
+import { GUIDES } from "./visa-data";
+import { DeadlineFeeBox, genericDeadlineFee, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee, type DeadlineFeeFacts } from "./deadline-fee";
 import { FlagCircle } from "./flag-circle";
 import { countryIso, flagEmoji } from "./global-flow";
 
@@ -64,10 +66,20 @@ export function loadRecentlyViewed(): RecentlyViewedItem[] {
            deadline change (or removal, e.g. ADB-JSP becoming
            institution-dependent with deadline null) must update an
            old Recently Viewed chip/title, never show the old date. */
-        if (item.purpose !== "study" || !item.routeId.startsWith("study:")) return item;
-        const s = STUDY.find((x) => x.id === item.routeId.slice("study:".length));
-        if (!s) return item;
-        return { ...item, title: s.title, country: s.country, deadline: s.deadline, deadlineStatus: effectiveStatus(s) };
+        const key = item.routeId.includes(":") ? item.routeId.slice(item.routeId.indexOf(":") + 1) : item.routeId;
+        if (item.purpose === "study") {
+          const s = STUDY.find((x) => x.id === key);
+          if (s) return { ...item, title: s.title, country: s.country, deadline: s.deadline, deadlineStatus: effectiveStatus(s) };
+        }
+        if (item.purpose === "work") {
+          const j = JOB_CHANNELS.find((x) => x.id === key);
+          if (j) return { ...item, title: j.title, country: j.countries[0] ?? item.country, deadline: null, deadlineStatus: "check" };
+        }
+        if (item.purpose === "visit") {
+          const g = GUIDES.find((x) => x.destination === item.country || `visit-${x.destination}` === key);
+          if (g) return { ...item, country: g.destination, deadline: null, deadlineStatus: "check" };
+        }
+        return item;
       });
   } catch {
     return [];
@@ -164,6 +176,17 @@ const STRINGS: Record<Lang, Strings> = {
   tl: S("Kamakailang tiningnan", "Burahin", "Buksan ulit", "Tingnan ang opisyal na page", "SARADO", "Magsasara na", "Deadline ngayon", "araw na natitira", "Pag-aaral", "Trabaho", "Pagbisita", "Negosyo", "Pamilya / Asawa", "Medikal", "Transit"),
 };
 
+function recentFacts(item: RecentlyViewedItem): DeadlineFeeFacts {
+  const key = item.routeId.includes(":") ? item.routeId.slice(item.routeId.indexOf(":") + 1) : item.routeId;
+  if (item.purpose === "study") { const s = STUDY.find((x) => x.id === key); if (s) return studyDeadlineFee(s); }
+  if (item.purpose === "work") { const j = JOB_CHANNELS.find((x) => x.id === key); if (j) return jobDeadlineFee(j); }
+  if (item.purpose === "visit") { const g = GUIDES.find((x) => x.destination === item.country || `visit-${x.destination}` === key); if (g) return guideDeadlineFee(g); }
+  return genericDeadlineFee(
+    `Deadline / apply timing for this ${item.purpose} route in ${item.country || "the selected country"} is not confirmed here — check the exact official page before applying.`,
+    `Exact applying fee for this ${item.purpose} route is not confirmed here — check the official page before paying. Never pay an agent.`,
+  );
+}
+
 export function RecentlyViewedSection(props: {
   lang: Lang;
   onOpen: (item: RecentlyViewedItem) => void;
@@ -244,6 +267,7 @@ export function RecentlyViewedSection(props: {
                       </span>
                     )}
                   </span>
+                  <span className="mt-2 block"><DeadlineFeeBox facts={recentFacts(item)} lang={props.lang} compact /></span>
                 </span>
                 <ChevronRight size={20} aria-hidden
                   className={`shrink-0 text-[var(--dim)] ${rtl ? "rotate-180" : ""}`} />

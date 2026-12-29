@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
-AlertTriangle, Bell, Bookmark, BookmarkCheck, Briefcase, Calculator, CalendarClock,
-CheckCircle2, ChevronDown, Download, ExternalLink, FileStack, GraduationCap, Plane,
-Search, ShieldAlert, ShieldCheck, Trash2, UserRound, Wallet, X,
+  AlertTriangle, Bell, Bookmark, BookmarkCheck, Briefcase, Calculator, CalendarClock,
+  CheckCircle2, ChevronDown, Download, ExternalLink, FileStack, GraduationCap, Plane,
+  Search, ShieldAlert, ShieldCheck, Trash2, UserRound, Wallet, X,
 } from "lucide-react";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
@@ -11,28 +11,31 @@ import { api, getSessionToken, type ApiResponse } from "./api";
 import { trackZeroSearch } from "./quality";
 import { GUIDES } from "./visa-data";
 import {
-FEE_ROUTES, FUNDING_LABELS, FUNDING_TAGS, JOB_CHANNELS, MEDICAL_CHECKED, MEDICAL_FIELDS,
-PROTECTOR_STEPS, STUDY, SUBJECT_FIELDS, TRADES,
-closestBroadRoutes, daysUntil, deadlineSortKey, displayTitle, effectiveStatus, shortTitle, titleDetail, fieldForQuery, fundingKind, fundingTags, isExpired, jobMatchTier, jobSector, workTradeFamily,
-listingFieldTier, listingMatchesQuery, studySector, verifiedFields, type StudyListing
+  FEE_ROUTES, FUNDING_LABELS, FUNDING_TAGS, JOB_CHANNELS, MEDICAL_CHECKED, MEDICAL_FIELDS,
+  PROTECTOR_STEPS, STUDY, SUBJECT_FIELDS, TRADES,
+  closestBroadRoutes, daysUntil, deadlineSortKey, displayTitle, effectiveStatus, shortTitle, titleDetail, fieldForQuery, fundingKind, fundingTags, isExpired, jobMatchTier, jobSector, workTradeFamily,
+  listingFieldTier, listingMatchesQuery, studySector, verifiedFields, type StudyListing
 } from "./catalogue";
 import { requirementFor } from "./requirements";
 import { FX_CHECKED, FX_SOURCE, SYMBOL_TO_CODE, pkrPer } from "./fx-rates";
 import { jobRequiredTests, studyRequiredTests, TEST_STATUS_LABEL } from "./required-tests";
-import { loadGlobalContext, studyCountryInScope } from "./global-flow";
+import { browseScopeDestination, loadGlobalContext, studyCountryInScope } from "./global-flow";
 import { RequiredTestsBlock } from "./easy-start";
 import type { Lang as UiLang } from "./i18n";
-import { CompareButton, CompareTray, DaysLeftChip, ListingWarning, defaultCompareLabels, deadlineChipText, useCompare, type CompareItem } from "./compare";
+import { CompareButton, CompareTray, DaysLeftChip, ListingWarning, defaultCompareLabels, useCompare, type CompareItem } from "./compare";
 import { SUPERVISORS, VoiceSearchButton, domainOf } from "./more-features";
 import { BeforeSubmitWarning, CountryGuideSummary, FreshnessLine, RelocationSignals, intakeText, relocationSignals, tuitionText } from "./best-of";
 import {
-  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, loadEligibilityAnswers,
+  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, eligibilityHidesRoute,
+  loadEligibilityAnswers, showAllEligibilityBanner,
   studyEligibility, visitEligibility, workEligibility,
 } from "./eligibility";
 import { SUBFIELD_TITLES, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, selectedFieldTitle } from "./field-groups";
 import type { Quad } from "./i18n";
-const quadT = (L: LFn) => (q: Quad) => L(q[0], q[1]);
+import { DeadlineFeeBox, OFFICIAL_INFO_LINK_FACTS, feeRouteDeadlineFee, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
+import { StepByStepLinks, guideStepLinks, jobStepLinks, studyStepLinks } from "./step-links";
 import { designedCvPdf, downloadBlob, pdfPageCount } from "./file-tools";
+const quadT = (L: LFn) => (q: Quad) => L(q[0], q[1]);
 const FIELDS = actionFields<typeof Actions>();
 
 type Dashboard = ApiResponse<typeof api, "getDashboard">;
@@ -95,7 +98,7 @@ export function ProfileForm(props: {
   const set = (k: keyof UserProfile, v: string) => setP({ ...profile, [k]: v });
   const save = useMutation({
     mutationFn: () => api.saveProfile({ token: getSessionToken() || undefined, profileJson: JSON.stringify(profile), cvJson: JSON.stringify(savedCv) }),
-    onSuccess: () => { setMsg(L("Profile saved ✓ — Study, Work, Visit and Hajj/Umrah will use it.", "Profile save ho gaya ✓ — Study, Work, Visit aur Hajj/Umrah yahi use karein ge.")); props.invalidate(); },
+    onSuccess: () => { setP(null); setMsg(L("Profile saved ✓ — Study, Work, Visit, Hajj/Umrah and your inbox matching will use this updated data.", "Profile save ho gaya ✓ — Study, Work, Visit, Hajj/Umrah aur inbox matching yahi updated data use karein ge.")); props.invalidate(); },
     onError: (e) => setMsg(e instanceof Error ? e.message : "Save failed."),
   });
   return (
@@ -175,9 +178,15 @@ export function ProfileForm(props: {
         </Field>
       </div>
       {msg && <p role="status" className="mt-3 text-sm font-semibold">{msg}</p>}
-      <button type="button" className={`${btnGold} mt-4 w-full sm:w-auto`} disabled={save.isPending} onClick={() => save.mutate()}>
-        {save.isPending ? L("Saving…", "Save ho raha hai…") : L("Save my profile", "Mera profile save karein")}
-      </button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className={`${btnGold} w-full sm:w-auto`} disabled={save.isPending} onClick={() => save.mutate()}>
+          {save.isPending ? L("Saving…", "Save ho raha hai…") : L("Save / update my profile", "Mera profile save / update karein")}
+        </button>
+        <button type="button" className="flex min-h-12 items-center justify-center rounded-2xl border border-[var(--border)] px-4 py-3 font-bold"
+          onClick={() => { setP({ name: "", email: "", education: "", subject: "", marks: "", institution: "", budget: "", ielts: "", otherTests: "", passport: "", trade: "", experience: "", countries: "" }); setMsg(L("New blank profile started. Fill it and tap Save — your saved profile is not changed until you save.", "Naya khaali profile shuru ho gaya. Bharein aur Save dabayein — Save se pehle saved profile nahi badlega.")); }}>
+          {L("Start new profile", "Naya profile shuru karein")}
+        </button>
+      </div>
     </section>
   );
 }
@@ -282,7 +291,7 @@ function SaveButton(props: {
       aria-label={saved ? `Remove saved ${props.title}` : `Save ${props.title} for deadline alerts`}
       className={`flex items-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-bold ${saved ? "border-[#a67c1f] bg-[#a67c1f]/15" : "border-[var(--border)]"}`}>
       {saved ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}
-      {saved ? props.L("Saved", "Save ho gaya") : props.L("Save + alert", "Save + alert")}
+      {saved ? props.L("In Favourites", "Favourites mein hai") : props.L("Add to Favourites + alert", "Favourites mein dalen + alert")}
     </button>
   );
 }
@@ -319,11 +328,55 @@ function FilterChips(props: {
 /* ---------------- STUDY door ---------------- */
 /* Selected destination strictly scopes browse lists when no search
    is typed (27 Dec 2026 China/UK mismatch fix). Typing a search
-   overrides, so browsing other countries stays possible on purpose. */
-const scopedDest = (query: string): string => {
+   overrides, so browsing other countries stays possible on purpose.
+   "Show all routes" overrides too (29 Dec 2026 owner report: show-all
+   still showed only France because this scope was never cleared) —
+   and the banner below says plainly why only one country is showing,
+   with the show-all button always visible, not only on empty lists. */
+const scopedDest = (query: string, showAll = false): string =>
+  browseScopeDestination(loadGlobalContext().destination, query, showAll);
+const selectedDest = (): string => {
   const d = loadGlobalContext().destination;
-  return !query.trim() && d && d !== "any" ? d : "";
+  return d && d !== "any" ? d : "";
 };
+
+function ShowAllScopeBanner(props: {
+  L: LFn; dest: string; showAll: boolean; count: number; total: number;
+  nounEn: string; nounUr: string; showAllLabelEn: string; showAllLabelUr: string;
+  onShowAll: () => void; onShowDestOnly: () => void;
+}) {
+  const { L, dest } = props;
+  if (!dest && !props.showAll) return null;
+  return (
+    <section className="rounded-3xl border-2 border-[#a67c1f]/60 bg-[#a67c1f]/5 p-4 sm:p-5" role="status"
+      aria-label={props.showAll
+        ? L(`All countries shown — ${props.count} of ${props.total} ${props.nounEn}`, `Saaray mulk dikh rahe hain — ${props.total} ${props.nounUr} mein se ${props.count}`)
+        : L(`Only ${dest} shown — tap show all for every country`, `Sirf ${dest} dikh raha hai — har mulk ke liye show all dabayein`)}>
+      <p className="font-extrabold leading-relaxed">
+        {props.showAll
+          ? L(`All countries: ${props.count} of ${props.total} ${props.nounEn} shown below — every country, not only ${dest || "one country"}.`,
+              `Saaray mulk: neeche kul ${props.total} ${props.nounUr} mein se ${props.count} dikh rahe hain — har mulk ke, sirf ${dest || "ek mulk"} ke nahi.`)
+          : L(`Right now only ${dest} ${props.nounEn} are shown, because ${dest} is your selected destination. That is why other countries' ${props.nounEn} are not below.`,
+              `Abhi sirf ${dest} ke ${props.nounUr} dikh rahe hain, kyun ke aap ka selected destination ${dest} hai. Isi liye doosray mulkon ke ${props.nounUr} neeche nahi hain.`)}
+      </p>
+      {props.showAll ? (
+        dest && (
+          <button type="button" onClick={props.onShowDestOnly}
+            aria-label={L(`Show only ${dest} again`, `Sirf ${dest} dobara dikhayein`)}
+            className="mt-3 min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2.5 font-extrabold">
+            {L(`Show only ${dest} again`, `Sirf ${dest} dobara dikhayein`)}
+          </button>
+        )
+      ) : (
+        <button type="button" onClick={props.onShowAll}
+          aria-label={L(props.showAllLabelEn, props.showAllLabelUr)}
+          className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
+          {L(props.showAllLabelEn, props.showAllLabelUr)}
+        </button>
+      )}
+    </section>
+  );
+}
 
 export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalidate: () => void }) {
   const { L } = props;
@@ -337,6 +390,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
   const [funding, setFunding] = useState("All");
   const [fundingTag, setFundingTag] = useState("All");
   const [sort, setSort] = useState("deadline");
+  const [showAllRoutes, setShowAllRoutes] = useState(false);
   const compare = useCompare();
   const compareLabels = defaultCompareLabels(L);
   const savedAnswers = useMemo(() => loadEligibilityAnswers("study"), []);
@@ -348,6 +402,15 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
     return a?.field && a.field !== "all" ? { field: a.field, subfield: a.subfield ?? "" } : null;
   });
   const lockTitle = fieldLock ? selectedFieldTitle(fieldLock.field, fieldLock.subfield) : "";
+  /* Show ALL routes means all: every country (destination scope off),
+     every field (field lock off), every filter cleared, and routes
+     the person is not eligible for shown with their red label
+     instead of hidden (29 Dec 2026 owner report). */
+  const showEveryRoute = () => {
+    setShowAllRoutes(true); setQuery(""); setSubject("All subjects"); setFieldLock(null);
+    setRegion("All"); setLevel("All"); setSector("All"); setFunding("All");
+    setFundingTag("All"); setScholarshipOnly(false);
+  };
   const verdicts = useMemo(() => new Map(STUDY.map((x) => [x.id,
     studyEligibility(x, savedAnswers ?? {}, quadT(L), { nationality: loadGlobalContext().nationality })])), [savedAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = STUDY.filter((s) => !isExpired(s.deadline));
@@ -359,11 +422,11 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
       /* Eligibility gate: with saved answers, open routes the person
          is not eligible for are hidden. Closed/not-open warnings stay
          visible (labelled not eligible) so no agent can sell them. */
-      !(savedAnswers && verdicts.get(s.id)?.state === "no"
-        && !["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))) &&
+      !eligibilityHidesRoute(!!savedAnswers, verdicts.get(s.id)?.state ?? "check", showAllRoutes,
+        ["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))) &&
       (!fieldLock || listingMatchesFieldSelection(s, fieldLock.field, fieldLock.subfield)) &&
       listingMatchesQuery(s, query) &&
-      studyCountryInScope(s.country, scopedDest(query)) &&
+      studyCountryInScope(s.country, scopedDest(query, showAllRoutes)) &&
       // Specific course: exact verified tag first, then every related
       // course in the same field family (27 Dec 2026) — an
       // "All subjects"/broad tag never proves a specific branch, and
@@ -400,7 +463,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
       return a.country.localeCompare(b.country);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fieldLock, query, subject, region, scholarshipOnly, level, sector, funding, fundingTag, sort, props.data?.profileJson]);
+  }, [fieldLock, query, subject, region, scholarshipOnly, level, sector, funding, fundingTag, sort, showAllRoutes, props.data?.profileJson]);
   useEffect(() => {
     if (!query.trim() || list.length > 0) return;
     const id = setTimeout(() => trackZeroSearch(query), 1200);
@@ -420,6 +483,12 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
              "Catalogue freshness: neeche har listing apni last-checked date dikhati hai (current listings 16–24 Dec 2026 verified; Fulbright via USEFP (CLOSED, 2027 deadline 1 Apr 2026 thi, next cycle announce nahi), Chevening Pakistan (2027–2028 CLOSED, next round announce nahi) aur DAAD EPOS Germany (har course ki apni deadline; DAAD sites 17 Dec cyberattack ke baad offline, 10 Jan tak ki deadlines extend hongi), Stipendium Hungaricum 2027/28 (OPEN, CONFIRMED: dono portals 1 Feb 2027 ko band hain — HEC Pakistan 16:00 PKT (HEC announcement 23 Dec 2026) aur Tempus Hungary 14:00 CET; Pakistan se nomination HEC ke through hai, dono portals lazmi hain, HAT/USAT minimum 50% lazmi hai (HAT validity 2 saal, USAT 1 saal); dono portals 1 Feb se pehle mukammal karein) 28 Dec 2026 dobara verify hua; KAUST (OPEN, Fall 2027 Round 2 deadline 3 Jan 2027 AUR Round 3 4 Jan 2027 ko khulega, deadline 21 Mar 2027 — KAUST 3 Jan ko poori tarah band NAHI hota; dates tentative, closing hour nahi diya gaya, references apni round deadline ke 7 calendar days ke andar; 28 Dec 2026 check hua), Chinese Government Scholarship via HEC (OPEN, 61 seats — 25 Bachelors, 21 Masters, 15 PhD; HEC portal deadline Tuesday 5 Jan 2027 4:00 PM Pakistan time, sirf SUBMITTED applications consider hongi — saved wali nahi; dono portals; 28 Dec 2026 check hua), France Excellence Eiffel (OPEN, 6 Jan 2027 aap ki deadline NAHI hai — ye sirf institutions ki hai, call sirf French institutions ke liye hai aur student khud apply nahi kar sakta; aap ki asal deadline aap ki French institution ki pehle wali internal date hai, bohat si Nov–Dec 2026 mein guzar chuki ho sakti hain, International Relations office se foran confirm karein; official call page ki headline mein 8 Jan 2027 aur body mein 6 Jan 2027 hai, safe institution date 6 Jan, results 12 Apr 2027 se; 27 Dec 2026 check hua), ADB-Japan Scholarship (designated institutions ke through OPEN, koi ek ADB deadline nahi — deadline institution ke hisab se, official ADB institution list check karein; APU sirf misaal: 8 Jan 2027, 23:59 Japan time, koi extension nahi), Brunei BDGS (BAND — 2026/2027 cycle 15 Feb 2026 band, next cycle official MFA page par announce nahi), JJ/WBGSP 2027 (UPCOMING windows 18 Jan–26 Feb / 29 Mar–21 May 2027, Pakistan eligible, pehle admission), Korea GKS Graduate 2027 (UPCOMING abhi open nahi, official schedule Feb announcement / Feb–Mar submission / Apr–Jun screening / June results) aur MEXT Teacher Training 2027 Pakistan (OPEN, sirf post se, last date 22 Jan 2027) bhi 26 Dec 2026 dobara verify hue (KAUST 27 Dec 2026 dobara verify hua; MEXT Teacher Training 25 Dec 2026); Erasmus Mundus Joint Masters (koi ek deadline nahi — har programme ki apni deadline, zyada tar Oct–Jan band, har programme ko direct apply, scholarship deadline aksar self-funded se pehle, €1,400/month scholarship; 16 Feb 2027 institutions ki grant date hai, students ki deadline NAHI; misaal programme Mundus Journalism 2027–2029 OPEN, 10 Jan 2027 13:00 CET band — sirf usi programme ki deadline) 27 Dec 2026 dobara verify hua; Romania MFA Scholarship (UPCOMING, 2027/28 announce nahi, 2026/27 31 Mar 2026 band) 23 Dec 2026 dobara verify hua; Swedish Institute Global Professionals + Pioneering Women in STEM (dono Pakistan ke liye NOT OPEN) aur Swiss Government Excellence (Pakistan ke liye CLOSED, deadline 31 Oct 2026 thi), Australia Awards Pakistan (UPCOMING, early 2027 reopen, exact dates publish nahi), Ireland GOI-IES (UPCOMING, 2027 call abhi announce nahi), VLIR-UOS ICP Connect Belgium (Pakistan ke liye NOT OPEN), Malaysia MIS (2026/2027 CLOSED, checking 31 Dec 2026 tak, next round announce nahi) 22 Dec 2026 dobara verify hue; Gates Cambridge 2027/8 entry (course-dependent deadline, aam tor par 8 Dec 2026 ya 6 Jan 2027, 23:59 UK time, apne course ki Course Funding Deadline ke mutabiq — 6 Jan sab courses ke liye NAHI hai, bohat se 8 Dec 2026 courses band ho chukay hain, aur pehle wali Course Application Deadline poori application par lagti hai; apne course ki exact date Course Directory mein check karein) 27 Dec 2026 dobara verify hua, aur Türkiye Scholarships (UPCOMING — NEW IsDB Joint Scholarship Program 2027 officially announce hua, applications 10 Jan–20 Feb 2027; general 2027 call abhi publish nahi hua) 26 Dec 2026 dobara verify hue; AUB Beirut, Commonwealth Shared Scholarships, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada aur Manaaki New Zealand 21 Dec 2026 dobara verify hue; Slovakia NSP aur Russian Government Quota channel 20 Dec 2026 dobara verify hue). Guzri hui deadline hamesha BAND dikhti hai, aur jis listing ki deadline confirm nahi woh saaf likha hota hai — official page check karein. Yeh catalogue roz 2 dafa re-check NAHI hota — roz 2 dafa wala check sirf Official Updates feed ke liye hai. Apply se pehle deadline aur fee official site par lazmi confirm karein.")}
         </p>
       </section>
+
+      {(!query.trim() || showAllRoutes) && <ShowAllScopeBanner L={L} dest={selectedDest()} showAll={showAllRoutes}
+        count={list.length} total={STUDY.length}
+        nounEn="Study routes" nounUr="Study routes"
+        showAllLabelEn="Show all routes — every country" showAllLabelUr="Saaray routes dikhayein — har mulk ke"
+        onShowAll={showEveryRoute} onShowDestOnly={() => setShowAllRoutes(false)} />}
 
       {fieldLock ? (
         <section className="rounded-3xl border-2 border-[#15803d]/50 bg-[#15803d]/5 p-4 sm:p-5" role="status" aria-label={L(`Your selected field: ${lockTitle}`, `Aap ki selected field: ${lockTitle}`)}>
@@ -469,6 +538,10 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             <p><strong>{L("2. Admission ≠ licence to practise:", "2. Admission ≠ practice licence:")}</strong> {L("Getting admission, or even graduating, does not give you a licence to treat patients. Every country has its own regulator, state/registration exam, supervised training (house job/internship) and good-standing checks. Plan for that exam and training from day one — nobody can guarantee admission or a licence, and we never show a success percentage.", "Admission milna, hatta ke graduate hona, mareezon ka ilaaj karne ka licence nahi deta. Har mulk ka apna regulator, state/registration exam, supervised training (house job/internship) aur good-standing check hota hai. Us exam aur training ki planning pehle din se karein — admission ya licence ki guarantee koi nahi de sakta, aur hum success percentage kabhi nahi dikhatay.")}</p>
             <p><strong>{L("3. Clinical language:", "3. Clinical language:")}</strong> {L("Classes may be in English, but patients usually speak the local language. Germany's medical/dentistry programmes normally require strong German (DAAD: lectures/exams usually in German, some institutions C2 by enrolment); Türkiye health programmes are largely Turkish-taught; Hungary programmes above list B2 English plus entrance exams. Always check the teaching AND clinical language on the official programme page.", "Classes English mein ho sakti hain, lekin mareez aam tor par local zuban boltay hain. Germany ke medicine/dentistry programmes mein aam tor par mazboot German chahiye (DAAD: lectures/exams aam tor par German mein, kuch institutions enrolment tak C2 mangtay hain); Türkiye health programmes zyada tar Turkish mein hain; oopar Hungary programmes B2 English + entrance exam likhtay hain. Official programme page par teaching AUR clinical language hamesha check karein.")}</p>
             <p><strong>{L("4. Entrance / equivalence tests:", "4. Entrance / equivalence tests:")}</strong> {L("Examples: Italy's English-taught medicine/dentistry/veterinary use the national IMAT test via Universitaly; Hungary health programmes set entrance exams/interviews; Türkiye medicine/dentistry/pharmacy need minimum 90% at Bachelor's level and graduate health sciences are not awarded. Dates, fees and eligibility change every cycle — the official page for the current cycle is final.", "Misalein: Italy ke English-taught medicine/dentistry/veterinary ke liye Universitaly par national IMAT test hota hai; Hungary health programmes entrance exam/interview rakhte hain; Türkiye medicine/dentistry/pharmacy ke liye Bachelor level par kam az kam 90% chahiye aur graduate health sciences award nahi hoti. Dates, fees aur eligibility har cycle badalti hai — current cycle ka official page hi final hai.")}</p>
+            <DeadlineFeeBox L={L} compact facts={{
+              deadline: "Programme/cycle-dependent — each official finder/portal below sets its own deadline. Check your exact programme/cycle before planning.",
+              applicationFee: "Exact applying fee not confirmed here — check the exact official programme/portal before paying. Recognition checking itself states no application fee here.",
+            }} />
             <div className="flex flex-wrap gap-2 pt-1">
               {[
                 ["PM&DC Pakistan (official) — pmdc.pk", "https://pmdc.pk/"],
@@ -576,8 +649,9 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
           count={list.length}
           countLabel={L("routes shown · matching explains reasons + gaps, never a success %", "routes dikh rahe hain · matching wajah + kamiyan batati hai, success % kabhi nahi")}
           clearLabel={L("Clear all filters", "Saaray filters clear karein")}
-          onClearAll={() => { setQuery(""); setSubject("All subjects"); setFieldLock(null); setRegion("All"); setLevel("All"); setSector("All"); setFunding("All"); setFundingTag("All"); setScholarshipOnly(false); }}
+          onClearAll={showEveryRoute}
           chips={[
+            ...(showAllRoutes ? [{ label: L("All countries — every route", "Saaray mulk — har route"), onRemove: () => setShowAllRoutes(false) }] : []),
             ...(query.trim() ? [{ label: `${L("Search", "Search")}: ${query.trim()}`, onRemove: () => setQuery("") }] : []),
             ...(subject !== "All subjects" ? [{ label: subject, onRemove: () => setSubject("All subjects") }] : []),
             ...(region !== "All" ? [{ label: region, onRemove: () => setRegion("All") }] : []),
@@ -591,7 +665,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
       </section>
 
       <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-bold leading-relaxed" role="status">
-        {eligibilityBanner(!!savedAnswers, quadT(L))}
+        {showAllRoutes && savedAnswers ? showAllEligibilityBanner(quadT(L)) : eligibilityBanner(!!savedAnswers, quadT(L))}
       </p>
       {(fieldLock || activeField) && list.length > 0 && (
         <p className="rounded-2xl border-2 border-[#15803d]/50 bg-[#15803d]/5 p-4 text-base font-bold leading-relaxed" role="status">
@@ -636,11 +710,12 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               {(s.medicalFields ?? []).map((x) => <span key={x} className="rounded-full bg-[#15803d]/15 px-2.5 py-1 text-xs font-bold text-[var(--teal)]">✓ {x}</span>)}
               {(s.fieldTags ?? []).map((x) => <span key={x} className="rounded-full bg-[#15803d]/15 px-2.5 py-1 text-xs font-bold text-[var(--teal)]">✓ {x}</span>)}
               <span className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-xs font-semibold">IELTS: {requirementFor(s).ieltsAnswer.split("—")[0]?.trim()}</span>
-              <span className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-xs font-semibold">{L("Budget", "Budget")}: {s.budget}</span>
+              <span className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-xs font-semibold">{L("Budget level (not applying fee)", "Budget level (applying fee nahi)")}: {s.budget}</span>
               {studyRequiredTests(s, loadGlobalContext().nationality).filter((x) => x.status === "required" || x.status === "check").slice(0, 3).map((x) => (
                 <span key={x.id} className="rounded-full bg-[#a67c1f]/15 px-2.5 py-1 text-xs font-extrabold">{L("Test", "Test")}: {x.name} — {quadT(L)(TEST_STATUS_LABEL[x.status])}</span>
               ))}
             </div>
+            <DeadlineFeeBox facts={studyDeadlineFee(s)} L={L} className="mt-3" />
             {s.medicalNote && (
               <p className="mt-3 rounded-2xl bg-[#15803d]/5 p-3.5 text-sm leading-relaxed">
                 <strong>{L("Medical fields:", "Medical fields:")}</strong> {s.medicalNote}{" "}
@@ -681,7 +756,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             </div>
             <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
               <div><dt className="inline">{L("Funding / what is covered:", "Funding / kya cover hai:")} </dt><dd className="inline">{s.funding}</dd></div>
-              <div><dt className="inline">{L("Tuition / fee:", "Tuition / fee:")} </dt><dd className="inline">{tuitionText(s, L)}</dd></div>
+              <div><dt className="inline">{L("Tuition / total cost (not applying fee):", "Tuition / kul kharcha (applying fee nahi):")} </dt><dd className="inline">{tuitionText(s, L)}</dd></div>
               <div><dt className="inline">{L("Intake / start:", "Intake / start:")} </dt><dd className="inline">{intakeText(s, L)}</dd></div>
               {s.recognitionNote && <div><dt className="inline">{L("Recognition warning:", "Recognition warning:")} </dt><dd className="inline">{s.recognitionNote}</dd></div>}
             </dl>
@@ -744,6 +819,8 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
                 {s.steps.map((x) => <li key={x}>{x}</li>)}
               </ol>
             </details>
+            <StepByStepLinks steps={studyStepLinks(s)} L={L} className="mt-3" />
+            <DeadlineFeeBox facts={studyDeadlineFee(s)} L={L} className="mt-3" />
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <a href={s.url} target="_blank" rel="noreferrer"
                 className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
@@ -775,17 +852,18 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               : L("Clear the search or choose All subjects.", "Search clear karein ya All subjects choose karein.")}
           </p>
           {activeField && closestBroadRoutes(activeField, live)
-            .filter((x) => !(savedAnswers && verdicts.get(x.id)?.state === "no")).length > 0 && (
+            .filter((x) => !eligibilityHidesRoute(!!savedAnswers, verdicts.get(x.id)?.state ?? "check", showAllRoutes) && studyCountryInScope(x.country, scopedDest(query, showAllRoutes))).length > 0 && (
             <div className="mx-auto mt-4 max-w-xl text-left">
               <p className="font-bold">{L("Closest routes to check officially (broad routes — NOT verified for this exact field):", "Qareebi routes jo officially check karein (broad routes — is exact field ke liye verified NAHI):")}</p>
               <ul className="mt-2 space-y-2">
                 {closestBroadRoutes(activeField, live)
-                  .filter((x) => !(savedAnswers && verdicts.get(x.id)?.state === "no"))
+                  .filter((x) => !eligibilityHidesRoute(!!savedAnswers, verdicts.get(x.id)?.state ?? "check", showAllRoutes) && studyCountryInScope(x.country, scopedDest(query, showAllRoutes)))
                   .map((x) => (
                   <li key={x.id} className="rounded-2xl border border-[var(--border)] p-3.5 text-sm">
                     <span className="font-bold">{x.title}</span>
                     <span className={`mt-1.5 inline-block ${eligibilityBadgeClass(savedAnswers ? (verdicts.get(x.id)?.state ?? "check") : "check")}`}>{eligibilityBadge(savedAnswers ? (verdicts.get(x.id)?.state ?? "check") : "check", quadT(L))}</span>
                     <span className="block text-[var(--dim)]">{x.country} · {x.level} · {L("Broad subjects", "Broad subjects")}: {x.subjects.join(", ")}</span>
+                    <DeadlineFeeBox facts={studyDeadlineFee(x)} L={L} compact className="mt-2" />
                     <a href={x.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
                       {L("Check exact programme on official site", "Exact programme official site par check karein")} <ExternalLink size={13} aria-hidden />
                     </a>
@@ -794,15 +872,14 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               </ul>
             </div>
           )}
+          {/* No hardcoded other-country link here: an empty France list
+              must not end with a Hungary link (country mixing). Show
+              all really shows every country's routes. */}
           <div className="mt-3 flex flex-wrap justify-center gap-2">
-            <button type="button" aria-label="Clear search and filters" onClick={() => { setQuery(""); setSubject("All subjects"); setRegion("All"); setLevel("All"); setSector("All"); setFunding("All"); setFundingTag("All"); setScholarshipOnly(false); }}
-              className="rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
-              {L("Show all routes", "Saaray routes dikhayein")}
+            <button type="button" aria-label={L("Show all routes — every country", "Saaray routes dikhayein — har mulk ke")} onClick={showEveryRoute}
+              className="min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
+              {L("Show all routes — every country", "Saaray routes dikhayein — har mulk ke")}
             </button>
-            <a href="https://studyfinder.tpf.hu?level=one-tier-master&scholarship%5B0%5D=sh" target="_blank" rel="noreferrer"
-              className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-4 py-2.5 font-bold">
-              {L("Check Hungary official Study Finder", "Hungary official Study Finder check karein")} <ExternalLink size={14} aria-hidden />
-            </a>
           </div>
         </section>
       )}
@@ -815,11 +892,13 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             id: s.id, title: displayTitle(s), subtitle: `${s.institution} · ${s.country} · ${s.level}`,
             url: s.url, source: `${s.source} · ${L("checked", "check")} ${s.lastChecked}`,
             deadline: s.deadline, deadlineStatus: effectiveStatus(s), deadlineChipLabel: s.deadlineChipLabel, warning: s.warning,
+            deadlineText: studyDeadlineFee(s).deadline, applicationFee: studyDeadlineFee(s).applicationFee,
             rows: [
               { label: L("Country", "Mulk"), value: s.country },
               { label: L("Funding type", "Funding type"), value: `${FUNDING_LABELS[fundingKind(s)]}${fundingTags(s).length ? ` · ${fundingTags(s).join(", ")}` : ""}. ${s.funding}` },
-              { label: L("Deadline", "Deadline"), value: `${deadlineChipText(s.deadline, effectiveStatus(s), compareLabels, s.deadlineChipLabel)}${s.deadline && !s.deadlineChipLabel ? ` (${s.deadline})` : ""} — ${s.deadlineNote}` },
-              { label: L("Fee / cost", "Fee / kharcha"), value: s.tuitionNote ?? (s.budget === "Free to apply" ? L("Free to apply — confirm any programme fee on the official page.", "Apply free hai — programme fee official page par confirm karein.") : `${L("Budget level", "Budget level")}: ${s.budget}. ${L("Exact fee — check official page.", "Exact fee — official page check karein.")}`) },
+              { label: L("Deadline / apply timing", "Deadline / apply timing"), value: `${studyDeadlineFee(s).deadline} ${s.deadlineNote}` },
+              { label: L("Applying fee", "Applying fee"), value: studyDeadlineFee(s).applicationFee },
+              { label: L("Tuition / total cost (not applying fee)", "Tuition / kul kharcha (applying fee nahi)"), value: tuitionText(s, L) },
               { label: L("IELTS / English", "IELTS / English"), value: `${requirementFor(s).ieltsAnswer} ${L("Minimum:", "Minimum:")} ${requirementFor(s).ieltsOverall}; ${L("each module:", "har module:")} ${requirementFor(s).ieltsEachModule}` },
               { label: L("Level / field", "Level / field"), value: `${s.level} · ${verifiedFields(s).length ? verifiedFields(s).join(", ") : `${s.subjects.join(", ")} (${L("broad subjects — check the official programme finder for your exact field", "broad subjects — exact field official programme finder par check karein")})`}` },
               { label: L("Eligibility", "Eligibility"), value: s.eligibility },
@@ -845,6 +924,11 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
   const [sponsorship, setSponsorship] = useState("All");
   const [relocation, setRelocation] = useState("All");
   const [jobSort, setJobSort] = useState("best");
+  const [showAllChannels, setShowAllChannels] = useState(false);
+  const showEveryChannel = () => {
+    setShowAllChannels(true); setQuery(""); setTrade("All trades"); setRegion("All");
+    setSector("All"); setSponsorship("All"); setRelocation("All");
+  };
   const compare = useCompare();
   const compareLabels = defaultCompareLabels(L);
   const savedAnswers = useMemo(() => loadEligibilityAnswers("work"), []);
@@ -870,9 +954,9 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
   const tradeTierOf = (j: (typeof JOB_CHANNELS)[number]) =>
     trade === "All trades" ? "exact" as const : jobMatchTier(j, [trade], workTradeFamily(trade));
   const filteredJobs = JOB_CHANNELS.filter((j) => {
-    if (savedAnswers && verdicts.get(j.id)?.state === "no") return false;
+    if (eligibilityHidesRoute(!!savedAnswers, verdicts.get(j.id)?.state ?? "check", showAllChannels)) return false;
     const q = query.trim().toLowerCase();
-    return (!scopedDest(query) || j.countries.includes(scopedDest(query))) &&
+    return (!scopedDest(query, showAllChannels) || j.countries.includes(scopedDest(query, showAllChannels))) &&
       (!q || q.split(/\s+/).every((w) => `${j.title} ${j.countries.join(" ")} ${j.trades.join(" ")} ${j.employer ?? ""} ${j.skillLevel ?? ""}`.toLowerCase().includes(w))) &&
       tradeTierOf(j) !== "none" &&
       (sector === "All" || jobSector(j) === sector) &&
@@ -898,6 +982,12 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
         </p>
         {profile.trade && <p className="mt-2 rounded-xl bg-white/10 p-3 text-sm">{L("Your trade", "Aap ka hunar")}: <strong>{profile.trade}</strong>{profile.experience ? ` · ${profile.experience} ${L("years experience", "saal tajurba")}` : ""}</p>}
       </section>
+
+      {(!query.trim() || showAllChannels) && <ShowAllScopeBanner L={L} dest={selectedDest()} showAll={showAllChannels}
+        count={list.length} total={JOB_CHANNELS.length}
+        nounEn="job routes" nounUr="job routes"
+        showAllLabelEn="Show all channels — every country" showAllLabelUr="Saaray channels dikhayein — har mulk ke"
+        onShowAll={showEveryChannel} onShowDestOnly={() => setShowAllChannels(false)} />}
 
       <section className={card} aria-label={L("Job ka poora rasta — 7 steps", "Job ka poora rasta — 7 steps")}>
         <h3 className="text-lg font-extrabold">{L("Job ka poora rasta — 7 asaan steps (software har step par batata hai)", "Job ka poora rasta — 7 asaan steps (software har step par batata hai)")}</h3>
@@ -962,8 +1052,9 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
           count={list.length}
           countLabel={L("verified job routes shown", "verified job routes dikh rahe hain")}
           clearLabel={L("Clear all filters", "Saaray filters clear karein")}
-          onClearAll={() => { setQuery(""); setTrade("All trades"); setRegion("All"); setSector("All"); setSponsorship("All"); setRelocation("All"); }}
+          onClearAll={showEveryChannel}
           chips={[
+            ...(showAllChannels ? [{ label: L("All countries — every channel", "Saaray mulk — har channel"), onRemove: () => setShowAllChannels(false) }] : []),
             ...(query.trim() ? [{ label: `${L("Search", "Search")}: ${query.trim()}`, onRemove: () => setQuery("") }] : []),
             ...(trade !== "All trades" ? [{ label: trade, onRemove: () => setTrade("All trades") }] : []),
             ...(region !== "All" ? [{ label: region, onRemove: () => setRegion("All") }] : []),
@@ -975,7 +1066,7 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
       </section>
 
       <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-bold leading-relaxed" role="status">
-        {eligibilityBanner(!!savedAnswers, quadT(L))}
+        {showAllChannels && savedAnswers ? showAllEligibilityBanner(quadT(L)) : eligibilityBanner(!!savedAnswers, quadT(L))}
       </p>
       {list.map((j) => (
         <article key={j.id} className={card}>
@@ -1008,9 +1099,9 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
             {j.whoCanApply && <div><dt className="inline">{L("Who can apply:", "Kaun apply kar sakta hai:")} </dt><dd className="inline">{j.whoCanApply}</dd></div>}
             {j.visaRoute && <div><dt className="inline">{L("Visa / work permit:", "Visa / work permit:")} </dt><dd className="inline">{j.visaRoute}</dd></div>}
             {j.sponsorship && <div><dt className="inline">{L("Sponsorship:", "Sponsorship:")} </dt><dd className="inline"><strong>{j.sponsorship}</strong></dd></div>}
-            {j.costNote && <div><dt className="inline">{L("Real cost:", "Asal kharcha:")} </dt><dd className="inline">{j.costNote}</dd></div>}
+            <div><dt className="inline">{L("Applying fee:", "Applying fee:")} </dt><dd className="inline"><strong>{jobDeadlineFee(j).applicationFee}</strong></dd></div>
             {j.documents && <div><dt className="inline">{L("Documents needed:", "Documents chahiye:")} </dt><dd className="inline">{j.documents}</dd></div>}
-            <div><dt className="inline">{L("Deadline:", "Deadline:")} </dt><dd className="inline"><strong>{j.deadlineNote ?? L("Check official list — live demands change daily.", "Official list check karein — live demands roz badalti hain.")}</strong></dd></div>
+            <div><dt className="inline">{L("Deadline / apply timing:", "Deadline / apply timing:")} </dt><dd className="inline"><strong>{jobDeadlineFee(j).deadline}</strong></dd></div>
             <div><dt className="inline">{L("Next step:", "Agla qadam:")} </dt><dd className="inline">{j.how[0] ?? ""}</dd></div>
           </dl>
           <div className="mt-3 rounded-2xl bg-[#15803d]/5 p-3.5">
@@ -1031,7 +1122,7 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
             <summary className="min-h-11 cursor-pointer font-extrabold">{L("Kharcha — har cheez alag line mein (software batata hai)", "Kharcha — har cheez alag line mein (software batata hai)")}</summary>
             <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
               <li><strong>{L("Tankhwah (salary):", "Tankhwah (salary):")}</strong> {j.salaryNote} <span className="text-[var(--dim)]">({L("checked", "check")} {j.lastChecked} — exact salary offer letter/contract mein hogi)</span></li>
-              <li><strong>{L("Visa / work permit fee:", "Visa / work permit fee:")}</strong> {j.costNote ?? L("Is route ki fixed fee verified text mein nahi hai — official listing par check karein, andaza mat lagayein.", "Is route ki fixed fee verified text mein nahi hai — official listing par check karein, andaza mat lagayein.")}</li>
+              <li><strong>{L("Visa / work permit fee:", "Visa / work permit fee:")}</strong> {jobDeadlineFee(j).applicationFee}</li>
               <li><strong>{L("Tests:", "Tests:")}</strong> {L("Oopar Required Tests mein software ne bata diye hain — jo lazmi hai wohi karein, test centre ki official fee wahi check karein.", "Oopar Required Tests mein software ne bata diye hain — jo lazmi hai wohi karein, test centre ki official fee wahi check karein.")}</li>
               <li><strong>{L("Medical:", "Medical:")}</strong> {j.countries.some((c) => /saudi|qatar|uae|emirates|kuwait|oman|bahrain/i.test(c)) ? L("Gulf ke liye Wafid/GAMCA approved centre se medical lazmi hota hai — centre ki official fee receipt ke saath dein, agent ko cash nahi.", "Gulf ke liye Wafid/GAMCA approved centre se medical lazmi hota hai — centre ki official fee receipt ke saath dein, agent ko cash nahi.") : L("Medical jahan official listing kahe — approved centre se, receipt ke saath.", "Medical jahan official listing kahe — approved centre se, receipt ke saath.")}</li>
               <li><strong>{L("Documents:", "Documents:")}</strong> {j.documents ?? L("Passport, CV, certificates, experience letter — attestation jahan official list kahe, sirf government/authorised charges.", "Passport, CV, certificates, experience letter — attestation jahan official list kahe, sirf government/authorised charges.")}</li>
@@ -1061,6 +1152,8 @@ Please let me know the next step. Thank you.
               {L("Email draft copy karein (apne alfaaz mein badlein)", "Email draft copy karein (apne alfaaz mein badlein)")}
             </button>
           </details>
+          <StepByStepLinks steps={jobStepLinks(j)} L={L} className="mt-3" />
+          <DeadlineFeeBox facts={jobDeadlineFee(j)} L={L} className="mt-3" />
           <div className="mt-3 flex flex-wrap gap-2">
             <a href={j.url} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               {jobSector(j) === "private" ? L("Apply on employer site", "Employer site par apply karein") : L("Open official job list", "Official job list kholein")} · <bdi dir="ltr">{domainOf(j.url)}</bdi> <ExternalLink size={16} aria-hidden />
@@ -1076,18 +1169,13 @@ Please let me know the next step. Thank you.
         <section className={`${card} text-center`} aria-label="No job channel found">
           <p className="font-bold">{L("No official channel matches these filters.", "In filters par koi official channel nahi mila.")}</p>
           <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]">
-            {L("This does not mean no jobs exist — live demands change daily on the official lists (Pakistan: BEOE/OEC, Europe: EURES). Clear the filters, or check the closest official channels below. Never pay anyone for a job.", "Is ka matlab yeh nahi ke jobs nahi hain — live demands official lists par roz badalti hain (Pakistan: BEOE/OEC, Europe: EURES). Filters clear karein, ya neeche qareebi official channels check karein. Job ke liye kisi ko kabhi paisa na dein.")}
+            {L("This does not mean no jobs exist — live demands change daily on the official lists. Tap show all to see every country's channels. Never pay anyone for a job.", "Is ka matlab yeh nahi ke jobs nahi hain — live demands official lists par roz badalti hain. Har mulk ke channels dekhne ke liye show all dabayein. Job ke liye kisi ko kabhi paisa na dein.")}
           </p>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
-            <button type="button" aria-label="Clear job filters" onClick={() => { setQuery(""); setTrade("All trades"); setRegion("All"); setSector("All"); setSponsorship("All"); setRelocation("All"); }}
+            <button type="button" aria-label={L("Show all channels — every country", "Saaray channels dikhayein — har mulk ke")} onClick={showEveryChannel}
               className="min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
-              {L("Show all channels", "Saaray channels dikhayein")}
+              {L("Show all channels — every country", "Saaray channels dikhayein — har mulk ke")}
             </button>
-            {JOB_CHANNELS.slice(0, 2).map((j) => (
-              <a key={j.id} href={j.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--border)] px-4 py-2.5 font-bold">
-                {j.title.split("—")[0]} <ExternalLink size={14} aria-hidden />
-              </a>
-            ))}
           </div>
         </section>
       )}
@@ -1100,11 +1188,13 @@ Please let me know the next step. Thank you.
             id: j.id, title: j.title, subtitle: `${j.source} · ${j.countries.join(", ")}`,
             url: j.url, source: `${j.source} · ${L("checked", "check")} ${j.lastChecked}`,
             deadline: null, warning: j.warning,
+            deadlineText: jobDeadlineFee(j).deadline, applicationFee: jobDeadlineFee(j).applicationFee,
             rows: [
               { label: L("Country", "Mulk"), value: j.countries.join(", ") },
               { label: L("Government / Private", "Government / Private"), value: jobSector(j) === "private" ? `${L("Private job", "Private job")}${j.employer ? ` — ${j.employer}` : ""}` : L("Government / official route", "Government / official route") },
-              { label: L("Cost / salary", "Cost / salary"), value: `${j.salaryNote}${j.costNote ? ` ${j.costNote}` : ""}` },
-              { label: L("Deadline", "Deadline"), value: j.deadlineNote ?? L("Live official list — demands change daily; the listing's permission/validity dates are final.", "Live official list — demands roz badalti hain; listing ki permission/validity dates hi final hain.") },
+              { label: L("Salary (paid to you, not a fee)", "Salary (aap ko milti hai, fee nahi)"), value: j.salaryNote },
+              { label: L("Deadline / apply timing", "Deadline / apply timing"), value: jobDeadlineFee(j).deadline },
+              { label: L("Applying fee", "Applying fee"), value: jobDeadlineFee(j).applicationFee },
               { label: L("Eligibility / visa / sponsorship", "Eligibility / visa / sponsorship"), value: `${j.whoCanApply ?? ""} ${j.visaRoute ?? ""} ${j.sponsorship ?? ""} ${L("Trades", "Trades")}: ${j.trades.join(", ")}.` },
               { label: L("Documents", "Documents"), value: j.documents ?? L("Check the official listing.", "Official listing check karein.") },
               { label: L("Relocation package", "Relocation package"), value: relocationSignals(j).length ? relocationSignals(j).map((x) => L(x.en, x.ur)).join("; ") : L("Not stated in the verified route text — not promised; confirm in writing with the employer/official posting.", "Verified route text mein nahi likha — promise nahi hai; employer/official posting se likha confirm karein.") },
@@ -1128,6 +1218,7 @@ Please let me know the next step. Thank you.
             </li>
           ))}
         </ol>
+        <DeadlineFeeBox L={L} className="mt-4" facts={feeRouteDeadlineFee(FEE_ROUTES.find((r) => r.id === "gulf-work")!)} />
         <a href="https://beoe.gov.pk/how-to-get-emigrants-protection" target="_blank" rel="noreferrer"
           className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
           {L("BEOE: How to get Emigrant's Protection (official)", "BEOE: Protector kaisay lein (official)")} <ExternalLink size={16} aria-hidden />
@@ -1145,15 +1236,17 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
   const { L } = props;
   const [query, setQuery] = useState("");
   const [type, setType] = useState("All");
+  const [showAllGuides, setShowAllGuides] = useState(false);
+  const showEveryGuide = () => { setShowAllGuides(true); setQuery(""); setType("All"); };
   const compare = useCompare();
   const compareLabels = defaultCompareLabels(L);
   const savedAnswers = useMemo(() => loadEligibilityAnswers("visit"), []);
   const verdict = visitEligibility(savedAnswers ?? {}, quadT(L));
-  const list = verdict.state === "no" && savedAnswers ? [] : GUIDES.filter((g) => {
+  const list = eligibilityHidesRoute(!!savedAnswers, verdict.state, showAllGuides) ? [] : GUIDES.filter((g) => {
     const q = query.trim().toLowerCase();
     const hay = `${g.destination} ${g.authority} ${g.formName} ${g.whereApply} ${g.feeNote} ${g.timeNote} ${g.special.join(" ")}`.toLowerCase();
     const matchesType = type === "All" || (type === "Schengen" ? g.schengen : !g.schengen);
-    return matchesType && (!scopedDest(query) || g.destination === scopedDest(query)) && (!q || q.split(/\s+/).every((w) => hay.includes(w)));
+    return matchesType && (!scopedDest(query, showAllGuides) || g.destination === scopedDest(query, showAllGuides)) && (!q || q.split(/\s+/).every((w) => hay.includes(w)));
   });
   return (
     <div className="mt-5 space-y-4">
@@ -1164,6 +1257,11 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
              `${GUIDES.length} visit country guides official authority, form, apply kahan karna hai, fee note, processing-time note aur full domain ke saath official apply links ke saath. Visit visa par kaam kabhi allowed nahi. Visa ki guarantee koi nahi de sakta — faisla embassy/authority ka hota hai. Apply aur payment sirf official site par karein; guaranteed visa ke naam par agent ko paisay kabhi na dein.`)}
         </p>
       </section>
+      {(!query.trim() || showAllGuides) && <ShowAllScopeBanner L={L} dest={selectedDest()} showAll={showAllGuides}
+        count={list.length} total={GUIDES.length}
+        nounEn="visit guides" nounUr="visit guides"
+        showAllLabelEn="Show all visit guides — every country" showAllLabelUr="Saaray visit guides dikhayein — har mulk ke"
+        onShowAll={showEveryGuide} onShowDestOnly={() => setShowAllGuides(false)} />}
       <section className={card} aria-label={L("Visit visa ka poora rasta", "Visit visa ka poora rasta")}>
         <h3 className="text-lg font-extrabold">{L("Pehle ye samjhein — visa chahiye ya nahi? (software batata hai)", "Pehle ye samjhein — visa chahiye ya nahi? (software batata hai)")}</h3>
         <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
@@ -1207,20 +1305,25 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
         </div>
         <FilterChips count={list.length} countLabel={L("visit guides shown", "visit guides dikh rahe hain")}
           clearLabel={L("Clear all filters", "Saaray filters clear karein")}
-          onClearAll={() => { setQuery(""); setType("All"); }}
+          onClearAll={showEveryGuide}
           chips={[
+            ...(showAllGuides ? [{ label: L("All countries — every guide", "Saaray mulk — har guide"), onRemove: () => setShowAllGuides(false) }] : []),
             ...(query.trim() ? [{ label: `${L("Search", "Search")}: ${query.trim()}`, onRemove: () => setQuery("") }] : []),
             ...(type !== "All" ? [{ label: type, onRemove: () => setType("All") }] : []),
           ]} />
       </section>
       <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-bold leading-relaxed" role="status">
-        {eligibilityBanner(!!savedAnswers, quadT(L))}
+        {showAllGuides && savedAnswers ? showAllEligibilityBanner(quadT(L)) : eligibilityBanner(!!savedAnswers, quadT(L))}
         {savedAnswers && verdict.notes.length > 0 && <span className="mt-1 block font-semibold">{verdict.notes.join(" ")}</span>}
       </p>
-      {savedAnswers && verdict.state === "no" && (
+      {savedAnswers && verdict.state === "no" && !showAllGuides && (
         <section className={`${card} text-center`} role="alert">
           <p className="font-bold">{L("No eligible visit option to show yet — funds + home ties first.", "Abhi dikhane ke liye koi eligible visit option nahi — pehle funds + home ties.")}</p>
           <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]">{verdict.notes.join(" ")}</p>
+          <button type="button" aria-label={L("Show all visit guides anyway — labelled not eligible", "Phir bhi saaray visit guides dikhayein — not eligible label ke saath")} onClick={showEveryGuide}
+            className="mt-3 min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2.5 font-extrabold">
+            {L("Show all visit guides anyway (labelled not eligible)", "Phir bhi saaray visit guides dikhayein (not eligible label ke saath)")}
+          </button>
         </section>
       )}
       {list.map((g) => {
@@ -1238,10 +1341,9 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
               <div><dt className="inline">{L("Official form / route:", "Official form / route:")} </dt><dd className="inline"><strong>{g.formName}</strong></dd></div>
               <div><dt className="inline">{L("Where you apply yourself:", "Aap khud kahan apply karein:")} </dt><dd className="inline">{g.whereApply}</dd></div>
-              <div><dt className="inline">{L("Official fee:", "Official fee:")} </dt><dd className="inline"><strong>{g.feeNote}</strong></dd></div>
-              <div><dt className="inline">{L("Processing time:", "Processing time:")} </dt><dd className="inline">{g.timeNote}</dd></div>
               <div><dt className="inline">{L("Documents / next step:", "Documents / agla qadam:")} </dt><dd className="inline">{L("Passport, photo, funds proof, travel plan, stay proof/invitation and insurance where the official list asks. Build the file, then submit yourself on the official portal.", "Passport, photo, funds proof, travel plan, stay proof/invitation aur jahan official list mange insurance. File banayein, phir official portal par khud submit karein.")}</dd></div>
             </dl>
+            <DeadlineFeeBox facts={guideDeadlineFee(g)} L={L} className="mt-3" />
             <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
               {g.special.map((x) => <li key={x}>{x}</li>)}
             </ul>
@@ -1261,8 +1363,8 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             <details className="mt-3 rounded-2xl border border-[var(--border)] p-3.5">
               <summary className="min-h-11 cursor-pointer font-extrabold">{L("Kharcha + refusal ki aam wajahen (software batata hai)", "Kharcha + refusal ki aam wajahen (software batata hai)")}</summary>
               <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
-                <li><strong>{L("Official fee:", "Official fee:")}</strong> {g.feeNote} <span className="text-[var(--dim)]">({L("checked", "check")} {g.lastChecked}; refusal par fee wapas nahi milti)</span></li>
-                <li><strong>{L("Processing time:", "Processing time:")}</strong> {g.timeNote}</li>
+                <li><strong>{L("Applying fee:", "Applying fee:")}</strong> {g.feeNote} <span className="text-[var(--dim)]">({L("checked", "check")} {g.lastChecked}; refusal par fee wapas nahi milti)</span></li>
+                <li><strong>{L("Deadline / apply timing:", "Deadline / apply timing:")}</strong> {guideDeadlineFee(g).deadline}</li>
                 <li><strong>{L("Insurance/hotel/ticket:", "Insurance/hotel/ticket:")}</strong> {g.schengen ? L("Schengen insurance €30,000 cover wali policy insurer se lein, price dates/age par hai — official requirement yehi hai, price andaza nahi diya.", "Schengen insurance €30,000 cover wali policy insurer se lein, price dates/age par hai — official requirement yehi hai, price andaza nahi diya.") : L("Hotel/ticket apni dates par official site/airline se check karein — software jaali andaza nahi deta.", "Hotel/ticket apni dates par official site/airline se check karein — software jaali andaza nahi deta.")}</li>
                 <li className="font-bold text-[var(--red)]">{L("Agent extra: guaranteed visa, jaali statement/booking, appointment bechna — sab dhoka hai. Official fee se zyada jo mangay, likha break-up mangein.", "Agent extra: guaranteed visa, jaali statement/booking, appointment bechna — sab dhoka hai. Official fee se zyada jo mangay, likha break-up mangein.")}</li>
               </ul>
@@ -1279,6 +1381,7 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
               <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[var(--red)]" aria-hidden />
               <span><strong>{L("Scam check:", "Scam check:")}</strong> {L("Never pay for a guaranteed visa, fake hotel booking, fake bank statement or appointment. Working on a visit visa can lead to refusal, deportation and bans.", "Guaranteed visa, jaali hotel booking, jaali bank statement ya appointment ke paisay kabhi na dein. Visit visa par kaam se refusal, deportation aur ban ho sakta hai.")}</span>
             </p>
+            <StepByStepLinks steps={guideStepLinks(g)} L={L} className="mt-3" />
             <div className="mt-3 flex flex-wrap gap-2">
               {first && <a href={first.url} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-[min(100%,17rem)] flex-1 flex-wrap items-center justify-center gap-2 rounded-xl text-center leading-snug bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                 {L("Apply on official site", "Official site par apply karein")} · <bdi dir="ltr">{domainOf(first.url)}</bdi> <ExternalLink size={16} aria-hidden />
@@ -1298,7 +1401,7 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
         <section className={`${card} text-center`}>
           <p className="font-bold">{L("No visit guide matches that search yet.", "Us search par abhi koi visit guide nahi mili.")}</p>
           <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--dim)]">{L("Try Thailand, United Kingdom, Canada, Germany or Schengen. We never guess a government link.", "Thailand, United Kingdom, Canada, Germany ya Schengen try karein. Hum government link ka andaza kabhi nahi lagatay.")}</p>
-          <button type="button" onClick={() => { setQuery(""); setType("All"); }} className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">{L("Show all visit guides", "Saaray visit guides dikhayein")}</button>
+          <button type="button" aria-label={L("Show all visit guides — every country", "Saaray visit guides dikhayein — har mulk ke")} onClick={showEveryGuide} className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">{L("Show all visit guides — every country", "Saaray visit guides dikhayein — har mulk ke")}</button>
         </section>
       )}
       <CompareTray labels={compareLabels} message={compare.message}
@@ -1310,11 +1413,12 @@ export function VisitDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             id: guide.destination, title: `${guide.destination} visit visa`, subtitle: guide.authority,
             url: first?.url ?? "", source: `${guide.authority} · ${L("checked", "check")} ${guide.lastChecked}`,
             deadline: null,
+            deadlineText: guideDeadlineFee(guide).deadline, applicationFee: guideDeadlineFee(guide).applicationFee,
             rows: [
               { label: L("Country", "Mulk"), value: guide.destination },
               { label: L("Visa type / validity", "Visa type / validity"), value: guide.schengen ? "Schengen short-stay — up to 90 days in any 180 days." : guide.formName },
-              { label: L("Official fee", "Official fee"), value: guide.feeNote },
-              { label: L("Processing time", "Processing time"), value: guide.timeNote },
+              { label: L("Deadline / apply timing", "Deadline / apply timing"), value: guideDeadlineFee(guide).deadline },
+              { label: L("Applying fee", "Applying fee"), value: guideDeadlineFee(guide).applicationFee },
               { label: L("Where to apply", "Apply kahan karein"), value: guide.whereApply },
               { label: L("Warnings", "Warnings"), value: guide.special.join(" ") },
             ],
@@ -1485,7 +1589,7 @@ function CvBuilder(props: { data: Dashboard | undefined; L: LFn; invalidate: () 
         <p className="mt-1 text-sm leading-relaxed">{guide.note}</p>
         <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
           {L("Guidance only, not a guarantee. Employer/university instructions always win.", "Sirf guidance hai, guarantee nahi. Employer/university ki instructions sab se pehle hain.")}
-          {guide.source && <> {L("Official guidance", "Official guidance")}: <a className="font-bold underline" href={guide.source} target="_blank" rel="noreferrer">{domainOf(guide.source)}</a> · {L("checked", "check")} 17 Dec 2026</>}
+          {guide.source && <> {L("Official guidance", "Official guidance")}: <a className="font-bold underline" href={guide.source} target="_blank" rel="noreferrer">{domainOf(guide.source)}</a> · {L("checked", "check")} 17 Dec 2026 · {L("Deadline / apply timing", "Deadline / apply timing")}: {OFFICIAL_INFO_LINK_FACTS.deadline} {L("Applying fee", "Applying fee")}: {OFFICIAL_INFO_LINK_FACTS.applicationFee}</>}
         </p>
       </div>
       <div className="mt-4 grid gap-4">
@@ -1737,6 +1841,7 @@ export function FeesCalculator(props: { L: LFn; currency?: string }) {
         </div>
       </div>
       <p className="mt-3 text-sm leading-relaxed text-[var(--dim)]">{route.note}</p>
+      <DeadlineFeeBox facts={feeRouteDeadlineFee(route)} L={L} className="mt-3" />
       <a href={route.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
         {L("Verify on official site", "Official site par verify karein")} <ExternalLink size={15} aria-hidden />
       </a>
@@ -1968,6 +2073,7 @@ export function ScamChecker(props: { data: Dashboard | undefined; L: LFn; lang: 
             {L("Verify before any payment: BEOE licence + Permission Number for jobs; official portal for visas/scholarships. Information only — we have no link with any agent or agency, and this system never collects fees, documents, passwords or OTPs.",
                "Koi payment se pehle verify karein: job ke liye BEOE licence + Permission Number; visa/scholarship ke liye official portal. Yeh sirf information hai — kisi agent ya agency se hamara koi link nahi, aur yeh system fees, documents, passwords ya OTP kabhi collect nahi karta.")}
           </p>
+          <DeadlineFeeBox L={L} compact className="mt-3" facts={jobDeadlineFee(JOB_CHANNELS.find((j) => j.id === "beoe-oep-list")!)} />
           <div className="mt-3 flex flex-wrap gap-2">
             <a href="https://beoe.gov.pk/list-of-oeps?amp%3Border=asc&%3Bpage=7&pe=all&show=active&sort=licence_valid.licence_num&direction=desc&page=12" target="_blank" rel="noreferrer" className="rounded-xl bg-[#1d4ed8] px-4 py-2.5 text-sm font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
               {L("Verify OEP licence (BEOE)", "OEP licence verify karein (BEOE)")}
@@ -2011,11 +2117,13 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
         id: `saved-${a.id}`, title: displayTitle(s), subtitle: `${s.institution} · ${s.country} · ${s.level}`,
         url: s.url, source: `${s.source} · ${L("checked", "check")} ${s.lastChecked}`,
         deadline: s.deadline, deadlineStatus: effectiveStatus(s), deadlineChipLabel: s.deadlineChipLabel, warning: s.warning,
+        deadlineText: studyDeadlineFee(s).deadline, applicationFee: studyDeadlineFee(s).applicationFee,
         rows: [
           { label: L("Country", "Mulk"), value: s.country },
           { label: L("Funding type", "Funding type"), value: `${FUNDING_LABELS[fundingKind(s)]}${fundingTags(s).length ? ` · ${fundingTags(s).join(", ")}` : ""}. ${s.funding}` },
-          { label: L("Deadline", "Deadline"), value: `${deadlineChipText(s.deadline, effectiveStatus(s), compareLabels, s.deadlineChipLabel)}${s.deadline && !s.deadlineChipLabel ? ` (${s.deadline})` : ""} — ${s.deadlineNote}` },
-          { label: L("Fee / cost", "Fee / kharcha"), value: s.tuitionNote ?? (s.budget === "Free to apply" ? L("Free to apply — confirm any programme fee on the official page.", "Apply free hai — programme fee official page par confirm karein.") : `${L("Budget level", "Budget level")}: ${s.budget}. ${L("Exact fee — check official page.", "Exact fee — official page check karein.")}`) },
+          { label: L("Deadline / apply timing", "Deadline / apply timing"), value: `${studyDeadlineFee(s).deadline} ${s.deadlineNote}` },
+          { label: L("Applying fee", "Applying fee"), value: studyDeadlineFee(s).applicationFee },
+          { label: L("Tuition / total cost (not applying fee)", "Tuition / kul kharcha (applying fee nahi)"), value: tuitionText(s, L) },
           { label: L("IELTS / English", "IELTS / English"), value: `${requirementFor(s).ieltsAnswer} ${L("Minimum:", "Minimum:")} ${requirementFor(s).ieltsOverall}; ${L("each module:", "har module:")} ${requirementFor(s).ieltsEachModule}` },
           { label: L("Level / field", "Level / field"), value: `${s.level} · ${verifiedFields(s).length ? verifiedFields(s).join(", ") : s.subjects.join(", ")}` },
           { label: L("Your eligibility", "Aap ki eligibility"), value: (() => { const v = studyEligibility(s, loadEligibilityAnswers("study") ?? {}, quadT(L), { nationality: loadGlobalContext().nationality }); return yourEligibility("study", v.state, v.notes); })() },
@@ -2027,11 +2135,12 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
       if (j) return {
         id: `saved-${a.id}`, title: j.title, subtitle: `${j.source} · ${j.countries.join(", ")}`,
         url: j.url, source: `${j.source} · ${L("checked", "check")} ${j.lastChecked}`, deadline: null,
+        deadlineText: jobDeadlineFee(j).deadline, applicationFee: jobDeadlineFee(j).applicationFee,
         rows: [
           { label: L("Country", "Mulk"), value: j.countries.join(", ") },
           { label: L("Funding type", "Funding type"), value: L("No scholarship — a job. Nobody may charge you for a job.", "Scholarship nahi — job hai. Job ke liye koi paisa nahi le sakta.") },
-          { label: L("Deadline", "Deadline"), value: j.deadlineNote ?? L("Live official list — demands change daily; check official page.", "Live official list — demands roz badalti hain; official page check karein.") },
-          { label: L("Fee / cost", "Fee / kharcha"), value: j.costNote ?? check },
+          { label: L("Deadline / apply timing", "Deadline / apply timing"), value: jobDeadlineFee(j).deadline },
+          { label: L("Applying fee", "Applying fee"), value: jobDeadlineFee(j).applicationFee },
           { label: L("IELTS / English", "IELTS / English"), value: check },
           { label: L("Level / field", "Level / field"), value: j.trades.join(", ") },
           { label: L("Your eligibility", "Aap ki eligibility"), value: (() => { const v = workEligibility(j, loadEligibilityAnswers("work") ?? {}, quadT(L), { nationality: loadGlobalContext().nationality }); return yourEligibility("work", v.state, v.notes); })() },
@@ -2043,11 +2152,12 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
       if (g) return {
         id: `saved-${a.id}`, title: `${g.destination} visit visa`, subtitle: g.authority,
         url: g.links[0]?.url ?? "", source: `${g.authority} · ${L("checked", "check")} ${g.lastChecked}`, deadline: null,
+        deadlineText: guideDeadlineFee(g).deadline, applicationFee: guideDeadlineFee(g).applicationFee,
         rows: [
           { label: L("Country", "Mulk"), value: g.destination },
           { label: L("Funding type", "Funding type"), value: check },
-          { label: L("Deadline", "Deadline"), value: g.timeNote },
-          { label: L("Fee / cost", "Fee / kharcha"), value: g.feeNote },
+          { label: L("Deadline / apply timing", "Deadline / apply timing"), value: guideDeadlineFee(g).deadline },
+          { label: L("Applying fee", "Applying fee"), value: guideDeadlineFee(g).applicationFee },
           { label: L("IELTS / English", "IELTS / English"), value: check },
           { label: L("Level / field", "Level / field"), value: g.formName },
           { label: L("Your eligibility", "Aap ki eligibility"), value: (() => { const v = visitEligibility(loadEligibilityAnswers("visit") ?? {}, quadT(L)); return yourEligibility("visit", v.state, v.notes); })() },
@@ -2057,11 +2167,13 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
     return {
       id: `saved-${a.id}`, title: a.title, subtitle: a.kind,
       url: "", source: check, deadline: a.deadline,
+      deadlineText: a.deadline ? `Saved date: ${a.deadline} — confirm current deadline/status on the official page.` : "No confirmed deadline saved — check the official page.",
+      applicationFee: "Exact applying fee not confirmed for this saved item — check the official page before paying.",
       rows: [
         { label: L("Country", "Mulk"), value: check },
         { label: L("Funding type", "Funding type"), value: check },
-        { label: L("Deadline", "Deadline"), value: a.deadline ?? check },
-        { label: L("Fee / cost", "Fee / kharcha"), value: check },
+        { label: L("Deadline / apply timing", "Deadline / apply timing"), value: a.deadline ? `Saved date: ${a.deadline} — confirm current deadline/status on the official page.` : check },
+        { label: L("Applying fee", "Applying fee"), value: "Exact applying fee not confirmed for this saved item — check the official page before paying." },
         { label: L("IELTS / English", "IELTS / English"), value: check },
         { label: L("Level / field", "Level / field"), value: check },
       ],
@@ -2115,11 +2227,17 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
         <ul className="mt-3 space-y-2">
           {alerts.map((a) => {
             const study = a.kind === "study" ? STUDY.find((x) => x.id === a.refId) : undefined;
+            const job = a.kind === "work" ? JOB_CHANNELS.find((x) => x.id === a.refId) : undefined;
+            const guide = a.kind === "visit" ? GUIDES.find((x) => x.destination === a.refId) : undefined;
+            const facts = study ? studyDeadlineFee(study) : job ? jobDeadlineFee(job) : guide ? guideDeadlineFee(guide) : {
+              deadline: a.deadline ? `Saved date: ${a.deadline} — confirm current deadline/status on the official page.` : "No confirmed deadline saved — check the official page.",
+              applicationFee: "Exact applying fee not confirmed for this saved item — check the official page before paying.",
+            };
             return (
-              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] p-3.5">
+              <li key={a.id} className="grid gap-2 rounded-2xl border border-[var(--border)] p-3.5">
+                <span className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 flex-1 font-semibold">
                   {study?.title ?? a.title}
-                  {liveDeadline(a) && !study?.deadlineChipLabel && <span className="block text-sm font-semibold text-[var(--dim)]">{L("Deadline", "Deadline")}: {liveDeadline(a)}</span>}
                   {study?.warning && <span role="alert" className="mt-1 block font-extrabold leading-relaxed text-[var(--red)]">{study.warning}</span>}
                 </span>
                 <DaysLeftChip deadline={study ? study.deadline : a.deadline}
@@ -2129,6 +2247,8 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
                   <CompareButton active={compare.ids.includes(`saved-${a.id}`)} title={a.title} labels={compareLabels}
                     onToggle={() => compare.toggle(`saved-${a.id}`, compareLabels.maxThree)} />
                 )}
+                </span>
+                <DeadlineFeeBox facts={facts} L={L} compact />
               </li>
             );
           })}
@@ -2154,7 +2274,7 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
               </li>
             );
           })}
-          {alerts.length === 0 && expiryAlerts.length === 0 && trackerAlerts.length === 0 && <li className="rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">{L("Nothing saved yet — tap “Save + alert” on any scholarship or job channel and it will appear here with its deadline.", "Abhi kuch save nahi — kisi scholarship ya job channel par “Save + alert” dabayein, woh deadline ke saath yahan aa jayega.")}</li>}
+          {alerts.length === 0 && expiryAlerts.length === 0 && trackerAlerts.length === 0 && <li className="rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">{L("Nothing saved yet — tap “Add to Favourites + alert” on any scholarship or job channel and it will appear here with its deadline.", "Abhi kuch save nahi — kisi scholarship ya job channel par “Favourites mein dalen + alert” dabayein, woh deadline ke saath yahan aa jayega.")}</li>}
         </ul>
         {alerts.length > 0 && (
           <>
@@ -2188,7 +2308,8 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
             <li key={s.id} className="rounded-2xl border border-[var(--border)] p-3">
               <p className="font-bold leading-snug">{s.title}</p>
               <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                <strong>{L("Deadline", "Deadline")}:</strong> {s.deadline ?? L("Per official call", "Official call ke mutabiq")} ·{" "}
+                <strong>{L("Deadline / apply timing", "Deadline / apply timing")}:</strong> {studyDeadlineFee(s).deadline} ·{" "}
+                <strong>{L("Applying fee", "Applying fee")}:</strong> {studyDeadlineFee(s).applicationFee} ·{" "}
                 <strong>{L("Last checked", "Last check")}:</strong> {s.lastChecked} ·{" "}
                 {isExpired(s.deadline) ? <span className="font-bold text-[var(--red)]">{L("CLOSED — deadline passed", "BAND — deadline guzar gayi")}</span> : <span className="font-bold text-[var(--teal)]">{effectiveStatus(s)}</span>}
               </p>
@@ -2199,7 +2320,8 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
             <li key={j.id} className="rounded-2xl border border-[var(--border)] p-3">
               <p className="font-bold leading-snug">{j.title}</p>
               <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                <strong>{L("Deadline", "Deadline")}:</strong> {L("Live official list", "Live official list")} ·{" "}
+                <strong>{L("Deadline / apply timing", "Deadline / apply timing")}:</strong> {jobDeadlineFee(j).deadline} ·{" "}
+                <strong>{L("Applying fee", "Applying fee")}:</strong> {jobDeadlineFee(j).applicationFee} ·{" "}
                 <strong>{L("Last checked", "Last check")}:</strong> {j.lastChecked} ·{" "}
                 <span className="font-bold text-[var(--teal)]">{L("Live", "Live")}</span>
               </p>

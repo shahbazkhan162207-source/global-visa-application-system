@@ -9,7 +9,7 @@ type Ctx,
 } from "@hatch/space-sdk";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import * as schema from "./schema";
-import { AuthActions, googleConfigured, requireAccountId, resolveAccountId } from "./auth";
+import { AuthActions, appleConfigured, googleConfigured, requireAccountId, resolveAccountId } from "./auth";
 import {
   ACCOUNT_LIMITS, assertBurst, assertUnderLimit, isoDateOrNull,
   jsonObjectString, maskEmail,
@@ -398,6 +398,13 @@ const WATCHLIST: { title: string; url: string; source: string; category: string;
   { title: "CYBERSURE — Cybersecurity and Assurance (Erasmus Mundus) — application deadline 4 January 2027, 23:59 GMT+1 (Multiple countries (Erasmus+))", url: "https://www.cybersure-master.eu/admission", source: "cybersure-master.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): CYBERSURE application deadline 4 January 2027, 23:59 GMT+1 with all documents. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. English test results must reach the Admissions Office by 18 January 2027, no exception. Outside EU/EEA: final degree certificate + consolidated transcripts due by 4 January. Full and partial scholarships; Erasmus Mundus scholarship covers tuition, travel and monthly living allowance (no amount stated on the official page).", openUntil: "2027-01-04", verifiedAt: "2026-12-29" },
   { title: "IMSISS — Security, Intelligence and Strategic Studies (Erasmus Mundus) — scholarship deadline 7 January 2027, 13:00 UK time (Multiple countries (Erasmus+))", url: "https://www.securityintelligence-erasmusmundus.eu/apply/", source: "securityintelligence-erasmusmundus.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): IMSISS scholarship deadline 7 January 2027, 13:00 UK time, all documents including English proof by then. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. WARNING: you must first hold a conditional or unconditional University of Glasgow offer — 'holding for documents' status at the deadline means you will not be considered for a scholarship at all. Full tuition incl. deposit, insurance and monthly subsistence options on the official funding page. Results April 2027.", openUntil: "2027-01-07", verifiedAt: "2026-12-29" },
   { title: "Europubhealth+ — European Master in Public Health (Erasmus Mundus) — scholarship deadline 8 January 2027, 13:00 CET, January round only (Multiple countries (Erasmus+))", url: "https://www.europubhealth.org/application-procedure/", source: "europubhealth.org", category: "scholarship", note: "OPEN (checked 29 Dec 2026): Europubhealth+ scholarship deadline 8 January 2027, 13:00 CET — scholarships only in the January round; the 24 March 2027, 13:00 CET deadline is self-funded only, not for a scholarship. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. Language proficiency is mandatory (no review without it), apply on eMundus in English, choose two different countries (neither your residence country at enrolment). Interview 18 February 2027, results mid-March 2027.", openUntil: "2027-01-08", verifiedAt: "2026-12-29" },
+  { title: "GLOCAL — Global Markets, Local Creativities (Erasmus Mundus) — scholarship deadline 14 January 2027, 13:00 UK time (Multiple countries (Erasmus+))", url: "https://globallocal-erasmusmundus.eu/how-to-apply/", source: "globallocal-erasmusmundus.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): GLOCAL scholarship deadline 14 January 2027, 13:00 UK time, all tracks; Glasgow online only, no email; all documents including English proof at initial submission, no resubmission; one track only; Track H not recruiting 2027; outcome April 2027. Applying fee: exact fee not confirmed here — check official programme page before paying. Programme-only date; Erasmus Mundus has no single deadline.", openUntil: "2027-01-14", verifiedAt: "2026-12-29" },
+  { title: "Euroculture 2027–2029 (Erasmus Mundus) — scholarship complete application by 15 January 2027 (Multiple countries (Erasmus+))", url: "https://www.euroculturemaster.eu/application-procedure", source: "euroculturemaster.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): Euroculture scholarship complete application by 15 January 2027; no closing time stated officially, submit a day early. Bachelor completion proof by 15 January, diploma itself not required then. Humanities/Social Sciences; several fields generally unsuitable; IELTS Academic 6.5 no section below 6.5. Self-funded recommended non-EU/EEA 1 May 2027, EU/EEA 1 June 2027. Applying fee: exact fee not confirmed here — check official page. Programme-only date.", openUntil: "2027-01-15", verifiedAt: "2026-12-29" },
+  { title: "GEM — Geo-information and Earth Observation (Erasmus Mundus) — deadline 15 January 2027, 23:59 CET, no application fee (Multiple countries (Erasmus+))", url: "https://www.gem-msc.eu/apply-to-gem/", source: "gem-msc.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): GEM deadline 15 January 2027, 23:59 CET; automatic scholarship consideration, no separate form, NO application fee; one track only, no change; English test completed before deadline, late results not accepted; recorded interview Feb–Mar for top about 25/track; results 31 March 2027. Programme-only date.", openUntil: "2027-01-15", verifiedAt: "2026-12-29" },
+  { title: "CLMCE — Children’s Literature, Media and Cultural Entrepreneurship (Erasmus Mundus) — scholarship deadline 22 January 2027, 13:00 UK time (Multiple countries (Erasmus+))", url: "https://www.gla.ac.uk/postgraduate/erasmusmundus/clmce/howtoapply/", source: "gla.ac.uk", category: "scholarship", note: "OPEN (checked 29 Dec 2026): CLMCE scholarship deadline 22 January 2027, 13:00 UK time; Glasgow online only; 42 days once started; all documents including English at initial submission, no resubmission except final degree if currently studying; outcome April 2027. Self-funded EU/Intl 8 July 2027 23:59 UK, UK 24 August 2027. Applying fee: exact fee not confirmed here — check official page. Programme-only date.", openUntil: "2027-01-22", verifiedAt: "2026-12-29" },
+  { title: "FIPDes — Food Innovation and Product Design (Erasmus Mundus) — first-round online application before 25 January 2027, 14:00 CET (Multiple countries (Erasmus+))", url: "https://www.fipdes.eu/?FIPDes-application-Calendar-Deadlines", source: "fipdes.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): FIPDes first round online application before 25 January 2027, 14:00 CET; only first round has Erasmus Mundus scholarship chance; validate application, no post/email documents; results April 2027 latest. Applying fee: exact fee not confirmed here — check official page. Programme-only date.", openUntil: "2027-01-25", verifiedAt: "2026-12-29" },
+  { title: "EPOG-JM — Economic Policies for the Global Bifurcation (Erasmus Mundus) — deadline 27 January 2027, 13:00 Paris time (Multiple countries (Erasmus+))", url: "https://www.epog.eu/admission-and-scholarships/admission/", source: "epog.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): EPOG-JM 2-year 2027–2029 deadline 27 January 2027, 13:00 Paris time; interviews March 2027, results end March 2027; separate 1-year EPOG closed, opening March/April expected — do not confuse. Applying fee: exact fee not confirmed here — check official page. Programme-only date.", openUntil: "2027-01-27", verifiedAt: "2026-12-29" },
+  { title: "GLODEP — Global Development Policy (Erasmus Mundus) — 1st scholarship call to 31 January 2027 (Multiple countries (Erasmus+))", url: "https://glodep.eu/admission/criteria-and-requirements/", source: "glodep.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): GLODEP 1st call 5 November 2026–31 January 2027 for EMJM/GLODEP scholarship seekers; no closing time stated officially, submit a day early. 2nd call 1 February–15 March 2027 self-paid only. Applying fee: exact fee not confirmed here — check official page. Programme-only date; follow programme page, not generic deadlines.", openUntil: "2027-01-31", verifiedAt: "2026-12-29" },
     { title: "Stipendium Hungaricum 2027/28 — both portals close 1 Feb 2027: HEC 16:00 PKT, Tempus 14:00 CET (Hungary)", url: "https://stipendiumhungaricum.hu/news/application-deadline-extended-to-1-february-2027-important-updates-for-applicants/", source: "stipendiumhungaricum.hu", category: "scholarship", note: "OPEN — CONFIRMED (HEC announcement 23 Dec 2026; Tempus news 22 Dec 2026): both portals close 1 February 2027 (HEC 16:00 PKT; Tempus 14:00 CET). 15 January 2027 was the original date — extended to 1 February 2027. BOTH portals mandatory (scholarship.hec.gov.pk and apply.stipendiumhungaricum.hu); HAT/USAT minimum 50% mandatory (HAT validity 2 years, USAT 1 year). Finish both well before 1 February.", openUntil: "2027-02-01", verifiedAt: "2026-12-28" },
   { title: "Chinese Government Scholarship (CSC) 2027-28 via HEC — 61 seats for Pakistan, HEC portal deadline 5 January 2027, 4:00 PM Pakistan time (China)", url: "https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx", source: "hec.gov.pk", category: "scholarship", note: "OPEN (checked 28 Dec 2026): 61 seats for Pakistan (25 Bachelors, 21 Masters, 15 PhD). Apply on BOTH portals: HEC scholarship portal (scholarship.hec.gov.pk) AND campuschina.org (Type A) — one portal alone is not complete. Only applications marked SUBMITTED on the HEC portal are considered; SAVED ones are not. HEC deadline 5 January 2027, 4:00 PM Pakistan time.", openUntil: "2027-01-05", verifiedAt: "2026-12-26" },
     { title: "France Excellence Eiffel Scholarship 2027 — 6 January 2027 is institution-only, NOT the student deadline (France)", url: "https://www.campusfrance.org/en/actu/call-for-france-excellence-eiffel-applications-2027", source: "campusfrance.org", category: "scholarship", note: "OPEN (checked 29 Dec 2026, official Campus France call page): headline says open until 8 January 2027, body says 6 January 2027 and exclusively for French higher education institutions — applications must be submitted solely by the institutions, a student cannot apply directly. 6 JANUARY 2027 IS NOT YOUR DEADLINE: it is the institution's date to send the file to Campus France (treat 6 January as the safe institution date). Your real deadline is your French institution's earlier internal deadline, and many may already have passed in November–December 2026 — contact its International Relations office immediately and confirm your internal deadline. Results from 12 April 2027.", openUntil: "2027-01-06", verifiedAt: "2026-12-29" },
@@ -480,9 +487,134 @@ async function countAccountRows(db: Db, table: AccountTable, accountId: number):
 function launchSetup() {
   return {
     database: true, adminPanel: true,
-    googleLoginLive: googleConfigured(),
+    googleLoginLive: googleConfigured(), appleLoginLive: appleConfigured(),
     emailProviderLive: false, customDomainLive: false,
   };
+}
+
+
+/* ---------- Account inbox matching (29 Dec 2026) ----------
+   Conservative matching from the signed-in user's OWN interests,
+   favourites and profile preferred countries against real official
+   visa_updates rows. A specific-country interest only matches an
+   update that actually names that country (or is a multi-country
+   Erasmus update for a European destination); another country's
+   update is never shown as matched merely because it is new. */
+const INBOX_CATEGORY_MAP: Record<string, string[]> = {
+  study: ["scholarship", "study"],
+  work: ["job", "work"],
+  visit: ["visa", "visit"],
+  hajj: ["hajj-umrah"],
+  business: ["visa", "business"],
+  family: ["visa", "family"],
+  medical: ["visa", "medical"],
+  transit: ["visa", "transit"],
+};
+const EUROPE_DESTINATIONS = new Set([
+  "germany", "france", "italy", "spain", "netherlands", "belgium", "austria",
+  "hungary", "poland", "czechia", "czech republic", "slovakia", "slovenia",
+  "croatia", "romania", "bulgaria", "greece", "portugal", "ireland",
+  "denmark", "sweden", "finland", "norway", "iceland", "estonia", "latvia",
+  "lithuania", "malta", "cyprus", "luxembourg", "united kingdom", "uk",
+]);
+function inboxSlug(v: string): string {
+  return v.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+interface InboxUpdateRow {
+  id: number; title: string; snippet: string; url: string; source: string;
+  category: string; status: string; fetchedAt: Date;
+  firstSeenAt: Date | null; changedAt: Date | null; publishedAt: Date | null;
+  changeNote: string;
+}
+async function loadMyInbox(ctx: Ctx, accountId: number) {
+  const db = ctx.db<typeof schema>();
+  const [updates, interests, saved, profileRows, reads] = await Promise.all([
+    db.select().from(schema.visaUpdates).orderBy(desc(schema.visaUpdates.id)).limit(110),
+    db.select().from(schema.userInterests).where(eq(schema.userInterests.accountId, accountId)),
+    db.select().from(schema.savedItems).where(eq(schema.savedItems.accountId, accountId)),
+    db.select().from(schema.userProfile).where(eq(schema.userProfile.accountId, accountId)),
+    db.select().from(schema.inboxReads).where(eq(schema.inboxReads.accountId, accountId)),
+  ]);
+  let preferred: string[] = [];
+  try {
+    const parsed = JSON.parse(profileRows[0]?.dataJson ?? "{}") as Record<string, unknown>;
+    if (typeof parsed["countries"] === "string") {
+      preferred = parsed["countries"].split(/[,;]/).map((x) => x.trim()).filter(Boolean).slice(0, 12);
+    }
+  } catch { preferred = []; }
+  const readKeys = new Set(reads.map((r) => r.updateKey));
+  const seen = new Set<string>();
+  const items: {
+    key: string; id: number; title: string; snippet: string; url: string;
+    source: string; category: string; status: string; country: string;
+    matchReason: string; read: boolean; fetchedAt: string;
+    firstSeenAt: string | null; changedAt: string | null;
+    publishedAt: string | null; changeNote: string;
+  }[] = [];
+  for (const u of updates as InboxUpdateRow[]) {
+    const key = canonicalUrl(u.url);
+    if (seen.has(key)) continue;
+    const text = `${u.title} ${u.snippet} ${u.source} ${u.url}`.toLowerCase();
+    const textSlug = inboxSlug(text);
+    let country = "";
+    let reason = "";
+    // 1) Favourite match: exact refId slug or exact saved title.
+    for (const fav of saved) {
+      const refSlug = inboxSlug(fav.refId.replace(/^(study|work|visit)-/, ""));
+      const titleHit = fav.title.trim().length >= 8 && text.includes(fav.title.trim().toLowerCase());
+      if ((refSlug.length >= 4 && textSlug.includes(refSlug)) || titleHit) {
+        reason = `Favourite: ${fav.title}`;
+        break;
+      }
+    }
+    // 2) Interest match: category + destination actually named.
+    if (!reason) {
+      for (const interest of interests) {
+        const cats = INBOX_CATEGORY_MAP[interest.purpose] ?? [interest.purpose];
+        if (!cats.includes(u.category)) continue;
+        const dest = interest.destination.trim();
+        if (!dest || dest.toLowerCase() === "any") {
+          reason = `Your saved interest: ${interest.purpose}`;
+          country = dest;
+          break;
+        }
+        const destLower = dest.toLowerCase();
+        const named = text.includes(destLower) || textSlug.includes(inboxSlug(dest))
+          || (destLower === "turkey (türkiye)" && (text.includes("türkiye") || text.includes("turkey")))
+          || (destLower === "united kingdom" && (text.includes("united kingdom") || text.includes("gov.uk")))
+          || (EUROPE_DESTINATIONS.has(destLower) && text.includes("erasmus"));
+        if (named) {
+          reason = `Your saved interest: ${interest.purpose} · ${dest}`;
+          country = dest;
+          break;
+        }
+      }
+    }
+    // 3) Profile preferred-country match.
+    if (!reason) {
+      for (const c of preferred) {
+        if (text.includes(c.toLowerCase()) || textSlug.includes(inboxSlug(c))) {
+          reason = `Preferred country in your profile: ${c}`;
+          country = c;
+          break;
+        }
+      }
+    }
+    if (!reason) continue;
+    seen.add(key);
+    items.push({
+      key, id: u.id, title: u.title, snippet: displaySnippet(u), url: u.url,
+      source: u.source, category: u.category,
+      status: (u.status === "new" || u.status === "changed") && neverNewOrChanged(u.title, u.url, u.publishedAt) ? "current" : u.status,
+      country, matchReason: reason, read: readKeys.has(key),
+      fetchedAt: u.fetchedAt.toISOString(),
+      firstSeenAt: u.firstSeenAt ? u.firstSeenAt.toISOString() : null,
+      changedAt: u.changedAt ? u.changedAt.toISOString() : null,
+      publishedAt: u.publishedAt ? u.publishedAt.toISOString() : null,
+      changeNote: u.changeNote,
+    });
+  }
+  return { items, unread: items.filter((x) => !x.read).length, hasBasis: interests.length > 0 || saved.length > 0 || preferred.length > 0 };
 }
 
 export const Actions = {
@@ -498,7 +630,7 @@ export const Actions = {
       checkedAt: z.string(),
       launchSetup: z.object({
         database: z.boolean(), adminPanel: z.boolean(),
-        googleLoginLive: z.boolean(), emailProviderLive: z.boolean(),
+        googleLoginLive: z.boolean(), appleLoginLive: z.boolean(), emailProviderLive: z.boolean(),
         customDomainLive: z.boolean(),
       }),
     }),
@@ -1492,7 +1624,7 @@ export const Actions = {
       updatesTotal: z.number(), updatesLatestAt: z.string().nullable(),
       launchSetup: z.object({
         database: z.boolean(), adminPanel: z.boolean(),
-        googleLoginLive: z.boolean(), emailProviderLive: z.boolean(),
+        googleLoginLive: z.boolean(), appleLoginLive: z.boolean(), emailProviderLive: z.boolean(),
         customDomainLive: z.boolean(),
       }),
     }),
@@ -1685,8 +1817,10 @@ export const Actions = {
     request: z.object({ token: z.string().max(200).optional() }),
     response: z.object({
       interests: z.array(z.object({
+        id: z.number(),
         purpose: z.string(), destination: z.string(), homeCountry: z.string(),
-        groupKey: z.string(), alertConsent: z.boolean(), updatedAt: z.string(),
+        groupKey: z.string(), detailsJson: z.string(),
+        alertConsent: z.boolean(), updatedAt: z.string(),
       })),
     }),
     async handler(ctx, args) {
@@ -1697,12 +1831,74 @@ export const Actions = {
         .orderBy(desc(schema.userInterests.updatedAt));
       return {
         interests: rows.map((r) => ({
+          id: r.id,
           purpose: r.purpose, destination: r.destination,
           homeCountry: r.homeCountry, groupKey: r.groupKey,
+          detailsJson: r.detailsJson,
           alertConsent: r.alertConsent === 1,
           updatedAt: r.updatedAt.toISOString(),
         })),
       };
+    },
+  }),
+
+
+  deleteInterest: defineAction({
+    description: "Deletes one of the signed-in user's own saved interests/Guides by id so they can start new data without deleting their account, favourites or applications. Login required; another user's interest can never be deleted.",
+    request: z.object({ token: z.string().max(200).optional(), id: z.number().int().positive() }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      await db.delete(schema.userInterests).where(and(
+        eq(schema.userInterests.id, args.id),
+        eq(schema.userInterests.accountId, accountId),
+      ));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  getMyInbox: defineAction({
+    description: "Returns the signed-in user's own mailbox: real official updates matched conservatively to their saved interests, favourites and profile preferred countries, with country/category labels and per-account read/unread state. Login required; another user's interests, favourites or read state are never returned, and no message is invented.",
+    request: z.object({ token: z.string().max(200).optional() }),
+    response: z.object({
+      items: z.array(z.object({
+        key: z.string(), id: z.number(), title: z.string(), snippet: z.string(),
+        url: z.string(), source: z.string(), category: z.string(), status: z.string(),
+        country: z.string(), matchReason: z.string(), read: z.boolean(),
+        fetchedAt: z.string(), firstSeenAt: z.string().nullable(),
+        changedAt: z.string().nullable(), publishedAt: z.string().nullable(),
+        changeNote: z.string(),
+      })),
+      unread: z.number(), hasBasis: z.boolean(),
+    }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      return loadMyInbox(ctx, accountId);
+    },
+  }),
+
+  markInboxRead: defineAction({
+    description: "Marks one matched inbox update (or all currently matched updates when all=true) as read for the signed-in user only. Login required; keys that are not in the user's own matched inbox are ignored.",
+    request: z.object({
+      token: z.string().max(200).optional(),
+      key: z.string().max(500).optional(),
+      all: z.boolean().default(false),
+    }),
+    response: z.object({ ok: z.boolean(), unread: z.number() }),
+    async handler(ctx, args) {
+      const accountId = await requireAccountId(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const inbox = await loadMyInbox(ctx, accountId);
+      const targets = args.all
+        ? inbox.items.filter((x) => !x.read).map((x) => x.key)
+        : inbox.items.filter((x) => x.key === args.key && !x.read).map((x) => x.key);
+      for (const key of targets.slice(0, 110)) {
+        await db.insert(schema.inboxReads).values({ accountId, updateKey: key, readAt: new Date() });
+      }
+      ctx.invalidateQueries();
+      return { ok: true, unread: Math.max(0, inbox.unread - targets.length) };
     },
   }),
 

@@ -11,10 +11,13 @@ import { downloadBlob, textDocumentPdf } from "./file-tools";
 import { GUIDES } from "./visa-data";
 import { directoryCountryFor } from "./global-flow";
 import { ListingWarning } from "./compare";
+import { StepByStepLinks, singleLinkStepLinks, studyStepLinks } from "./step-links";
+import { DeadlineFeeBox, DIRECTORY_UNIVERSITY_FACTS, HAJJ_PAKISTAN_FACTS, OFFICIAL_INFO_LINK_FACTS, UMRAH_OFFICIAL_FACTS, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
 import { SUBFIELD_LABELS, SUBFIELD_TITLES, directoryMatchTier, directoryMatchedSubfields, fieldGroup, groupDirectoryByField, groupIdForFieldLabel, groupListingsByField, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, listingMatchesLevel, parseSelection, selectedFieldTitle } from "./field-groups";
 import {
-  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, hajjEligibility,
-  loadEligibilityAnswers, studyEligibility, visitEligibility, workEligibility,
+  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, eligibilityHidesRoute,
+  hajjEligibility, loadEligibilityAnswers, showAllEligibilityBanner,
+  studyEligibility, visitEligibility, workEligibility,
 } from "./eligibility";
 const FIELDS = actionFields<typeof Actions>();
 
@@ -34,11 +37,11 @@ function SaveButton(props: { L: LFn; saved: SavedRef[]; invalidate?: () => void;
   });
   return (
     <button type="button" disabled={mut.isPending} onClick={() => mut.mutate()}
-      aria-label={isSaved ? `Remove saved ${props.title}` : `Save ${props.title}`}
+      aria-label={isSaved ? `Remove from Favourites ${props.title}` : `Add to Favourites ${props.title}`}
       aria-pressed={isSaved}
       className={`flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-bold ${isSaved ? "border-[#a67c1f] bg-[#a67c1f]/15" : "border-[var(--border)]"}`}>
       {isSaved ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}
-      {isSaved ? props.L("Saved", "Save ho gaya") : props.L("Save", "Save karein")}
+      {isSaved ? props.L("In Favourites", "Favourites mein hai") : props.L("Add to Favourites", "Favourites mein dalen")}
     </button>
   );
 }
@@ -57,6 +60,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
   const [funding, setFunding] = useState("All");
   const [english, setEnglish] = useState("All");
   const [tuitionKnown, setTuitionKnown] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const uni = useQuery({
     queryKey: ["universities", submitted, country, offset],
@@ -85,11 +89,19 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
     return a?.field && a.field !== "all" ? { field: a.field, subfield: a.subfield ?? "" } : null;
   });
   const lockTitle = fieldLock ? selectedFieldTitle(fieldLock.field, fieldLock.subfield) : "";
+  /* Show ALL universities/routes means all (29 Dec 2026 owner report):
+     country filter off (not only France), field lock off, every
+     filter cleared, not-eligible routes shown with their red label. */
+  const showEveryUniversity = () => {
+    setShowAll(true); setQuery(""); setSubmitted(""); setCountry(""); setOffset(0);
+    setFieldLock(null); setField("All"); setSector("All"); setLevel("All");
+    setFunding("All"); setEnglish("All"); setTuitionKnown(false);
+  };
   const verdicts = useMemo(() => new Map(STUDY.map((x) => [x.id,
     studyEligibility(x, savedAnswers ?? {}, P)])), [savedAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
   const verified = STUDY.filter((s) =>
-    !(savedAnswers && verdicts.get(s.id)?.state === "no"
-      && !["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))) &&
+    !eligibilityHidesRoute(!!savedAnswers, verdicts.get(s.id)?.state ?? "check", showAll,
+      ["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))) &&
     (sector === "All" || studySector(s) === sector) &&
     (level === "All" || listingMatchesLevel(s, level)) &&
     // A selected field shows ONLY that field family (27 Dec 2026):
@@ -114,10 +126,15 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
       : (fieldSubfield || fieldGroupId)
         ? directoryMatchTier(name, fieldGroupId, fieldSubfield)
         : "none" as const;
-  const directoryResults = (uni.data?.results ?? [])
-    .filter((u) => directoryTierOf(u.name) !== "none")
-    .sort((a, b) => (directoryTierOf(a.name) === "exact" ? 0 : 1)
-      - (directoryTierOf(b.name) === "exact" ? 0 : 1));
+  // Owner order 29 Dec 2026: universities must show in EVERY country.
+  // A field lock never hides a country's universities: exact-name
+  // first, related same-field next, then the country's remaining
+  // directory universities clearly labelled check-official (never
+  // claimed exact/related — the directory states no programmes).
+  const tierRank = (name: string) => directoryTierOf(name) === "exact" ? 0
+    : directoryTierOf(name) === "related" ? 1 : 2;
+  const directoryResults = [...(uni.data?.results ?? [])]
+    .sort((a, b) => tierRank(a.name) - tierRank(b.name));
   // Exact course first in the verified list too.
   const verifiedTierOf = (s: (typeof STUDY)[number]) => fieldLock
     ? listingMatchTier(s, fieldLock.field, fieldLock.subfield)
@@ -155,8 +172,8 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
         <section className="rounded-3xl border-2 border-[#15803d]/50 bg-[#15803d]/5 p-4 sm:p-5" role="status" aria-label={L(`Your selected field: ${lockTitle}`, `Aap ki selected field: ${lockTitle}`)}>
           <h3 className="text-lg font-extrabold">{L(`Your selected field: ${lockTitle}`, `Aap ki selected field: ${lockTitle}`)}</h3>
           <p className="mt-1 leading-relaxed text-[var(--dim)]">
-            {L(`${lockTitle} exact-course universities and routes are shown first on this page, then every related course in the same field family — no other field. If the exact course is not available, the related same-field options still show, labelled related. To see a different field, go Back in the step-by-step flow and choose it, or show all fields here.`,
-               `Is page par ${lockTitle} exact course wali universities aur routes pehle dikhte hain, phir usi field family ke saaray related courses — koi doosri field nahi. Exact course na ho to related same-field options phir bhi dikhte hain, related label ke saath. Doosri field dekhni hai to step-by-step flow mein Back ja kar woh choose karein, ya yahan saari fields dikhayein.`)}
+            {L(`${lockTitle} exact-course universities and routes are shown first on this page, then related same-field, then this country's other directory universities labelled check-official — universities always show, never an empty page. A check-official university is not claimed to offer your field: confirm the exact programme on its official site. To see a different field, go Back in the step-by-step flow and choose it, or show all fields here.`,
+               `Is page par ${lockTitle} exact course wali universities aur routes pehle dikhte hain, phir related same-field, phir is mulk ki baaki directory universities check-official label ke saath — universities hamesha dikhti hain, khaali page kabhi nahi. Check-official university ke baray mein yeh dawa nahi ke wahan aap ki field hai: exact programme us ki official site par confirm karein. Doosri field dekhni hai to step-by-step flow mein Back ja kar woh choose karein, ya yahan saari fields dikhayein.`)}
           </p>
           <button type="button" onClick={() => { setFieldLock(null); setField("All"); setOffset(0); }}
             aria-label={L("Show all fields", "Saari fields dikhayein")}
@@ -185,7 +202,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
           <label className="block">
             <span className="mb-1 block text-sm font-bold">{L("Country", "Mulk")}</span>
             <select {...FIELDS.searchUniversities.country} aria-label="University country filter" className={inputCls} value={country}
-              onChange={(e) => { setCountry(e.target.value); setOffset(0); }}>
+              onChange={(e) => { setCountry(e.target.value); setOffset(0); setShowAll(false); }}>
               <option value="">{L("All countries", "Saaray mulk")}</option>
               {(uni.data?.countries ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -209,36 +226,50 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
           <>
             <p role="status" className="mt-4 font-bold">
               {activeFieldTitle
-                ? <><strong>{directoryResults.length}</strong> {L(`universities shown — ${activeFieldTitle} exact course first, then related same-field (field words in the name), out of ${uni.data.totalMatches.toLocaleString()} in the directory`, `universities dikh rahi hain — ${activeFieldTitle} exact course pehle, phir related same-field (naam ke field alfaz se), directory ki kul ${uni.data.totalMatches.toLocaleString()} mein se`)}</>
+                ? <><strong>{directoryResults.length}</strong> {L(`universities shown — ${activeFieldTitle} exact course first, then related same-field, then other universities of this country labelled check-official, out of ${uni.data.totalMatches.toLocaleString()} in the directory`, `universities dikh rahi hain — ${activeFieldTitle} exact course pehle, phir related same-field, phir is mulk ki baaki universities check-official label ke saath, directory ki kul ${uni.data.totalMatches.toLocaleString()} mein se`)}</>
                 : <><strong>{uni.data.totalMatches.toLocaleString()}</strong> {L("universities found", "universities mili")}</>}
               {submitted ? <> · {L("Search:", "Search:")} <strong>{submitted}</strong></> : null}
               {country ? <> · <strong>{country}</strong></> : null}
               {activeFieldTitle ? <> · <strong>{activeFieldTitle}</strong></> : null}
             </p>
+            {country && (
+              <div className="mt-3 rounded-2xl border-2 border-[#a67c1f]/60 bg-[#a67c1f]/5 p-4" role="status">
+                <p className="font-extrabold leading-relaxed">
+                  {L(`Right now only ${country} universities are shown, because ${country} is selected above. That is why other countries' universities are not below.`,
+                     `Abhi sirf ${country} ki universities dikh rahi hain, kyun ke oopar ${country} select hai. Isi liye doosray mulkon ki universities neeche nahi hain.`)}
+                </p>
+                <button type="button" onClick={showEveryUniversity}
+                  aria-label={L("Show all universities — every country", "Saari universities dikhayein — har mulk ki")}
+                  className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
+                  {L("Show all universities — every country", "Saari universities dikhayein — har mulk ki")}
+                </button>
+              </div>
+            )}
             <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
               {L("Source: Hipo university-domains-list (MIT licence)", "Source: Hipo university-domains-list (MIT licence)")} ·{" "}
+              <DeadlineFeeBox facts={OFFICIAL_INFO_LINK_FACTS} L={L} compact className="my-2" />
               <a className="font-bold underline" href={uni.data.repoUrl} target="_blank" rel="noreferrer">github.com/Hipo/university-domains-list</a> ·{" "}
               {L("Directory checked:", "Directory check ki gayi:")} <strong>{new Date(uni.data.fetchedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</strong>
               {uni.data.stale ? <> · <strong className="text-[var(--amber)]">{L("Showing last verified copy — source did not respond just now.", "Aakhri verified copy dikh rahi hai — source ne abhi jawab nahi diya.")}</strong></> : null}
             </p>
             {directoryResults.length === 0 ? (
               <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 text-center">
-                <p className="font-bold">{activeFieldTitle ? L(`No ${activeFieldTitle} exact-course or related same-field university on this page — other fields are never shown for your field. Try the next page, another country, or show all fields.`, `Is page par ${activeFieldTitle} exact course ya related same-field university nahi mili — aap ki field ke liye doosri fields kabhi nahi dikhtin. Agla page, doosra mulk, ya saari fields dikha kar dekhein.`) : L("No university matches that search.", "Us search par koi university nahi mili.")}</p>
+                <p className="font-bold">{activeFieldTitle ? L(`The directory has no university for this search/country on this page — that is why nothing shows here. Try the next page, another country, or show all universities. The verified routes below still show your field.`, `Directory mein is search/mulk ke liye is page par koi university nahi — is liye yahan kuch nahi dikh raha. Agla page, doosra mulk, ya saari universities dikha kar dekhein. Neeche verified routes mein aap ki field phir bhi dikhti hai.`) : L("No university matches that search.", "Us search par koi university nahi mili.")}</p>
                 <p className="mx-auto mt-1 max-w-xl text-sm leading-relaxed text-[var(--dim)]">
                   {L("Try a shorter name, the country only, or clear the country filter. If it is still missing, check recognition on WHED and search the university's own official name — never pay an agent who promises admission.",
                      "Chota naam, sirf mulk, ya country filter clear karke dekhein. Phir bhi na mile to WHED par recognition check karein aur university ka asal official naam search karein — admission guarantee dene wale agent ko paisay kabhi na dein.")}
                 </p>
-                <button type="button" aria-label="Clear university search" onClick={() => { setQuery(""); setSubmitted(""); setCountry(""); setField("All"); setFieldLock(null); setOffset(0); }}
+                <button type="button" aria-label={L("Show all universities — every country", "Saari universities dikhayein — har mulk ki")} onClick={showEveryUniversity}
                   className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
-                  {L("Show all universities", "Saari universities dikhayein")}
+                  {L("Show all universities — every country", "Saari universities dikhayein — har mulk ki")}
                 </button>
               </div>
             ) : (
               <>
               <p className="mt-3 text-base leading-relaxed text-[var(--dim)]">
                 {activeFieldTitle
-                  ? L(`${activeFieldTitle} exact-course universities are shown first below, then every related same-field university — matched by field words in the university name and labelled exact or related. Other fields and general universities are hidden. A related university is not proof your exact programme is offered: the directory states no field or funding, so confirm your exact programme on the official website.`,
-                      `Neeche ${activeFieldTitle} exact course wali universities pehle dikh rahi hain, phir usi field ki saari related universities — university ke naam ke field alfaz se match, exact ya related label ke saath. Doosri fields aur general universities chhupayi gayi hain. Related university yeh saboot nahi ke exact programme wahan hai: directory field ya funding nahi batati, is liye exact programme official website par confirm karein.`)
+                  ? L(`${activeFieldTitle} exact-course universities are shown first below, then related same-field, then this country's remaining directory universities labelled check-official — universities always show. Exact/related is matched by field words in the name; a check-official university is not claimed to offer your field. The directory states no programmes, so confirm your exact programme, deadline and fee on the official website.`,
+                      `Neeche ${activeFieldTitle} exact course wali universities pehle dikh rahi hain, phir related same-field, phir is mulk ki baaki directory universities check-official label ke saath — universities hamesha dikhti hain. Exact/related naam ke field alfaz se match hai; check-official university ke baray mein dawa nahi ke wahan aap ki field hai. Directory programmes nahi batati, is liye exact programme, deadline aur fee official website par confirm karein.`)
                   : P(["Arranged by field from words in each university's name — Computer/IT separate, Medical separate, Engineering, Business and every other field separate; general universities in their own section. The directory states no field or funding, so confirm your exact programme on the official website.",
                     "Har university ke naam ke alfaz se field ke hisab se arrange — Computer/IT alag, Medical alag, Engineering, Business aur har doosri field alag; general universities apne section mein. Directory field ya funding nahi batati, is liye exact programme official website par confirm karein.",
                     "ہر یونیورسٹی کے نام کے الفاظ سے فیلڈ کے حساب سے ترتیب — کمپیوٹر/آئی ٹی الگ، طبی الگ، انجینئرنگ، کاروبار اور ہر دوسری فیلڈ الگ؛ عمومی یونیورسٹیاں اپنے سیکشن میں۔ ڈائریکٹری فیلڈ یا فنڈنگ نہیں بتاتی، اس لیے درست پروگرام سرکاری ویب سائٹ پر تصدیق کریں۔",
@@ -253,9 +284,9 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                   <section key={group.id} aria-label={`${P(group.label)} — ${items.length}`}>
                     <h4 className="flex items-center gap-2 text-xl font-extrabold">
                       <Icon size={24} aria-hidden className="shrink-0 text-[var(--gold)]" />
-                      {activeFieldTitle ? `${activeFieldTitle} — ${L("exact first, related same-field after", "exact pehle, related same-field baad mein")}` : P(group.label)} ({items.length})
+                      {activeFieldTitle ? `${activeFieldTitle} — ${L("exact first, related next, then check-official universities of this country", "exact pehle, related baad mein, phir is mulk ki check-official universities")}` : P(group.label)} ({items.length})
                     </h4>
-                    <p className="mt-0.5 text-base font-semibold text-[var(--dim)]">{activeFieldTitle ? L("Matched by field words in the university name, exact course first. Confirm the exact programme on the official website.", "University ke naam ke field alfaz se match, exact course pehle. Exact programme official website par confirm karein.") : P(group.hint)}</p>
+                    <p className="mt-0.5 text-base font-semibold text-[var(--dim)]">{activeFieldTitle ? L("Exact/related matched by field words in the name; the rest are this country's universities labelled check-official. Confirm the exact programme on the official website.", "Exact/related naam ke field alfaz se match; baaki is mulk ki universities check-official label ke saath. Exact programme official website par confirm karein.") : P(group.hint)}</p>
                     <div className="mt-2.5 space-y-3">
                 {items.map((u) => {
                   const url = u.webPages[0] ?? (u.domains[0] ? `https://${u.domains[0]}` : "");
@@ -268,7 +299,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         <span className={eligibilityBadgeClass("check")}>{eligibilityBadge("check", P)}</span>
-                        {activeFieldTitle && <span className={`${chip} bg-[#1d4ed8]/10 text-[#1d4ed8] dark:text-[#93c5fd]`}>{fieldLock && directoryMatchedSubfields(u.name, fieldLock.subfield).length ? `${L("Exact course field in the name", "Exact course field naam mein hai")}: ${directoryMatchedSubfields(u.name, fieldLock.subfield).map((id) => SUBFIELD_TITLES[id] ?? id).join(" + ")}` : directoryTierOf(u.name) === "exact" ? L("Exact course field in the name", "Exact course field naam mein hai") : L("Related same-field university — exact course not proven", "Related same-field university — exact course proven nahi")}</span>}
+                        {activeFieldTitle && <span className={`${chip} bg-[#1d4ed8]/10 text-[#1d4ed8] dark:text-[#93c5fd]`}>{fieldLock && directoryMatchedSubfields(u.name, fieldLock.subfield).length ? `${L("Exact course field in the name", "Exact course field naam mein hai")}: ${directoryMatchedSubfields(u.name, fieldLock.subfield).map((id) => SUBFIELD_TITLES[id] ?? id).join(" + ")}` : directoryTierOf(u.name) === "exact" ? L("Exact course field in the name", "Exact course field naam mein hai") : directoryTierOf(u.name) === "related" ? L("Related same-field university — exact course not proven", "Related same-field university — exact course proven nahi") : L(`Directory university in ${u.country} — your exact programme is not verified here, check the official site`, `Directory university ${u.country} mein — aap ka exact programme yahan verified nahi, official site check karein`)}</span>}
                         <span className={`${chip} bg-[#1d4ed8] text-white dark:bg-[#a67c1f] dark:text-[#0b1220]`}>{u.country}</span>
                         {u.stateProvince && <span className={chip}>{u.stateProvince}</span>}
                         {u.domains.map((d) => <span key={d} className={chip}><bdi dir="ltr">{d}</bdi></span>)}
@@ -280,6 +311,8 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                         <div><dt className="inline">{L("Recognition:", "Recognition:")} </dt><dd className="inline">{L("Not stated in directory source — check WHED and HEC/PM&DC equivalence before paying any deposit.", "Directory source mein likha nahi — deposit dene se pehle WHED aur HEC/PM&DC equivalence check karein.")}</dd></div>
                         <div><dt className="inline">{L("Next step:", "Agla qadam:")} </dt><dd className="inline">{L("Open the official university website, find Admissions / Apply, and apply yourself. Never pay an agent for admission.", "Official university website kholein, Admissions / Apply dhoondhein, aur khud apply karein. Admission ke liye agent ko paisay kabhi na dein.")}</dd></div>
                       </dl>
+                      <DeadlineFeeBox facts={DIRECTORY_UNIVERSITY_FACTS} L={L} compact className="mt-3" />
+                      <StepByStepLinks lang={lang} className="mt-3" steps={singleLinkStepLinks({ title: u.name, url, source: u.country, facts: DIRECTORY_UNIVERSITY_FACTS })} />
                       {url ? (
                         <a href={url} target="_blank" rel="noreferrer"
                           className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#1d4ed8] px-4 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
@@ -319,6 +352,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
             {L("A listing here does not prove a degree is recognised in Pakistan. Before paying, check the institution on WHED (IAU/UNESCO) and confirm HEC equivalence — and PM&DC/council rules for medical/dental degrees.",
                "Yahan listing ka matlab ye nahi ke degree Pakistan mein recognised hai. Paisay dene se pehle WHED (IAU/UNESCO) par institution check karein aur HEC equivalence confirm karein — medical/dental ke liye PM&DC/council rules bhi.")}
           </p>
+          <DeadlineFeeBox facts={OFFICIAL_INFO_LINK_FACTS} L={L} compact className="mt-2" />
           <a href={WHED_URL} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-extrabold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
             {L("Check recognition on WHED", "WHED par recognition check karein")} · <bdi dir="ltr">whed.net</bdi> <ExternalLink size={15} aria-hidden />
           </a>
@@ -368,15 +402,15 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
             {L("Tuition stated officially", "Tuition officially likhi ho")}
           </label>
         </div>
-        <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed" role="status">{eligibilityBanner(!!savedAnswers, P)}</p>
+        <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-3.5 text-base font-bold leading-relaxed" role="status">{showAll && savedAnswers ? showAllEligibilityBanner(P) : eligibilityBanner(!!savedAnswers, P)}</p>
         <p role="status" className="mt-3 font-bold"><strong>{verified.length}</strong> {L("verified routes shown for the selected field family and level — exact course first, then related same-field courses; Computer/IT separate, Medical separate, and every other field separate.", "verified routes selected field family aur level ke dikh rahe hain — exact course pehle, phir related same-field courses; Computer/IT alag, Medical alag, aur har doosri field alag.")}</p>
         {verified.length === 0 ? (
           <div className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 text-center">
             <p className="font-bold">{L("No verified route matches those filters — neither the exact course nor any related course in the same field. Clear one filter (for example funding or level) to see same-field options.", "Un filters par koi verified route nahi mila — na exact course, na usi field ka related course. Same-field options dekhne ke liye ek filter clear karein (maslan funding ya level).")}</p>
-            <button type="button" aria-label="Clear verified route filters"
-              onClick={() => { setSector("All"); setLevel("All"); setField("All"); setFieldLock(null); setFunding("All"); setEnglish("All"); setTuitionKnown(false); }}
+            <button type="button" aria-label={L("Clear filters — show all routes, every country", "Filters clear karein — saaray routes dikhayein, har mulk ke")}
+              onClick={showEveryUniversity}
               className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
-              {L("Clear filters — show all", "Filters clear karein — sab dikhayein")}
+              {L("Clear filters — show all routes, every country", "Filters clear karein — saaray routes dikhayein, har mulk ke")}
             </button>
           </div>
         ) : (
@@ -389,7 +423,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
               <section key={group.id} aria-label={`${P(group.label)} — ${items.length}`}>
                 <h4 className="flex items-center gap-2 text-xl font-extrabold">
                   <Icon size={24} aria-hidden className="shrink-0 text-[var(--gold)]" />
-                  {activeFieldTitle ? `${activeFieldTitle} — ${L("exact first, related same-field after", "exact pehle, related same-field baad mein")}` : P(group.label)} ({items.length})
+                  {activeFieldTitle ? `${activeFieldTitle} — ${L("exact first, related next, then check-official universities of this country", "exact pehle, related baad mein, phir is mulk ki check-official universities")}` : P(group.label)} ({items.length})
                 </h4>
                 <p className="mt-0.5 text-base font-semibold text-[var(--dim)]">{activeFieldTitle ? L("Routes verified for your exact course first, then related courses in the same field family, labelled related.", "Aap ke exact course ke verified routes pehle, phir usi field family ke related courses, related label ke saath.") : P(group.hint)}</p>
                 <div className="mt-2.5 space-y-3">
@@ -410,7 +444,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                 <dl className="mt-3 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
                   <div><dt className="inline">{L("Deadline:", "Deadline:")} </dt><dd className="inline"><strong>{isExpired(s.deadline) ? `CLOSED — ${L("deadline passed", "deadline guzar gayi")} (${s.deadline})` : s.deadline ?? L("Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein")}</strong> — {s.deadlineNote}</dd></div>
                   <div><dt className="inline">{L("Funding:", "Funding:")} </dt><dd className="inline">{s.funding}</dd></div>
-                  {s.tuitionNote && <div><dt className="inline">{L("Tuition:", "Tuition:")} </dt><dd className="inline"><strong>{s.tuitionNote}</strong></dd></div>}
+                  {s.tuitionNote && <div><dt className="inline">{L("Tuition / total cost (not applying fee):", "Tuition / total cost (applying fee nahi):")} </dt><dd className="inline"><strong>{s.tuitionNote}</strong></dd></div>}
                   {s.recognitionNote && <div><dt className="inline">{L("Recognition:", "Recognition:")} </dt><dd className="inline">{s.recognitionNote}</dd></div>}
                 </dl>
                 {savedAnswers && (verdicts.get(s.id)?.notes.length ?? 0) > 0 && (
@@ -419,6 +453,8 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                   </ul>
                 )}
                 <ListingWarning warning={s.warning} className="mt-3 text-base" />
+                <DeadlineFeeBox facts={studyDeadlineFee(s)} L={L} compact className="mt-3" />
+                <StepByStepLinks lang={lang} className="mt-3" steps={studyStepLinks(s)} />
                 {effectiveStatus(s) === "closed" || effectiveStatus(s) === "discontinued" || effectiveStatus(s) === "upcoming" || effectiveStatus(s) === "not-open-pakistan" ? (
                   <p role="alert" className="mt-3 rounded-xl bg-[#a51f18]/10 p-3 font-extrabold text-[var(--red)]">
                     {effectiveStatus(s) === "discontinued"
@@ -526,6 +562,7 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
               <div><dt className="inline">{L("Last checked:", "Aakhri check:")} </dt><dd className="inline"><strong>{s.lastChecked}</strong></dd></div>
             </dl>
             <ListingWarning warning={s.warning} className="mt-3 text-base" />
+            <DeadlineFeeBox facts={studyDeadlineFee(s)} L={L} compact className="mt-2" />
             {effectiveStatus(s) === "closed" || effectiveStatus(s) === "discontinued" || effectiveStatus(s) === "upcoming" || effectiveStatus(s) === "not-open-pakistan"
               ? <p role="alert" className="mt-2 rounded-xl bg-[#a51f18]/10 p-3 font-extrabold text-[var(--red)]">{effectiveStatus(s) === "discontinued" ? L("DISCONTINUED — no applications accepted; do not apply or pay.", "DISCONTINUED — applications nahi li ja rahi; apply ya payment na karein.") : effectiveStatus(s) === "upcoming" ? L("UPCOMING — exact dates not announced yet; not open today.", "UPCOMING — exact dates abhi announce nahi huin; aaj open nahi.") : effectiveStatus(s) === "not-open-pakistan" ? L("NOT OPEN TO PAKISTAN — do not apply or pay.", "PAKISTAN KE LIYE OPEN NAHI — apply ya payment na karein.") : <>CLOSED — {isExpired(s.deadline) ? L("deadline passed; apply link removed, prepare for next cycle.", "deadline guzar gayi; apply link hata diya, agli dafa ki tayari karein.") : L("currently closed; prepare for next cycle.", "abhi band hai; agli dafa ki tayari karein.")}</>}</p>
               : <ExampleLink L={L} url={s.url} label={effectiveStatus(s) === "unconfirmed" ? L("Official site — check deadline, then apply there", "Official site — deadline check karein, phir wahan apply karein") : undefined} />}
@@ -552,6 +589,7 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
               <div><dt className="inline">{L("Deadline:", "Deadline:")} </dt><dd className="inline">{j.deadlineNote ?? L("Check the official list — demands open and close there.", "Official list check karein — demands wahan khulti band hoti hain.")}</dd></div>
               <div><dt className="inline">{L("Last checked:", "Aakhri check:")} </dt><dd className="inline"><strong>{j.lastChecked}</strong></dd></div>
             </dl>
+            <DeadlineFeeBox facts={jobDeadlineFee(j)} L={L} compact className="mt-2" />
             <ExampleLink L={L} url={j.url} />
           </article>
         ))}
@@ -578,7 +616,7 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
               <div><dt className="inline">{L("Processing time:", "Processing time:")} </dt><dd className="inline">{g.timeNote}</dd></div>
               <div><dt className="inline">{L("Last checked:", "Aakhri check:")} </dt><dd className="inline"><strong>17 Dec 2026</strong></dd></div>
             </dl>
-            {g.links[0] && <ExampleLink L={L} url={g.links[0].url} />}
+            {g.links[0] && <><DeadlineFeeBox facts={guideDeadlineFee(g)} L={L} compact className="mt-2" /><ExampleLink L={L} url={g.links[0].url} /></>}
           </article>
         ))}
       </div>
@@ -602,6 +640,7 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
               <div><dt className="inline">{L("Deadline / status:", "Deadline / status:")} </dt><dd className="inline"><strong>{x.deadline}</strong></dd></div>
               <div><dt className="inline">{L("Last checked:", "Aakhri check:")} </dt><dd className="inline"><strong>17 Dec 2026</strong></dd></div>
             </dl>
+            <DeadlineFeeBox facts={x.title.startsWith("Umrah") ? UMRAH_OFFICIAL_FACTS : HAJJ_PAKISTAN_FACTS} L={L} compact className="mt-2" />
             <ExampleLink L={L} url={x.url} />
           </article>
         ))}

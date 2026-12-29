@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { CalendarClock, ExternalLink, GitCompareArrows, TriangleAlert, X } from "lucide-react";
+import { CalendarClock, ExternalLink, GitCompareArrows, TriangleAlert, Wallet, X } from "lucide-react";
 import type { Quad } from "./i18n";
+import { StepByStepLinks, jobStepLinks, singleLinkStepLinks, studyStepLinks } from "./step-links";
+import { JOB_CHANNELS, STUDY } from "./catalogue";
 
 /* Compare tray: pick 2–3 options, see them side by side.
    Guidance only — no ranking, no paid placement, no guarantee.
@@ -29,6 +31,14 @@ export interface CompareItem {
    *  unconfirmed outer date): chip shows this instead of days
    *  left, so it never gives false hope. CLOSED still wins. */
   deadlineChipLabel?: string;
+  /** Mandatory deadline/status text shown immediately before the
+   *  official link in the compare popup (29 Dec 2026 owner rule:
+   *  every university/link must show its deadline). */
+  deadlineText: string;
+  /** Mandatory applying-fee text (exact, FREE, or check-official)
+   *  shown with the deadline before the official link. Tuition /
+   *  total cost / salary must never be passed here as the fee. */
+  applicationFee: string;
   /** Safety-critical listing warning (e.g. CSC/HEC submitted-only),
    *  rendered as a bold alert inside the compare popup — never
    *  buried in the deadline row text. */
@@ -69,6 +79,8 @@ export interface CompareLabels {
   deadlineToday?: string;
   checkOfficialPage?: string;
   daysLeft?: (days: number) => string;
+  deadlineLabel?: string;
+  applyingFeeLabel?: string;
 }
 
 /** Calendar days from today to an ISO deadline (deadline day = 0). */
@@ -165,6 +177,8 @@ export function defaultCompareLabels(L: (en: string, ur: string) => string): Com
     deadlineToday: L("Deadline today", "Deadline aaj hai"),
     checkOfficialPage: L("Check official page", "Official page check karein"),
     daysLeft: (n) => L(`${n} days left`, `${n} din baqi`),
+    deadlineLabel: L("Deadline / apply timing", "Deadline / apply timing"),
+    applyingFeeLabel: L("Applying fee", "Applying fee"),
   };
 }
 
@@ -195,6 +209,8 @@ export function quadCompareLabels(t: (q: Quad) => string): CompareLabels {
     deadlineToday: t(["Deadline today", "Deadline aaj hai", "آخری تاریخ آج ہے", "الموعد النهائي اليوم"]),
     checkOfficialPage: t(["Check official page", "Official page check karein", "سرکاری صفحہ دیکھیں", "تحقق من الصفحة الرسمية"]),
     daysLeft: (n) => t([`${n} days left`, `${n} din baqi`, `${n} دن باقی`, `${n} يوم متبقٍ`]),
+    deadlineLabel: t(["Deadline / apply timing", "Deadline / apply timing", "آخری تاریخ / اپلائی وقت", "الموعد النهائي / توقيت التقديم"]),
+    applyingFeeLabel: t(["Applying fee", "Applying fee", "اپلائی فیس", "رسوم التقديم"]),
   };
 }
 
@@ -254,6 +270,10 @@ export function CompareTray(props: {
             <span key={i.id} className="flex max-w-full flex-wrap items-center gap-1.5 rounded-full bg-[var(--surface2)] py-1.5 pl-3 pr-1.5 text-sm font-semibold">
               <span className="min-w-0 break-words">{i.title}</span>
               {i.deadline !== undefined && <DaysLeftChip deadline={i.deadline} status={i.deadlineStatus} labels={labels} chipLabel={i.deadlineChipLabel} />}
+              <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#a67c1f]/20 px-2.5 py-1 text-xs font-extrabold leading-snug text-[var(--amber)]">
+                <Wallet size={13} className="shrink-0" aria-hidden />
+                <span className="min-w-0 break-words">{labels.applyingFeeLabel ?? "Applying fee"}: {i.applicationFee}</span>
+              </span>
               <button type="button" aria-label={`${labels.remove}: ${i.title}`} onClick={() => props.onRemove(i.id)}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)]">
                 <X size={14} aria-hidden />
@@ -302,6 +322,23 @@ export function CompareTray(props: {
                       </div>
                     ))}
                   </dl>
+                  <div className="mt-4 grid gap-2 rounded-2xl border-2 border-[#a67c1f]/50 bg-[#a67c1f]/10 p-3.5">
+                    <p className="flex items-start gap-2 leading-relaxed">
+                      <CalendarClock size={19} className="mt-0.5 shrink-0 text-[var(--gold)]" aria-hidden />
+                      <span className="min-w-0 break-words"><strong>{labels.deadlineLabel ?? "Deadline / apply timing"}:</strong> {i.deadlineText}</span>
+                    </p>
+                    <p className="flex items-start gap-2 leading-relaxed">
+                      <Wallet size={19} className="mt-0.5 shrink-0 text-[var(--gold)]" aria-hidden />
+                      <span className="min-w-0 break-words"><strong>{labels.applyingFeeLabel ?? "Applying fee"}:</strong> {i.applicationFee}</span>
+                    </p>
+                  </div>
+                  <StepByStepLinks className="mt-4" steps={(() => {
+                    const st = STUDY.find((x) => x.id === i.id);
+                    if (st) return studyStepLinks(st);
+                    const j = JOB_CHANNELS.find((x) => x.id === i.id);
+                    if (j) return jobStepLinks(j);
+                    return singleLinkStepLinks({ title: i.title, url: i.url, source: i.source, facts: { deadline: i.deadlineText, applicationFee: i.applicationFee } });
+                  })()} />
                   {i.url ? (
                     <a href={i.url} target="_blank" rel="noreferrer"
                       className="mt-4 flex min-h-11 flex-wrap items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-4 py-3 text-center font-extrabold leading-snug text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">

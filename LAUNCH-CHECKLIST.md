@@ -147,3 +147,10 @@ status changes, fix dead profile links, expand universities/fields
 beyond CS, and report meaningful additions. Official profiles only;
 email only where university publicly lists it; accepting/funding
 only where official page states it, else "check official".
+
+## Mobile install + Apple login (29 Dec 2026)
+
+- [ ] Android/iPhone install already works as a PWA (home-screen icon, full-screen). Test on a real Android Chrome and iPhone Safari after public launch: Install/Add to Home Screen, icon, standalone open, offline shell message.
+- [ ] Signed Android APK/AAB (only if wanted): build with Capacitor or Trusted Web Activity, sign with the owner's own Android signing key (keep it safe — losing it blocks updates), Play Console account if publishing. Never distribute an unsigned/fake APK.
+- [ ] iPhone App Store app (only if wanted): Apple Developer Program enrolment, Xcode/App Store Connect, signing/provisioning, App Store review. Until then Safari Add to Home Screen is the iPhone install.
+- [ ] Sign in with Apple: enrol in Apple Developer Program → App ID with Sign in with Apple → Services ID for the public domain → verify domain with Apple → register exact return URL → set Services ID in `server/src/auth.ts` (`APPLE_CLIENT_ID`) and `client/src/auth-config.ts` (`APPLE_CLIENT_ID`, `APPLE_REDIRECT_URI`) → test real Apple sign-in, private-relay email, sign-out, and that email/Google login still work. Keep the Apple .p8 key/Team secrets out of client code and chat.

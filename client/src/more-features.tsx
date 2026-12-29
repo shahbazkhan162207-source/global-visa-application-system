@@ -5,12 +5,15 @@ Plus, Search, ShieldAlert, Trash2, X,
 } from "lucide-react";
 import { JOB_CHANNELS, STUDY, displayTitle, effectiveStatus, isExpired, jobSector, studySector } from "./catalogue";
 import { GUIDES } from "./visa-data";
+import { StepByStepLinks, singleLinkStepLinks } from "./step-links";
+import { DeadlineFeeBox, HAJJ_PAKISTAN_FACTS, UMRAH_OFFICIAL_FACTS, factsForOfficialUrl, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee, supervisorDeadlineFee, type DeadlineFeeFacts } from "./deadline-fee";
 import { downloadBlob, textDocumentPdf } from "./file-tools";
 import { extractPdfText } from "./document-scan";
 import { speechLangFor, type Lang, type Quad } from "./i18n";
 import {
-  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, hajjEligibility,
-  loadEligibilityAnswers, studyEligibility, visitEligibility, workEligibility,
+  eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, eligibilityHidesRoute,
+  hajjEligibility, loadEligibilityAnswers, showAllEligibilityBanner,
+  studyEligibility, visitEligibility, workEligibility,
   type EligibilityState,
 } from "./eligibility";
 
@@ -104,9 +107,20 @@ export const OFFICIAL_SITES: OfficialSite[] = [
   { id: "hajj-ministry", name: "Saudi Ministry of Hajj and Umrah", country: "Saudi Arabia", purpose: "Hajj & Umrah" as const, whatFor: "Official Hajj/Umrah services, permits and awareness guides.", url: "https://haj.gov.sa/en/E-Services/Umrah-Permit-Application?sc_lang=en", source: "haj.gov.sa", lastChecked: "17 Dec 2026", sector: "Government / official" },
 ];
 
+function officialSiteFacts(site: OfficialSite): DeadlineFeeFacts {
+  if (site.id.startsWith("study-")) { const s = STUDY.find((x) => `study-${x.id}` === site.id); if (s) return studyDeadlineFee(s); }
+  if (site.id.startsWith("work-")) { const j = JOB_CHANNELS.find((x) => `work-${x.id}` === site.id); if (j) return jobDeadlineFee(j); }
+  if (site.id.startsWith("visit-")) { const g = GUIDES.find((x) => x.destination === site.country); if (g) return guideDeadlineFee(g); }
+  if (site.id === "hajj-mora" || site.id === "hajj-apply") return HAJJ_PAKISTAN_FACTS;
+  if (site.id.startsWith("umrah-") || site.id === "hajj-ministry") return UMRAH_OFFICIAL_FACTS;
+  return factsForOfficialUrl(site.url, site.purpose === "Hajj & Umrah" ? "hajj-umrah" : "");
+}
+
 export function OfficialWebsites({ L, lang }: { L: LFn; lang?: string }) {
   const [query, setQuery] = useState("");
   const [purpose, setPurpose] = useState("All");
+  const [showAllSites, setShowAllSites] = useState(false);
+  const showEverySite = () => { setShowAllSites(true); setQuery(""); setPurpose("All"); };
   const synonyms: Record<string, string> = {
     scholarship: "study", university: "study", job: "work", naukri: "work", germany: "germany", uk: "united kingdom",
     england: "united kingdom", america: "united states", usa: "united states",
@@ -139,9 +153,10 @@ export function OfficialWebsites({ L, lang }: { L: LFn; lang?: string }) {
       state = hajjEligibility(saved ?? {}, quadT).state;
     }
     return { state: saved ? state : "check", hasAnswers: !!saved,
-      hide: !!saved && state === "no" && !warningOnly };
+      hide: eligibilityHidesRoute(!!saved, state, showAllSites, warningOnly) };
   };
   const gatedSites = OFFICIAL_SITES.filter((site) => !siteVerdict(site).hide);
+  const hiddenCount = OFFICIAL_SITES.length - gatedSites.length;
   const list = gatedSites.filter((s) =>
     (purpose === "All" || s.purpose === purpose) &&
     (!q || expanded.split(/\s+/).every((w) => `${s.name} ${s.country} ${s.purpose} ${s.whatFor} ${domainOf(s.url)} ${s.sector}`.toLowerCase().includes(w))),
@@ -190,16 +205,29 @@ export function OfficialWebsites({ L, lang }: { L: LFn; lang?: string }) {
                 <button type="button" aria-label={L("Remove purpose filter", "Purpose filter hatayein")} onClick={() => setPurpose("All")} className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20"><X size={14} aria-hidden /></button>
               </span>
             )}
-            <button type="button" onClick={() => { setQuery(""); setPurpose("All"); }} className="min-h-11 px-3 font-extrabold underline decoration-[#d9b45c] decoration-2 underline-offset-2">
-              {L("Clear all filters", "Saaray filters clear karein")}
+            <button type="button" onClick={showEverySite} className="min-h-11 px-3 font-extrabold underline decoration-[#d9b45c] decoration-2 underline-offset-2">
+              {L("Clear all filters — show all", "Saaray filters clear karein — sab dikhayein")}
             </button>
           </div>
         )}
       </section>
 
       <p className="rounded-2xl bg-[var(--surface2)] p-4 text-base font-bold leading-relaxed" role="status">
-        {eligibilityBanner(Object.values(savedByPurpose).some(Boolean), quadT)}
+        {showAllSites && Object.values(savedByPurpose).some(Boolean) ? showAllEligibilityBanner(quadT) : eligibilityBanner(Object.values(savedByPurpose).some(Boolean), quadT)}
       </p>
+      {hiddenCount > 0 && !showAllSites && (
+        <section className="rounded-3xl border-2 border-[#a67c1f]/60 bg-[#a67c1f]/5 p-4 sm:p-5" role="status">
+          <p className="font-extrabold leading-relaxed">
+            {L(`${hiddenCount} official website(s) are hidden right now because your saved answers say you are not eligible for those routes. That is why they are not below.`,
+               `${hiddenCount} official website(s) abhi chhupi hain kyun ke aap ke saved jawabon ke hisab se aap un routes ke liye eligible nahi. Isi liye woh neeche nahi hain.`)}
+          </p>
+          <button type="button" onClick={showEverySite}
+            aria-label={L("Show all official websites — every country", "Saari official websites dikhayein — har mulk ki")}
+            className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
+            {L("Show all official websites — every country", "Saari official websites dikhayein — har mulk ki")}
+          </button>
+        </section>
+      )}
       <p role="alert" className="rounded-2xl border border-[#b3261e]/40 bg-[#b3261e]/5 p-4 font-semibold leading-relaxed">
         <ShieldAlert size={17} className="mr-1.5 inline text-[var(--red)]" aria-hidden />
         {L("Warning: We have no link with any government, university or employer, and we never collect fees or documents. If a site asks for payment to a personal account, or the domain is even one letter different, stop — it is not official.",
@@ -217,6 +245,8 @@ export function OfficialWebsites({ L, lang }: { L: LFn; lang?: string }) {
           </div>
           <h3 className="mt-2 text-lg font-extrabold leading-snug">{s.name}</h3>
           <p className="mt-1.5 leading-relaxed"><strong>{L("What it is for:", "Yeh kis kaam ke liye hai:")}</strong> {s.whatFor}</p>
+          <DeadlineFeeBox facts={officialSiteFacts(s)} L={L} compact className="mt-3" />
+          <StepByStepLinks L={L} className="mt-3" steps={singleLinkStepLinks({ title: s.name, url: s.url, source: s.source, facts: officialSiteFacts(s) })} />
           <a href={s.url} target="_blank" rel="noreferrer" className={`${btnCls} mt-3 w-full sm:w-auto`}>
             {L("Open official website", "Official website kholein")} · <bdi dir="ltr">{domainOf(s.url)}</bdi> <ExternalLink size={16} aria-hidden />
           </a>
@@ -229,11 +259,14 @@ export function OfficialWebsites({ L, lang }: { L: LFn; lang?: string }) {
         <section className={`${cardCls} text-center`}>
           <p className="font-extrabold">{L("No official website matches that search yet.", "Us search par abhi koi official website nahi mili.")}</p>
           <p className="mx-auto mt-2 max-w-xl leading-relaxed text-[var(--dim)]">
-            {L("Try a country name (Germany, Canada, Saudi Arabia) or a simple word (scholarship, job, visit, Umrah). Options you are not eligible for are hidden; the closest eligible/check-official options are labelled above. We never guess a government link.",
-               "Mulk ka naam (Germany, Canada, Saudi Arabia) ya asaan lafz (scholarship, job, visit, Umrah) try karein. Jin options ke liye aap eligible nahi, woh chhupaye gaye hain; qareebi eligible/check-official options oopar label ke saath hain. Hum government link ka andaza kabhi nahi lagatay.")}
+            {showAllSites
+              ? L("Try a country name (Germany, Canada, Saudi Arabia) or a simple word (scholarship, job, visit, Umrah). Show all is on, so nothing is hidden — this search itself matched nothing. We never guess a government link.",
+                  "Mulk ka naam (Germany, Canada, Saudi Arabia) ya asaan lafz (scholarship, job, visit, Umrah) try karein. Show all on hai, is liye kuch chhupa nahi — is search par hi kuch match nahi hua. Hum government link ka andaza kabhi nahi lagatay.")
+              : L("Try a country name (Germany, Canada, Saudi Arabia) or a simple word (scholarship, job, visit, Umrah). Options you are not eligible for are hidden until you tap show all; the closest options are labelled above. We never guess a government link.",
+                  "Mulk ka naam (Germany, Canada, Saudi Arabia) ya asaan lafz (scholarship, job, visit, Umrah) try karein. Jin options ke liye aap eligible nahi, woh show all dabane tak chhupaye gaye hain; qareebi options oopar label ke saath hain. Hum government link ka andaza kabhi nahi lagatay.")}
           </p>
-          <button type="button" onClick={() => { setQuery(""); setPurpose("All"); }} className={`${btnCls} mt-3`}>
-            {L("Show all official websites", "Saari official websites dikhayein")}
+          <button type="button" aria-label={L("Show all official websites — every country", "Saari official websites dikhayein — har mulk ki")} onClick={showEverySite} className={`${btnCls} mt-3`}>
+            {L("Show all official websites — every country", "Saari official websites dikhayein — har mulk ki")}
           </button>
         </section>
       )}
@@ -804,9 +837,9 @@ export function SupervisorFinder({ L, lang, onSave }: { L: LFn; lang?: string; o
       </div>
       <p aria-live="polite" className="mt-2 font-extrabold">{list.length} {L("verified supervisor profiles shown", "verified supervisor profiles dikh rahe hain")}</p>
       {compareIds.length > 1 && (
-        <div className="mt-3 overflow-x-auto rounded-2xl border border-[var(--border)] p-3.5" aria-label={L("Supervisor compare", "Supervisor compare")}>
+        <div className="mt-3 rounded-2xl border border-[var(--border)] p-3.5" aria-label={L("Supervisor compare", "Supervisor compare")}>
           <h4 className="font-extrabold">{L("Shortlist compare", "Shortlist compare")}</h4>
-          <table className="mt-2 w-full min-w-[480px] text-left text-sm leading-relaxed">
+          <table className="mt-2 w-full table-fixed break-words text-left text-sm leading-relaxed">
             <thead><tr><th className="p-2">{L("Cheez", "Cheez")}</th>{compareIds.map((id) => <th key={id} className="p-2">{SUPERVISORS.find((x) => x.id === id)?.name}</th>)}</tr></thead>
             <tbody>
               {([
@@ -814,6 +847,8 @@ export function SupervisorFinder({ L, lang, onSave }: { L: LFn; lang?: string; o
                 [L("Research", "Research"), (x: Supervisor) => x.research.join(", ")],
                 [L("Accepting students", "Accepting students"), (x: Supervisor) => x.accepting === NOT_STATED ? L("Official profile par nahi likha — check official", "Official profile par nahi likha — check official") : x.accepting],
                 [L("Funding", "Funding"), (x: Supervisor) => x.funding],
+                [L("Deadline / apply timing (university admission route)", "Deadline / apply timing (university admission route)"), (x: Supervisor) => supervisorDeadlineFee(x.university).deadline],
+                [L("Applying fee (university admission route)", "Applying fee (university admission route)"), (x: Supervisor) => supervisorDeadlineFee(x.university).applicationFee],
                 [L("Official email", "Official email"), (x: Supervisor) => x.email ?? L("Publicly listed nahi — official profile route", "Publicly listed nahi — official profile route")],
                 [L("Last checked", "Last checked"), (x: Supervisor) => x.lastChecked],
               ] as [string, (x: Supervisor) => string][]).map(([label, get]) => (
@@ -873,13 +908,15 @@ export function SupervisorFinder({ L, lang, onSave }: { L: LFn; lang?: string; o
                 <Copy size={15} aria-hidden /> {copied === `tpl-${s.id}` ? L("Copied ✓", "Copy ho gaya ✓") : L("Copy template", "Template copy karein")}
               </button>
             </details>
+            <DeadlineFeeBox facts={supervisorDeadlineFee(s.university)} L={L} compact className="mt-3" />
+            <StepByStepLinks L={L} className="mt-3" steps={singleLinkStepLinks({ title: s.name, url: s.url, source: s.university, facts: supervisorDeadlineFee(s.university) })} />
             <div className="mt-3 flex flex-wrap gap-2">
               <a href={s.url} target="_blank" rel="noreferrer" className={btnCls}>
                 {L("Official profile", "Official profile")} · <bdi dir="ltr">{domainOf(s.url)}</bdi> <ExternalLink size={15} aria-hidden />
               </a>
               {onSave && (
-                <button type="button" aria-label={`Save supervisor ${s.name}`} onClick={() => onSave(s)} className={btn2Cls}>
-                  <Bookmark size={15} aria-hidden /> {L("Save supervisor", "Supervisor save karein")}
+                <button type="button" aria-label={`Add supervisor to Favourites ${s.name}`} onClick={() => onSave(s)} className={btn2Cls}>
+                  <Bookmark size={15} aria-hidden /> {L("Add to Favourites", "Favourites mein dalen")}
                 </button>
               )}
               <button type="button" aria-pressed={compareIds.includes(s.id)} aria-label={`Compare supervisor ${s.name}`}

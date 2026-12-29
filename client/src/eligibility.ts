@@ -72,6 +72,23 @@ export const eligibilityBanner = (hasAnswers: boolean, t: T): string => hasAnswe
        "اہلیت ابھی چیک نہیں ہوئی — نیچے کچھ بھی آپ کے لیے اہل نہیں دکھایا گیا۔",
        "لم تُفحص الأهلية بعد — لا شيء أدناه يُعرض كمؤهل لك."]);
 
+/* "Show all routes" really means ALL (owner report 29 Dec 2026):
+   personalised lists hide "no" routes, but an explicit show-all tap
+   shows them too — still labelled "Not eligible for you now", never
+   presented as eligible. Closed/discontinued/not-open warnings are
+   never hidden either way (warningOnly). */
+export function eligibilityHidesRoute(
+  hasAnswers: boolean, state: EligibilityState, showAll: boolean, warningOnly = false,
+): boolean {
+  return hasAnswers && state === "no" && !showAll && !warningOnly;
+}
+export const showAllEligibilityBanner = (t: T): string => t([
+  "Show all is ON: every route is shown, including ones you are not eligible for — those carry a red “Not eligible for you now” label with the reason. Do not apply or pay for a route with that label; fix the missing piece first, or choose an eligible/check-official route.",
+  "Show all ON hai: saaray routes dikh rahe hain, jin ke liye aap eligible nahi woh bhi — un par laal “Abhi aap ke liye eligible nahi” label wajah ke saath hai. Us label wale route par apply ya payment na karein; pehle kami puri karein, ya eligible/check-official route choose karein.",
+  "سب دکھائیں آن ہے: ہر راستہ دکھ رہا ہے، جن کے لیے آپ اہل نہیں وہ بھی — ان پر سرخ لیبل وجہ کے ساتھ ہے۔ اس لیبل والے راستے پر اپلائی یا ادائیگی نہ کریں۔",
+  "إظهار الكل يعمل: كل المسارات ظاهرة، بما فيها غير المؤهلة لك — تحمل ملصقاً أحمر مع السبب. لا تقدّم أو تدفع لمسار بهذا الملصق.",
+]);
+
 /* ---------------- Study ---------------- */
 const MARKS_BAND: Record<string, [number, number]> = { m90: [90, 100], m80: [80, 89], m70: [70, 79], m60: [60, 69], m50: [50, 59], m40: [0, 49] };
 const GPA_BAND: Record<string, [number, number]> = { g35: [3.5, 4], g30: [3.0, 3.49], g25: [2.5, 2.99], g20: [0, 2.49] };

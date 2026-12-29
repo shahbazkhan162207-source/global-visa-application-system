@@ -99,6 +99,7 @@ export const userAccount = sqliteTable("user_account", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   authProvider: text("auth_provider").notNull().default("password"),
   googleSubjectHash: text("google_subject_hash"),
+  appleSubjectHash: text("apple_subject_hash"),
   platformSubjectHash: text("platform_subject_hash"),
   emailHash: text("email_hash"),
   emailMasked: text("email_masked"),
@@ -208,4 +209,17 @@ export const followupQueue = sqliteTable("followup_queue", {
   sentAt: integer("sent_at", { mode: "timestamp_ms" }),
   error: text("error").notNull().default(""),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+});
+
+
+// Account inbox read state (29 Dec 2026): one row per account +
+// official-update key the user has opened/marked read in their own
+// mailbox. Matching itself is computed from the user's own interests,
+// favourites and profile against real visa_updates rows — no invented
+// messages are stored here.
+export const inboxReads = sqliteTable("inbox_reads", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  accountId: integer("account_id").notNull(),
+  updateKey: text("update_key").notNull(),
+  readAt: integer("read_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
 });

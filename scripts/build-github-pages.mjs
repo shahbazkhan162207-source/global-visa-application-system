@@ -145,6 +145,14 @@ const html = `<!doctype html>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0f2a5c" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Viyora" />
+    <meta name="application-name" content="Viyora" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon.svg" />
     <meta name="description" content="Viyora — Apply yourself. No agent. Global self-apply guidance for Study, Job, Visit and Hajj/Umrah, plus Business, Family, Medical and Transit. Guidance only — you apply and pay yourself on official websites." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Ccircle cx='80' cy='80' r='72' fill='none' stroke='%23c39a3b' stroke-width='6'/%3E%3Crect x='38' y='38' width='84' height='84' rx='22' fill='%231d4ed8'/%3E%3Cpath d='M52 108 L78 84 L64 70 L96 52 L84 96 L72 108 L66 94 Z' fill='white'/%3E%3C/svg%3E" />
     <title>Viyora — Apply yourself. No agent.</title>
@@ -249,6 +257,46 @@ const html = `<!doctype html>
 `;
 writeFileSync(join(process.cwd(), "index.html"), html);
 writeFileSync(join(process.cwd(), ".nojekyll"), "");
+// PWA install files for the public copy (text, so they push through the
+// GitHub connector): manifest + service worker + SVG icon. The app also
+// generates a PNG-icon manifest at runtime; iPhone uses Safari
+// Add to Home Screen with the Apple meta above. No fake APK/IPA.
+writeFileSync(join(process.cwd(), "manifest.webmanifest"), JSON.stringify({
+  name: "Viyora — Apply yourself. No agent.",
+  short_name: "Viyora",
+  description: "Global self-apply visa guidance: Study, Job, Visit, Hajj/Umrah, Business, Family, Medical and Transit. Official links, deadlines and applying fees.",
+  start_url: ".", scope: ".", display: "standalone", orientation: "portrait",
+  background_color: "#0f2a5c", theme_color: "#0f2a5c",
+  icons: [
+    { src: "./icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+    { src: "./icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
+  ],
+}, null, 2) + "\n");
+writeFileSync(join(process.cwd(), "icon.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#0f2a5c"/><circle cx="256" cy="256" r="190" fill="none" stroke="#c39a3b" stroke-width="14"/><rect x="136" y="136" width="240" height="240" rx="58" fill="#1d4ed8"/><path d="M186 330 L252 262 L216 224 L316 168 L286 302 L252 330 L236 292 Z" fill="#ffffff"/></svg>\n`);
+writeFileSync(join(process.cwd(), "sw.js"), `/* Viyora offline shell: app shell/static assets only, never API/account data. */
+const CACHE = "viyora-shell-v1";
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(["./", "./index.html", "./manifest.webmanifest", "./icon.svg"])).then(() => self.skipWaiting()).catch(() => undefined));
+});
+self.addEventListener("activate", (event) => {
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()).catch(() => undefined));
+});
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes("/actions")) return;
+  if (req.mode === "navigate") {
+    event.respondWith(fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((cache) => cache.put("./index.html", copy)).catch(() => undefined); return res; }).catch(() => caches.match("./index.html")));
+    return;
+  }
+  event.respondWith(caches.match(req).then((cached) => {
+    const network = fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => undefined); } return res; }).catch(() => cached);
+    return cached || network;
+  }));
+});
+`);
 const totalChunks = chunks.reduce((n, c) => n + c.length, 0);
 console.log(
   `index.html written (${(html.length / 1024).toFixed(1)} KB) + assets/${appJsName} (${(js.length / 1024 / 1024).toFixed(2)} MB) + assets/${appCssName} (${(css.length / 1024).toFixed(0)} KB) + ${chunks.length} photo chunks (${(totalChunks / 1024 / 1024).toFixed(2)} MB, ${uris.length} images, streamed after first paint) + .nojekyll`,

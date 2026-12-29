@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, BellRing, BookmarkCheck, ShieldCheck, Wrench } from "lucide-react";
 import { api, getSessionToken } from "./api";
-import { googleLoginConfigured, GOOGLE_CLIENT_ID } from "./auth-config";
+import { APPLE_CLIENT_ID, APPLE_REDIRECT_URI, appleLoginConfigured, googleLoginConfigured, GOOGLE_CLIENT_ID } from "./auth-config";
 import { pick, type Lang } from "./i18n";
 import { GoogleMark, setToken, useLoginState } from "./privacy";
 import { EmailAuthForm } from "./email-auth";
@@ -27,6 +27,15 @@ import { isStaticHost } from "./local-api";
 
 declare global {
   interface Window {
+    AppleID?: {
+      auth: {
+        init: (opts: Record<string, unknown>) => void;
+        signIn: () => Promise<{
+          authorization?: { id_token?: string };
+          user?: { name?: { firstName?: string; lastName?: string } };
+        }>;
+      };
+    };
     google?: {
       accounts: {
         id: {
@@ -57,6 +66,7 @@ export function LoginGate(props: {
   const status = useLoginState();
   const [consent, setConsent] = useState(false);
   const [showGoogleNote, setShowGoogleNote] = useState(false);
+  const [appleBusy, setAppleBusy] = useState(false);
   const [error, setError] = useState("");
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const consentRef = useRef(consent);
@@ -82,6 +92,54 @@ export function LoginGate(props: {
     onError: (e) => setError(e instanceof Error ? e.message
       : pick(lang, ["Google login could not complete. Please try again.", "Google login nahi ho saka. Dobara koshish karein.", "گوگل لاگ ان مکمل نہیں ہو سکا۔ دوبارہ کوشش کریں۔", "تعذر إكمال تسجيل الدخول عبر Google. حاول مرة أخرى."])),
   });
+
+
+  const appleLogin = useMutation({
+    mutationFn: (args: { idToken: string; displayName?: string }) => api.completeAppleLogin(args),
+    onSuccess: (res) => finishLogin(res.token),
+    onError: (e) => setError(e instanceof Error ? e.message
+      : pick(lang, ["Apple login could not complete. Please try again.", "Apple login nahi ho saka. Dobara koshish karein.", "ایپل لاگ ان مکمل نہیں ہو سکا۔ دوبارہ کوشش کریں۔", "تعذر إكمال تسجيل الدخول عبر Apple. حاول مرة أخرى."])),
+  });
+
+  /* Real Sign in with Apple, only when the owner's Apple Developer
+     Services ID + verified domain return URL are configured. Until
+     then the honest launch note below shows instead — no fake
+     Apple button. */
+  const startAppleLogin = async () => {
+    if (!appleLoginConfigured()) return;
+    setError("");
+    setAppleBusy(true);
+    try {
+      if (!window.AppleID) {
+        await new Promise<void>((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js";
+          script.async = true;
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error("Apple sign-in script could not load."));
+          document.head.appendChild(script);
+        });
+      }
+      if (!window.AppleID) throw new Error("Apple sign-in is not available in this browser.");
+      window.AppleID.auth.init({
+        clientId: APPLE_CLIENT_ID,
+        scope: "name email",
+        redirectURI: APPLE_REDIRECT_URI,
+        usePopup: true,
+      });
+      const result = await window.AppleID.auth.signIn();
+      const idToken = result.authorization?.id_token;
+      if (!idToken) throw new Error("Apple did not return a sign-in token. Please try again.");
+      const displayName = [result.user?.name?.firstName, result.user?.name?.lastName]
+        .filter(Boolean).join(" ").slice(0, 80) || undefined;
+      appleLogin.mutate({ idToken, displayName });
+    } catch (e) {
+      setError(e instanceof Error ? e.message
+        : pick(lang, ["Apple login could not complete. Please try again.", "Apple login nahi ho saka. Dobara koshish karein.", "ایپل لاگ ان مکمل نہیں ہو سکا۔ دوبارہ کوشش کریں۔", "تعذر إكمال تسجيل الدخول عبر Apple. حاول مرة أخرى."]));
+    } finally {
+      setAppleBusy(false);
+    }
+  };
 
   const signOut = useMutation({
     mutationFn: () => api.logout({ token: getSessionToken() }),
@@ -120,7 +178,7 @@ export function LoginGate(props: {
   }, []);
 
   const data = status.data;
-  const busy = platformLogin.isPending || googleLogin.isPending;
+  const busy = platformLogin.isPending || googleLogin.isPending || appleLogin.isPending || appleBusy;
 
   return (
     <section className="mx-auto mt-5 w-full max-w-xl rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7"
@@ -220,6 +278,14 @@ export function LoginGate(props: {
           {googleLoginConfigured() && (
             <div ref={googleBtnRef} className="flex min-h-[52px] items-center justify-center" aria-label="Continue with Google" />
           )}
+          {appleLoginConfigured() && (
+            <button type="button" disabled={busy} onClick={() => void startAppleLogin()}
+              className="flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-black px-5 py-3 text-[16px] font-extrabold text-white disabled:opacity-50">
+              {appleBusy || appleLogin.isPending
+                ? pick(lang, ["Apple login…", "Apple login ho raha hai…", "ایپل لاگ ان ہو رہا ہے…", "جارٍ تسجيل الدخول عبر Apple…"])
+                : pick(lang, ["Continue with Apple", "Apple account se continue karein", "ایپل اکاؤنٹ سے جاری رکھیں", "المتابعة بحساب Apple"])}
+            </button>
+          )}
           <EmailAuthForm lang={lang} deviceOnly={isStaticHost()} onLoggedIn={finishLogin} />
           {!googleLoginConfigured() && (
             <div className="border-t border-[var(--border)] pt-4">
@@ -233,6 +299,21 @@ export function LoginGate(props: {
                   "Google login public launch par live hoga, owner ki Google setting ke baad is website ki domain par. Tab tak upar wala email account hi aap ka asal login hai — hum fake Google login kabhi nahi dikhate.",
                   "گوگل لاگ ان عوامی لانچ پر لائیو ہوگا، مالک کی گوگل سیٹنگ کے بعد اس ویب سائٹ کی ڈومین پر۔ تب تک اوپر والا ای میل اکاؤنٹ ہی آپ کا اصل لاگ ان ہے — ہم جعلی گوگل لاگ ان کبھی نہیں دکھاتے۔",
                   "يبدأ تسجيل الدخول عبر Google عند الإطلاق العام، بعد إعداد المالك على نطاق هذا الموقع. حتى ذلك الحين، حساب البريد أعلاه هو تسجيل دخولك الحقيقي — لا نعرض تسجيل دخول Google مزيفاً أبداً.",
+                ])}
+              </p>
+            </div>
+          )}
+          {!appleLoginConfigured() && (
+            <div className="border-t border-[var(--border)] pt-4">
+              <p className="text-center text-[13.5px] font-semibold text-[var(--dim)]">
+                {pick(lang, ["Apple account login — at public launch", "Apple account login — public launch par", "ایپل اکاؤنٹ لاگ ان — عوامی لانچ پر", "تسجيل الدخول بحساب Apple — عند الإطلاق العام"])}
+              </p>
+              <p role="status" className="mt-2 text-center text-[13.5px] leading-relaxed text-[var(--dim)]">
+                {pick(lang, [
+                  "Sign in with Apple is code-ready and goes live after the owner enrols in the Apple Developer Program and verifies this website's domain with Apple. Until then, the email account above is your real login — we never show a fake Apple login. iPhone install already works: Safari Share → Add to Home Screen.",
+                  "Sign in with Apple code-ready hai aur owner ke Apple Developer Program enrolment aur is website ki domain Apple se verify honay ke baad live hoga. Tab tak upar wala email account hi aap ka asal login hai — hum fake Apple login kabhi nahi dikhate. iPhone install abhi chalta hai: Safari Share → Add to Home Screen.",
+                  "سائن ان ود ایپل کوڈ کے لحاظ سے تیار ہے اور مالک کے ایپل ڈویلپر پروگرام اندراج اور اس ویب سائٹ کی ڈومین ایپل سے تصدیق کے بعد لائیو ہوگا۔ تب تک اوپر والا ای میل اکاؤنٹ ہی آپ کا اصل لاگ ان ہے — ہم جعلی ایپل لاگ ان کبھی نہیں دکھاتے۔ آئی فون انسٹال ابھی چلتا ہے: Safari Share → Add to Home Screen۔",
+                  "تسجيل الدخول عبر Apple جاهز في الكود ويبدأ بعد انضمام المالك إلى برنامج مطوري Apple وتوثيق نطاق هذا الموقع لدى Apple. حتى ذلك الحين، حساب البريد أعلاه هو تسجيل دخولك الحقيقي — لا نعرض تسجيل دخول Apple مزيفاً أبداً. تثبيت iPhone يعمل الآن: Safari مشاركة ← إضافة إلى الشاشة الرئيسية.",
                 ])}
               </p>
             </div>

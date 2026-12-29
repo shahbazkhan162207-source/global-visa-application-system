@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { pick, type Lang, type Quad } from "./i18n";
 import { STUDY, daysUntil, effectiveStatus, fundingKind } from "./catalogue";
+import { studyApplicationFeeText } from "./deadline-fee-core";
 import { ALL_COUNTRIES_SORTED } from "./global-flow";
 import { FilterChips, type ChipId } from "./compare-shift";
 import { countryIso, flagEmoji, regionOf } from "./global-flow";
@@ -189,7 +190,8 @@ export function CountryPhotoCard(props: {
           <span className="mt-2 block border-t border-white/35 pt-1.5">
             {([[t(["TYPE", "TYPE", "قسم", "النوع"]), cardValue(props.lang, meta.type)],
                [t(["VALID / TIME", "VALID / TIME", "مدت / وقت", "الصلاحية / الوقت"]), cardValue(props.lang, meta.valid)],
-               [t(["FEES", "FEES", "فیس", "الرسوم"]), cardValue(props.lang, meta.fees)],
+               [t(["APPLYING FEE", "APPLYING FEE", "اپلائی فیس", "رسوم التقديم"]), cardValue(props.lang, meta.fees)],
+               [t(["DEADLINE", "DEADLINE", "آخری تاریخ", "الموعد النهائي"]), opp?.deadlineChipLabel ?? (opp?.deadline ? formatDeadline(opp.deadline) : t(["CHECK OFFICIAL", "CHECK OFFICIAL", "سرکاری چیک کریں", "تحقق رسمياً"]))],
                [t(["ROUTE", "ROUTE", "راستہ", "المسار"]),
                 props.country === "Saudi Arabia" || /via hec|designated institution|institution submits|institution-only|through hec/i.test(opp?.title ?? "")
                   ? t(["Depends — official channel step", "Depends — official channel step hai", "منحصر — سرکاری چینل قدم ہے", "يعتمد — خطوة قناة رسمية"])
@@ -207,6 +209,8 @@ export function CountryPhotoCard(props: {
           <strong className="text-[var(--text)]">{opp.title}</strong>
           {opp.deadlineChipLabel ? (
             <> — <strong className="text-[var(--text)]">{opp.deadlineChipLabel}</strong></>
+          ) : !opp.deadline ? (
+            <> — {t(["deadline not confirmed — check official page", "deadline confirm nahi — official page check karein", "آخری تاریخ تصدیق شدہ نہیں — سرکاری صفحہ دیکھیں", "الموعد غير مؤكد — تحقق من الصفحة الرسمية"])}</>
           ) : opp.deadline && (
             <> — {t(["deadline", "aakhri tareekh", "آخری تاریخ", "الموعد النهائي"])} <strong className="text-[var(--text)]">{formatDeadline(opp.deadline)}</strong>
             {opp.daysLeft !== null && opp.daysLeft >= 0 && (
@@ -218,6 +222,8 @@ export function CountryPhotoCard(props: {
         </p>
       ) : (
         <p className="px-1 pt-2 text-[13px] font-medium leading-snug text-[var(--dim)]">
+          <strong className="text-[var(--text)]">{t(["Deadline / apply timing:", "Deadline / apply timing:", "آخری تاریخ / اپلائی وقت:", "الموعد النهائي / توقيت التقديم:"])}</strong>{" "}
+          {t(["No single fixed deadline is confirmed for this country card — the exact route/programme deadline must be checked on the official page after eligibility.", "Is country card ke liye ek fixed deadline confirm nahi — exact route/programme ki deadline eligibility ke baad official page par check karein.", "اس ملک کارڈ کے لیے ایک مقررہ آخری تاریخ تصدیق شدہ نہیں — درست راستے/پروگرام کی آخری تاریخ اہلیت کے بعد سرکاری صفحے پر دیکھیں۔", "لا موعد نهائي ثابت مؤكد لبطاقة هذا البلد — يجب التحقق من موعد المسار/البرنامج الدقيق في الصفحة الرسمية بعد الأهلية."])}{" "}
           {t(meta.next)}
         </p>
       )}
@@ -274,7 +280,7 @@ export function PopularCountryCards(props: {
         ? effectiveStatus(x) === "open" && x.deadline !== null && (daysUntil(x.deadline) ?? 999) <= 90
         : chip === "scholarship" ? x.scholarship
         : chip === "fully" ? fundingKind(x) === "fully-funded"
-        : x.budget === "Free to apply";
+        : studyApplicationFeeText(x).startsWith("FREE");
       if (!match) continue;
       const key = chip === "deadline" ? (daysUntil(x.deadline) ?? 999) : 0;
       if (!byCountry.has(x.country) || key < (byCountry.get(x.country) ?? 999)) {

@@ -102,7 +102,7 @@ export function GoogleLoginCard(props: { L: LFn; lang?: Lang; onLogin?: () => vo
           <p role="status" className="mt-2 rounded-2xl bg-[#15803d]/10 p-3.5 text-[15px] font-bold text-[var(--teal)]">
             {L("Signed in", "Signed in")}
             {data.displayName || data.emailMasked ? ` · ${data.displayName || data.emailMasked}` : ""}
-            {data.provider ? ` · ${data.provider === "google" ? "Google" : data.provider === "platform" ? L("signed-in account", "signed-in account") : data.provider}` : ""}
+            {data.provider ? ` · ${data.provider === "google" ? "Google" : data.provider === "apple" ? "Apple" : data.provider === "platform" ? L("signed-in account", "signed-in account") : data.provider}` : ""}
           </p>
           <p className="mt-2 text-[15px] leading-relaxed text-[var(--dim)]">
             {L("Your details, interest, Guide and saved options are in your account in the database — only you can see them, on any device where you sign in.",
@@ -159,8 +159,8 @@ export function GoogleLoginCard(props: { L: LFn; lang?: Lang; onLogin?: () => vo
                   </span>
                 </button>
                 <p className="mt-2.5 text-center text-[13.5px] leading-relaxed text-[var(--dim)]" role="status">
-                  {L("Google login starts at public launch, after the owner's Google developer app is set up on this website's own domain. Until then the email account above is your real login — we never show a fake Google login, and we will never ask for your Gmail password.",
-                     "Google login public launch par shuru hoga, owner ki Google developer app is website ki apni domain par setup honay ke baad. Tab tak upar wala email account hi aap ka asal login hai — hum fake Google login kabhi nahi dikhate, aur aap ka Gmail password kabhi nahi mangenge.")}
+                  {L("Google and Apple account login start at public launch, after the owner's Google developer app and Apple Developer Program setup on this website's own domain. Until then the email account above is your real login — we never show a fake Google/Apple login, and we will never ask for your Gmail or Apple password. iPhone install works now: Safari Share → Add to Home Screen.",
+                     "Google aur Apple account login public launch par shuru honge, owner ki Google developer app aur Apple Developer Program setup is website ki apni domain par honay ke baad. Tab tak upar wala email account hi aap ka asal login hai — hum fake Google/Apple login kabhi nahi dikhate, aur aap ka Gmail ya Apple password kabhi nahi mangenge. iPhone install abhi chalta hai: Safari Share → Add to Home Screen.")}
                 </p>
               </div>
             )}
@@ -521,6 +521,7 @@ export function AdminPanel(props: { L: LFn }) {
     [L("Database + server actions", "Database + server actions"), data.launchSetup.database],
     [L("Admin panel (owner-only)", "Admin panel (sirf owner)"), data.launchSetup.adminPanel],
     [L("Google login live (owner Google app + domain)", "Google login live (owner Google app + domain)"), data.launchSetup.googleLoginLive],
+    [L("Apple login live (owner Apple Developer account + domain)", "Apple login live (owner Apple Developer account + domain)"), data.launchSetup.appleLoginLive],
     [L("Email provider live (owner setup)", "Email provider live (owner setup)"), data.launchSetup.emailProviderLive],
     [L("Custom domain live (owner setup)", "Custom domain live (owner setup)"), data.launchSetup.customDomainLive],
   ];
@@ -665,6 +666,7 @@ export function SystemStatusCard(props: { L: LFn }) {
     [L("Admin panel (owner only)", "Admin panel (sirf owner)"), d.launchSetup.adminPanel],
     [L("Custom domain (owner setup at launch)", "Custom domain (launch par owner setup)"), d.launchSetup.customDomainLive],
     [L("Google login (owner Google app at launch)", "Google login (launch par owner Google app)"), d.launchSetup.googleLoginLive],
+    [L("Apple login (owner Apple Developer account at launch)", "Apple login (launch par owner Apple Developer account)"), d.launchSetup.appleLoginLive],
     [L("Email sending (owner email provider at launch)", "Email bhejna (launch par owner email provider)"), d.launchSetup.emailProviderLive],
   ] : [];
   return (

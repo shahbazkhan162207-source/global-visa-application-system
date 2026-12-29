@@ -5,6 +5,7 @@ import { COUNTRIES } from "./visa-data";
 import { countryPhoto, REGION_PHOTOS } from "./country-photos";
 import { FlagCircle } from "./flag-circle";
 import { PhotoImg } from "./photo-img";
+import { DeadlineFeeBox, OFFICIAL_INFO_LINK_FACTS } from "./deadline-fee";
 
 // Global-first foundation (owner order, 18 Dec 2026): before Study/Work we
 // ask region -> country you live in -> your nationality/passport -> where
@@ -106,6 +107,18 @@ export function studyCountryInScope(country: string, dest: string): boolean {
   if (/Oceania/.test(country) && regionId === "oceania-pacific") return true;
   return false;
 }
+/* Browse-list destination scope (owner report 29 Dec 2026: "show all
+   routes to aga france ka link kue show hota ha sra routes kue nhi
+   show hota"). A chosen destination (e.g. France) scopes browse
+   lists to that country ONLY until the person explicitly taps
+   "Show all routes" — that tap must really show every country's
+   routes, so showAll (and typing a search) turns the scope off.
+   The saved destination itself is never erased: turning show-all
+   off again brings the chosen country back. */
+export function browseScopeDestination(destination: string, query: string, showAll: boolean): string {
+  if (showAll || query.trim()) return "";
+  return destination && destination !== "any" ? destination : "";
+}
 export const ALL_COUNTRIES_SORTED = [...new Set([...COUNTRIES, "Kosovo", "Mexico", "Jamaica", "Kenya", "Ghana", "Morocco", "Tunisia", "Kuwait", "Oman", "Bahrain", "Jordan", "Lebanon", "Mongolia", "New Zealand", "Mexico", "Côte d'Ivoire", "Hong Kong", ...REGIONS.flatMap((r) => r.countries)])].sort((a, b) => a.localeCompare(b));
 
 export const SCHENGEN = new Set([
@@ -125,7 +138,7 @@ export interface VisaRatio {
 }
 
 const EC_URL = "https://home-affairs.ec.europa.eu/news/visa-applications-reach-117-million-eu-and-schengen-associated-countries-2025-05-20_en";
-const EC_STATS_URL = "https://home-affairs.ec.europa.eu/policies/schengen/schengen-visas/eu-visa-policy/statistics-short-stay-visas_en";
+// EC statistics page (provenance): https://home-affairs.ec.europa.eu/policies/schengen/schengen-visas/eu-visa-policy/statistics-short-stay-visas_en
 // European Commission, short-stay (Schengen) visas 2024, published 20 May 2025.
 // Country figures are by country from which applications were made.
 const SCHENGEN_REFUSED_2024: Record<string, number> = {
@@ -288,6 +301,7 @@ export function VisaRatioCard(props: { lang: Lang; ctx: GlobalContext; door: str
         <TriangleAlert size={20} className="mt-0.5 shrink-0 text-[var(--amber)]" aria-hidden />
         <span>{ratio.detail}</span>
       </p>
+      {ratio.url && <DeadlineFeeBox facts={OFFICIAL_INFO_LINK_FACTS} lang={props.lang} compact className="mt-3" />}
       {ratio.url && (<a href={ratio.url} target="_blank" rel="noreferrer"
         aria-label={`${t(["Open official statistics source", "Official statistics source kholein", "سرکاری شماریات ماخذ کھولیں", "افتح مصدر الإحصاءات الرسمي"])}: ${ratio.url.replace(/^https?:\/\//, "")}`}
         className="mt-3 flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border-2 border-[#1d4ed8] px-4 py-3 font-extrabold dark:border-[#a67c1f]">

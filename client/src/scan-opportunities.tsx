@@ -22,6 +22,8 @@ import {
   studyEligibility, visitEligibility, workEligibility, type EligibilityState,
 } from "./eligibility";
 import { listingMatchesLevel } from "./field-groups";
+import { StepByStepLinks, singleLinkStepLinks } from "./step-links";
+import { DeadlineFeeBox, HAJJ_UMRAH_INFO_FACTS, factsForOfficialUrl, guideDeadlineFee, jobDeadlineFee, studyApplicationFeeText, studyDeadlineFee } from "./deadline-fee";
 
 type Dashboard = ApiResponse<typeof api, "getDashboard">;
 export type ScanGoal = "study" | "work" | "visit" | "hajj";
@@ -58,6 +60,7 @@ interface Opportunity {
   key: string; door: ScanGoal; title: string; closest: boolean;
   eligibility: EligibilityState;
   why: string[]; missing: string[]; cost: string; lastDate: string;
+  deadlineText: string; applicationFee: string;
   nextStep: string; process: string[]; url: string; source: string; checked: string;
   warning?: string;
   docsRoute: RouteId;
@@ -607,6 +610,8 @@ export function ScanOpportunities(props: {
                         <span className={`mt-1.5 inline-block ${eligibilityBadgeClass("check")}`}>{eligibilityBadge("check", t)}</span>
                         <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{t(["Found by research — your eligibility for this exact programme/route is not confirmed here. Check marks/GPA, IELTS, subjects, funding and deadline on the official page before applying or paying.", "Research se mila — is exact programme/route ke liye aap ki eligibility yahan confirm nahi hai. Apply ya pay karne se pehle marks/GPA, IELTS, subjects, funding aur deadline official page par check karein.", "تحقیق سے ملا — اس درست پروگرام/راستے کے لیے آپ کی اہلیت یہاں تصدیق شدہ نہیں۔", "وجد بالبحث — أهليتك لهذا البرنامج/المسار الدقيق غير مؤكدة هنا."])}</p>
                         {r.snippet && <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{r.snippet}</p>}
+                        <DeadlineFeeBox facts={factsForOfficialUrl(r.url)} lang={lang} compact className="mt-2" />
+                        <StepByStepLinks lang={lang} className="mt-2" steps={singleLinkStepLinks({ title: r.title, url: r.url, source: r.source ?? "", facts: factsForOfficialUrl(r.url) })} />
                         <a href={r.url} target="_blank" rel="noreferrer"
                           aria-label={`${t(["Open official site", "Official site kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])} ${domainOf(r.url)}`}
                           className="mt-2 flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-4 py-3 text-center font-extrabold text-white">
@@ -760,16 +765,18 @@ export function ScanOpportunities(props: {
                       const isSaved = (props.data?.saved ?? []).some((x) => x.kind === o.door && x.refId === o.key);
                       return (
                         <button type="button" disabled={toggleSaved.isPending}
-                          aria-label={`${isSaved ? t(["Remove saved opportunity", "Saved opportunity hatayein", "محفوظ موقع ہٹائیں", "أزل الفرصة المحفوظة"]) : t(["Save this opportunity", "Yeh opportunity save karein", "یہ موقع محفوظ کریں", "احفظ هذه الفرصة"])}: ${o.title}`}
+                          aria-label={`${isSaved ? t(["Remove from Favourites", "Favourites se hatayein", "محفوظ موقع ہٹائیں", "أزل الفرصة المحفوظة"]) : t(["Add to Favourites", "Favourites mein dalen", "پسندیدہ میں شامل کریں", "أضف إلى المفضلة"])}: ${o.title}`}
                           onClick={() => toggleSaved.mutate({ kind: o.door, refId: o.key, title: o.title })}
                           className={`mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 font-extrabold disabled:opacity-50 ${isSaved ? "border-[#a67c1f] bg-[#a67c1f]/12" : "border-[var(--border)] bg-[var(--surface)]"}`}>
                           {isSaved ? <BookmarkCheck size={19} aria-hidden /> : <Bookmark size={19} aria-hidden />}
                           {isSaved
-                            ? t(["Saved — tap to remove", "Save hai — hatane ke liye dabayein", "محفوظ ہے — ہٹانے کے لیے دبائیں", "محفوظة — اضغط للإزالة"])
-                            : t(["Save this opportunity", "Yeh opportunity save karein", "یہ موقع محفوظ کریں", "احفظ هذه الفرصة"])}
+                            ? t(["In Favourites — tap to remove", "Favourites mein hai — hatane ke liye dabayein", "پسندیدہ میں ہے — ہٹانے کے لیے دبائیں", "في المفضلة — اضغط للإزالة"])
+                            : t(["Add to Favourites", "Favourites mein dalen", "پسندیدہ میں شامل کریں", "أضف إلى المفضلة"])}
                         </button>
                       );
                     })()}
+                    <DeadlineFeeBox facts={{ deadline: o.deadlineText, applicationFee: o.applicationFee }} lang={lang} compact className="mt-3" />
+                    <StepByStepLinks lang={lang} className="mt-3" steps={singleLinkStepLinks({ title: o.title, url: o.url, source: o.source, facts: { deadline: o.deadlineText, applicationFee: o.applicationFee } })} />
                     <a href={o.url} target="_blank" rel="noreferrer"
                       aria-label={`${t(["Open official site", "Official site kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])} ${domainOf(o.url)}`}
                       className="mt-3 flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-[#15803d] px-5 py-3.5 text-center font-extrabold text-white">
@@ -1010,10 +1017,10 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
   for (const { s, why, missing, verdict } of studyPick) {
     const merged = mergeVerdict(why, missing, verdict);
     out.push({
-      key: `study-${s.id}`, door: "study", closest: false, eligibility: verdict.state,
+      key: `study-${s.id}`, door: "study", closest: false, eligibility: verdict.state, deadlineText: studyDeadlineFee(s).deadline, applicationFee: studyDeadlineFee(s).applicationFee,
       title: `${s.title} — ${s.country}`,
       why: merged.why, missing: merged.missing,
-      cost: `${s.budget === "Free to apply" ? t(["Applying is free. ", "Apply free hai. ", "اپلائی مفت ہے۔ ", "التقديم مجاني. "]) : ""}${firstSentence(s.funding)} ${t(["Other real costs (documents, test, travel) are separate — confirm the full cost on the official call before applying.", "Baqi asal kharchay (documents, test, safar) alag hain — apply se pehle official call par kul kharcha confirm karein.", "باقی اصل اخراجات (دستاویزات، ٹیسٹ، سفر) الگ ہیں — اپلائی سے پہلے سرکاری کال پر کل لاگت تصدیق کریں۔", "التكاليف الحقيقية الأخرى (مستندات، اختبار، سفر) منفصلة — أكّد التكلفة الكاملة في الإعلان الرسمي قبل التقديم."])}`,
+      cost: `${studyApplicationFeeText(s).startsWith("FREE") ? t(["Applying is free. ", "Apply free hai. ", "اپلائی مفت ہے۔ ", "التقديم مجاني. "]) : ""}${firstSentence(s.funding)} ${t(["Other real costs (documents, test, travel) are separate — confirm the full cost on the official call before applying.", "Baqi asal kharchay (documents, test, safar) alag hain — apply se pehle official call par kul kharcha confirm karein.", "باقی اصل اخراجات (دستاویزات، ٹیسٹ، سفر) الگ ہیں — اپلائی سے پہلے سرکاری کال پر کل لاگت تصدیق کریں۔", "التكاليف الحقيقية الأخرى (مستندات، اختبار، سفر) منفصلة — أكّد التكلفة الكاملة في الإعلان الرسمي قبل التقديم."])}`,
       lastDate: s.deadline
         ? `${fmtDate(s.deadline, localeForLang(lang))}. ${firstSentence(s.deadlineNote)}`
         : `Deadline not confirmed — check official page. ${firstSentence(s.deadlineNote)}`,
@@ -1067,7 +1074,7 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
   for (const { j, why, missing, verdict } of workPick) {
     const merged = mergeVerdict(why, missing, verdict);
     out.push({
-      key: `work-${j.id}`, door: "work", closest: false, eligibility: verdict.state,
+      key: `work-${j.id}`, door: "work", closest: false, eligibility: verdict.state, deadlineText: jobDeadlineFee(j).deadline, applicationFee: jobDeadlineFee(j).applicationFee,
       title: j.title, why: merged.why, missing: merged.missing,
       cost: `${t(["Never pay anyone for a job. ", "Job ke liye kisi ko paisay kabhi na dein. ", "نوکری کے لیے کسی کو پیسے کبھی نہ دیں۔ ", "لا تدفع لأحد مقابل وظيفة أبداً. "])}${firstSentence(j.salaryNote)}`,
       lastDate: j.timelineLabel && j.deadlineNote ? j.deadlineNote
@@ -1087,7 +1094,7 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
   for (const g of visitGuides) {
     const first = g.links[0];
     out.push({
-      key: `visit-${g.destination}`, door: "visit", closest: false, eligibility: visitVerdict.state,
+      key: `visit-${g.destination}`, door: "visit", closest: false, eligibility: visitVerdict.state, deadlineText: guideDeadlineFee(g).deadline, applicationFee: guideDeadlineFee(g).applicationFee,
       title: `${g.destination} — ${t(["Visit visa", "Visit visa", "وزٹ ویزا", "تأشيرة زيارة"])}`,
       why: [...(visitVerdict.state === "yes" ? visitVerdict.notes : []), t(["Official authority and official apply link with full domain.", "Official authority aur official apply link full domain ke saath.", "سرکاری اتھارٹی اور سرکاری اپلائی لنک مکمل ڈومین کے ساتھ۔", "الجهة الرسمية ورابط التقديم الرسمي مع النطاق الكامل."])],
       missing: [...(visitVerdict.state === "check" ? visitVerdict.notes : []), t(["A visit visa does not allow work. Never pay for a guaranteed visa, fake booking or fake bank statement.", "Visit visa par kaam allowed nahi. Guaranteed visa, jaali booking ya jaali bank statement ke paisay kabhi na dein.", "وزٹ ویزا پر کام کی اجازت نہیں۔ گارنٹی شدہ ویزا، جعلی بکنگ یا جعلی بینک اسٹیٹمنٹ کے پیسے کبھی نہ دیں۔", "تأشيرة الزيارة لا تسمح بالعمل. لا تدفع أبداً مقابل تأشيرة مضمونة أو حجز مزور أو كشف حساب مزور."]), ...(passportGap ? [passportGap] : [])],
@@ -1108,7 +1115,7 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
   /* Hajj & Umrah */
   const hajjVerdict = hajjEligibility(loadEligibilityAnswers("hajj") ?? {}, t, nationality);
   out.push({
-    key: "hajj-umrah-official", door: "hajj", closest: false, eligibility: hajjVerdict.state,
+    key: "hajj-umrah-official", door: "hajj", closest: false, eligibility: hajjVerdict.state, deadlineText: HAJJ_UMRAH_INFO_FACTS.deadline, applicationFee: HAJJ_UMRAH_INFO_FACTS.applicationFee,
     title: t(["Umrah / Hajj — official route", "Umrah / Hajj — official route", "عمرہ / حج — سرکاری راستہ", "العمرة / الحج — المسار الرسمي"]),
     why: [t(["Official Nusuk/KSA Visa/MoRA route with season deadlines and permit warnings.", "Official Nusuk/KSA Visa/MoRA route season deadlines aur permit warnings ke saath.", "سرکاری نسک/KSA Visa/وزارت راستہ سیزن تاریخوں اور پرمٹ انتباہات کے ساتھ۔", "مسار نسك/KSA Visa/الوزارة الرسمي مع مواعيد الموسم وتحذيرات التصاريح."])],
     missing: [...hajjVerdict.notes, t(["CHANGED (MoRA, checked 21 Dec 2026): Government Hajj 2027 registration REOPENED 21 Dec 2026 at 10:00am PKT for a few refund-vacated seats and is OPEN now, first-come first-served, lump sum via 1LINK PSID, Pak Hajj app / hajj.mora.gov.pk only; seat count/closing date not announced. Nusuk Umrah/Rawdah permits are free — never pay for a permit or guaranteed seat.", "CHANGED (MoRA, checked 21 Dec 2026): Government Hajj 2027 registration 21 Dec 2026 subah 10:00 PKT dobara KHUL chuki hai aur ab OPEN hai, refund se khali chand seats, first-come first-served, poori raqam 1LINK PSID se, sirf Pak Hajj app / hajj.mora.gov.pk; seat count/closing date announce nahi hui. Nusuk Umrah/Rawdah permits free hain — permit ya guaranteed seat ke paisay kabhi na dein.", "تبدیل شدہ (وزارت، تصدیق 21 دسمبر 2026): سرکاری حج 2027 رجسٹریشن 21 دسمبر 2026 صبح 10:00 دوبارہ کھل چکی ہے اور اب کھلی ہے، ریفنڈ سے خالی چند سیٹیں، پہلے آئیے پہلے پائیے، پوری رقم 1LINK PSID سے، صرف Pak Hajj ایپ / hajj.mora.gov.pk؛ سیٹ تعداد/اختتامی تاریخ کا اعلان نہیں ہوا۔ نسک عمرہ/روضہ پرمٹ مفت ہیں — پرمٹ یا گارنٹی شدہ سیٹ کے پیسے کبھی نہ دیں۔", "تغيّر (الوزارة، تحقق 21 ديسمبر 2026): أُعيد فتح تسجيل الحج الحكومي 2027 في 21 ديسمبر 2026 الساعة 10:00 لمقاعد قليلة شغرت بالاسترداد وهو مفتوح الآن، بالأسبقية، دفعة واحدة عبر 1LINK PSID، فقط Pak Hajj / hajj.mora.gov.pk؛ لم يُعلن عدد المقاعد/تاريخ الإغلاق. تصريحا نسك للعمرة والروضة مجانيان — لا تدفع مقابل تصريح أو مقعد مضمون."]), ...(passportGap ? [passportGap] : [])],
