@@ -3514,3 +3514,30 @@ never an applying fee.
   PKT); self-funded separately to 31 Mar 2027, 23:59 CEST, no
   scholarship then. Checked 1 Jan 2027.
 - Guidance only; official links on every card; no guarantee.
+
+## Eligibility questions by country/nationality (1 Jan 2027)
+
+Owner complaint: eligibility questions were the same for every
+field/country. Fix: questions now follow destination country +
+category + field + home country, each labelled MUST (LAZMI) or
+OPTIONAL (not having it does not make you ineligible), with each
+country's own test/language/document types. Verified 1 Jan 2027:
+
+- India documents -> Germany study: APS certificate generally
+  required for the German student visa (documents issued in India
+  decide, not nationality; Pakistan documents do not need APS;
+  some Master fields also dMAT). Official: https://aps-india.de/faqs/
+- Germany blocked account: EUR 11,904/year (EUR 992/month) for
+  degree study 2026, 2027 notice same amount; re-verify on the
+  German mission page before transfer.
+- Canada study funds: living costs CAD 23,448/year (1 person,
+  outside Quebec, applications from 1 Sep 2026) plus tuition and
+  travel are MUST; GIC is OPTIONAL (one accepted proof; Student
+  Direct Stream ended 8 Nov 2024). Exact rule: official IRCC page.
+- UK Skilled Worker: salary usually at least GBP 41,700/year or
+  the job going rate (lower floors for some groups), English CEFR
+  B2 for new applicants since 8 Jan 2026. Exact threshold: GOV.UK.
+- Schengen visit/business: travel medical insurance at least
+  EUR 30,000 cover (existing catalogue rule).
+- Anything not verified above stays "check official" in the UI;
+  no invented test/document/requirement.

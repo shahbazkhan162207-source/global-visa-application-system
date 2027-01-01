@@ -482,20 +482,58 @@ function subQuestionFor(door: EasyDoor, answers: Record<string, string>): Questi
   };
 }
 
+/* Country sets for eligibility questions (owner complaint 1 Jan
+   2027: "har field ka lia same eligibility rakhi ha… har country
+   ka same to nhi hota"). Questions must follow the DESTINATION
+   country + category + field, and the HOME country: Germany Study
+   asks blocked account/German, Canada Study GIC/funds, UK Work
+   sponsor/salary, Saudi Visit host/sponsor, Hajj quota/operator —
+   and a question that belongs to another route (Wafid/GAMCA
+   medical for a UK job, HAT for Germany, GRE for Canada) is not
+   asked at all. Unknown destination ("any") keeps the general
+   set. Nothing invented: figures only where our verified
+   catalogue states them, otherwise "check official". */
+const GULF_DESTINATIONS = ["Saudi Arabia", "United Arab Emirates", "Qatar", "Kuwait", "Oman", "Bahrain"];
+const SCHENGEN_DESTINATIONS = [
+  "Germany", "France", "Italy", "Spain", "Netherlands", "Belgium", "Austria",
+  "Switzerland", "Sweden", "Norway", "Denmark", "Finland", "Poland", "Czechia",
+  "Greece", "Portugal", "Hungary", "Croatia", "Romania", "Bulgaria", "Slovakia",
+  "Slovenia", "Lithuania", "Latvia", "Estonia", "Malta", "Luxembourg",
+  "Iceland", "Liechtenstein",
+];
+const EU_DESTINATIONS = SCHENGEN_DESTINATIONS.filter(
+  (c) => !["Switzerland", "Norway", "Iceland", "Liechtenstein"].includes(c),
+);
+const ENGLISH_DESTINATIONS = [
+  "United Kingdom", "United States", "Canada", "Australia", "Ireland", "New Zealand",
+];
+const destIs = (destination: string, names: string[]): boolean =>
+  names.some((n) => destination === n || destination.includes(n));
+
 /** Full question list for a door, with the sub-field page inserted
- *  right after the broad field/trade page once it is chosen. */
-function questionsFor(door: EasyDoor, answers: Record<string, string>, nationality = ""): Question[] {
+ *  right after the broad field/trade page once it is chosen.
+ *  Eligibility questions follow destination + home country. */
+export function questionsFor(
+  door: EasyDoor, answers: Record<string, string>, nationality = "",
+  destination = "", residence = "",
+): Question[] {
   const base = QUESTIONS[door];
   const sub = subQuestionFor(door, answers);
   const parentId = door === "study" ? "field" : "trade";
   const idx = base.findIndex((q) => q.id === parentId);
   const withSub = sub ? [...base.slice(0, idx + 1), sub, ...base.slice(idx + 1)] : base;
+  const dest = destination && destination !== "any" ? destination : "";
+  const countryQs = countryEligibilityQuestions(door, dest, answers, nationality, residence);
   if (door !== "study") {
     /* Protector is a Pakistan-only step: asked only of Pakistani
-       users, never of anyone else (25 Dec 2026). */
+       users, never of anyone else (25 Dec 2026). Wafid/GAMCA
+       medical belongs to Gulf work only — a UK/Germany/Korea job
+       is never asked it (1 Jan 2027). */
+    const gulfWork = !dest || destIs(dest, GULF_DESTINATIONS) || answers.region === "gulf";
     const extra = (DOOR_ELIGIBILITY_QUESTIONS[door] ?? [])
-      .filter((q) => q.id !== "jobProtector" || nationality === "Pakistan");
-    return [...withSub, ...extra];
+      .filter((q) => q.id !== "jobProtector" || nationality === "Pakistan")
+      .filter((q) => q.id !== "jobMedical" || gulfWork);
+    return [...withSub, ...extra, ...countryQs];
   }
   /* Eligibility check (owner order 24 Dec 2026): after level, ask what
      the person actually has — qualification, subjects + marks or GPA,
@@ -515,15 +553,51 @@ function questionsFor(door: EasyDoor, answers: Record<string, string>, nationali
        already has IELTS is not asked IELTS-or-not again; GRE is a
        Master/PhD test; GMAT/SAT only for Business or Bachelor. */
     if (q.id === "ieltsPref") return answers.ieltsDone !== "yes";
-    if (q.id === "greTest") return answers.level === "master" || answers.level === "phd" || answers.level === "all";
-    if (q.id === "gmatSat") return parseSelection(answers.field).includes("business") || parseSelection(answers.field).includes("all") || answers.level === "bachelor" || answers.level === "all";
-    if (q.id === "hatUsat") return nationality === "Pakistan";
-    if (q.id === "hatUsatScore") return nationality === "Pakistan" && (answers.hatUsat === "hat" || answers.hatUsat === "usat");
-    if (q.id === "nationalTest") return nationality !== "Pakistan";
-    if (q.id === "greScore") return answers.greTest === "yes";
+    /* Destination decides which tests are even asked (1 Jan 2027):
+       GRE/GMAT/SAT belong to USA routes in our catalogue — a
+       Canada/Germany/UK applicant is not asked them. HAT/USAT is
+       Pakistan-home AND only for destinations with HEC routes
+       (China CSC, Hungary Stipendium, USA corridor/Fulbright) —
+       a Pakistani going to Germany is not asked HAT. The sending-
+       partner national test likewise only for China/Hungary.
+       The generic "other language test" is replaced by the exact
+       destination language question below (German for Germany,
+       HSK for China…), and dropped for English destinations. */
+    const usaRoute = !dest || dest === "United States";
+    if (q.id === "greTest") return usaRoute && (answers.level === "master" || answers.level === "phd" || answers.level === "all");
+    if (q.id === "gmatSat") return usaRoute && (parseSelection(answers.field).includes("business") || parseSelection(answers.field).includes("all") || answers.level === "bachelor" || answers.level === "all");
+    const hecRoute = !dest || destIs(dest, ["China", "Hungary", "United States"]);
+    if (q.id === "hatUsat") return nationality === "Pakistan" && hecRoute;
+    if (q.id === "hatUsatScore") return nationality === "Pakistan" && hecRoute && (answers.hatUsat === "hat" || answers.hatUsat === "usat");
+    if (q.id === "nationalTest") return nationality !== "Pakistan" && (!dest || destIs(dest, ["China", "Hungary"]));
+    if (q.id === "greScore") return usaRoute && answers.greTest === "yes";
+    if (q.id === "otherLanguageTest") return !dest;
     return true;
+  }).map((question) => {
+    /* MUST vs OPTIONAL on the test questions themselves: HAT/USAT
+       is must on HEC routes; GRE/GMAT/SAT are optional for many
+       programmes (must only where the exact route states it, for
+       example Fulbright GRE) — not having them does not by
+       itself make you ineligible. */
+    if (question.id === "hatUsat" || question.id === "hatUsatScore") {
+      return { ...question, q: [
+        `MUST (required on HEC routes) — ${question.q[0]}`,
+        `LAZMI (HEC routes par) — ${question.q[1]}`,
+        `لازم (HEC راستوں پر) — ${question.q[2]}`,
+        question.q[3],
+      ] as Quad };
+    }
+    if (question.id === "greTest" || question.id === "gmatSat" || question.id === "otherLanguageTest") {
+      return { ...question, q: [
+        `OPTIONAL for many programmes — ${question.q[0]} (must only where your exact route states it; not having it does not by itself make you ineligible)`,
+        `OPTIONAL bohat se programmes ke liye — ${question.q[1]} (lazmi sirf jahan exact route likha ho; na honay se khud eligible khatam nahi hota)`,
+        `اختیاری بہت سے پروگرامز کے لیے — ${question.q[2]} (لازم صرف جہاں درست راستہ لکھا ہو؛ نہ ہونے سے خود اہلیت ختم نہیں ہوتی)`,
+        question.q[3],
+      ] as Quad };
+    }
+    return question;
   });
-  return [...withSub, ...elig];
+  return [...withSub, ...elig, ...countryQs];
 }
 
 
@@ -635,6 +709,402 @@ const DOOR_ELIGIBILITY_QUESTIONS: Partial<Record<EasyDoor, Question[]>> = {
   ],
 };
 
+/* Destination-country eligibility questions (1 Jan 2027): only the
+   questions that route actually asks. Each is readiness only —
+   the official page decides; figures only where our verified
+   catalogue states them (Germany blocked account €11,904/year
+   "re-verify on your German mission page"), otherwise the exact
+   amount/rule is "check official", never invented. */
+function countryEligibilityQuestions(
+  door: EasyDoor, dest: string, answers: Record<string, string>,
+  nationality: string, residence: string,
+): Question[] {
+  const out: Question[] = [];
+  const ready: [string, string, string, string][] = [
+    ["ready", "Yes — ready", "Haan — tayyar hai", "ہاں — تیار ہے"],
+    ["planned", "Not yet — I will arrange it", "Abhi nahi — arrange karunga/karungi", "ابھی نہیں — انتظام کروں گا/گی"],
+    ["no", "No — cannot arrange yet", "Nahi — abhi arrange nahi kar sakta/sakti", "نہیں — ابھی انتظام نہیں کر سکتا/سکتی"],
+    ["not-sure", "Not sure — check official", "Pata nahi — official check karein", "پتا نہیں — سرکاری چیک کریں"],
+  ];
+
+  /* Destination language test, named exactly (German TestDaF for
+     Germany, HSK for China, TOPIK/EPS-TOPIK for Korea…) — study
+     and work only, never for English destinations. */
+  const langTest = (door === "study" || door === "work") && dest
+    ? destinationLanguageTest(dest) : null;
+  if (langTest && !destIs(dest, ENGLISH_DESTINATIONS)) {
+    out.push(dq("destLanguage",
+      `${dest} language check — have you taken ${langTest.name}?`,
+      `${dest} zaban check — kya aap ne ${langTest.name} diya hai?`,
+      `${dest} زبان چیک — کیا آپ نے ${langTest.name} دیا ہے؟`, [
+        ["yes", "Yes — taken", "Haan — diya hai", "ہاں — دیا ہے"],
+        ["planned", "I will take it soon", "Jald dunga/dungi", "جلد دوں گا/گی"],
+        ["english-route", "My programme/job is in English", "Mera programme/job English mein hai", "میرا پروگرام/نوکری انگریزی میں ہے"],
+        ["no", "Not taken yet", "Abhi nahi diya", "ابھی نہیں دیا"],
+      ]));
+  }
+
+  if (door === "study") {
+    if (dest === "Germany") {
+      out.push(dq("deBlocked",
+        "Germany check — blocked account (Sperrkonto) / proof of funds ready? (about €11,904/year in our catalogue — re-verify the exact amount on your German mission page)",
+        "Germany check — blocked account (Sperrkonto) / funds ka saboot tayyar hai? (hamary catalogue mein lagbhag €11,904/saal — exact raqam apni German mission page par dobara confirm karein)",
+        "جرمنی چیک — بلاکڈ اکاؤنٹ (Sperrkonto) / فنڈز ثبوت تیار ہے؟ (ہمارے کیٹلاگ میں تقریباً €11,904/سال — درست رقم اپنی جرمن مشن صفحے پر دوبارہ تصدیق کریں)", ready));
+    }
+    if (dest === "Canada") {
+      out.push(dq("caFunds",
+        "Canada check — proof of funds readiness? Living costs CAD 23,448/year for 1 person outside Quebec (from 1 Sep 2026) plus tuition and travel; GIC is OPTIONAL (one accepted proof, not required); PAL where your province asks it. Exact amount/rule: check official IRCC page.",
+        "Canada check — funds saboot ki tayyari? Rehne ka kharcha CAD 23,448/saal 1 banday ke liye Quebec se bahir (1 Sep 2026 se), tuition aur safar alag; GIC OPTIONAL hai (ek accepted saboot, lazmi nahi); PAL jahan province mangay. Exact raqam/rule: official IRCC page check karein.",
+        "کینیڈا چیک — فنڈز ثبوت کی تیاری؟ رہنے کا خرچہ CAD 23,448/سال 1 بندے کے لیے کیوبیک سے باہر (1 ستمبر 2026 سے)، ٹیوشن اور سفر الگ؛ GIC اختیاری ہے (ایک قبول شدہ ثبوت، لازم نہیں)؛ PAL جہاں صوبہ مانگے۔ درست رقم/قاعدہ: سرکاری IRCC صفحہ چیک کریں۔", ready));
+    }
+    if (dest === "United Kingdom") {
+      out.push(dq("ukCas",
+        "UK check — CAS from a licensed sponsor university, and maintenance funds held as the official rule asks?",
+        "UK check — licensed sponsor university se CAS, aur maintenance funds official rule ke mutabiq rakhe hue hain?",
+        "برطانیہ چیک — لائسنس یافتہ اسپانسر یونیورسٹی سے CAS، اور مینٹیننس فنڈز سرکاری قاعدے کے مطابق رکھے ہوئے ہیں؟", ready));
+      out.push(dq("ukTb",
+        "UK check — TB test certificate, if your country of residence is on the UK list? (check the official UK list for your country)",
+        "UK check — TB test certificate, agar aap ke rehne walay mulk ka naam UK list mein hai? (apnay mulk ke liye official UK list check karein)",
+        "برطانیہ چیک — ٹی بی ٹیسٹ سرٹیفکیٹ، اگر آپ کے رہنے والے ملک کا نام برطانیہ کی فہرست میں ہے؟ (اپنے ملک کے لیے سرکاری فہرست چیک کریں)", ready));
+    }
+    if (dest === "United States") {
+      out.push(dq("usI20",
+        "USA check — university I-20 form, SEVIS fee and full first-year funds proof for the F-1 interview?",
+        "USA check — university I-20 form, SEVIS fee aur F-1 interview ke liye pehle saal ke poore funds ka saboot?",
+        "امریکا چیک — یونیورسٹی I-20 فارم، SEVIS فیس اور F-1 انٹرویو کے لیے پہلے سال کے پورے فنڈز کا ثبوت؟", ready));
+    }
+    if (dest === "Australia") {
+      out.push(dq("auFunds",
+        "Australia check — Genuine Student statement, OSHC health cover and funds proof readiness? (exact amounts: check official Home Affairs page)",
+        "Australia check — Genuine Student statement, OSHC health cover aur funds saboot ki tayyari? (exact raqam: official Home Affairs page check karein)",
+        "آسٹریلیا چیک — Genuine Student بیان، OSHC ہیلتھ کور اور فنڈز ثبوت کی تیاری؟ (درست رقم: سرکاری Home Affairs صفحہ چیک کریں)", ready));
+    }
+    if (dest === "France") {
+      out.push(dq("frCampus",
+        "France check — Études en France procedure (mandatory for many countries) and funds proof readiness?",
+        "France check — Études en France procedure (bohat se mulkon ke liye lazmi) aur funds saboot ki tayyari?",
+        "فرانس چیک — Études en France طریقہ (بہت سے ملکوں کے لیے لازم) اور فنڈز ثبوت کی تیاری؟", ready));
+    }
+    if (dest === "Italy") {
+      out.push(dq("itPreEnrol",
+        "Italy check — Universitaly pre-enrolment and Declaration of Value / CIMEA comparability readiness?",
+        "Italy check — Universitaly pre-enrolment aur Declaration of Value / CIMEA comparability ki tayyari?",
+        "اٹلی چیک — Universitaly پری انرولمنٹ اور Declaration of Value / CIMEA موازنہ کی تیاری؟", ready));
+    }
+    if (dest === "China" && answers.level === "bachelor") {
+      out.push(dq("cnCsca",
+        "China check — CSCA score report (required for Bachelor applicants on CSC routes)?",
+        "China check — CSCA score report (CSC routes par Bachelor applicants ke liye lazmi)?",
+        "چین چیک — CSCA اسکور رپورٹ (CSC راستوں پر بیچلر درخواست دہندگان کے لیے لازم)؟", ready));
+    }
+  }
+
+  if (door === "work") {
+    if (dest === "United Kingdom") {
+      out.push(dq("ukSponsorSalary",
+        "UK check — licensed sponsor employer, salary usually at least £41,700/year or your job going rate (whichever higher; lower floors for some groups), and English CEFR B2 for new Skilled Worker applicants? (exact threshold for your job code: check official GOV.UK page)",
+        "UK check — licensed sponsor employer, salary aam tor par kam az kam £41,700/saal ya aap ki job ki going rate (jo zyada ho; kuch groups ke liye kam hadd), aur naye Skilled Worker applicants ke liye English CEFR B2? (job code ki exact hadd: official GOV.UK page check karein)",
+        "برطانیہ چیک — لائسنس یافتہ اسپانسر آجر، تنخواہ عموماً کم از کم £41,700/سال یا آپ کی نوکری کی going rate (جو زیادہ ہو؛ کچھ گروپس کے لیے کم حد)، اور نئے Skilled Worker درخواست دہندگان کے لیے انگریزی CEFR B2؟ (جاب کوڈ کی درست حد: سرکاری GOV.UK صفحہ چیک کریں)۔", ready));
+    }
+    if (dest === "Germany") {
+      out.push(dq("deRecognition",
+        "Germany check — qualification recognition (Anerkennung) or Opportunity Card (Chancenkarte) points readiness?",
+        "Germany check — qualification recognition (Anerkennung) ya Opportunity Card (Chancenkarte) points ki tayyari?",
+        "جرمنی چیک — تعلیم کی منظوری (Anerkennung) یا Opportunity Card (Chancenkarte) پوائنٹس کی تیاری؟", ready));
+    }
+    if (dest === "Canada") {
+      out.push(dq("caWork",
+        "Canada check — employer with LMIA / job offer, or Express Entry points (language test + ECA credential assessment)?",
+        "Canada check — LMIA / job offer wala employer, ya Express Entry points (language test + ECA credential assessment)?",
+        "کینیڈا چیک — LMIA / نوکری پیشکش والا آجر، یا Express Entry پوائنٹس (زبان ٹیسٹ + ECA تعلیمی جائزہ)؟", ready));
+    }
+    if (dest === "Australia") {
+      out.push(dq("auWork",
+        "Australia check — skills assessment for your occupation, points and English test readiness?",
+        "Australia check — apnay peshay ka skills assessment, points aur English test ki tayyari?",
+        "آسٹریلیا چیک — اپنے پیشے کا اسکلز جائزہ، پوائنٹس اور انگریزی ٹیسٹ کی تیاری؟", ready));
+    }
+    if (dest === "United States") {
+      out.push(dq("usWork",
+        "USA check — US employer ready to file a work petition for you (route and lottery rules: check official USCIS page)?",
+        "USA check — US employer aap ke liye work petition file karne ko tayyar hai (route aur lottery rules: official USCIS page check karein)?",
+        "امریکا چیک — امریکی آجر آپ کے لیے ورک درخواست دائر کرنے کو تیار ہے (راستہ اور لاٹری قواعد: سرکاری USCIS صفحہ چیک کریں)؟", ready));
+    }
+    if (destIs(dest, GULF_DESTINATIONS)) {
+      out.push(dq("gulfSponsor",
+        `${dest} check — employer/sponsor ready, and does the visa profession match your qualification (attested degree where asked)?`,
+        `${dest} check — employer/sponsor tayyar hai, aur kya visa profession aap ki qualification se milta hai (jahan manga jaye attested degree)?`,
+        `${dest} چیک — آجر/کفیل تیار ہے، اور کیا ویزا پیشہ آپ کی تعلیم سے ملتا ہے (جہاں مانگا جائے تصدیق شدہ ڈگری)؟`, ready));
+    }
+    if (dest === "South Korea") {
+      out.push(dq("krEps",
+        "South Korea check — EPS-TOPIK Korean test (EPS route) or professional visa qualification readiness?",
+        "South Korea check — EPS-TOPIK Korean test (EPS route) ya professional visa qualification ki tayyari?",
+        "جنوبی کوریا چیک — EPS-TOPIK کورین ٹیسٹ (EPS راستہ) یا پروفیشنل ویزا تعلیم کی تیاری؟", ready));
+    }
+    if (dest === "Japan") {
+      out.push(dq("jpSsw",
+        "Japan check — Japanese level (JFT-Basic / JLPT N4 or above for Specified Skilled Worker) and skills test readiness?",
+        "Japan check — Japanese level (Specified Skilled Worker ke liye JFT-Basic / JLPT N4 ya zyada) aur skills test ki tayyari?",
+        "جاپان چیک — جاپانی سطح (Specified Skilled Worker کے لیے JFT-Basic / JLPT N4 یا زیادہ) اور اسکلز ٹیسٹ کی تیاری؟", ready));
+    }
+    if (destIs(dest, EU_DESTINATIONS) && dest !== "Germany") {
+      out.push(dq("euBlueCard",
+        `${dest} check — degree/qualification and a job salary that meets the EU Blue Card / national threshold? (exact threshold: check official page — salary is never a fee)`,
+        `${dest} check — degree/qualification aur job salary jo EU Blue Card / national hadd puri kare? (exact hadd: official page check karein — salary kabhi fee nahi hoti)`,
+        `${dest} چیک — ڈگری/تعلیم اور نوکری تنخواہ جو EU Blue Card / قومی حد پوری کرے؟ (درست حد: سرکاری صفحہ چیک کریں — تنخواہ کبھی فیس نہیں ہوتی)`, ready));
+    }
+  }
+
+  if (door === "visit") {
+    if (dest === "Saudi Arabia") {
+      out.push(dq("saVisitHost",
+        "Saudi check — host/sponsor in Saudi Arabia (Iqama holder) inviting you, or an eVisa basis (eligible residence visa / US, UK or Schengen visa)?",
+        "Saudi check — Saudi Arabia mein host/sponsor (Iqama wala) aap ko bula raha hai, ya eVisa ki bunyad hai (eligible residence visa / US, UK ya Schengen visa)?",
+        "سعودی چیک — سعودی عرب میں میزبان/کفیل (اقامہ والا) آپ کو بلا رہا ہے، یا eVisa کی بنیاد ہے (اہل رہائشی ویزا / امریکی، برطانوی یا شینگن ویزا)؟", [
+          ["host", "Yes — host/sponsor in Saudi Arabia", "Haan — Saudi Arabia mein host/sponsor hai", "ہاں — سعودی عرب میں میزبان/کفیل ہے"],
+          ["evisa-basis", "eVisa basis (residence / US-UK-Schengen visa)", "eVisa bunyad (residence / US-UK-Schengen visa)", "eVisa بنیاد (رہائش / امریکی-برطانوی-شینگن ویزا)"],
+          ["neither", "Neither yet", "Abhi dono nahi", "ابھی دونوں نہیں"],
+          ["not-sure", "Not sure — check official", "Pata nahi — official check karein", "پتا نہیں — سرکاری چیک کریں"],
+        ]));
+    }
+    if (destIs(dest, SCHENGEN_DESTINATIONS)) {
+      out.push(dq("schengenInsurance",
+        `${dest} (Schengen) check — travel medical insurance of at least €30,000 cover, itinerary and accommodation proof?`,
+        `${dest} (Schengen) check — kam az kam €30,000 cover wali travel medical insurance, itinerary aur rehne ka saboot?`,
+        `${dest} (شینگن) چیک — کم از کم €30,000 کور والی ٹریول میڈیکل انشورنس، سفر منصوبہ اور رہنے کا ثبوت؟`, ready));
+    }
+    if (dest === "United States") {
+      out.push(dq("usVisitInterview",
+        "USA check — DS-160 form and embassy interview readiness (ties, funds and travel plan in your own words)?",
+        "USA check — DS-160 form aur embassy interview ki tayyari (ties, funds aur travel plan apnay alfaaz mein)?",
+        "امریکا چیک — DS-160 فارم اور سفارت انٹرویو کی تیاری (تعلقات، فنڈز اور سفری منصوبہ اپنے الفاظ میں)؟", ready));
+    }
+    if (dest === "United Arab Emirates") {
+      out.push(dq("aeVisit",
+        "UAE check — sponsor/hotel booking, return ticket and funds proof readiness?",
+        "UAE check — sponsor/hotel booking, wapsi ticket aur funds saboot ki tayyari?",
+        "یو اے ای چیک — کفیل/ہوٹل بکنگ، واپسی ٹکٹ اور فنڈز ثبوت کی تیاری؟", ready));
+    }
+    if (destIs(dest, ["Thailand", "Singapore", "Malaysia", "Indonesia", "Vietnam", "Sri Lanka", "Maldives", "Nepal"])) {
+      out.push(dq("entryBasis",
+        `${dest} check — is your passport visa-free, eVisa or visa-on-arrival there, or do you need a visa before travel? (depends on your nationality — check official page)`,
+        `${dest} check — kya aap ka passport wahan visa-free, eVisa ya visa-on-arrival hai, ya safar se pehle visa chahiye? (aap ki nationality par hai — official page check karein)`,
+        `${dest} چیک — کیا آپ کا پاسپورٹ وہاں ویزا فری، eVisa یا آمد پر ویزا ہے، یا سفر سے پہلے ویزا چاہیے؟ (آپ کی قومیت پر ہے — سرکاری صفحہ چیک کریں)`, [
+          ["visa-free", "Visa-free / eVisa / on-arrival for my passport", "Mere passport ke liye visa-free / eVisa / on-arrival", "میرے پاسپورٹ کے لیے ویزا فری / eVisa / آمد پر ویزا"],
+          ["visa-first", "Visa needed before travel", "Safar se pehle visa chahiye", "سفر سے پہلے ویزا چاہیے"],
+          ["not-sure", "Not sure — check official", "Pata nahi — official check karein", "پتا نہیں — سرکاری چیک کریں"],
+        ]));
+    }
+  }
+
+  if (door === "business") {
+    if (destIs(dest, SCHENGEN_DESTINATIONS)) {
+      out.push(dq("schengenInsurance",
+        `${dest} (Schengen) check — travel medical insurance of at least €30,000 cover and host invitation?`,
+        `${dest} (Schengen) check — kam az kam €30,000 cover wali travel medical insurance aur host invitation?`,
+        `${dest} (شینگن) چیک — کم از کم €30,000 کور والی ٹریول میڈیکل انشورنس اور میزبان دعوت؟`, ready));
+    }
+    if (dest === "Saudi Arabia") {
+      out.push(dq("saBusinessInvite",
+        "Saudi check — invitation from a Saudi company (Chamber/MOFA attested where asked)?",
+        "Saudi check — Saudi company ka invitation (jahan manga jaye Chamber/MOFA attested)?",
+        "سعودی چیک — سعودی کمپنی کی دعوت (جہاں مانگا جائے چیمبر/MOFA تصدیق شدہ)؟", ready));
+    }
+    if (dest === "United Arab Emirates") {
+      out.push(dq("aeBusiness",
+        "UAE check — host company / trade licence papers for the business visit?",
+        "UAE check — business visit ke liye host company / trade licence papers?",
+        "یو اے ای چیک — کاروباری وزٹ کے لیے میزبان کمپنی / تجارتی لائسنس کاغذات؟", ready));
+    }
+  }
+
+  if (door === "family" && answers.goal === "live") {
+    if (dest === "United Kingdom") {
+      out.push(dq("ukFamilyIncome",
+        "UK check — sponsor income meeting the official threshold, and English test (A1 for spouse/partner) readiness? (exact threshold: check official GOV.UK page)",
+        "UK check — sponsor income official hadd puri karti hai, aur English test (spouse/partner ke liye A1) ki tayyari? (exact hadd: official GOV.UK page check karein)",
+        "برطانیہ چیک — اسپانسر آمدنی سرکاری حد پوری کرتی ہے، اور انگریزی ٹیسٹ (شریک حیات کے لیے A1) کی تیاری؟ (درست حد: سرکاری GOV.UK صفحہ چیک کریں)", ready));
+    }
+    if (dest === "Germany" && answers.relation === "spouse") {
+      out.push(dq("deFamilyGerman",
+        "Germany check — spouse German language proof (usually A1) readiness? (exceptions: check official German mission page)",
+        "Germany check — spouse ki German zaban ka saboot (aam tor par A1) ki tayyari? (exceptions: official German mission page check karein)",
+        "جرمنی چیک — شریک حیات کی جرمن زبان کا ثبوت (عموماً A1) کی تیاری؟ (استثنا: سرکاری جرمن مشن صفحہ چیک کریں)", ready));
+    }
+    if (dest === "Canada") {
+      out.push(dq("caFamilySponsor",
+        "Canada check — sponsor undertaking and income proof (parents/grandparents route has its own income rule)?",
+        "Canada check — sponsor undertaking aur income saboot (walidain/dada-dadi route ka apna income rule hai)?",
+        "کینیڈا چیک — اسپانسر ذمہ داری اور آمدنی ثبوت (والدین/دادا دادی راستے کا اپنا آمدنی قاعدہ ہے)؟", ready));
+    }
+    if (dest === "Australia") {
+      out.push(dq("auFamily",
+        "Australia check — sponsor eligibility and assurance-of-support / income readiness where the route asks it?",
+        "Australia check — sponsor eligibility aur assurance-of-support / income tayyari jahan route mangta hai?",
+        "آسٹریلیا چیک — اسپانسر اہلیت اور assurance-of-support / آمدنی تیاری جہاں راستہ مانگتا ہے؟", ready));
+    }
+  }
+
+  if (door === "medical") {
+    if (dest === "India") {
+      out.push(dq("inMedical",
+        "India check — hospital invitation letter naming patient, treatment and attendant, as the medical visa asks?",
+        "India check — hospital invitation letter jis mein mareez, ilaaj aur attendant ka naam ho, jaisa medical visa mangta hai?",
+        "بھارت چیک — اسپتال دعوت خط جس میں مریض، علاج اور اٹینڈنٹ کا نام ہو، جیسا طبی ویزا مانگتا ہے؟", ready));
+    }
+    if (destIs(dest, ["Thailand", "Turkey (Türkiye)", "Turkiye", "United Arab Emirates", "Singapore", "Malaysia"])) {
+      out.push(dq("medHospitalLetter",
+        `${dest} check — hospital acceptance letter with treatment plan and cost estimate?`,
+        `${dest} check — hospital acceptance letter ilaaj plan aur cost estimate ke saath?`,
+        `${dest} چیک — اسپتال قبولیت خط علاج منصوبہ اور لاگت تخمینہ کے ساتھ؟`, ready));
+    }
+  }
+
+  if (door === "transit") {
+    if (destIs(dest, SCHENGEN_DESTINATIONS)) {
+      out.push(dq("schengenTransit",
+        `${dest} (Schengen) check — does your nationality need an airport transit visa there? (depends on your passport — check official list)`,
+        `${dest} (Schengen) check — kya aap ki nationality ko wahan airport transit visa chahiye? (aap ke passport par hai — official list check karein)`,
+        `${dest} (شینگن) چیک — کیا آپ کی قومیت کو وہاں ایئرپورٹ ٹرانزٹ ویزا چاہیے؟ (آپ کے پاسپورٹ پر ہے — سرکاری فہرست چیک کریں)`, [
+          ["have", "Yes — transit visa ready / applied", "Haan — transit visa tayyar / apply kiya", "ہاں — ٹرانزٹ ویزا تیار / اپلائی کیا"],
+          ["not-needed", "Not needed for my passport", "Mere passport ke liye zaroorat nahi", "میرے پاسپورٹ کے لیے ضرورت نہیں"],
+          ["not-sure", "Not sure — check official", "Pata nahi — official check karein", "پتا نہیں — سرکاری چیک کریں"],
+        ]));
+    }
+    if (dest === "United Kingdom") {
+      out.push(dq("ukTransit",
+        "UK check — Direct Airside Transit Visa (DATV) needed for your nationality, or an exemption (valid US/Canada/Schengen visa etc.)?",
+        "UK check — aap ki nationality ke liye Direct Airside Transit Visa (DATV) chahiye, ya exemption hai (valid US/Canada/Schengen visa waghera)?",
+        "برطانیہ چیک — آپ کی قومیت کے لیے Direct Airside Transit Visa (DATV) چاہیے، یا استثنا ہے (کارآمد امریکی/کینیڈین/شینگن ویزا وغیرہ)؟", [
+          ["have", "DATV ready / applied", "DATV tayyar / apply kiya", "DATV تیار / اپلائی کیا"],
+          ["exempt", "Exempt (valid visa of listed country)", "Exempt hoon (listed mulk ka valid visa)", "مستثنیٰ ہوں (درج ملک کا کارآمد ویزا)"],
+          ["not-sure", "Not sure — check official", "Pata nahi — official check karein", "پتا نہیں — سرکاری چیک کریں"],
+        ]));
+    }
+    if (dest === "United States") {
+      out.push(dq("usTransit",
+        "USA check — transit through the USA needs a US visa (C transit or B1/B2) even if you only change planes. Do you have one?",
+        "USA check — USA se transit ke liye US visa (C transit ya B1/B2) chahiye, chahe sirf plane change ho. Kya aap ke paas hai?",
+        "امریکا چیک — امریکا سے ٹرانزٹ کے لیے امریکی ویزا (C ٹرانزٹ یا B1/B2) چاہیے، چاہے صرف جہاز بدلنا ہو۔ کیا آپ کے پاس ہے؟", [
+          ["have", "Yes — US visa ready", "Haan — US visa tayyar hai", "ہاں — امریکی ویزا تیار ہے"],
+          ["applied", "Applied / interview booked", "Apply kiya / interview book hai", "اپلائی کیا / انٹرویو بک ہے"],
+          ["no", "No US visa yet", "Abhi US visa nahi", "ابھی امریکی ویزا نہیں"],
+        ]));
+    }
+  }
+
+  if (door === "hajj") {
+    if (answers.journey === "hajj") {
+      if (nationality === "Pakistan" || residence === "Pakistan") {
+        out.push(dq("pkHajjRoute",
+          "Pakistan Hajj check — government scheme (MoRA) or licensed private Hajj operator, within Pakistan's quota?",
+          "Pakistan Hajj check — government scheme (MoRA) ya licensed private Hajj operator, Pakistan ke quota ke andar?",
+          "پاکستان حج چیک — حکومتی اسکیم (وزارت مذہبی امور) یا لائسنس یافتہ نجی حج آپریٹر، پاکستان کے کوٹے کے اندر؟", [
+            ["government", "Government scheme (MoRA)", "Government scheme (MoRA)", "حکومتی اسکیم (وزارت مذہبی امور)"],
+            ["private", "Licensed private operator", "Licensed private operator", "لائسنس یافتہ نجی آپریٹر"],
+            ["not-decided", "Not decided yet", "Abhi faisla nahi", "ابھی فیصلہ نہیں"],
+          ]));
+      } else {
+        out.push(dq("hajjQuotaRoute",
+          "Hajj check — your country's quota route: licensed Hajj operator in your country, or Nusuk direct where your country is eligible?",
+          "Hajj check — aap ke mulk ka quota route: apnay mulk ka licensed Hajj operator, ya Nusuk direct jahan aap ka mulk eligible ho?",
+          "حج چیک — آپ کے ملک کا کوٹہ راستہ: اپنے ملک کا لائسنس یافتہ حج آپریٹر، یا نسک ڈائریکٹ جہاں آپ کا ملک اہل ہو؟", [
+            ["operator", "Licensed operator in my country", "Mere mulk ka licensed operator", "میرے ملک کا لائسنس یافتہ آپریٹر"],
+            ["nusuk", "Nusuk direct (my country eligible)", "Nusuk direct (mera mulk eligible hai)", "نسک ڈائریکٹ (میرا ملک اہل ہے)"],
+            ["not-sure", "Not sure — check official", "Pata nahi — official check karein", "پتا نہیں — سرکاری چیک کریں"],
+          ]));
+      }
+    }
+    if (answers.journey === "umrah") {
+      out.push(dq("umrahRoute",
+        "Umrah check — Nusuk permit / licensed operator package, within official season deadlines?",
+        "Umrah check — Nusuk permit / licensed operator package, official season deadlines ke andar?",
+        "عمرہ چیک — نسک پرمٹ / لائسنس یافتہ آپریٹر پیکیج، سرکاری سیزن تاریخوں کے اندر؟", [
+          ["nusuk", "Nusuk permit route", "Nusuk permit route", "نسک پرمٹ راستہ"],
+          ["operator", "Licensed operator package", "Licensed operator package", "لائسنس یافتہ آپریٹر پیکیج"],
+          ["not-decided", "Not decided yet", "Abhi faisla nahi", "ابھی فیصلہ نہیں"],
+        ]));
+    }
+    out.push(dq("hajjVaccine",
+      "Vaccination check — meningococcal (and other required) vaccination certificate readiness?",
+      "Vaccination check — meningococcal (aur doosri lazmi) vaccination certificate ki tayyari?",
+      "ویکسینیشن چیک — میننجوکوکل (اور دیگر لازم) ویکسینیشن سرٹیفکیٹ کی تیاری؟", ready));
+  }
+  /* Nationality / home-country document types (1 Jan 2027): the
+     documents a person must arrange depend on WHERE their
+     documents were issued — Pakistan: HEC/IBCC/MOFA attestation;
+     India: APS certificate for Germany (documents issued in
+     India; Pakistan documents do not need APS), MEA apostille
+     where asked; everyone else: their own attestation/apostille
+     as the destination asks. */
+  if (door === "study" || door === "work") {
+    if (nationality === "Pakistan" || residence === "Pakistan") {
+      out.push(dq("pkAttestation",
+        "Pakistan documents check — HEC attestation of degree/transcripts, IBCC attestation of Matric/FSc, and MOFA attestation where the destination asks it?",
+        "Pakistan documents check — degree/transcripts ki HEC attestation, Matric/FSc ki IBCC attestation, aur jahan destination mangay MOFA attestation?",
+        "پاکستان دستاویزات چیک — ڈگری/ٹرانسکرپٹس کی HEC تصدیق، میٹرک/ایف ایس سی کی IBCC تصدیق، اور جہاں منزل مانگے MOFA تصدیق؟", ready));
+    } else if (nationality === "India" || residence === "India") {
+      if (door === "study" && dest === "Germany") {
+        out.push(dq("inAps",
+          "India documents check — APS certificate (Academic Evaluation Centre, German Embassy New Delhi) for documents issued in India? Generally required for the German student visa; some Master fields also need the dMAT test — check aps-india.de official page. (Pakistan documents do not need APS.)",
+          "India documents check — India se issue hue documents ke liye APS certificate (Academic Evaluation Centre, German Embassy New Delhi)? German student visa ke liye aam tor par lazmi hai; kuch Master fields mein dMAT test bhi chahiye — aps-india.de official page check karein. (Pakistan documents ko APS nahi chahiye.)",
+          "بھارت دستاویزات چیک — بھارت سے جاری دستاویزات کے لیے APS سرٹیفکیٹ (اکیڈمک ایویلیوایشن سینٹر، جرمن سفارت نئی دہلی)؟ جرمن اسٹوڈنٹ ویزا کے لیے عموماً لازم ہے؛ کچھ ماسٹر فیلڈز میں dMAT ٹیسٹ بھی چاہیے — aps-india.de سرکاری صفحہ چیک کریں۔ (پاکستان دستاویزات کو APS نہیں چاہیے۔)", ready));
+      } else {
+        out.push(dq("inAttestation",
+          "India documents check — MEA apostille / attestation of degree and documents where the destination asks it?",
+          "India documents check — jahan destination mangay degree aur documents ki MEA apostille / attestation?",
+          "بھارت دستاویزات چیک — جہاں منزل مانگے ڈگری اور دستاویزات کی MEA اپوسٹیل / تصدیق؟", ready));
+      }
+    } else if (nationality) {
+      out.push(dq("homeAttestation",
+        `Home documents check — degree/documents attested or apostilled in ${nationality} as the destination asks? (exact type: check official destination page)`,
+        `Home documents check — degree/documents ${nationality} mein attested ya apostilled, jaisa destination mangay? (exact type: official destination page check karein)`,
+        `گھریلو دستاویزات چیک — ڈگری/دستاویزات ${nationality} میں تصدیق شدہ یا اپوسٹیل، جیسا منزل مانگے؟ (درست قسم: سرکاری منزل صفحہ چیک کریں)`, ready));
+    }
+    /* Destination document types that are only sometimes asked —
+       OPTIONAL here: not having them does not make you
+       ineligible; they become required only if your exact
+       university/employer asks. */
+    if (door === "study" && dest === "Germany") {
+      out.push(dq("deUniAssist",
+        "Germany document — uni-assist VPD (preliminary review documentation), only if your university asks it?",
+        "Germany document — uni-assist VPD (preliminary review documentation), sirf agar aap ki university mangay?",
+        "جرمنی دستاویز — uni-assist VPD، صرف اگر آپ کی یونیورسٹی مانگے؟", ready));
+    }
+    if (dest === "United Kingdom") {
+      out.push(dq("ukEcctis",
+        "UK document — Ecctis degree comparability / English proficiency statement, only if you use your degree to prove qualification or English?",
+        "UK document — Ecctis degree comparability / English proficiency statement, sirf agar degree se qualification ya English sabit karein?",
+        "برطانیہ دستاویز — Ecctis ڈگری موازنہ / انگریزی مہارت بیان، صرف اگر ڈگری سے تعلیم یا انگریزی ثابت کریں؟", ready));
+    }
+    if (door === "study" && dest === "United States") {
+      out.push(dq("usCredentialEval",
+        "USA document — credential evaluation (for example WES), only if your university asks it?",
+        "USA document — credential evaluation (maslan WES), sirf agar aap ki university mangay?",
+        "امریکا دستاویز — تعلیمی جائزہ (مثلاً WES)، صرف اگر آپ کی یونیورسٹی مانگے؟", ready));
+    }
+  }
+
+  /* MUST vs OPTIONAL, labelled on the question itself (1 Jan
+     2027): MUST = route is decided on it. OPTIONAL = helps or
+     sometimes asked; not having it does NOT make you ineligible. */
+  const OPTIONAL_IDS = new Set(["destLanguage", "deUniAssist", "ukEcctis", "usCredentialEval"]);
+  return out.map((question) => OPTIONAL_IDS.has(question.id)
+    ? { ...question, q: [
+        `OPTIONAL — ${question.q[0]} (not having it does not make you ineligible)`,
+        `OPTIONAL — ${question.q[1]} (na ho to bhi eligible reh sakte hain)`,
+        `اختیاری — ${question.q[2]} (نہ ہو تو بھی اہل رہ سکتے ہیں)`,
+        question.q[3],
+      ] as Quad }
+    : { ...question, q: [
+        `MUST (required) — ${question.q[0]}`,
+        `LAZMI — ${question.q[1]}`,
+        `لازم — ${question.q[2]}`,
+        question.q[3],
+      ] as Quad });
+}
+
 /* Suitability notes from the eligibility answers — plain, honest,
    official page final. Shown on every Guide card for that door. */
 /* Urdu-script versions of the suitability notes above (25 Dec 2026),
@@ -705,6 +1175,21 @@ function doorSuitabilityNotes(door: EasyDoor, a: Record<string, string>, t: (q: 
   if (door === "hajj") {
     if (a.hajjHealth === "support" || a.hajjHealth === "medical") add("Health support needed: take doctor advice + medical certificate, and choose a licensed operator who supports it.", "Sehat support chahiye: doctor ki salah + medical certificate lein, aur licensed operator choose karein jo support de.");
     if (a.hajjGroup === "alone" && a.journey === "hajj") add("Hajj is quota + licensed-operator only in most countries — alone/self Hajj routes generally do not exist; official route only.", "Hajj zyada tar mulkon mein quota + licensed operator se hi hota hai — akelay/self Hajj route aam tor par nahi hota; sirf official route.");
+  }
+  /* Country-specific readiness answers (1 Jan 2027): a missing
+     country requirement is named plainly, never hidden. */
+  const countryMissing: [string, string, string][] = [
+    ["deBlocked", "Germany blocked account / proof of funds is not ready yet — the student visa is decided on it; arrange it before applying and re-verify the exact amount on your German mission page.", "Germany blocked account / funds ka saboot abhi tayyar nahi — student visa ka faisla isi par hota hai; apply se pehle arrange karein aur exact raqam apni German mission page par dobara confirm karein."],
+    ["caFunds", "Canada proof of funds / GIC and PAL readiness is incomplete — confirm the exact amount and PAL rule on the official IRCC page before applying.", "Canada funds saboot / GIC aur PAL tayyari adhuri hai — apply se pehle exact raqam aur PAL rule official IRCC page par confirm karein."],
+    ["ukCas", "UK CAS and maintenance funds are not ready yet — no CAS, no Student visa application.", "UK CAS aur maintenance funds abhi tayyar nahi — CAS ke baghair Student visa application nahi hoti."],
+    ["ukSponsorSalary", "UK licensed sponsor / salary threshold is not confirmed yet — the job must meet the official threshold for its job code; check GOV.UK before paying anyone.", "UK licensed sponsor / salary hadd abhi confirm nahi — job ko apnay job code ki official hadd puri karni hogi; kisi ko paisay dene se pehle GOV.UK check karein."],
+    ["saVisitHost", "Saudi visit needs a host/sponsor in Saudi Arabia or an eVisa basis — without one, use the official embassy/operator route and check eligibility first.", "Saudi visit ke liye Saudi Arabia mein host/sponsor ya eVisa bunyad chahiye — us ke baghair official embassy/operator route use karein aur pehle eligibility check karein."],
+    ["schengenInsurance", "Schengen travel medical insurance (at least €30,000 cover) is not ready yet — it is a required document, buy only a real policy.", "Schengen travel medical insurance (kam az kam €30,000 cover) abhi tayyar nahi — yeh lazmi document hai, sirf asli policy lein."],
+    ["destLanguage", "Destination language test is not taken yet — programmes/jobs in that language will ask it; English-taught routes ask English proof instead. Check your exact programme/job page.", "Destination zaban ka test abhi nahi diya — us zaban ke programmes/jobs woh mangenge; English-taught routes English proof mangte hain. Apna exact programme/job page check karein."],
+    ["hajjVaccine", "Required vaccination certificate is not ready yet — arrange it through an official/approved centre before travel.", "Lazmi vaccination certificate abhi tayyar nahi — safar se pehle official/approved centre se arrange karein."],
+  ];
+  for (const [id, en, ur] of countryMissing) {
+    if (a[id] === "no" || a[id] === "planned" || a[id] === "neither") add(en, ur);
   }
   return n;
 }
@@ -2365,7 +2850,7 @@ export function EasyResultGuide(props: {
     gctx.nationality ? `${t(["Passport", "Passport", "پاسپورٹ", "جواز"])}: ${gctx.nationality}` : "",
     destRegion ? `${t(["Destination region", "Jane wala region", "جانے والا خطہ", "منطقة الوجهة"])}: ${t(destRegion.label)}` : "",
     `${t(["Destination country", "Jane wala mulk", "جانے والا ملک", "بلد الوجهة"])}: ${destLabel}`,
-    ...questionsFor(door, answers, gctx.nationality).flatMap((q) => {
+    ...questionsFor(door, answers, gctx.nationality, gctx.destination, gctx.residence).flatMap((q) => {
       const ids = parseSelection(answers[q.id]);
       const labels = ids
         .map((id) => q.options.find((o) => o.id === id))
@@ -3087,7 +3572,8 @@ export function EasyStart(props: {
   });
   const [qIndex, setQIndex] = useState(() => {
     if (!props.initialDoor || props.initialQIndex === undefined) return 0;
-    const qs = questionsFor(props.initialDoor, props.initialAnswers ?? {}, loadGlobalContext().nationality);
+    const savedCtx = loadGlobalContext();
+    const qs = questionsFor(props.initialDoor, props.initialAnswers ?? {}, savedCtx.nationality, savedCtx.destination, savedCtx.residence);
     return Math.max(0, Math.min(props.initialQIndex, qs.length - 1));
   });
   const [editHome, setEditHome] = useState<"residence" | "passport" | null>(null);
@@ -3106,7 +3592,7 @@ export function EasyStart(props: {
   };
 
   const questions = door
-    ? questionsFor(door, answers, gctx.nationality).filter((q) =>
+    ? questionsFor(door, answers, gctx.nationality, gctx.destination, gctx.residence).filter((q) =>
         !(gctx.destination !== "any" && (q.id === "country" || q.id === "region")))
     : [];
   const question = phase === "questions" ? questions[qIndex] : undefined;
@@ -3181,7 +3667,7 @@ export function EasyStart(props: {
     // Study order: funding -> fields (tick many) -> exact courses
     // (tick many) -> level -> Guide.
     const nextQuestions = door
-      ? questionsFor(door, nextAnswers, gctx.nationality).filter((x) =>
+      ? questionsFor(door, nextAnswers, gctx.nationality, gctx.destination, gctx.residence).filter((x) =>
           !(gctx.destination !== "any" && (x.id === "country" || x.id === "region")))
       : [];
     if (door && qIndex >= nextQuestions.length - 1) { props.onComplete(door, nextAnswers, gctx); return; }
@@ -3379,7 +3865,7 @@ export function EasyStart(props: {
                the question index is clamped if the new passport
                country has fewer questions. */
             if (phase === "questions" && door) {
-              const qs = questionsFor(door, answers, next.nationality).filter((q) =>
+              const qs = questionsFor(door, answers, next.nationality, next.destination, next.residence).filter((q) =>
                 !(next.destination !== "any" && (q.id === "country" || q.id === "region")));
               if (qIndex > qs.length - 1) setQIndex(Math.max(0, qs.length - 1));
             }
