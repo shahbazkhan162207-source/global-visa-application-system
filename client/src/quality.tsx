@@ -3,10 +3,12 @@ import {
 AlertTriangle, CheckCircle2, Gauge, History, Lightbulb, ListChecks,
 RefreshCw, ShieldCheck, XCircle,
 } from "lucide-react";
-import { JOB_CHANNELS, STUDY, SUBJECT_FIELDS, MEDICAL_FIELDS, effectiveStatus, isExpired, learnSynonym, learnedSynonyms } from "./catalogue";
+import { JOB_CHANNELS, STUDY, SUBJECT_FIELDS, MEDICAL_FIELDS, effectiveStatus, isFullyExpired, learnSynonym, learnedSynonyms } from "./catalogue";
 import { EXTRA_DICTS, KEYS } from "./i18n-extra";
 import type { Lang } from "./i18n";
 import { StructuredText } from "./structured-text";
+import { scopedRemove } from "./device-owner";
+import { api } from "./api";
 
 type LFn = (en: string, ur: string) => string;
 
@@ -37,6 +39,38 @@ export function trackZeroSearch(term: string): void {
     map[t] = (map[t] ?? 0) + 1;
     localStorage.setItem(ZERO_KEY, JSON.stringify(map));
   } catch { /* private mode */ }
+  queueSignal(`search_gap:${t}`);
+}
+
+/* Self-improving loop signals (30 Dec 2026): anonymous aggregate
+   counts only — tab/back/door/update-click/marketing buckets and
+   no-result search words. No name, account, document, answers or
+   numbers are ever sent; the server drops anything not allowlisted.
+   Batched, fire-and-forget, and the user can opt out below. */
+const OPT_OUT_KEY = "learning-opt-out-v1";
+export function learningOptedOut(): boolean {
+  try { return localStorage.getItem(OPT_OUT_KEY) === "1"; } catch { return false; }
+}
+export function setLearningOptOut(out: boolean): void {
+  try {
+    out ? localStorage.setItem(OPT_OUT_KEY, "1") : localStorage.removeItem(OPT_OUT_KEY);
+  } catch { /* private mode */ }
+}
+const signalQueue = new Map<string, number>();
+let signalTimer: number | undefined;
+export function queueSignal(key: string): void {
+  if (learningOptedOut()) return;
+  signalQueue.set(key, (signalQueue.get(key) ?? 0) + 1);
+  if (signalTimer !== undefined) return;
+  signalTimer = window.setTimeout(() => { void flushSignals(); }, 15_000);
+}
+export async function flushSignals(): Promise<void> {
+  signalTimer = undefined;
+  if (signalQueue.size === 0 || learningOptedOut()) { signalQueue.clear(); return; }
+  const events = [...signalQueue.entries()].slice(0, 40)
+    .map(([key, count]) => ({ key, count: Math.min(count, 50) }));
+  signalQueue.clear();
+  try { await api.recordAutomationSignals({ events }); } catch { /* offline: counts are best-effort */ }
 }
 export function usageCounters(): Record<string, number> { return readMap(USAGE_KEY); }
 export function zeroSearches(): [string, number][] {
@@ -46,7 +80,7 @@ export function clearLocalLearning(): void {
   try {
     localStorage.removeItem(USAGE_KEY);
     localStorage.removeItem(ZERO_KEY);
-    localStorage.removeItem("learned-synonyms-v1");
+    scopedRemove("learned-synonyms-v1");
   } catch { /* ignore */ }
 }
 
@@ -111,7 +145,7 @@ export function runQualityChecks(lang: Lang, updates: UpdateRow[]): Check[] {
   // 3) Expired items still shown open.
   // Display status is effectiveStatus(): a passed deadline is always CLOSED,
   // so this only fails if that systemic guard is ever removed.
-  const expiredOpen = STUDY.filter((x) => isExpired(x.deadline) && effectiveStatus(x) === "open");
+  const expiredOpen = STUDY.filter((x) => isFullyExpired(x) && effectiveStatus(x) === "open");
   checks.push({
     id: "expired", label: "No expired deadline still shown as open",
     status: expiredOpen.length === 0 ? "pass" : "fail",
@@ -228,8 +262,8 @@ export function QualityPanel(props: {
           <RefreshCw size={17} aria-hidden /> {L("Run checks again", "Checks dobara chalao")}
         </button>
       </div>
-      <StructuredText force className="mt-2 text-sm leading-relaxed text-[var(--dim)]" text={L("These checks run automatically every time this page opens: broken links, stale data, expired items, language leakage, empty states and phone layout. Official data refreshes twice daily. This is automation and simple local counting — not AI self-training, and nothing here is sent or sold.",
-           "Ye checks har dafa page khulne par khud chalte hain: toote links, purana data, expired items, language leakage, empty states aur phone layout. Official data din mein do dafa refresh hota hai. Ye automation aur simple local counting hai — AI self-training nahi, aur yahan se kuch bheja ya becha nahi jata.")} />
+      <StructuredText force className="mt-2 text-sm leading-relaxed text-[var(--dim)]" text={L("These checks run automatically every time this page opens: broken links, stale data, expired items, language leakage, empty states and phone layout. The whole software is automated safely: an official source registry is checked twice daily and on page open when stale, with retry, duplicate/broken-link checks, expired auto-close, structured draft Guide cards and an owner review queue for uncertain eligibility/fee items (never auto-published). This is automation and simple local counting — not AI self-training, and nothing here is sent or sold.",
+           "Ye checks har dafa page khulne par khud chalte hain: toote links, purana data, expired items, language leakage, empty states aur phone layout. Poora software mehfooz tareeqay se automate hai: official source registry roz 2 dafa aur page khulne par (jab purana ho) check hoti hai, retry, duplicate/toote-link checks, expired auto-close, structured draft Guide cards aur eligibility/fees wali ghair-yaqeeni cheezon ke liye owner review queue (kabhi khud publish nahi). Ye automation aur simple local counting hai — AI self-training nahi, aur yahan se kuch bheja ya becha nahi jata.")} />
       <p className="mt-1 text-xs font-bold text-[var(--dim)]">
         {L("Last run", "Aakhri run")}: {runAt.toLocaleString()} · {props.lastRefreshLabel}
       </p>
@@ -284,8 +318,8 @@ export function QualityPanel(props: {
       </h3>
       <p className="mt-2 flex gap-2 text-sm leading-relaxed text-[var(--dim)]">
         <ShieldCheck size={18} aria-hidden className="mt-0.5 shrink-0 text-[#15803d]" />
-        {L("Only simple counts: which doors, tabs and languages are used, Help opens, and searches with no result. No document content, no names, no numbers. Stored only in this browser, never sent, never sold or shared. You can erase it any time.",
-           "Sirf simple counts: kon se darwazay, tabs aur languages use hue, Help kitni dafa khula, aur kon si search par result nahi mila. Document ka content nahi, naam nahi, number nahi. Sirf is browser mein, kabhi bheja ya becha nahi jata. Kabhi bhi mita sakte hain.")}
+        {L("Only anonymous counts help Viyora improve itself: which doors/tabs are used, where people go Back, which updates are clicked/saved, searches with no result, and arrival source. No document content, no names, no numbers, no answers, no account link — counts only, never sold or shared. You can opt out or erase local learning any time.",
+           "Sirf anonymous counts Viyora ko khud behtar honay mein madad karte hain: kon se darwazay/tabs use hue, log kahan Back karte hain, kon si updates click/save hoti hain, kon si search par result nahi mila, aur arrival source. Document ka content nahi, naam nahi, number nahi, jawab nahi, account link nahi — sirf counts, kabhi beche ya share nahi hote. Kabhi bhi opt out ya local learning mita sakte hain.")}
       </p>
       {topEvents.length === 0 ? (
         <p className="mt-3 rounded-2xl bg-[var(--bg)] p-4 text-sm">
@@ -339,6 +373,13 @@ export function QualityPanel(props: {
           onClick={() => { clearLocalLearning(); setLearnedTick((n) => n + 1); setRunAt(new Date()); }}
           className="min-h-11 rounded-xl border border-[var(--border)] px-4 py-2.5 font-extrabold">
           {L("Erase local learning on this device", "Is device ki local learning mita do")}
+        </button>
+        <button type="button" aria-pressed={learningOptedOut()}
+          onClick={() => { setLearningOptOut(!learningOptedOut()); setLearnedTick((n) => n + 1); }}
+          className="min-h-11 rounded-xl border border-[var(--border)] px-4 py-2.5 font-extrabold">
+          {learningOptedOut()
+            ? L("Anonymous learning counts: OFF — tap to turn on", "Anonymous learning counts: OFF — on karne ke liye dabayein")
+            : L("Anonymous learning counts: ON — tap to opt out", "Anonymous learning counts: ON — opt out ke liye dabayein")}
         </button>
       </div>
     </section>

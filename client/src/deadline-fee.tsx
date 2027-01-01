@@ -6,7 +6,7 @@ import { StructuredText } from "./structured-text";
 export type { DeadlineFeeFacts } from "./deadline-fee-core";
 export {
   DIRECTORY_UNIVERSITY_FACTS, OFFICIAL_INFO_LINK_FACTS, RESEARCH_RESULT_FACTS,
-  categoryDeadlineFee, factsForOfficialUrl, feeRouteDeadlineFee, formatDeadlineDate, genericDeadlineFee,
+  categoryDeadlineFee, factsForOfficialUrl, feeRouteDeadlineFee, feeRouteFeeItems, feeRouteFixedFee, feeRouteSalaryItems, formatDeadlineDate, genericDeadlineFee,
   HAJJ_PAKISTAN_FACTS, HAJJ_UMRAH_INFO_FACTS, HOTEL_BOOKING_FACTS, UMRAH_OFFICIAL_FACTS, supervisorDeadlineFee,
   guideDeadlineFee, jobApplicationFeeText, jobDeadlineFee, jobDeadlineText,
   studyApplicationFeeText, studyDeadlineFee, studyDeadlineText,

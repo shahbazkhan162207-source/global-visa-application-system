@@ -4,12 +4,15 @@
 //
 // No screen ever shows a login wall: home country, purpose,
 // destination, eligibility answers, the Guide and tools all open for
-// guests. Signed-in
-// personal data lives server-side per account; anything saved on
-// this device before login merges into the account at login and is
-// never deleted. On the static GitHub Pages copy there is no server
-// database: Google login starts at public launch (owner Google app
-// + domain), the gate says so honestly, and no login is ever faked.
+// guests. Signed-in personal data lives server-side per account;
+// anything saved on this device before login merges into that
+// user's account at login, is claimed out of the guest partition,
+// and is never shown to a later guest or a second account on the
+// same phone (same-device privacy fix, 30 Dec 2026 — see
+// device-owner.ts). On the static GitHub Pages copy there is no
+// server database: Google login starts at public launch (owner
+// Google app + domain), the gate says so honestly, and no login is
+// ever faked.
 //
 // Static-host mode (GitHub Pages, 22 Dec 2026).
 //
@@ -41,6 +44,15 @@
 // On a static host every action runs locally.
 
 import { JOB_CHANNELS, STUDY } from "./catalogue";
+import {
+  prepareUniversityIndex, searchPreparedUniversities,
+  type DirectoryUniversity, type PreparedUniversity,
+} from "../../server/src/university-search-core";
+import {
+  claimGuestScopedKeys, clearDeviceOwnerKey, deleteScopedKeysForOwner,
+  getDeviceOwnerKey, GUEST_OWNER, isValidOwnerKey, scopedRemove,
+  scopedSet, setDeviceOwnerKey,
+} from "./device-owner";
 
 const STORE_KEY = "gvas-local-store-v1";
 const SESSION_MS = 12 * 60 * 60 * 1000;
@@ -69,8 +81,16 @@ interface LocalAccount {
   gmailMasked: string | null;
 }
 interface LocalSession { id: number; accountId: number; tokenHash: string; createdAt: number; expiresAt: number }
-interface LocalApplication {
-  id: number; accountId: number; nationality: string; residence: string;
+/* Every personal row carries its owner partition (device-owner.ts):
+   ownerKey "guest" | "local:<id>" | "server:<id>". Rows written by
+   older versions have no ownerKey: accountId 0 = guest, any other
+   accountId = that device-local account. `merged` marks a guest row
+   already merged into a server account at login: the server copy is
+   the one shown, the device copy is kept (never deleted) but hidden
+   from everyone, so it can never leak to a second account. */
+interface OwnedRow { accountId: number; ownerKey?: string; merged?: boolean }
+interface LocalApplication extends OwnedRow {
+  id: number; nationality: string; residence: string;
   destination: string; purpose: string; profileJson: string;
   readinessScore: number; stage: string; targetDate: string | null;
   appointmentDate: string | null; notes: string; createdAt: number; updatedAt: number;
@@ -81,10 +101,13 @@ interface LocalStore {
   accounts: LocalAccount[];
   sessions: LocalSession[];
   applications: LocalApplication[];
+  /* Keyed by owner key; legacy keys are "0" (guest) or a bare local
+     account id — read through profileFor/vaultFor, never by picking
+     an arbitrary entry. */
   profiles: Record<string, { profileJson: string; cvJson: string }>;
-  saved: { id: number; accountId: number; kind: string; refId: string; title: string; deadline: string | null }[];
-  fileItems: { id: number; accountId: number; name: string; category: string; status: string; expiryDate: string | null; note: string }[];
-  scamChecks: { id: number; accountId: number; title: string; verdict: string; createdAt: number }[];
+  saved: (OwnedRow & { id: number; kind: string; refId: string; title: string; deadline: string | null })[];
+  fileItems: (OwnedRow & { id: number; name: string; category: string; status: string; expiryDate: string | null; note: string })[];
+  scamChecks: (OwnedRow & { id: number; title: string; verdict: string; createdAt: number })[];
   vaults: Record<string, string>;
   updatesCheckedAt: number | null;
 }
@@ -208,11 +231,121 @@ async function resolveAccountId(store: LocalStore, token: string | undefined): P
   if (!row || row.expiresAt <= Date.now()) return null;
   return row.accountId;
 }
-/* Device-local profile before login (27 Dec 2026): pre-login personal
-   rows are stored under accountId 0 on this device. Rows saved earlier
-   under a local account on this same device stay visible and editable —
-   opening the system must never hide or delete a person's saved data. */
-const OPEN_ACCOUNT_ID = 0;
+/* Same-device privacy partition (30 Dec 2026): personal rows on this
+   device belong to exactly one owner — "guest" (pre-login),
+   "local:<id>" (device-local account, static copy) or "server:<id>"
+   (signed-in server account whose save fell back to this device).
+   A dashboard or personal action only ever touches the current
+   owner's rows. Guest rows are claimed into the account at login
+   (claimGuestRows) so a later guest or second account on this phone
+   never sees them; claiming never deletes the data. */
+const GUEST_ACCOUNT_ID = 0;
+const localOwnerKey = (accountId: number) => `local:${accountId}`;
+function rowOwnerKey(row: OwnedRow): string {
+  if (isValidOwnerKey(row.ownerKey)) return row.ownerKey;
+  return row.accountId === GUEST_ACCOUNT_ID ? GUEST_OWNER : localOwnerKey(row.accountId);
+}
+const isVisibleTo = (row: OwnedRow, ownerKey: string) =>
+  !row.merged && rowOwnerKey(row) === ownerKey;
+/** Profile/vault record key for an owner, with legacy fallbacks:
+    guest = "guest" or legacy "0"; local account = "local:<id>" or
+    legacy bare "<id>"; server account = "server:<id>" only. */
+function profileFor(store: LocalStore, ownerKey: string) {
+  if (store.profiles[ownerKey]) return store.profiles[ownerKey];
+  if (ownerKey === GUEST_OWNER) return store.profiles[String(GUEST_ACCOUNT_ID)];
+  if (ownerKey.startsWith("local:")) return store.profiles[ownerKey.slice(6)];
+  return undefined;
+}
+function vaultFor(store: LocalStore, ownerKey: string): string {
+  if (store.vaults[ownerKey]) return store.vaults[ownerKey];
+  if (ownerKey === GUEST_OWNER) return store.vaults[String(GUEST_ACCOUNT_ID)] ?? "";
+  if (ownerKey.startsWith("local:")) return store.vaults[ownerKey.slice(6)] ?? "";
+  return "";
+}
+function accountIdForOwner(ownerKey: string): number {
+  return ownerKey.startsWith("local:") ? Number(ownerKey.slice(6)) || GUEST_ACCOUNT_ID
+    : GUEST_ACCOUNT_ID;
+}
+/** Who is acting? A token that resolves to a device-local account
+    wins; an internal deviceOwnerKey (set by actionFetch from the
+    server dashboard / cached login state) identifies a signed-in
+    server account; no token at all = guest. A token we cannot
+    identify returns null — personal data is then refused/hidden
+    rather than dropped into the shared guest partition. */
+async function resolveOwnerKey(
+  store: LocalStore, args: Record<string, unknown>,
+): Promise<string | null> {
+  const token = typeof args["token"] === "string" && args["token"] ? args["token"] : undefined;
+  if (token) {
+    const accountId = await resolveAccountId(store, token);
+    if (accountId !== null && store.accounts.some((a) => a.id === accountId)) {
+      return localOwnerKey(accountId);
+    }
+    if (isValidOwnerKey(args["deviceOwnerKey"]) && args["deviceOwnerKey"] !== GUEST_OWNER) {
+      return args["deviceOwnerKey"];
+    }
+    const cached = getDeviceOwnerKey();
+    return cached !== GUEST_OWNER ? cached : null;
+  }
+  if (isValidOwnerKey(args["deviceOwnerKey"])) return args["deviceOwnerKey"];
+  return GUEST_OWNER;
+}
+async function requireOwnerKey(
+  store: LocalStore, args: Record<string, unknown>,
+): Promise<string> {
+  const ownerKey = await resolveOwnerKey(store, args);
+  if (ownerKey === null) {
+    throw new Error("Session khatam ho gaya hai — dobara login karke save karein, taake aap ka data kisi aur ko na dikhay. / Your session has ended — please sign in again to save, so your data is never shown to anyone else.");
+  }
+  return ownerKey;
+}
+/** Move pre-login guest rows into the account partition at login.
+    For a server account the rows were just merged into the database,
+    so the device copies are marked merged (kept, hidden). For a
+    device-local account they become that account's visible rows.
+    Returns how many rows of each kind were claimed. */
+function claimGuestRows(store: LocalStore, ownerKey: string) {
+  const toServer = ownerKey.startsWith("server:");
+  let applications = 0, saved = 0, fileItems = 0;
+  const claim = (row: OwnedRow): boolean => {
+    if (rowOwnerKey(row) !== GUEST_OWNER || row.merged) return false;
+    row.ownerKey = ownerKey;
+    row.accountId = accountIdForOwner(ownerKey);
+    if (toServer) row.merged = true;
+    return true;
+  };
+  for (const row of store.applications) if (claim(row)) applications++;
+  for (const row of store.saved) if (claim(row)) saved++;
+  for (const row of store.fileItems) if (claim(row)) fileItems++;
+  for (const row of store.scamChecks) claim(row);
+  /* Guest profile/vault follow the same rule: latest guest value
+     moves to the account (mirrors the server merge), guest keys are
+     removed so the next person on this device cannot open them. A
+     guest vault never overwrites an existing account vault — it is
+     parked under a hidden claimed key instead of being deleted. */
+  const guestProfile = profileFor(store, GUEST_OWNER);
+  let profile = false;
+  if (guestProfile && (guestProfile.profileJson !== "{}" || guestProfile.cvJson !== "{}")) {
+    store.profiles[ownerKey] = guestProfile;
+    profile = true;
+  }
+  delete store.profiles[GUEST_OWNER];
+  delete store.profiles[String(GUEST_ACCOUNT_ID)];
+  const guestVault = vaultFor(store, GUEST_OWNER);
+  let vault = false;
+  if (guestVault) {
+    if (!vaultFor(store, ownerKey)) {
+      store.vaults[ownerKey] = guestVault;
+      vault = true;
+    } else {
+      store.vaults[`claimed:${ownerKey}`] = guestVault;
+    }
+  }
+  delete store.vaults[GUEST_OWNER];
+  delete store.vaults[String(GUEST_ACCOUNT_ID)];
+  claimGuestScopedKeys(ownerKey);
+  return { applications, saved, fileItems, profile, vault };
+}
 async function requireRealAccount(store: LocalStore, token: string | undefined): Promise<LocalAccount> {
   const accountId = await resolveAccountId(store, token);
   const account = accountId === null ? undefined : store.accounts.find((a) => a.id === accountId);
@@ -221,29 +354,34 @@ async function requireRealAccount(store: LocalStore, token: string | undefined):
 }
 
 /* ---------- official updates watchlist (same fixed URLs as the server) ---------- */
-const WATCHLIST: { title: string; url: string; source: string; category: string; note: string }[] = [
+const WATCHLIST: { title: string; url: string; source: string; category: string; note: string; openUntil?: string; openUntilAt?: string }[] = [
   { title: "Pakistan Hajj scheme announcements — Ministry of Religious Affairs", url: "https://www.mora.gov.pk/LatestNews", source: "mora.gov.pk", category: "hajj-umrah", note: "OPEN (checked 28 Dec 2026, mora.gov.pk official list): Hajj 2027 Pakistan Government scheme registration reopened 21 December 2026 (MoRA notice 18/12/2026), first-come, first-served. No official closing date or seat count is announced — it can close as soon as seats finish, so check the official portal (Pak Hajj app / hajj.mora.gov.pk) immediately. Guidance only: register and pay yourself on the official app/portal; never pay anyone outside it." },
   { title: "Umrah visa and permits — Nusuk (official Saudi platform)", url: "https://www.nusuk.sa/en/umrah-visa/", source: "nusuk.sa", category: "hajj-umrah", note: "Official Umrah visa route and free permits. Never pay anyone for a permit." },
   { title: "Umrah visa fees and rules — KSA Visa (official)", url: "https://ksavisa.sa/visa/umrah/details", source: "ksavisa.sa", category: "hajj-umrah", note: "Official Umrah visa fee and validity rules." },
   { title: "Hajj/Umrah services and permits — Saudi Ministry of Hajj and Umrah", url: "https://haj.gov.sa/en/E-Services/Umrah-Permit-Application?sc_lang=en", source: "haj.gov.sa", category: "hajj-umrah", note: "Official Umrah permit service (free)." },
-  { title: "KAUST Fall 2027 admission — Round 2 deadline 3 January 2027; Round 3 opens 4 January, deadline 21 March 2027 (Saudi Arabia)", url: "https://admissions.kaust.edu.sa/how-to-apply/admission-timelines", source: "admissions.kaust.edu.sa", category: "scholarship", note: "OPEN (checked 28 Dec 2026): Round 2 deadline 3 January 2027, then Round 3 opens 4 January 2027 with deadline 21 March 2027 — KAUST does NOT fully close on 3 January. Dates are tentative and may change; no closing hour is stated, so submit well before your round deadline. References are expected within 7 calendar days after your round deadline — warn your 3 referees now." },
+  { title: "KAUST Fall 2027 admission — Round 2 deadline 3 January 2027; Round 3 opens 4 January, deadline 21 March 2027 (Saudi Arabia)", url: "https://admissions.kaust.edu.sa/how-to-apply/admission-timelines", source: "admissions.kaust.edu.sa", category: "scholarship", note: "OPEN — RE-VERIFIED 1 Jan 2027, no date change: Round 2 deadline 3 January 2027 (decisions released by 17 March 2027), then Round 3 opens 4 January 2027 with deadline 21 March 2027 (decisions by 12 May 2027); Fall semester starts 29 August 2027 — KAUST does NOT fully close on 3 January. KAUST says dates are tentative and may change with application volume; no closing hour is stated on the official page, so submit at least one day before your round deadline. Missing 3 January does not end the chance — Round 3 follows. References are expected within 7 calendar days after your round deadline — warn your 3 referees now." },
+  { title: "Nearest deadlines re-verified 1 Jan 2027 — KAUST, Flood Risk, GroundwatCh (3 Jan), CYBERSURE, GLOBE, ILSPSD (4 Jan); CSC via HEC (5 Jan), Eiffel institution-only (6 Jan) checked 31 Dec 2026 (Multiple countries)", url: "https://www.eacea.ec.europa.eu/scholarships/erasmus-mundus-catalogue_en", source: "eacea.ec.europa.eu", category: "scholarship", note: "OPEN — RE-VERIFIED 1 Jan 2027 on official sources, no date change: KAUST Round 2 deadline 3 Jan 2027 tentative, no closing hour stated — submit at least one day before; Round 3 opens 4 Jan, deadline 21 Mar 2027, decisions by 12 May 2027, tentative. Flood Risk Management Partner Countries (non-European, Pakistan included) 3 Jan 2027, 23:59 CET (03:59 PKT, 4 Jan), Programme Countries 7 Feb 2027, 23:59 CET — 7 Feb is NOT for Partner Countries; English result may be uploaded by 1 Feb 2027 if the application is submitted by 3 Jan; after the scholarship deadline, applications are only for academic admission. GroundwatCh Partner Countries 3 Jan 2027, 23:59 Dutch time/CET (03:59 PKT, 4 Jan), Programme Countries 7 Feb 2027 — 7 Feb is NOT for Partner Countries; after the deadline, academic admission only. CYBERSURE 4 Jan 2027, 23:59 GMT+1 (03:59 PKT, 5 Jan); only English results and recommendation letters may arrive by 18 Jan 2027, all other documents by 4 Jan. GLOBE application period to 4 Jan 2027, no closing time in the official wording — confirm on the official page, do not wait for the last day. ILSPSD scholarship deadline 4 Jan 2027, 23:59 CET (03:59 PKT, 5 Jan); self-funded separately to 31 Mar 2027, 23:59 CEST, no scholarship then. CSC via HEC and Eiffel below were last checked 31 Dec 2026. Chinese Government Scholarship via HEC Pakistan: HEC portal deadline Tuesday 5 Jan 2027, 4:00 pm PKT, 61 seats (25 Bachelor, 21 Master, 15 PhD), only SUBMITTED applications considered, both portals (HEC + CSC Type A) mandatory. Eiffel Excellence: 6 Jan 2027 inclusive is for French institutions only — students cannot apply directly and institution internal deadlines are earlier, often already passed; do not read 6 Jan as a student deadline. Guidance only: apply yourself on each official portal; Viyora collects no fees/documents.", openUntil: "2027-01-06" },
   { title: "Erasmus Mundus Joint Masters — no single deadline, each programme has its own (Multiple countries (Erasmus+))", url: "https://erasmus-plus.ec.europa.eu/opportunities/opportunities-for-individuals/students/erasmus-mundus-joint-masters", source: "erasmus-plus.ec.europa.eu", category: "scholarship", note: "OPEN SEASON (checked 27 Dec 2026): No single deadline — each programme has its own; most close Oct–Jan; check your programme's official page. Apply directly to the programme/consortium, never to the European Commission; scholarship deadlines are often earlier than self-funded deadlines. Official catalogue: https://www.eacea.ec.europa.eu/scholarships/erasmus-mundus-catalogue_en" },
-  { title: "Mundus Journalism 2027–2029 (Erasmus Mundus) — application deadline 10 January 2027, 13:00 CET (Multiple countries (Erasmus+))", url: "https://mundusjournalism.com/admissions", source: "mundusjournalism.com", category: "scholarship", note: "OPEN (checked 29 Dec 2026): Mundus Journalism 2027–2029 applications 1 November 2026–10 January 2027, 13:00 CET (5:00 PM Pakistan time). This date is ONLY for the Mundus Journalism programme — Erasmus Mundus has no single deadline; every programme has its own (most close October–January), so check your programme's official site today. 10–15 Erasmus Mundus scholarships expected, all nationalities; results by 1 March 2027; IT support only until 8 January 2027, 12:00 CET." },
-  { title: "Flood Risk Management (Erasmus Mundus) — Partner Countries scholarship deadline 3 January 2027, 23:59 CET; Programme Countries 7 February 2027 (Multiple countries (Erasmus+))", url: "https://www.floodriskmaster.org/apply", source: "floodriskmaster.org", category: "scholarship", note: "OPEN (checked 29 Dec 2026): Flood Risk Management scholarship deadline for Partner Countries is 3 January 2027, 23:59 CET; Programme Countries (and Albania, Bosnia and Herzegovina, Kosovo, Montenegro) close 7 February 2027, 23:59 CET — check your category on the official Scholarships page, do not assume. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. After your scholarship deadline, applications are only for academic admission, not a scholarship. English result late? Upload by 1 February 2027, re-submit and email the programme. Outcome beginning of April 2027." },
-  { title: "GroundwatCh — Groundwater and Global Change (Erasmus Mundus) — Partner Countries scholarship deadline 3 January 2027, 23:59 Dutch time; Programme Countries 7 February 2027 (Multiple countries (Erasmus+))", url: "https://www.groundwatermaster.eu/scholarships", source: "groundwatermaster.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): GroundwatCh scholarship deadline for Partner Countries is 3 January 2027, 23:59 Dutch time; Programme Countries close 7 February 2027, 23:59 Dutch time — nationality decides your category (official list on the programme page; Partner Countries are all other countries). This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. No separate scholarship form: select 'Erasmus Mundus scholarship' at the funding question. About 15 scholarships per year, participation costs plus €1,400/month for 2 years. Outcome April 2027." },
-  { title: "CYBERSURE — Cybersecurity and Assurance (Erasmus Mundus) — application deadline 4 January 2027, 23:59 GMT+1 (Multiple countries (Erasmus+))", url: "https://www.cybersure-master.eu/admission", source: "cybersure-master.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): CYBERSURE application deadline 4 January 2027, 23:59 GMT+1 with all documents. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. English test results must reach the Admissions Office by 18 January 2027, no exception. Outside EU/EEA: final degree certificate + consolidated transcripts due by 4 January. Full and partial scholarships; Erasmus Mundus scholarship covers tuition, travel and monthly living allowance (no amount stated on the official page)." },
-  { title: "IMSISS — Security, Intelligence and Strategic Studies (Erasmus Mundus) — scholarship deadline 7 January 2027, 13:00 UK time (Multiple countries (Erasmus+))", url: "https://www.securityintelligence-erasmusmundus.eu/apply/", source: "securityintelligence-erasmusmundus.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): IMSISS scholarship deadline 7 January 2027, 13:00 UK time, all documents including English proof by then. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. WARNING: you must first hold a conditional or unconditional University of Glasgow offer — 'holding for documents' status at the deadline means you will not be considered for a scholarship at all. Full tuition incl. deposit, insurance and monthly subsistence options on the official funding page. Results April 2027." },
-  { title: "Europubhealth+ — European Master in Public Health (Erasmus Mundus) — scholarship deadline 8 January 2027, 13:00 CET, January round only (Multiple countries (Erasmus+))", url: "https://www.europubhealth.org/application-procedure/", source: "europubhealth.org", category: "scholarship", note: "OPEN (checked 29 Dec 2026): Europubhealth+ scholarship deadline 8 January 2027, 13:00 CET — scholarships only in the January round; the 24 March 2027, 13:00 CET deadline is self-funded only, not for a scholarship. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. Language proficiency is mandatory (no review without it), apply on eMundus in English, choose two different countries (neither your residence country at enrolment). Interview 18 February 2027, results mid-March 2027." },
-  { title: "GLOCAL — Global Markets, Local Creativities (Erasmus Mundus) — scholarship deadline 14 January 2027, 13:00 UK time (Multiple countries (Erasmus+))", url: "https://globallocal-erasmusmundus.eu/how-to-apply/", source: "globallocal-erasmusmundus.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): GLOCAL scholarship deadline 14 January 2027, 13:00 UK time, all tracks; Glasgow online only, no email; all documents including English proof at initial submission, no resubmission; one track only; Track H not recruiting 2027; outcome April 2027. Applying fee: exact fee not confirmed here — check official programme page before paying. Programme-only date; Erasmus Mundus has no single deadline." },
-  { title: "Euroculture 2027–2029 (Erasmus Mundus) — scholarship complete application by 15 January 2027 (Multiple countries (Erasmus+))", url: "https://www.euroculturemaster.eu/application-procedure", source: "euroculturemaster.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): Euroculture scholarship complete application by 15 January 2027; no closing time stated officially, submit a day early. Bachelor completion proof by 15 January, diploma itself not required then. Humanities/Social Sciences; several fields generally unsuitable; IELTS Academic 6.5 no section below 6.5. Self-funded recommended non-EU/EEA 1 May 2027, EU/EEA 1 June 2027. Applying fee: exact fee not confirmed here — check official page. Programme-only date." },
-  { title: "GEM — Geo-information and Earth Observation (Erasmus Mundus) — deadline 15 January 2027, 23:59 CET, no application fee (Multiple countries (Erasmus+))", url: "https://www.gem-msc.eu/apply-to-gem/", source: "gem-msc.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): GEM deadline 15 January 2027, 23:59 CET; automatic scholarship consideration, no separate form, NO application fee; one track only, no change; English test completed before deadline, late results not accepted; recorded interview Feb–Mar for top about 25/track; results 31 March 2027. Programme-only date." },
-  { title: "CLMCE — Children’s Literature, Media and Cultural Entrepreneurship (Erasmus Mundus) — scholarship deadline 22 January 2027, 13:00 UK time (Multiple countries (Erasmus+))", url: "https://www.gla.ac.uk/postgraduate/erasmusmundus/clmce/howtoapply/", source: "gla.ac.uk", category: "scholarship", note: "OPEN (checked 29 Dec 2026): CLMCE scholarship deadline 22 January 2027, 13:00 UK time; Glasgow online only; 42 days once started; all documents including English at initial submission, no resubmission except final degree if currently studying; outcome April 2027. Self-funded EU/Intl 8 July 2027 23:59 UK, UK 24 August 2027. Applying fee: exact fee not confirmed here — check official page. Programme-only date." },
-  { title: "FIPDes — Food Innovation and Product Design (Erasmus Mundus) — first-round online application before 25 January 2027, 14:00 CET (Multiple countries (Erasmus+))", url: "https://www.fipdes.eu/?FIPDes-application-Calendar-Deadlines", source: "fipdes.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): FIPDes first round online application before 25 January 2027, 14:00 CET; only first round has Erasmus Mundus scholarship chance; validate application, no post/email documents; results April 2027 latest. Applying fee: exact fee not confirmed here — check official page. Programme-only date." },
-  { title: "EPOG-JM — Economic Policies for the Global Bifurcation (Erasmus Mundus) — deadline 27 January 2027, 13:00 Paris time (Multiple countries (Erasmus+))", url: "https://www.epog.eu/admission-and-scholarships/admission/", source: "epog.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): EPOG-JM 2-year 2027–2029 deadline 27 January 2027, 13:00 Paris time; interviews March 2027, results end March 2027; separate 1-year EPOG closed, opening March/April expected — do not confuse. Applying fee: exact fee not confirmed here — check official page. Programme-only date." },
-  { title: "GLODEP — Global Development Policy (Erasmus Mundus) — 1st scholarship call to 31 January 2027 (Multiple countries (Erasmus+))", url: "https://glodep.eu/admission/criteria-and-requirements/", source: "glodep.eu", category: "scholarship", note: "OPEN (checked 29 Dec 2026): GLODEP 1st call 5 November 2026–31 January 2027 for EMJM/GLODEP scholarship seekers; no closing time stated officially, submit a day early. 2nd call 1 February–15 March 2027 self-paid only. Applying fee: exact fee not confirmed here — check official page. Programme-only date; follow programme page, not generic deadlines." },
+  { title: "PlantHealth (Erasmus Mundus) — first scholarship call ends 31 December 2026, online before 1 January 2027, 00:00 CET (Multiple countries (Erasmus+))", url: "https://www.planthealth.upv.es/web/apply/calendar-deadlines/", source: "planthealth.upv.es", category: "scholarship", note: "NEW (checked 31 Dec 2026): first scholarship call ends 31 December 2026. Deadline: first call 1 Oct–31 Dec 2026; official times conflict — earliest stated 00:00 CET on 31 December 2026 (04:00 PKT, 31 Dec), latest stated Calendar wording 'Online application: before 01 January, 00:00 (CET)' = 04:00 PKT 1 Jan — submit before the earliest stated cutoff, do not rely on the later wording; FAQ: first call usually 1 Oct–31 Dec, scholarships first-call only. Check the official Calendar page before submitting — after 00:00 CET on 1 January 2027 (the latest stated cutoff) this call is closed. Results end Feb 2027; second round 20 May–15 Jun 2027 self-funded only, no Erasmus Mundus scholarships. Eligibility: BSc 180 ECTS Agronomy/Agricultural Sciences or related + at least 4 ECTS Plant Health/Crop Protection; final-year may apply, degree complete by programme start; English B2 certificate or MOI letter; 2 references on mandatory template signed+stamped. Scholarship: 100% participation costs + €1,400/month up to 24 months; consortium fee waiver first call only; up to 30 students, competitive, no guarantee. Fee: check official portal. Official pages: https://www.planthealth.upv.es/web/apply/calendar-deadlines/ , https://www.planthealth.upv.es/web/apply/application-procedure/ , https://www.planthealth.upv.es/web/apply/financial-support/ . Programme-only date. Guidance only: apply/pay only on official portal; Viyora collects no fees/documents." , openUntil: "2026-12-31", openUntilAt: "2027-01-01T00:00:00+01:00" },
+  { title: "EMLE — European Master in Law and Economics 2027/2028 (Erasmus Mundus) — non-European applicants close 31 December 2026, 23:59; European applicants 15 January 2027, 23:59 (Multiple countries (Erasmus+))", url: "https://emle.org/application-2/", source: "emle.org", category: "scholarship", note: "NEW (checked 31 Dec 2026): non-European applicants, Pakistan included, close 31 Dec 2026 23:59; European applicants close 15 Jan 2027 23:59 — after 31 December only European applicants remain open. Official time conflict, both on official page: 23:59 CET (UTC+1) = 03:59 PKT 1 Jan AND timeline 23:59 CEST (UTC+2) = 02:59 PKT 1 Jan — submit well before the earlier moment. European = EU passport or associated (North Macedonia, Serbia, Iceland, Liechtenstein, Norway, Türkiye); all others non-European; dual citizens choose one category. Only fully completed applications incl. at least 1 reference letter considered. Eligibility: at least 240 ECTS, law/economics preferred, other degrees with clear motivation; proof of residence within 12 months (passport not accepted); English proof only after admission. Scholarship: up to €1,400/month + insurance, about 15/year, no guarantee; tuition waiver not stated in plain words officially — confirm with EMLE. Tuition self-funded: non-European €12,000, European €7,500. Fee: check official portal. Results March 2027. Official page: https://emle.org/application-2/ . Programme-only date. Guidance only." , openUntil: "2027-01-15", openUntilAt: "2027-01-16T00:00:00+01:00" },
+  { title: "GLOBE — Global Change Ecology and Biodiversity Management 2027–2029 (Erasmus Mundus) — Stage 1 deadline 4 January 2027, no application fee (Multiple countries (Erasmus+))", url: "https://globe-master.eu/apply/", source: "globe-master.eu", category: "scholarship", note: "OPEN (checked 1 Jan 2027): Stage 1 online form 28 Sep 2026–4 Jan 2027, no closing clock time stated in the official wording — confirm the closing time on the official page, do not wait for the last day, submit by 3 Jan 2027. Stage 1 form-only, no supporting documents, no application fee (FREE). English B2 must be met by 4 Jan 2027: IELTS 5.5 / TOEFL iBT 72 / Cambridge B2 160; medium-of-instruction letter NOT accepted. Degree: BSc at least 180 ECTS in biology, agriculture/environmental sciences, forestry, earth/environmental geography, natural resources or equivalent. Stage 1 asks GPA + grade scale, English certificate/scores, 1–2 minute video link, 2 referee contacts. Stage 2 Jan–Feb 2027 shortlisted only with documents. Scholarship: full participation fees 24 months + €1,400/month; up to 25 students, competitive, no guarantee. Participation costs on official page are second-edition (2026–2028) wording, NOT confirmed 2027–2029 fee. Official page: https://globe-master.eu/apply/ . Programme-only date. Guidance only." },
+  { title: "ILSPSD — International Law of Security, Peace and Sustainable Development 2027–2029 (Erasmus Mundus) — scholarship deadline 4 January 2027, 23:59 CET (Multiple countries (Erasmus+))", url: "https://master-international-law-erasmusmundus.eu/", source: "master-international-law-erasmusmundus.eu", category: "scholarship", note: "OPEN (checked 1 Jan 2027): Scholarship deadline 4 Jan 2027 23:59 CET (03:59 PKT 5 Jan); self-funded applications stay open separately to 31 Mar 2027 23:59 CEST (02:59 PKT 1 Apr) — no scholarship in that round, so missing 4 Jan means no funding, only the self-funded chance. Separate scholarship/self-funded forms via Leuphana ILSPSD portal, online only. Eligibility: undergraduate at least 180 ECTS; LL.M. track 60 ECTS law, M.A. track 60 ECTS relevant subjects; English CEFR C1 recognised test unless exempt. Scholarship: €1,400/month for 24 months + tuition exemption, competitive, no guarantee. Fee: check official portal. Official pages: https://master-international-law-erasmusmundus.eu/ , https://www.leuphana.de/en/graduate-school/masters-programmes/international-law-of-security-peace-sustainable-development.html . Programme-only date. Guidance only." },
+  { title: "Mundus Journalism 2027–2029 (Erasmus Mundus) — application deadline 10 January 2027, 13:00 CET (Multiple countries (Erasmus+))", url: "https://mundusjournalism.com/admissions", source: "mundusjournalism.com", category: "scholarship", note: "OPEN — UPDATED (checked 31 Dec 2026): Deadline: applications 1 Nov 2026 – 10 Jan 2027, closes 10 Jan 2027, 13:00 CET (17:00 PKT), NOT midnight. Safety deadline: treat 8 Jan 2027 as your deadline — IT Support only until 8 Jan 2027, 12:00 CET (university closed weekend); start your AU account early (wait 30 min, set password, wait another 30 min, set up 2FA, allow up to 24h sync). One application covers admission + Erasmus Mundus scholarship, no separate scholarship form. Scholarships: 10–15 expected for 2027–2029, all nationalities, full tuition waiver both years + €1,400/month up to 24 months + free health/liability insurance; no guarantee. Self-funded tuition: Year 1 €9,000 non-EU (EU/EEA no Year 1 tuition under Danish law), Year 2 €12,000 EU/EEA and non-EU, invoiced in instalments before each semester; Erasmus+ stipend up to €6,000 for Year 2 expected for non-scholarship students — expected/not guaranteed. English: CEFR C1 or above, IELTS Academic overall 7.0 (Amsterdam each component 6.5, centre test only, no One Skill Retake, under 2 years old; London/Munich/Prague each 6.0 with own format/retake rules — check your specialisation before booking); missing English documentation = cannot be considered; Pakistan is not on the exemption lists shown. Bachelor's complete before programme start, or document completion by 1 Aug 2027 if applying before graduating. Documents in ONE Application Package PDF (max 100 MB, correct order/name); passport scan uploaded separately (max 10 MB). Results by email 1 Mar 2027; if offered, confirm acceptance by 15 Mar 2027. Programme-only date — Erasmus Mundus has no single deadline. Official pages: https://mundusjournalism.com/admissions , https://mundusjournalism.com/admissions/application-process , https://mundusjournalism.com/admissions/admission-requirements , https://mundusjournalism.com/admissions/tuition-stipends-and-scholarships . Guidance only: apply/pay only on the official portal; Viyora collects no fees/documents." },
+  { title: "Flood Risk Management (Erasmus Mundus) — Partner Countries scholarship deadline 3 January 2027, 23:59 CET; Programme Countries 7 February 2027 (Multiple countries (Erasmus+))", url: "https://www.floodriskmaster.org/apply", source: "floodriskmaster.org", category: "scholarship", note: "OPEN — RE-VERIFIED 1 Jan 2027, no date change: Flood Risk Management scholarship deadline for Partner Countries (non-European, Pakistan included) is 3 January 2027, 23:59 CET (= 4 January 2027, 03:59 PKT); Programme Countries (and Albania, Bosnia and Herzegovina, Kosovo, Montenegro) close 7 February 2027, 23:59 CET — that 7 February date is NOT for Partner Country applicants; check your category on the official Scholarships page, do not assume. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. After your scholarship deadline, applications are only for academic admission, not a scholarship. English result late? Upload by 1 February 2027, re-submit and email the programme. Outcome beginning of April 2027." },
+  { title: "GroundwatCh — Groundwater and Global Change (Erasmus Mundus) — Partner Countries scholarship deadline 3 January 2027, 23:59 Dutch time/CET; Programme Countries 7 February 2027 (Multiple countries (Erasmus+))", url: "https://www.groundwatermaster.eu/scholarships", source: "groundwatermaster.eu", category: "scholarship", note: "OPEN — RE-VERIFIED 1 Jan 2027, no date change: GroundwatCh scholarship deadline for Partner Countries (non-European, e.g. Pakistan) is 3 January 2027, 23:59 Dutch time/CET (= 4 January 2027, 03:59 PKT); Programme Countries close 7 February 2027, 23:59 Dutch time/CET — that 7 February date is NOT for Partner Country applicants; nationality decides your category (official list on the programme page; Partner Countries are all other countries). After your scholarship deadline, applications are considered only for academic admission, not for a scholarship. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. No separate scholarship form: select 'Erasmus Mundus scholarship' at the funding question. About 15 scholarships per year, participation costs plus €1,400/month for 2 years. English result not ready? Upload exception to 1 February 2027 if the application is submitted by the scholarship deadline — follow the official page condition. Outcome April 2027." },
+  { title: "CYBERSURE — Cybersecurity and Assurance (Erasmus Mundus) — application deadline 4 January 2027, 23:59 GMT+1 (Multiple countries (Erasmus+))", url: "https://www.cybersure-master.eu/admission", source: "cybersure-master.eu", category: "scholarship", note: "OPEN — RE-VERIFIED 1 Jan 2027, no date change: CYBERSURE application period 16 November 2026, 09:00 GMT+1 to 4 January 2027, 23:59 GMT+1 (= 5 January 2027, 03:59 PKT), when the online form closes — no extension of the main form. All documents are due by 4 January EXCEPT English test results and recommendation letters, which may arrive by 18 January 2027. This date is ONLY for this programme — Erasmus Mundus has no single deadline; every programme has its own. English test results and recommendation letters must reach the Admissions Office by 18 January 2027, no exception; every other document is due by 4 January; IELTS Academic minimum 6.5/Writing 6.0, TOEFL iBT 92/Writing 22 for tests before 21 January 2026 and 4.5/4.5/4.5 for tests on/after 21 January 2026, scores cannot be combined, valid 2 years, tests on/after 16 November 2024 acceptable, IELTS Online and TOEFL Home Edition accepted. Outside EU/EEA: Bachelor's degree completed, final degree certificate + consolidated transcripts uploaded by 4 January. 25–35 students/year; full and partial scholarships; Erasmus Mundus covers tuition, travel and monthly living allowance (no amount stated on the official page). Selection results by March 2027 at the latest; certified copies arrive by 15 August 2027." },
+  { title: "IMSISS — Security, Intelligence and Strategic Studies (Erasmus Mundus) — scholarship deadline 7 January 2027, 13:00 UK time (Multiple countries (Erasmus+))", url: "https://www.securityintelligence-erasmusmundus.eu/apply/", source: "securityintelligence-erasmusmundus.eu", category: "scholarship", note: "OPEN (checked 30 Dec 2026): IMSISS scholarship deadline 7 January 2027, 13:00 UK time (unchanged) — all required documents incl. English proof by then. Glasgow portal: 42 days once started, save and return; search Postgraduate Taught, Admit Term 2027/8, Full time, 'Security'. WARNING: Glasgow offer first; 'holding for documents' = no scholarship consideration. Final documents for Sept 2027 entry by 21 Aug 2027, 23:59 UK time. Programme-only date." },
+  { title: "Europubhealth+ — European Master in Public Health (Erasmus Mundus) — scholarship deadline 8 January 2027, 13:00 CET, January round only (Multiple countries (Erasmus+))", url: "https://www.europubhealth.org/application-procedure/", source: "europubhealth.org", category: "scholarship", note: "OPEN (checked 30 Dec 2026): Europubhealth+ scholarship deadline 8 Jan 2027, 13:00 CET, January round only; self-funded 24 Mar 2027, 13:00 CET (results mid-May), no scholarship in March. eMundus, whole application in English, documents uploaded; language proof mandatory. Interview 18 Feb 2027 (15 min, 08:00–20:00 CET, no slot change); January results mid-March. Funding limited, no guarantee. Programme-only date." },
+  { title: "GLOCAL — Global Markets, Local Creativities (Erasmus Mundus) — scholarship deadline 14 January 2027, 13:00 UK time (Multiple countries (Erasmus+))", url: "https://globallocal-erasmusmundus.eu/how-to-apply/", source: "globallocal-erasmusmundus.eu", category: "scholarship", note: "OPEN (checked 30 Dec 2026): GLOCAL scholarship applications (all tracks) close 14 January 2027, 13:00 UK time; results April 2027. Apply only through the University of Glasgow online system — email applications/documents are not accepted. Choose only 1 study track and specify it; Track H is not recruiting for 2027. All documents at initial submission, no resubmission: Scholarship/Self-Funding form, CV (Europass preferred), 2 signed references on headed paper dated within 24 months (at least 1 academic, official email only), transcripts + degree certificates with official English translation where applicable, English proof by the deadline, colour passport photo-page scan, personal statement max 1200 words. Self-funded: Tracks A,B,C,E,F,G EU/International 8 July 2027 23:59 UK, Home/RUK 24 August 2027 23:59 UK; Track D also 14 January 2027 13:00 UK; Track I 14 June 2027 13:00 UK. Applying fee: exact fee not confirmed here — check official programme page before paying. Programme-only date; Erasmus Mundus has no single deadline." },
+  { title: "Euroculture 2027–2029 (Erasmus Mundus) — scholarship complete application by 15 January 2027 (Multiple countries (Erasmus+))", url: "https://euroculture.wsmip.uj.edu.pl/admissions", source: "euroculture.wsmip.uj.edu.pl", category: "scholarship", note: "OPEN (checked 30 Dec 2026): Euroculture 2027–2029 scholarship complete application by 15 January 2027 — no closing time stated officially, submit a day early. Applications open since 15 October 2026, 7 European partner universities. Scholarship: €1,400/month for 24 months (total €33,600), full tuition waiver, health insurance; no separate scholarship form — everything through the Euroculture Online Application Tool. Scholarship applicants' Bachelor's must be complete by 15 January 2027 with official proof; self-funded may apply before graduating if studies complete before start. Self-funded recommended: non-EU/EEA passport 1 May 2027, EU/EEA 1 June 2027, rolling evaluation from end March 2027. 2 referees (at least 1 academic) get a direct questionnaire, 2 working weeks; shortlisted interview possible; results expected end March 2027. Applying fee: exact fee not confirmed here — check official page. Programme-only date." },
+  { title: "GEM — Geo-information and Earth Observation (Erasmus Mundus) — deadline 15 January 2027, 23:59 CET, no application fee (Multiple countries (Erasmus+))", url: "https://www.gem-msc.eu/apply-to-gem/", source: "gem-msc.eu", category: "scholarship", note: "OPEN (checked 30 Dec 2026): GEM deadline 15 January 2027, 23:59 CET, portal open since 1 October 2026; NO application fee and no separate scholarship application — a complete application is automatically considered. Only 1 of 4 tracks (Geospatial Planner/Analyst/Developer/Modeller), no change after admission. Requirements are strict and meeting the minimum does not guarantee admission. English test completed before the deadline, late results not accepted. CV on official GEM template, max 2 pages or possibly inadmissible; First/Second Upper Bachelor's, transcript, certified English translations where applicable, valid passport copy, financial-plan info in euros (no separate proof-of-funds upload). Interview: about top 25 per track invited in February, interviews Feb–March; only interview-completers stay scholarship-eligible. Results 31 March 2027, tuition payment by 1 May 2027, certified graduation documents by 31 July 2027; max 8 enrol per track. Programme-only date." },
+  { title: "CLMCE — Children’s Literature, Media and Cultural Entrepreneurship (Erasmus Mundus) — scholarship deadline 22 January 2027, 13:00 UK time (Multiple countries (Erasmus+))", url: "https://www.gla.ac.uk/postgraduate/erasmusmundus/clmce/howtoapply/", source: "gla.ac.uk", category: "scholarship", note: "OPEN — UPDATED (checked 30 Dec 2026): CLMCE scholarship deadline 22 January 2027, 13:00 UK time • Fee: application fee not stated on official pages — check official portal • Link: https://www.gla.ac.uk/postgraduate/erasmusmundus/clmce/howtoapply/ • Scholarship: all tuition + complete travel insurance + €1,400/month × 24 months (max €33,600), or 3 × €1,000 advances deducted leaving €1,275/month; up to 90 scholarships over 4 editions (2027–2029 edition 4), max 6 per nationality for regular scholarships; previous EMJM holders ineligible • Apply: Glasgow online only, 42 days once started; all documents incl. English certificate at initial submission, no resubmission — 'holding for documents' = not considered; final-year conditional until final degree • Self-funded: EU/International 8 July 2027 23:59 UK, UK 24 August 2027 23:59 UK, no scholarship in that round • Outcome April 2027 • Scholarship details: https://www.gla.ac.uk/postgraduate/erasmusmundus/clmce/scholarships • Programme-only date." },
+  { title: "FIPDes — Food Innovation and Product Design (Erasmus Mundus) — first-round online application before 25 January 2027, 14:00 CET (Multiple countries (Erasmus+))", url: "https://www.fipdes.eu/?FIPDes-application-Calendar-Deadlines", source: "fipdes.eu", category: "scholarship", note: "OPEN — UPDATED (checked 30 Dec 2026): FIPDes first-round online application before 25 January 2027, 14:00 CET (18:00 PKT) • Fee: application fee not stated on official pages — check official portal • Link: https://www.fipdes.eu/applications/application-procedure • Scholarship: first round only (second round none); participation costs covered + €1,400/month up to 24 months (max €33,600); self-funded non-EU €10,000/year, EU €5,000/year; 4 cohorts from 2027–2029, up to 30 students • Apply: AgroParisTech online tool, select 'FIPDes' after email verification, scholarship request in same application; must VALIDATE (last step), incomplete not considered, no post/email documents; referees upload own letters • English B2: IELTS Academic 6.5 / TOEFL iBT 90 / MOI and official alternatives • Results April 2027 at the latest • Calendar: https://www.fipdes.eu/?FIPDes-application-Calendar-Deadlines • Scholarships: https://www.fipdes.eu/?Scholarships-160 • Programme-only date." },
+  { title: "EPOG-JM — Economic Policies for the Global Bifurcation (Erasmus Mundus) — deadline 27 January 2027, 13:00 Paris time (Multiple countries (Erasmus+))", url: "https://www.epog.eu/admission-and-scholarships/admission/", source: "epog.eu", category: "scholarship", note: "OPEN — UPDATED (checked 31 Dec 2026): EPOG-JM 2-year 2027–2029 deadline 27 January 2027, 13:00 Paris time (17:00 PKT); platform opened October 2026; one application for admission + Erasmus Mundus scholarship • Fee: application fee not stated on official pages — check official portal • Link: https://www.epog.eu/admission-and-scholarships/admission/ • Warning: separate 1-year EPOG is CLOSED (opening expected March/April) — choose the correct 2-year EPOG-JM campaign, do not confuse the two • Scholarship: tuition covered incl. health + accident insurance + €1,400/month both academic years; all nationalities, previous EMJM holders ineligible, no other EU grant, max 10% same nationality among scholarship-selected (top-up targeted regions exempt) • Self-funded tuition waived to €1,000/year if personal income during studies below €26,400/year (parents' support/savings excluded) • Documents in form Attachments section, never by email; start 2 recommendation letters early • Graduation cut-off differs between official admission page (31 July, degree copies by 31 August) and FAQ (31 August) — confirm officially • Interviews March 2027, results end of March 2027 • Scholarships: https://www.epog.eu/admission-and-scholarships/scholarships • Tuition: https://www.epog.eu/admission-and-scholarships/tuition-fees/ • Programme-only date." },
+  { title: "GLODEP — Global Development Policy (Erasmus Mundus) — 1st scholarship call to 31 January 2027 (Multiple countries (Erasmus+))", url: "https://glodep.eu/admission/criteria-and-requirements/", source: "glodep.eu", category: "scholarship", note: "OPEN — UPDATED (checked 31 Dec 2026): GLODEP intake 2027/2029 1st call 5 November 2026 – 31 January 2027 for EMJM/GLODEP scholarship seekers — no closing time stated officially, submit before the last day (system can slow down) • Fee: check official portal for exact fee — pay before your call deadline; submitted AND paid before deadline or invalid/ineligible, generic 'payment before 15 March 2027' does not extend the scholarship call • Link: https://glodep.eu/admission/criteria-and-requirements/ • 2nd call 1 February – 15 March 2027 (FAQ 23:59 CET) self-paid only — scholarship seekers must not wait • Follow GLODEP page deadlines, not application-system overall deadlines • Eligibility: relevant degree, min 60 ECTS economics in bachelor, grades German 2.5/5 / French 13/20 / GPA 2.7/4, English C1 (IELTS 7.0, TOEFL iBT 95, paper TOEFL 577, Cambridge First A/173, TOEIC 945, MOI, native declaration); approx 750 applications, average 25 students/intake • 6 PDF documents in English (diploma excepted), Europass CV max 3 pages, motivation max 500 words, passport valid to Sept 2029; no hard copies, no changes after submit, email documents not considered • EMJM: tuition €4,200/year to consortium + €1,400/month + health insurance; GLODEP scholarship: tuition waiver + health insurance; self-paid €4,200/year by end September • Admission results March 2nd half, interviews April 1st half, scholarship April 2nd half; start mid-September 2027 • Fees: https://glodep.eu/admission/fees-and-funding/ • FAQ: https://glodep.eu/faq/ • Programme-only date." },
     { title: "Stipendium Hungaricum 2027/28 — both portals close 1 Feb 2027: HEC 16:00 PKT, Tempus 14:00 CET (Hungary)", url: "https://stipendiumhungaricum.hu/news/application-deadline-extended-to-1-february-2027-important-updates-for-applicants/", source: "stipendiumhungaricum.hu", category: "scholarship", note: "OPEN — CONFIRMED (HEC announcement 23 Dec 2026; Tempus news 22 Dec 2026): both portals close 1 February 2027 (HEC 16:00 PKT; Tempus 14:00 CET). 15 January 2027 was the original date — extended to 1 February 2027. BOTH portals mandatory (scholarship.hec.gov.pk and apply.stipendiumhungaricum.hu); HAT/USAT minimum 50% mandatory (HAT validity 2 years, USAT 1 year). Finish both well before 1 February." },
-  { title: "Chinese Government Scholarship (CSC) 2027-28 via HEC — 61 seats for Pakistan, HEC portal deadline 5 January 2027, 4:00 PM Pakistan time (China)", url: "https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx", source: "hec.gov.pk", category: "scholarship", note: "OPEN (checked 28 Dec 2026): 61 seats for Pakistan (25 Bachelors, 21 Masters, 15 PhD). Apply on BOTH portals: HEC scholarship portal (scholarship.hec.gov.pk) AND campuschina.org (Type A) — one portal alone is not complete. Only applications marked SUBMITTED on the HEC portal are considered; SAVED ones are not. HEC deadline 5 January 2027, 4:00 PM Pakistan time." },
-    { title: "France Excellence Eiffel Scholarship 2027 — 6 January 2027 is institution-only, NOT the student deadline (France)", url: "https://www.campusfrance.org/en/actu/call-for-france-excellence-eiffel-applications-2027", source: "campusfrance.org", category: "scholarship", note: "OPEN (checked 29 Dec 2026, official Campus France call page): headline says open until 8 January 2027, body says 6 January 2027 and exclusively for French higher education institutions — applications must be submitted solely by the institutions, a student cannot apply directly. 6 JANUARY 2027 IS NOT YOUR DEADLINE: it is the institution's date to send the file to Campus France (treat 6 January as the safe institution date). Your real deadline is your French institution's earlier internal deadline, and many may already have passed in November–December 2026 — contact its International Relations office immediately and confirm your internal deadline. Results from 12 April 2027." },
+  { title: "Chinese Government Scholarship (CSC) 2027-28 via HEC — 61 seats for Pakistan, HEC portal deadline 5 January 2027, 4:00 PM Pakistan time (China)", url: "https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx", source: "hec.gov.pk", category: "scholarship", note: "OPEN — RE-VERIFIED, no date change (last checked 31 Dec 2026): Chinese Government Scholarship 2027–28, academic year 2027 — HEC is the nominating agency, 61 seats for Pakistani students (25 Bachelors, 21 Masters, 15 PhD). Apply on BOTH portals: HEC scholarship portal (scholarship.hec.gov.pk) AND campuschina.org (Type A) — one portal alone is not complete. Only applications marked SUBMITTED on the HEC scholarship portal are considered; SAVED ones are not. HEC portal deadline Tuesday 5 January 2027, 4:00 PM Pakistan Standard Time. Recheck the official HEC page yourself before submitting." },
+    { title: "France Excellence Eiffel Scholarship 2027 — 6 January 2027 is institution-only, NOT the student deadline (France)", url: "https://www.campusfrance.org/en/actu/call-for-france-excellence-eiffel-applications-2027", source: "campusfrance.org", category: "scholarship", note: "OPEN — RE-VERIFIED, no date change (checked 31 Dec 2026, official Campus France call page): headline says open until 8 January 2027, body says 6 January 2027 and exclusively for French higher education institutions — applications must be submitted solely by the institutions, a student cannot apply directly. 6 JANUARY 2027 IS NOT YOUR DEADLINE: it is the institution's date to send the file to Campus France (treat 6 January as the safe institution date). Your real deadline is your French institution's earlier internal deadline, and many may already have passed in November–December 2026 — contact its International Relations office immediately and confirm your internal deadline — many internal deadlines may already have passed, so check today whether nomination is still possible. Results from 12 April 2027. Monthly allowance €1,200 Master / €2,000 doctoral from 1 January 2026; tuition/fees are NOT paid by Eiffel; funded study must begin 1 September–30 November 2027 and cannot be postponed." },
   { title: "ADB-Japan Scholarship (ADB-JSP) — deadline depends on the designated institution (Japan + Asia-Pacific)", url: "https://www.adb.org/work-with-us/careers/japan-scholarship-program/institutions", source: "adb.org", category: "scholarship", note: "OPEN via designated institutions (checked 26 Dec 2026): NO single ADB deadline — each institution sets its own (official ADB list examples: early January, November, early April), so check your exact institution on this official list and apply to the institution, not ADB. Example only: Ritsumeikan APU (ADB list: September intake / January) — its official 2027 handbook confirms 8 January 2027, 23:59 Japan time, no extension; that date is APU-only." },
     { title: "Gates Cambridge Scholarship 2027/8 entry — course-dependent deadline, 6 January 2027 is NOT for every course (United Kingdom)", url: "https://www.gatescambridge.org/apply/timeline/", source: "gatescambridge.org", category: "scholarship", note: "Course-dependent (checked 27 Dec 2026, official timeline): usually either Tuesday 8 December 2026 or Wednesday 6 January 2027, 23:59 UK time, according to your course's Course Funding Deadline in the Cambridge Course Directory. 6 January is NOT a universal deadline — many courses had the 8 December 2026 deadline and that date has passed. Check your exact course in the Course Directory; if the Course Application Deadline is earlier than the funding deadline, your whole application including funding sections and references must be complete by that earlier date." },
   { title: "Australia Awards Scholarship (Pakistan) — CLOSED 30 April 2026, next intake not yet announced (Australia)", url: "https://www.dfat.gov.au/people-to-people/australia-awards/australia-awards-scholarships-opening-and-closing-dates", source: "dfat.gov.au", category: "scholarship", note: "CLOSED (checked 27 Dec 2026, official DFAT opening/closing page): study-commencing-2027 intake for Pakistan opened 1 Feb 2026 09:00 AEDT and closed 30 Apr 2026 14:00 AEST. Next (2028) intake dates are NOT yet announced on the official page — do not guess a February 2027 reopening and do not pay anyone promising a place while closed." },
@@ -262,24 +400,53 @@ const WATCHLIST: { title: string; url: string; source: string; category: string;
   { title: "Australia Visitor visa (subclass 600) — official rules", url: "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/visitor-600", source: "immi.homeaffairs.gov.au", category: "visa", note: "Official Australian Visitor visa rules and charge." },
   { title: "BEOE — how to get emigrant protection (Pakistan)", url: "https://beoe.gov.pk/how-to-get-emigrants-protection", source: "beoe.gov.pk", category: "job", note: "Official Bureau of Emigration and Overseas Employment protector guidance." },
   { title: "Germany Opportunity Card (Chancenkarte) — official points and funds", url: "https://www.make-it-in-germany.com/en/visa-recognition/opportunity-card", source: "make-it-in-germany.com", category: "job", note: "Official Chancenkarte points, funds and application rules." },
+  { title: "Romania Work — D/AM1 highly qualified / D/AM2 shortage-list, employer/agency files on WorkinRomania (Romania)", url: "https://workinromania.gov.ro/workinro/default/vize-si-sedere?lang=en", source: "workinromania.gov.ro", category: "job", note: "NEW dedicated route (checked 31 Dec 2026, official WorkinRomania page): D/AM1 highly qualified (job 6+ months, salary floor = average gross wage RON 9,192/month in 2026; 2027 RON 9,649 not in force without published-law confirmation) and D/AM2 permanent/seasonal only for the 372-occupation shortage list inside the quota (2026: 90,000; 2027: 80,000 draft only, not adopted). Minimum wage RON 4,325/month from 1 July 2026, same on 1 January 2027. The employer/authorised agency files the single application — the worker does not file directly; aviz de muncă ended 27 April 2026. Exact fee: check official portal. Salary is pay to you, not a fee; never pay for a quota slot." },
+  { title: "Croatia Work — stay and work permit (HZZ labour-market test) / EU Blue Card (Croatia)", url: "https://mup.gov.hr/aliens-281621/stay-and-work/281663", source: "mup.gov.hr", category: "job", note: "NEW dedicated route (checked 31 Dec 2026, official Ministry of the Interior page): ordinary stay and work permit usually needs the HZZ labour-market test; minimum wage €1,050/month in 2026 rising to €1,130/month from 1 January 2027 (night/Sunday/overtime excluded, sector agreement may set higher). EU Blue Card: no test, contract 6+ months, €3,024/month dated 2026 reference (€2,419.20 recent qualification), no invented 2027 figure. Fees exact: €74.32 permit + €31.85 biometric (€59.73 accelerated) + €9.29 issuance. Salary is pay to you, not a fee." },
+  { title: "Lithuania Work — temporary residence for work (2027 quota 25,500) / EU Blue Card outside quota (Lithuania)", url: "https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/eu-blue-card/eu-blue-card-lithuania_en", source: "home-affairs.ec.europa.eu", category: "job", note: "NEW dedicated route (checked 31 Dec 2026, EU Immigration Portal): ordinary route inside the 2027 quota of 25,500 (2026 exhausted September 2026) needs matching qualification OR 1 year experience in last 3 years OR pay €2,411.40/month; minimum wage €1,245/month from 1 January 2027 alone does not pass the tests. EU Blue Card outside quota: contract 6+ months, €3,617.10/month (shortage €2,893.68/month), May 2026 average figures changing spring 2027; Blue Card fee €160 exact on the portal page, ordinary-route fee check official MIGRIS. Salary is pay to you, not a fee; never pay for a quota place." },
+  { title: "Bulgaria Work \u2014 Single Permit (labour-market test, 20%/35% quota) / EU Blue Card 1.5x average (Bulgaria)", url: "https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/employed-worker-bulgaria_en", source: "home-affairs.ec.europa.eu", category: "job", note: "NEW dedicated route (checked 31 Dec 2026, EU Immigration Portal): minimum wage \u20ac620.20/month to \u20ac660/month on 1 January 2027. Single Permit employer-led, labour-market test, headcount quota 20% of average headcount (35% SME), up to 3 years. EU Blue Card outside quota, contract 6+ months, salary at least 1.5x national average \u2014 formula, about \u20ac2,120/month December 2026 estimate, not a fixed 2027 figure; Blue Card fee \u20ac55 exact, Single Permit fee check official. Salary is pay to you, not a fee; never pay for a quota place." },
+  { title: "Estonia Work \u2014 residence permit for employment \u20ac2,092 floor / EU Blue Card \u20ac3,138 (Estonia)", url: "https://www.politsei.ee/en/instructions/residence-permit-for-employment", source: "politsei.ee", category: "job", note: "NEW dedicated route (checked 31 Dec 2026, official Police and Border Guard Board): ordinary floor \u20ac2,092/month for applications 5 March 2026 to March 2027, resets March 2027. EU Blue Card outside quota, contract 6+ months, \u20ac3,138/month (listed occupations \u20ac2,594/month). Shortage route from 1 January 2027 at 0.8x \u20ac1,674/month, cap 2,569, listed industries \u2014 cap/list draft/proposed, not settled, check official final. Minimum wage separate from permit rule. Fee \u20ac250/\u20ac280 exact. Salary is pay to you, not a fee; never pay for a quota/cap place." },
+  { title: "Slovakia Work \u2014 temporary residence for employment / EU Blue Card 1.2x previous-year average (Slovakia)", url: "https://mic.iom.sk/en/residence/temporary-residence/983-temporary-residence-employment.html", source: "mic.iom.sk", category: "job", note: "NEW dedicated Work route (checked 31 Dec 2026, IOM Migration Information Centre; Slovakia Study NSP separate): minimum wage \u20ac915/month to \u20ac972/month in 2027. EU Blue Card 1.2x previous-year average (recent graduate 1.0x), contract 6+ months, card up to 5 years, fee \u20ac250 exact; 2026 floor \u20ac1,944 (graduate \u20ac1,620), 2027 interim \u20ac1,994.40 (graduate \u20ac1,662) not confirmed final. Yearly maximum on ordinary confirmations may be set from 1 January 2027; none published, Blue Card outside cap. Salary is pay to you, not a fee; never pay for a confirmation place." },
+  { title: "Cyprus Work \u2014 general permit / BFU highly-paid \u20ac2,500 / EU Blue Card three sectors only (Cyprus)", url: "https://www.gov.cy/mip-md/en/documents/remunerated-employment-single-permit-gen/", source: "gov.cy", category: "job", note: "NEW dedicated route (checked 31 Dec 2026, Cyprus Migration Department): Republic of Cyprus only \u2014 north not covered, Cyprus is not in Schengen. Minimum wage \u20ac979/month on hiring, \u20ac1,088/month after 6 months. General permit employer-led with labour-market test, fees \u20ac120/\u20ac130/\u20ac70 exact. BFU highly-paid \u20ac2,500/month, contract 2+ years, no labour test; \u20ac2,000 grace ended 31 December 2026. EU Blue Card only ICT/pharmaceutical research/maritime (not captains/crew), other sectors quota zero, \u20ac43,632/year decree-set, contract 6+ months, decision 90 days. Salary is pay to you, not a fee; never pay for a quota-zero sector place." },
+  { title: "Latvia Work \u2014 temporary residence for employment (up to 1 year) / EU Blue Card \u20ac2,723 (Latvia)", url: "https://www.pmlp.gov.lv/en/employment-foreigners", source: "pmlp.gov.lv", category: "job", note: "NEW dedicated route (checked 31 Dec 2026, OCMA/PMLP): minimum wage \u20ac780/month is not the permit floor. Ordinary permit up to 1 year with NVA vacancy test, sector pay rule at least \u20ac1,815/month where it applies; fees \u20ac160/\u20ac280/\u20ac560 exact. EU Blue Card 2 years, \u20ac2,723/month (shortage \u20ac2,178/month) from 1 April 2026 resetting every 1 April, no NVA opinion, no invented 2027 figure; fees \u20ac160/\u20ac280 exact. Confirm the competent Latvian mission for your residence officially before paying/travelling. Salary is pay to you, not a fee." },
+  { title: "Slovenia Work \u2014 single permit (ESS consent) / EU Blue Card at average salary (Slovenia)", url: "https://infotujci.si/en/vsebina/drzavljani-izven-eu/temporary-residence-permit/based-on-employment/enotno-dovoljenje-za-prebivanje-in-delo-drzavljanov-tretjih-drzav/", source: "infotujci.si", category: "job", note: "NEW dedicated route (checked 31 Dec 2026, Infotujci): employer with a named job/contract first \u2014 no contract, no permit. Single permit first up to 2 years, renewal up to 3 years, ESS consent mandatory, labour test normally; shortage-exemption decree ran to 31 December 2026, not current for 2027 until renewal confirmed. Minimum wage \u20ac1,481.88/month in 2026, no invented 2027 figure. EU Blue Card at the average gross salary itself, about \u20ac2,536/month dated 2025 average, contract 6+ months, ESS check applies. Fees \u20ac70/\u20ac102 + card \u20ac15.47 exact. Salary is pay to you, not a fee." },
 ];
 
 function updatesFeed(checkedAt: number | null) {
   const fetchedAt = new Date(checkedAt ?? Date.now()).toISOString();
-  return WATCHLIST.map((w, i) => ({
+  const nowLocal = new Date();
+  const todayIso = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, "0")}-${String(nowLocal.getDate()).padStart(2, "0")}`;
+  return WATCHLIST.map((w, i) => {
+    /* Cutoff-aware, same as the server feed (1 Jan 2027 timezone
+       fix): where the official page states an exact time/zone the
+       explicit latest stated cutoff instant decides in absolute
+       time — never the viewer's local calendar date, so PlantHealth
+       does not close at local midnight east of Europe and does not
+       stay open after 00:00 CET 1 Jan west of Europe. EMLE stays
+       open to its European cutoff. Date-only entries keep the
+       plain local-date rule. */
+    const expired = w.openUntilAt
+      ? nowLocal.getTime() >= Date.parse(w.openUntilAt)
+      : !!w.openUntil && w.openUntil < todayIso;
+    return {
     id: i + 1,
-    title: w.title,
-    snippet: `${w.note} (GitHub Pages version: this official page is linked directly — open it for today's exact wording, fees and dates before you apply or pay.)`,
+    // Auto-CLOSED in the title once the exact official cutoff
+    // passes (1 Jan 2027 rule), same as the server feed.
+    title: expired && !/\bCLOSED\b/.test(w.title)
+      ? `${w.title} — CLOSED (do not apply or pay)` : w.title,
+    snippet: `${expired ? "CLOSED — the verified official deadline has passed. Do not apply or pay. " : ""}${w.note} (GitHub Pages version: this official page is linked directly — open it for today's exact wording, fees and dates before you apply or pay.)`,
     url: w.url,
     source: w.source,
     category: w.category,
-    status: "current",
+    status: expired ? "closed" : "current",
     fetchedAt,
     firstSeenAt: null,
     changedAt: null,
     publishedAt: null,
-    changeNote: "Standing official page, linked directly. Fees, dates and rules are final only on the official page itself.",
-  }));
+    changeNote: expired
+      ? `The verified official deadline (${w.openUntil}) has passed, so this is now CLOSED. Do not apply or pay unless the official page announces a new cycle.`
+      : "Standing official page, linked directly. Fees, dates and rules are final only on the official page itself.",
+    };
+  });
 }
 function refreshStatusShape(checkedAt: number | null) {
   const asOf = checkedAt ? new Date(checkedAt).toISOString() : null;
@@ -299,22 +466,18 @@ function refreshStatusShape(checkedAt: number | null) {
 const UNIVERSITY_SOURCE_URL =
   "https://raw.githubusercontent.com/Hipo/university-domains-list/master/world_universities_and_domains.json";
 const UNIVERSITY_REPO_URL = "https://github.com/Hipo/university-domains-list";
-interface UniversityRecord {
-  name: string; country: string; alphaTwoCode: string; stateProvince: string;
-  domains: string[]; webPages: string[];
-}
-/* Search index built ONCE when the directory loads (performance pass
-   27 Dec 2026): lowercase haystack per record + records pre-sorted by
-   country/name, so each search is a fast scan + score sort of matches
-   only — not 10k string rebuilds and a full localeCompare sort. */
-interface UniversityIndexEntry { r: UniversityRecord; hay: string; nameLower: string; countryLower: string }
-let universityCache: { records: UniversityRecord[]; index: UniversityIndexEntry[]; countries: string[]; fetchedAt: number } | null = null;
+type UniversityRecord = DirectoryUniversity;
+/* Search index built ONCE when the directory loads, by the shared
+   university-search-core (31 Dec 2026) — the exact same code the
+   server action runs, so name/short-name/close-spelling search and
+   the hard country filter behave identically on the static copy. */
+let universityCache: { records: UniversityRecord[]; index: PreparedUniversity[]; countries: string[]; fetchedAt: number } | null = null;
 
 function asStringArray(v: unknown): string[] {
   if (!Array.isArray(v)) return [];
   return v.filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.trim());
 }
-async function loadUniversities(): Promise<{ records: UniversityRecord[]; index: UniversityIndexEntry[]; countries: string[]; fetchedAt: number; stale: boolean }> {
+async function loadUniversities(): Promise<{ records: UniversityRecord[]; index: PreparedUniversity[]; countries: string[]; fetchedAt: number; stale: boolean }> {
   const now = Date.now();
   if (universityCache && now - universityCache.fetchedAt < 24 * 3600 * 1000) {
     return { ...universityCache, stale: false };
@@ -349,12 +512,7 @@ async function loadUniversities(): Promise<{ records: UniversityRecord[]; index:
     if (records.length < 1000) throw new Error("University directory source returned too few records");
     const countries = [...new Set(records.map((r) => r.country))].sort((a, b) => a.localeCompare(b));
     records.sort((a, b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name));
-    const index = records.map((r) => ({
-      r,
-      hay: `${r.name} ${r.country} ${r.stateProvince} ${r.domains.join(" ")} ${r.webPages.join(" ")}`.toLowerCase(),
-      nameLower: r.name.toLowerCase(),
-      countryLower: r.country.toLowerCase(),
-    }));
+    const index = prepareUniversityIndex(records);
     universityCache = { records, index, countries, fetchedAt: now };
     return { ...universityCache, stale: false };
   } catch (e) {
@@ -374,15 +532,18 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
   const store = loadStore();
   switch (action) {
     case "getDashboard": {
-      // Pre-login: every personal row saved on THIS device is the
-      // user's own — including rows saved earlier under a local account
-      // on this device. Nothing is hidden behind a login, nothing deleted.
-      const profile = store.profiles[String(OPEN_ACCOUNT_ID)]
-        ?? Object.values(store.profiles)[0];
-      const vaultCiphertext = store.vaults[String(OPEN_ACCOUNT_ID)]
-        ?? Object.values(store.vaults)[0] ?? "";
+      /* Privacy partition: only the current owner's device rows.
+         Guest sees guest rows; a signed-in account sees only its own
+         device rows (server rows merge in actionFetch); an
+         unidentifiable token sees no personal rows at all. Another
+         account's rows on this phone are never returned. */
+      const ownerKey = await resolveOwnerKey(store, args);
+      const mine = <T extends OwnedRow>(rows: T[]): T[] =>
+        ownerKey === null ? [] : rows.filter((r) => isVisibleTo(r, ownerKey));
+      const profile = ownerKey === null ? undefined : profileFor(store, ownerKey);
+      const vaultCiphertext = ownerKey === null ? "" : vaultFor(store, ownerKey);
       return {
-        applications: store.applications
+        applications: mine(store.applications)
           .slice()
           .sort((a, b) => b.updatedAt - a.updatedAt)
           .map((a) => ({
@@ -398,14 +559,16 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
         status: refreshStatusShape(store.updatesCheckedAt),
         profileJson: profile?.profileJson ?? "{}",
         cvJson: profile?.cvJson ?? "{}",
-        saved: store.saved.slice().reverse()
+        saved: mine(store.saved).slice().reverse()
           .map((x) => ({ id: x.id, kind: x.kind, refId: x.refId, title: x.title, deadline: x.deadline })),
-        fileItems: store.fileItems
+        fileItems: mine(store.fileItems)
           .map((x) => ({ id: x.id, name: x.name, category: x.category, status: x.status, expiryDate: x.expiryDate, note: x.note })),
-        scamChecks: store.scamChecks.slice().reverse().slice(0, 20)
+        scamChecks: mine(store.scamChecks).slice().reverse().slice(0, 20)
           .map((x) => ({ id: x.id, title: x.title, verdict: x.verdict, createdAt: new Date(x.createdAt).toISOString() })),
         vaultCiphertext,
-        authenticated: true,
+        guideCards: [],
+        authenticated: ownerKey !== null && ownerKey !== GUEST_OWNER,
+        accountId: ownerKey?.startsWith("local:") ? accountIdForOwner(ownerKey) : null,
       };
     }
     case "refreshVisaUpdates": {
@@ -414,10 +577,11 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { status: refreshStatusShape(store.updatesCheckedAt) };
     }
     case "createApplication": {
+      const ownerKey = await requireOwnerKey(store, args);
       const checklistRaw = Array.isArray(args["checklist"]) ? args["checklist"] : [];
       const now = Date.now();
       const app: LocalApplication = {
-        id: store.nextId++, accountId: OPEN_ACCOUNT_ID,
+        id: store.nextId++, accountId: accountIdForOwner(ownerKey), ownerKey,
         nationality: str(args["nationality"]), residence: str(args["residence"]),
         destination: str(args["destination"]), purpose: str(args["purpose"]),
         profileJson: str(args["profileJson"]), readinessScore: num(args["readinessScore"]),
@@ -433,7 +597,8 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { id: app.id };
     }
     case "updateApplication": {
-      const app = store.applications.find((a) => a.id === num(args["id"]));
+      const ownerKey = await requireOwnerKey(store, args);
+      const app = store.applications.find((a) => a.id === num(args["id"]) && isVisibleTo(a, ownerKey));
       if (!app) throw new Error("Yeh application is device par nahi mili. / This application was not found on this device.");
       app.stage = str(args["stage"]) || app.stage;
       app.targetDate = nullStr(args["targetDate"]);
@@ -444,8 +609,9 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { ok: true };
     }
     case "toggleChecklistItem": {
+      const ownerKey = await requireOwnerKey(store, args);
       let found = false;
-      for (const app of store.applications) {
+      for (const app of store.applications.filter((a) => isVisibleTo(a, ownerKey))) {
         const item = app.checklist.find((c) => c.id === num(args["itemId"]));
         if (item) { item.done = args["done"] === true; found = true; }
       }
@@ -454,8 +620,10 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { ok: true };
     }
     case "deleteApplication": {
+      const ownerKey = await requireOwnerKey(store, args);
       const before = store.applications.length;
-      store.applications = store.applications.filter((a) => a.id !== num(args["id"]));
+      store.applications = store.applications.filter(
+        (a) => !(a.id === num(args["id"]) && isVisibleTo(a, ownerKey)));
       if (store.applications.length === before) {
         throw new Error("Yeh application is device par nahi mili. / This application was not found on this device.");
       }
@@ -463,30 +631,34 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { ok: true };
     }
     case "saveProfile": {
-      store.profiles[String(OPEN_ACCOUNT_ID)] = {
+      const ownerKey = await requireOwnerKey(store, args);
+      store.profiles[ownerKey] = {
         profileJson: str(args["profileJson"]), cvJson: str(args["cvJson"]),
       };
       saveStore(store);
       return { ok: true };
     }
     case "toggleSaved": {
+      const ownerKey = await requireOwnerKey(store, args);
       const kind = str(args["kind"]); const refId = str(args["refId"]);
-      const idx = store.saved.findIndex((x) => x.kind === kind && x.refId === refId);
+      const idx = store.saved.findIndex(
+        (x) => x.kind === kind && x.refId === refId && isVisibleTo(x, ownerKey));
       if (idx >= 0) {
         store.saved.splice(idx, 1);
         saveStore(store);
         return { saved: false };
       }
       store.saved.push({
-        id: store.nextId++, accountId: OPEN_ACCOUNT_ID, kind, refId,
+        id: store.nextId++, accountId: accountIdForOwner(ownerKey), ownerKey, kind, refId,
         title: str(args["title"]), deadline: nullStr(args["deadline"]),
       });
       saveStore(store);
       return { saved: true };
     }
     case "addFileItem": {
+      const ownerKey = await requireOwnerKey(store, args);
       const item = {
-        id: store.nextId++, accountId: OPEN_ACCOUNT_ID,
+        id: store.nextId++, accountId: accountIdForOwner(ownerKey), ownerKey,
         name: str(args["name"]), category: str(args["category"]) || "Other",
         status: str(args["status"]) || "needed",
         expiryDate: nullStr(args["expiryDate"]), note: str(args["note"]),
@@ -496,7 +668,8 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { id: item.id };
     }
     case "updateFileItem": {
-      const item = store.fileItems.find((x) => x.id === num(args["id"]));
+      const ownerKey = await requireOwnerKey(store, args);
+      const item = store.fileItems.find((x) => x.id === num(args["id"]) && isVisibleTo(x, ownerKey));
       if (!item) throw new Error("Yeh file item is device par nahi mila. / This file item was not found on this device.");
       item.status = str(args["status"]) || item.status;
       item.expiryDate = nullStr(args["expiryDate"]);
@@ -506,8 +679,10 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { ok: true };
     }
     case "deleteFileItem": {
+      const ownerKey = await requireOwnerKey(store, args);
       const before = store.fileItems.length;
-      store.fileItems = store.fileItems.filter((x) => x.id !== num(args["id"]));
+      store.fileItems = store.fileItems.filter(
+        (x) => !(x.id === num(args["id"]) && isVisibleTo(x, ownerKey)));
       if (store.fileItems.length === before) {
         throw new Error("Yeh file item is device par nahi mila. / This file item was not found on this device.");
       }
@@ -515,8 +690,9 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { ok: true };
     }
     case "saveScamCheck": {
+      const ownerKey = await requireOwnerKey(store, args);
       const row = {
-        id: store.nextId++, accountId: OPEN_ACCOUNT_ID,
+        id: store.nextId++, accountId: accountIdForOwner(ownerKey), ownerKey,
         title: str(args["title"]), verdict: str(args["verdict"]), createdAt: Date.now(),
       };
       store.scamChecks.push(row);
@@ -524,51 +700,90 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       return { id: row.id };
     }
     case "saveVault": {
-      store.vaults[String(OPEN_ACCOUNT_ID)] = str(args["ciphertext"]);
+      const ownerKey = await requireOwnerKey(store, args);
+      store.vaults[ownerKey] = str(args["ciphertext"]);
       saveStore(store);
       return { ok: true };
     }
     case "deleteAllMyData": {
-      // Explicit user action only: remove every personal row on this
-      // device (open profile + any earlier local account rows).
-      store.applications = [];
-      store.saved = [];
-      store.fileItems = [];
-      store.scamChecks = [];
-      store.sessions = [];
-      store.profiles = {};
-      store.vaults = {};
-      store.accounts = [];
+      /* Explicit user action only, and ONLY the current owner's
+         partition: another account's rows, profile, vault and
+         account on this same device are never touched. A signed-in
+         device-local account is removed with its data (mirrors the
+         server); guest delete removes guest data only. */
+      const ownerKey = await requireOwnerKey(store, args);
+      const notMine = <T extends OwnedRow>(rows: T[]): T[] =>
+        rows.filter((r) => rowOwnerKey(r) !== ownerKey);
+      store.applications = notMine(store.applications);
+      store.saved = notMine(store.saved);
+      store.fileItems = notMine(store.fileItems);
+      store.scamChecks = notMine(store.scamChecks);
+      delete store.profiles[ownerKey];
+      delete store.vaults[ownerKey];
+      delete store.vaults[`claimed:${ownerKey}`];
+      if (ownerKey === GUEST_OWNER) {
+        delete store.profiles[String(GUEST_ACCOUNT_ID)];
+        delete store.vaults[String(GUEST_ACCOUNT_ID)];
+      }
+      if (ownerKey.startsWith("local:")) {
+        const accountId = accountIdForOwner(ownerKey);
+        delete store.profiles[String(accountId)];
+        delete store.vaults[String(accountId)];
+        store.sessions = store.sessions.filter((s) => s.accountId !== accountId);
+        store.accounts = store.accounts.filter((a) => a.id !== accountId);
+      }
+      deleteScopedKeysForOwner(ownerKey);
+      if (ownerKey.startsWith("local:")) {
+        /* Own interests + inbox read-state only; other local
+           accounts' entries in the shared lists stay untouched. */
+        const accountId = accountIdForOwner(ownerKey);
+        try {
+          const raw = localStorage.getItem("visa-interests-v1");
+          const all = raw ? JSON.parse(raw) as Record<string, unknown>[] : [];
+          localStorage.setItem("visa-interests-v1",
+            JSON.stringify(all.filter((x) => x["accountId"] !== accountId)));
+          const readsRaw = localStorage.getItem("visa-inbox-reads-v1");
+          const reads = readsRaw ? JSON.parse(readsRaw) as Record<string, unknown> : {};
+          delete reads[String(accountId)];
+          localStorage.setItem("visa-inbox-reads-v1", JSON.stringify(reads));
+        } catch { /* private mode */ }
+      }
+      if (ownerKey !== GUEST_OWNER) clearDeviceOwnerKey();
       saveStore(store);
       return { ok: true };
     }
+    case "claimGuestDeviceData": {
+      /* Internal (never a server action): after the server merge at
+         login, claim pre-login guest rows into this account's
+         partition so no later guest/account on this phone sees or
+         re-merges them. Rows are kept, marked merged, hidden. */
+      const ownerKey = str(args["deviceOwnerKey"]);
+      if (!isValidOwnerKey(ownerKey) || ownerKey === GUEST_OWNER) {
+        throw new Error("Account pehchan nahi mili — dobara login karein. / Account identity was not found — please sign in again.");
+      }
+      const claimed = claimGuestRows(store, ownerKey);
+      saveStore(store);
+      return { ok: true, ...claimed };
+    }
     case "searchUniversities": {
       const data = await loadUniversities();
-      const q = str(args["query"]).trim().toLowerCase();
-      const country = str(args["country"]).trim().toLowerCase();
       const limit = Math.min(50, Math.max(1, num(args["limit"]) || 20));
       const offset = Math.max(0, num(args["offset"]));
-      const terms = q.split(/\s+/).filter(Boolean);
-      const scored: { r: UniversityRecord; score: number }[] = [];
-      for (const e of data.index) {
-        if (country && e.countryLower !== country) continue;
-        if (terms.length === 0) { scored.push({ r: e.r, score: 1 }); continue; }
-        if (!terms.every((t) => e.hay.includes(t))) continue;
-        const score = e.nameLower === q ? 100 : e.nameLower.startsWith(q) ? 80 : e.nameLower.includes(q) ? 60
-          : e.r.domains.some((d) => d.toLowerCase().includes(q)) ? 50 : 20;
-        scored.push({ r: e.r, score });
-      }
-      scored.sort((a, b) => b.score - a.score);
+      const { totalMatches, hits } = searchPreparedUniversities(
+        data.index, str(args["query"]), str(args["country"]), limit, offset,
+      );
       return {
         totalInstitutions: data.records.length,
         totalCountries: data.countries.length,
-        totalMatches: scored.length,
+        totalMatches,
         countries: data.countries,
         sourceUrl: UNIVERSITY_SOURCE_URL,
         repoUrl: UNIVERSITY_REPO_URL,
         fetchedAt: new Date(data.fetchedAt).toISOString(),
         stale: data.stale,
-        results: scored.slice(offset, offset + limit).map((x) => x.r),
+        results: hits.map((h) => ({
+          ...h.university, matchKind: h.matchKind, score: h.score,
+        })),
       };
     }
     case "researchRelated": {
@@ -667,6 +882,10 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
         gmailHash: null, gmailMasked: null,
       };
       store.accounts.push(account);
+      /* Pre-login guest saves become this account's — claimed out of
+         the guest partition so nobody else on this phone sees them. */
+      claimGuestRows(store, localOwnerKey(account.id));
+      setDeviceOwnerKey(localOwnerKey(account.id));
       saveStore(store);
       const token = await startSession(store, account.id);
       return { token, recoveryKey, cnicMasked: account.cnicMasked, mobileMasked: account.mobileMasked };
@@ -682,6 +901,8 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       }
       account.failedAttempts = 0;
       account.lockedUntil = null;
+      claimGuestRows(store, localOwnerKey(account.id));
+      setDeviceOwnerKey(localOwnerKey(account.id));
       saveStore(store);
       const token = await startSession(store, account.id);
       return { token, cnicMasked: account.cnicMasked, mobileMasked: account.mobileMasked, gmailMasked: account.gmailMasked ?? "" };
@@ -689,6 +910,10 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
     case "logout": {
       const hash = await sha256Hex(`session:${str(args["token"])}`);
       store.sessions = store.sessions.filter((s) => s.tokenHash !== hash);
+      /* Sign-out ends this account's device partition immediately:
+         the next person on this phone starts as a fresh guest and
+         cannot see this account's device rows. */
+      clearDeviceOwnerKey();
       saveStore(store);
       return { ok: true };
     }
@@ -820,6 +1045,8 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
         gmailHash: null, gmailMasked: null,
       };
       store.accounts.push(account);
+      claimGuestRows(store, localOwnerKey(account.id));
+      setDeviceOwnerKey(localOwnerKey(account.id));
       saveStore(store);
       const token = await startSession(store, account.id);
       return { ...localLoginResponse(account, token), recoveryKey };
@@ -834,6 +1061,8 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       }
       account.failedAttempts = 0;
       account.lockedUntil = null;
+      claimGuestRows(store, localOwnerKey(account.id));
+      setDeviceOwnerKey(localOwnerKey(account.id));
       saveStore(store);
       const token = await startSession(store, account.id);
       return localLoginResponse(account, token);
@@ -929,10 +1158,10 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
           ? (reads[String(account.id)] as unknown[]).filter((x): x is string => typeof x === "string")
           : [];
       } catch { interests = []; readKeys = []; }
-      const saved = store.saved.filter((x) => x.accountId === account.id || x.accountId === OPEN_ACCOUNT_ID);
+      const saved = store.saved.filter((x) => isVisibleTo(x, localOwnerKey(account.id)));
       let preferred: string[] = [];
       try {
-        const profile = store.profiles[String(account.id)] ?? store.profiles[String(OPEN_ACCOUNT_ID)];
+        const profile = profileFor(store, localOwnerKey(account.id));
         const parsed = JSON.parse(profile?.profileJson ?? "{}") as Record<string, unknown>;
         if (typeof parsed["countries"] === "string") preferred = parsed["countries"].split(/[,;]/).map((x) => x.trim()).filter(Boolean);
       } catch { preferred = []; }
@@ -998,9 +1227,16 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       } catch { /* private mode */ }
       return { ok: true, unread: Math.max(0, (inbox.unread ?? 0) - targets.length) };
     }
-    case "mergeDeviceData":
-      // Static copy: device data already lives here; nothing to merge.
-      return { ok: true, mergedApplications: 0, mergedSaved: 0, mergedFileItems: 0 };
+    case "mergeDeviceData": {
+      /* Static copy: pre-login guest rows move into this account's
+         partition (login already claims them; this is the explicit
+         merge call from the login flow). Login required — guest
+         data is never merged into an unidentified account. */
+      const account = await requireRealAccount(store, optStr(args["token"]));
+      const claimed = claimGuestRows(store, localOwnerKey(account.id));
+      saveStore(store);
+      return claimed;
+    }
     case "subscribeEmailAlerts": {
       // Static host (no server): keep the subscription on this device
       // only and say so — it joins the real follow-up group when the
@@ -1010,18 +1246,22 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
       const dest = str(args["destination"]).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       const groupKey = `${purpose}:${dest || "any-country"}`;
       const token = randomB64(24);
-      try { localStorage.setItem("visa-alert-local", JSON.stringify({ email, groupKey, at: Date.now() })); } catch { /* private mode */ }
+      scopedSet("visa-alert-local", JSON.stringify({ email, groupKey, at: Date.now() }));
       const [name = "", domain = ""] = email.split("@");
       return { ok: true, groupKey, status: "saved_on_device", unsubscribeToken: token, emailMasked: `${name.slice(0, 2)}•••@${domain}` };
     }
     case "unsubscribeEmailAlerts": {
-      try { localStorage.removeItem("visa-alert-local"); } catch { /* private mode */ }
+      scopedRemove("visa-alert-local");
       return { ok: true };
     }
     case "getSystemStatus":
       // Static/device copy: honestly report no server backend here.
       return { backendLive: false, databaseLive: false, updatesTotal: 0,
-        updatesLatestAt: null, checkedAt: new Date().toISOString(),
+        updatesLatestAt: null,
+        automation: { sourcesTotal: 0, sourcesOk: 0, sourcesFailed: 0,
+          lastRunAt: null, lastRunStatus: "never_run", pendingReview: 0,
+          publishedGuideCards: 0 },
+        checkedAt: new Date().toISOString(),
         launchSetup: { database: false, adminPanel: false, googleLoginLive: false, appleLoginLive: false, emailProviderLive: false, customDomainLive: false } };
     case "getAdminOverview":
       return { isOwner: false, accounts: 0, applications: 0, savedItems: 0,
@@ -1032,6 +1272,20 @@ export async function runLocalAction(action: string, args: Args): Promise<unknow
         launchSetup: { database: false, adminPanel: false, googleLoginLive: false, appleLoginLive: false, emailProviderLive: false, customDomainLive: false } };
     case "queueGroupFollowup":
       return { ok: false, queued: 0, status: "owner_only" };
+    case "getAutomationStatus":
+      // Static copy has no server automation; admin stays owner-only
+      // on the live server copy.
+      return { isOwner: false, sourcesTotal: 0, sourcesOk: 0,
+        sourcesFetchFailed: 0, sourcesBroken: 0, searchQueries: 0,
+        pendingReview: 0, publishedGuideCards: 0, failingSources: [],
+        runs: [], reviewQueue: [], learnings: [], topSignals: [] };
+    case "decideReviewItem":
+      return { ok: false, status: "owner_only" };
+    case "recordAutomationSignals":
+      // Static copy: counts stay on this device (local learning).
+      return { ok: true, recorded: 0 };
+    case "rollbackLearning":
+      return { ok: false, status: "owner_only" };
     default:
       throw new Error("Yeh feature is version mein available nahi hai. / This feature is not available in this version.");
   }
@@ -1048,21 +1302,22 @@ export function isStaticHost(): boolean {
 }
 
 /**
- * Fetch wrapper for the action client — optional login (29 Dec 2026).
+ * Fetch wrapper for the action client — optional login (29 Dec 2026),
+ * same-device privacy partition (30 Dec 2026).
  *
- * Before login, personal saves run locally on this device and merge into the account at login
- * (open profile above), so every feature works without an account;
- * a signed-in account's personal saves go to the server backend
- * database (per-account partition) — see PERSONAL_ACTIONS below.
- * Public actions (official updates, universities, research) still use
- * the real server when there is one. getDashboard merges the server's
- * public feed (+ any personal rows saved on the server earlier under a
- * session token, so old data still shows) with this device's local
- * personal rows. Local row ids are presented with a large offset in
- * the merged dashboard so they can never collide with server row ids;
- * id-based personal actions strip the offset and run locally, while a
- * plain id with a session token is an older server row and goes to the
- * server. On a static host (GitHub Pages) everything runs locally.
+ * Before login, personal saves run locally in the guest partition
+ * and merge into the user's account at login, then are claimed out
+ * of the guest partition. A signed-in account's personal saves go
+ * to the server backend database (per-account partition). Public
+ * actions still use the real server when there is one.
+ * getDashboard merges the server's public feed + the signed-in
+ * account's server rows with ONLY that same account's device rows
+ * (guest dashboard: guest device rows only) — another account's
+ * device rows on this phone are never merged in. Local row ids are
+ * presented with a large offset so they can never collide with
+ * server row ids; id-based personal actions strip the offset, run
+ * locally, and are owner-checked there. On a static host (GitHub
+ * Pages) everything runs locally, partitioned the same way.
  */
 const LOCAL_ID_OFFSET = 1_000_000_000;
 const PERSONAL_ACTIONS = new Set([
@@ -1116,7 +1371,7 @@ function mergeDashboard(server: Row, local: Row): Row {
     vaultCiphertext: (typeof local["vaultCiphertext"] === "string" && local["vaultCiphertext"])
       ? local["vaultCiphertext"]
       : server["vaultCiphertext"] ?? "",
-    authenticated: true,
+    authenticated: server["authenticated"] === true,
   };
 }
 
@@ -1157,6 +1412,9 @@ export const actionFetch = async (
 
   if (!action) return fetch(input, init);
   if (isStaticHost()) return runLocal();
+  /* Internal device-partition claim after a server login merge —
+     never sent to the server (it is not a server action). */
+  if (action === "claimGuestDeviceData") return runLocal();
 
   if (action === "getDashboard") {
     const response = await runServer();
@@ -1164,26 +1422,39 @@ export const actionFetch = async (
       try {
         const payload = (await response.clone().json()) as { data?: unknown };
         if (payload.data && typeof payload.data === "object") {
-          const local = (await runLocalAction(action, args)) as Row;
-          return jsonResponse(mergeDashboard(payload.data as Row, local));
+          const server = payload.data as Row;
+          /* The server tells us whose dashboard this is; only that
+             same owner's device rows may merge in. No account =
+             guest partition only. */
+          const accountId = typeof server["accountId"] === "number" ? server["accountId"] : null;
+          const ownerKey = accountId !== null ? `server:${accountId}` : GUEST_OWNER;
+          if (accountId !== null) setDeviceOwnerKey(ownerKey);
+          const local = (await runLocalAction(action, { ...args, deviceOwnerKey: ownerKey })) as Row;
+          return jsonResponse(mergeDashboard(server, local));
         }
       } catch { /* fall through to local-only dashboard */ }
     }
-    return runLocal();
+    /* Server unreachable: show only the partition we can identify —
+       cached signed-in owner, else guest. Never everybody's rows. */
+    return runLocal({ ...args, deviceOwnerKey: getDeviceOwnerKey() });
   }
 
   if (PERSONAL_ACTIONS.has(action)) {
     const token = optStr(args["token"]);
     if (action === "deleteAllMyData") {
-      // Delete older server-saved data too when a session token exists,
-      // then this device's local data. No token = local only.
+      /* Delete the signed-in account's server data, then ONLY that
+         same owner's device partition. No token = guest partition
+         only. Another account on this phone is never touched. */
       if (token) await runServer();
-      return runLocal();
+      return runLocal({ ...args, deviceOwnerKey: getDeviceOwnerKey() });
     }
     const idField = ID_FIELD[action];
     const rawId = idField ? num(args[idField]) : 0;
     if (idField && rawId >= LOCAL_ID_OFFSET) {
-      return runLocal({ ...args, [idField]: rawId - LOCAL_ID_OFFSET });
+      return runLocal({
+        ...args, [idField]: rawId - LOCAL_ID_OFFSET,
+        deviceOwnerKey: getDeviceOwnerKey(),
+      });
     }
     if (token) {
       // Signed-in account: personal data lives on the BACKEND database
@@ -1197,14 +1468,18 @@ export const actionFetch = async (
       if (response) {
         const text = await response.clone().text().catch(() => "");
         if (/login|session|account/i.test(text)) {
-          // Stale/expired token: clear it and save on this device so
-          // the person never loses work to a dead session.
+          /* Stale/expired token: clear it, but save into the same
+             account's device partition (cached owner) — never into
+             the guest pool where the next person would see/merge it.
+             With no known owner, requireOwnerKey refuses honestly. */
           try { localStorage.removeItem("visa-session-token"); } catch { /* private mode */ }
-          return runLocal({ ...args, token: undefined });
+          return runLocal({ ...args, token: undefined, deviceOwnerKey: getDeviceOwnerKey() });
         }
         return response;
       }
-      return runLocal();
+      /* Server unreachable while signed in: device fallback stays in
+         this account's partition, not the guest pool. */
+      return runLocal({ ...args, deviceOwnerKey: getDeviceOwnerKey() });
     }
     try {
       const data = await runLocalAction(action, args);

@@ -12,7 +12,7 @@ import { StructuredText } from "./structured-text";
 import { domainOfUrl, type OrderedStep } from "./step-links-core";
 
 export {
-  guideStepLinks, hajjPakistanStepLinks, jobStepLinks, singleLinkStepLinks, studyStepLinks, umrahStepLinks,
+  guideStepLinks, hajjPakistanStepLinks, jobStepLinks, singleLinkStepLinks, studyStepLinks, umrahStepLinks, universityStepLinks,
   type OrderedStep,
 } from "./step-links-core";
 

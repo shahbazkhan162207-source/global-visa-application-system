@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { ChevronRight, Clock3, Trash2 } from "lucide-react";
 import { fmtDate, isRtl, localeForLang, type Lang } from "./i18n";
 import { deadlineChipKind } from "./compare";
-import { JOB_CHANNELS, STUDY, effectiveStatus } from "./catalogue";
+import { JOB_CHANNELS, STUDY, displayTitle, effectiveDeadline, effectiveStatus, laterDeadlineOpen } from "./catalogue";
 import { GUIDES } from "./visa-data";
 import { DeadlineFeeBox, genericDeadlineFee, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee, type DeadlineFeeFacts } from "./deadline-fee";
 import { FlagCircle } from "./flag-circle";
 import { countryIso, flagEmoji } from "./global-flow";
+import { scopedGet, scopedRemove, scopedSet } from "./device-owner";
 
 /* Recently viewed (26 Dec 2026, compare shift — ApplyBoard-style
    "last viewed" gap, our own way): when the user opens/chooses an
@@ -34,6 +35,7 @@ export interface RecentlyViewedItem {
   /** Verified catalogue deadline (ISO date) or null = check official. */
   deadline: string | null;
   deadlineStatus?: string;
+  deadlineChipLabel?: string;
   viewedAt: number;
 }
 
@@ -46,7 +48,7 @@ const PURPOSES: RecentPurpose[] = [
 
 export function loadRecentlyViewed(): RecentlyViewedItem[] {
   try {
-    const raw = localStorage.getItem(LS_KEY);
+    const raw = scopedGet(LS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
@@ -69,7 +71,7 @@ export function loadRecentlyViewed(): RecentlyViewedItem[] {
         const key = item.routeId.includes(":") ? item.routeId.slice(item.routeId.indexOf(":") + 1) : item.routeId;
         if (item.purpose === "study") {
           const s = STUDY.find((x) => x.id === key);
-          if (s) return { ...item, title: s.title, country: s.country, deadline: s.deadline, deadlineStatus: effectiveStatus(s) };
+          if (s) return { ...item, title: displayTitle(s), country: s.country, deadline: effectiveDeadline(s), deadlineStatus: effectiveStatus(s), deadlineChipLabel: laterDeadlineOpen(s) ? s.laterDeadlineChipLabel : s.deadlineChipLabel };
         }
         if (item.purpose === "work") {
           const j = JOB_CHANNELS.find((x) => x.id === key);
@@ -109,14 +111,14 @@ export function recordRecentlyViewed(item: {
   try {
     const next = [entry, ...loadRecentlyViewed().filter((x) => x.routeId !== entry.routeId)]
       .slice(0, MAX_ITEMS);
-    localStorage.setItem(LS_KEY, JSON.stringify(next));
+    scopedSet(LS_KEY, JSON.stringify(next));
     window.dispatchEvent(new Event(EVENT));
   } catch { /* private mode — the Guide still works, nothing is kept */ }
 }
 
 export function clearRecentlyViewed(): void {
   try {
-    localStorage.removeItem(LS_KEY);
+    scopedRemove(LS_KEY);
     window.dispatchEvent(new Event(EVENT));
   } catch { /* ignore */ }
 }
@@ -224,7 +226,8 @@ export function RecentlyViewedSection(props: {
       <ul className="mt-3 space-y-2">
         {items.map((item) => {
           const { kind, days } = deadlineChipKind(item.deadline, item.deadlineStatus);
-          const chipText = kind === "closed" ? s.closed
+          const chipText = item.deadlineChipLabel && kind !== "closed" ? item.deadlineChipLabel
+            : kind === "closed" ? s.closed
             : kind === "today" ? s.deadlineToday
             : kind === "closing-soon" ? `${s.closingSoon} — ${days ?? 0} ${s.daysLeft}`
             : kind === "days" ? `${days ?? 0} ${s.daysLeft}`

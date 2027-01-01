@@ -1,18 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Bookmark, BookmarkCheck, BookOpen, Building2, Download, ExternalLink, GraduationCap, Search, ShieldAlert } from "lucide-react";
-import { api, getSessionToken } from "./api";
+import { useQuery } from "@tanstack/react-query";
+import { BookOpen, Building2, Download, ExternalLink, GraduationCap, Search, ShieldAlert } from "lucide-react";
+import { api } from "./api";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
-import { FUNDING_LABELS, FUNDING_TAGS, JOB_CHANNELS, STUDY, displayTitle, effectiveStatus, fundingKind, fundingTags, isExpired, jobSector, listingFieldTier, studySector } from "./catalogue";
+import { FUNDING_LABELS, FUNDING_TAGS, JOB_CHANNELS, STUDY, displayDeadlineNote, displayTitle, displayWarning, effectiveDeadline, effectiveStatus, fundingKind, fundingTags, isFullyExpired, jobSector, listingFieldTier, studySector, listingDeadlinePassed } from "./catalogue";
 import { VoiceSearchButton, domainOf } from "./more-features";
 import { pick, type LFn, type Lang, type Quad } from "./i18n";
 import { downloadBlob, textDocumentPdf } from "./file-tools";
 import { GUIDES } from "./visa-data";
-import { directoryCountryFor } from "./global-flow";
-import { ListingWarning } from "./compare";
+import { directoryCountryFor, loadGlobalContext } from "./global-flow";
+import { countryStudyPortal } from "./country-study-portals";
+import { CompareButton, CompareTray, ListingWarning, defaultCompareLabels, useCompare, type CompareItem } from "./compare";
+import {
+  SaveButton, ShareDetailsButton, UniversityDetail, admissionLabel,
+  routeCompareItem, universityCompareItem, universityProfileKey, type SavedRef,
+} from "./university-detail";
+import {
+  profileFromDirectory, profileFromRoute, routeSuggestionsForQuery,
+  summarizeUniversity, verifiedRoutesForUniversity, type UniversityProfile,
+} from "./university-detail-core";
+import { countriesEquivalent, scoreTextQuery } from "../../server/src/university-search-core";
 import { FactRow, StructuredText } from "./structured-text";
-import { StepByStepLinks, singleLinkStepLinks, studyStepLinks } from "./step-links";
+import { trackZeroSearch } from "./quality";
+import { StepByStepLinks, studyStepLinks, universityStepLinks } from "./step-links";
 import { DeadlineFeeBox, DIRECTORY_UNIVERSITY_FACTS, HAJJ_PAKISTAN_FACTS, OFFICIAL_INFO_LINK_FACTS, UMRAH_OFFICIAL_FACTS, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
 import { SUBFIELD_LABELS, SUBFIELD_TITLES, directoryMatchTier, directoryMatchedSubfields, fieldGroup, groupDirectoryByField, groupIdForFieldLabel, groupListingsByField, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, listingMatchesLevel, parseSelection, selectedFieldTitle } from "./field-groups";
 import {
@@ -28,32 +39,34 @@ const chip = "inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)
 const primaryBtn = "flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-5 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]";
 const WHED_URL = "https://whed.net/home.php";
 
-export interface SavedRef { kind: string; refId: string }
-
-function SaveButton(props: { L: LFn; saved: SavedRef[]; invalidate?: () => void; kind: string; refId: string; title: string; deadline: string | null }) {
-  const isSaved = props.saved.some((s) => s.kind === props.kind && s.refId === props.refId);
-  const mut = useMutation({
-    mutationFn: () => api.toggleSaved({ token: getSessionToken() || undefined, kind: props.kind, refId: props.refId, title: props.title.slice(0, 200), deadline: props.deadline }),
-    onSettled: () => props.invalidate?.(),
-  });
-  return (
-    <button type="button" disabled={mut.isPending} onClick={() => mut.mutate()}
-      aria-label={isSaved ? `Remove from Favourites ${props.title}` : `Add to Favourites ${props.title}`}
-      aria-pressed={isSaved}
-      className={`flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-bold ${isSaved ? "border-[#a67c1f] bg-[#a67c1f]/15" : "border-[var(--border)]"}`}>
-      {isSaved ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}
-      {isSaved ? props.L("In Favourites", "Favourites mein hai") : props.L("Add to Favourites", "Favourites mein dalen")}
-    </button>
-  );
-}
+export type { SavedRef };
 
 /* ================= Global Universities ================= */
-export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[]; invalidate?: () => void; initialCountry?: string }) {
+export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[]; invalidate?: () => void; initialCountry?: string; initialQuery?: string }) {
   const { L, lang } = props;
   const P = (q: Quad) => pick(lang, q);
-  const [query, setQuery] = useState("");
-  const [submitted, setSubmitted] = useState("");
+  const [query, setQuery] = useState(props.initialQuery ?? "");
+  const [submitted, setSubmitted] = useState(props.initialQuery ?? "");
+  /* University detail page (31 Dec 2026): tapping a suggestion or
+     "View details" opens that one university's full profile;
+     Back returns to these exact results/filters. */
+  const [detail, setDetail] = useState<UniversityProfile | null>(null);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [suggestIndex, setSuggestIndex] = useState(-1);
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const compare = useCompare();
+  const compareLabels = defaultCompareLabels(L);
+  const [compareItems, setCompareItems] = useState<Record<string, CompareItem>>({});
+  const toggleCompare = (item: CompareItem) => {
+    setCompareItems((prev) => ({ ...prev, [item.id]: item }));
+    compare.toggle(item.id, compareLabels.maxThree);
+  };
   const [country, setCountry] = useState("");
+  /* Chosen destination scope (acceptance fix 29 Dec 2026): when the
+     chosen country has no directory match, stay scoped to that
+     country with its honest empty state + official portal — never
+     silently fall back to showing every country. */
+  const [scopedCountry, setScopedCountry] = useState<string | null>(null);
   const [offset, setOffset] = useState(0);
   const [sector, setSector] = useState("All");
   const [level, setLevel] = useState("All");
@@ -66,7 +79,80 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
   const uni = useQuery({
     queryKey: ["universities", submitted, country, offset],
     queryFn: () => api.searchUniversities({ query: submitted, country, limit: 20, offset }),
+    staleTime: 5 * 60_000,
   });
+
+  /* Self-improving loop: a submitted university search that finds
+     nothing (directory AND verified routes) becomes one anonymous
+     search-gap count, so the automation learnings can suggest the
+     missing alias/catalogue entry for review. No personal data;
+     plain-word terms only, server drops anything else. */
+  const zeroReportedRef = useRef("");
+  useEffect(() => {
+    const term = submitted.trim().toLowerCase();
+    if (term.length < 3 || !uni.data || uni.data.totalMatches > 0) return;
+    if (routeSuggestionsForQuery(submitted, country).length > 0) return;
+    if (zeroReportedRef.current === term) return;
+    zeroReportedRef.current = term;
+    trackZeroSearch(`uni ${term}`);
+  }, [submitted, country, uni.data]);
+
+  /* Type-ahead suggestions (31 Dec 2026): naam type karte hi qareebi
+     universities — short names (KAUST/HBKU) and close spellings
+     included, same shared search core as the server. Debounced and
+     cached so typing never hammers the directory; the selected
+     country filter applies to suggestions too (no country mixing). */
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQuery(query.trim()), 280);
+    return () => window.clearTimeout(t);
+  }, [query]);
+  const suggest = useQuery({
+    queryKey: ["university-suggestions", debouncedQuery, country],
+    queryFn: () => api.searchUniversities({ query: debouncedQuery, country, limit: 8, offset: 0 }),
+    enabled: suggestOpen && debouncedQuery.length >= 2 && !detail,
+    staleTime: 5 * 60_000,
+  });
+  const routeSuggestions = useMemo(
+    () => (suggestOpen && debouncedQuery.length >= 2
+      ? routeSuggestionsForQuery(debouncedQuery, country)
+      : []),
+    [suggestOpen, debouncedQuery, country],
+  );
+  /* One suggestion per university: a verified-route suggestion is
+     dropped when a directory suggestion already covers its routes
+     (e.g. HBKU route + Hamad Bin Khalifa University directory row). */
+  const directorySuggestions = suggest.data?.results ?? [];
+  const coveredRouteIds = useMemo(() => new Set(
+    directorySuggestions.flatMap((u) =>
+      verifiedRoutesForUniversity(profileFromDirectory(u)).map((s) => s.id)),
+  ), [directorySuggestions]);
+  const visibleRouteSuggestions = routeSuggestions.filter(
+    (r) => !r.routeIds.some((id) => coveredRouteIds.has(id)),
+  );
+  type Suggestion =
+    | { kind: "directory"; profile: UniversityProfile; label: string; sub: string; matchKind: string }
+    | { kind: "route"; profile: UniversityProfile; label: string; sub: string; matchKind: string };
+  const suggestions: Suggestion[] = [
+    ...visibleRouteSuggestions.map((r): Suggestion => ({
+      kind: "route",
+      profile: r.profile,
+      label: r.institution,
+      sub: `${r.country} · ${L("Verified route in Viyora", "Viyora mein verified route")}`,
+      matchKind: "verified",
+    })),
+    ...directorySuggestions.map((u): Suggestion => ({
+      kind: "directory",
+      profile: profileFromDirectory(u),
+      label: u.name,
+      sub: `${u.country}${u.stateProvince ? ` · ${u.stateProvince}` : ""}${u.domains[0] ? ` · ${u.domains[0]}` : ""}`,
+      matchKind: u.matchKind,
+    })),
+  ].slice(0, 8);
+  const openDetail = (profile: UniversityProfile) => {
+    setDetail(profile);
+    setSuggestOpen(false);
+    setSuggestIndex(-1);
+  };
 
   // Open filtered to the specific destination country chosen in Easy
   // Start (destination region -> specific country), resolving the
@@ -76,6 +162,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
     if (initialApplied.current || !props.initialCountry || !uni.data) return;
     initialApplied.current = true;
     const matched = directoryCountryFor(props.initialCountry, uni.data.countries);
+    setScopedCountry(props.initialCountry);
     if (matched) { setCountry(matched); setOffset(0); }
   }, [props.initialCountry, uni.data]);
 
@@ -94,13 +181,36 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
      country filter off (not only France), field lock off, every
      filter cleared, not-eligible routes shown with their red label. */
   const showEveryUniversity = () => {
-    setShowAll(true); setQuery(""); setSubmitted(""); setCountry(""); setOffset(0);
+    setDetail(null); setSuggestOpen(false);
+    setShowAll(true); setQuery(""); setSubmitted(""); setCountry(""); setScopedCountry(null); setOffset(0);
     setFieldLock(null); setField("All"); setSector("All"); setLevel("All");
     setFunding("All"); setEnglish("All"); setTuitionKnown(false);
   };
   const verdicts = useMemo(() => new Map(STUDY.map((x) => [x.id,
-    studyEligibility(x, savedAnswers ?? {}, P)])), [savedAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
+    studyEligibility(x, savedAnswers ?? {}, P, { nationality: loadGlobalContext().nationality })])), [savedAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Country + name-search scope for verified routes (31 Dec 2026):
+     a selected/scoped country shows ONLY that country's routes
+     (consortium routes keep their own label and join only through
+     a named university, never by country guessing), and a typed
+     university name filters routes to that name — searching Oxford
+     must never list every scholarship in the world below it. */
+  const routeCountryScope = country || scopedCountry || "";
+  const routeInCountryScope = (s: (typeof STUDY)[number]): boolean => {
+    if (!routeCountryScope || showAll) return true;
+    if (countriesEquivalent(s.country, routeCountryScope)) return true;
+    return s.country.split(/[,/+]| and /i)
+      .some((part) => countriesEquivalent(part.trim(), routeCountryScope));
+  };
+  const routeMatchesSearch = (s: (typeof STUDY)[number]): boolean => {
+    if (!submitted.trim()) return true;
+    return Math.max(
+      scoreTextQuery(s.institution, submitted),
+      scoreTextQuery(s.title, submitted) - 40,
+      scoreTextQuery(`${s.country} ${s.subjects.join(" ")}`, submitted) - 120,
+    ) >= 380;
+  };
   const verified = STUDY.filter((s) =>
+    routeInCountryScope(s) && routeMatchesSearch(s) &&
     !eligibilityHidesRoute(!!savedAnswers, verdicts.get(s.id)?.state ?? "check", showAll,
       ["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(s))) &&
     (sector === "All" || studySector(s) === sector) &&
@@ -134,8 +244,11 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
   // claimed exact/related — the directory states no programmes).
   const tierRank = (name: string) => directoryTierOf(name) === "exact" ? 0
     : directoryTierOf(name) === "related" ? 1 : 2;
-  const directoryResults = [...(uni.data?.results ?? [])]
-    .sort((a, b) => tierRank(a.name) - tierRank(b.name));
+  const scopedUnmatched = !!scopedCountry && !country && !showAll;
+  const scopedPortal = scopedCountry ? countryStudyPortal(scopedCountry) : null;
+  const residenceCountry = useMemo(() => loadGlobalContext().residence, []);
+  const directoryResults = scopedUnmatched ? []
+    : [...(uni.data?.results ?? [])].sort((a, b) => tierRank(a.name) - tierRank(b.name));
   // Exact course first in the verified list too.
   const verifiedTierOf = (s: (typeof STUDY)[number]) => fieldLock
     ? listingMatchTier(s, fieldLock.field, fieldLock.subfield)
@@ -143,7 +256,23 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
   verified.sort((a, b) => (verifiedTierOf(a) === "exact" ? 0 : 1)
     - (verifiedTierOf(b) === "exact" ? 0 : 1));
   const activeFieldTitle = lockTitle || (field !== "All" ? field : "");
-  const submit = (q: string) => { setSubmitted(q.trim()); setOffset(0); };
+  const submit = (q: string) => { setSubmitted(q.trim()); setOffset(0); setSuggestOpen(false); };
+
+  if (detail) {
+    return (
+      <>
+        <UniversityDetail profile={detail} L={L} lang={lang} saved={props.saved}
+          invalidate={props.invalidate} residence={residenceCountry}
+          directoryFetchedAt={uni.data?.fetchedAt}
+          compareIds={compare.ids} onToggleCompare={toggleCompare}
+          onBack={() => setDetail(null)} />
+        <CompareTray labels={compareLabels} message={compare.message}
+          onRemove={(id) => compare.toggle(id, compareLabels.maxThree)}
+          onClear={compare.clear}
+          items={compare.ids.map((id) => compareItems[id]).filter(Boolean) as CompareItem[]} />
+      </>
+    );
+  }
 
   return (
     <div className="mt-5 space-y-5">
@@ -184,17 +313,87 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
         </section>
       )}
       <section className={card} aria-label="Global university directory search">
-        <h3 className="text-xl font-extrabold">{P(["Search all universities", "Saari universities search karein", "تمام یونیورسٹیاں تلاش کریں", "ابحث في كل الجامعات"])}</h3>
+        <h3 className="text-xl font-extrabold">{P(["Search a university by name", "University naam se search karein", "یونیورسٹی نام سے تلاش کریں", "ابحث عن جامعة بالاسم"])}</h3>
         <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-          {L("Search by university name, city/state, country or domain — for example Oxford, Karachi, Germany, or metu.edu.tr. Then open the official university website and find Admissions / Apply there yourself.",
-             "University naam, sheher/state, mulk ya domain se search karein — masalan Oxford, Karachi, Germany, ya metu.edu.tr. Phir official university website khol kar Admissions / Apply khud dhoondhein.")}
+          {L("Type a university name — suggestions appear as you type, including short names (KAUST, HBKU) and close spellings. Open one to see admissions status, subjects, funding type, deadline, applying fee and step-by-step official apply links. Verified details are shown where Viyora has checked them; everything else says Check Official.",
+             "University ka naam likhein — type karte hi suggestions aayengi, short naam (KAUST, HBKU) aur qareebi spelling bhi. Ek kholein to admissions status, subjects, funding type, deadline, applying fee aur step-by-step official apply links dikhenge. Jahan Viyora ne verify kiya hai wahan verified details, baaki sab Check Official.")}
         </p>
-        <form className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]" onSubmit={(e) => { e.preventDefault(); submit(query); }}>
-          <label className="block">
-            <span className="mb-1 block text-sm font-bold">{L("University, city, country or domain", "University, sheher, mulk ya domain")}</span>
-            <input {...FIELDS.searchUniversities.query} aria-label="Search universities by name city country or domain" className={inputCls} value={query}
-              onChange={(e) => setQuery(e.target.value)} placeholder={L("e.g. Oxford, Karachi, Germany…", "masalan Oxford, Karachi, Germany…")} />
-          </label>
+        <form className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]" onSubmit={(e) => {
+          e.preventDefault();
+          const picked = suggestIndex >= 0 ? suggestions[suggestIndex] : undefined;
+          if (picked) { openDetail(picked.profile); return; }
+          submit(query);
+        }}>
+          <div className="relative">
+            <label className="block">
+              <span className="mb-1 block text-sm font-bold">{L("University name, city, country or domain", "University naam, sheher, mulk ya domain")}</span>
+              <input {...FIELDS.searchUniversities.query}
+                role="combobox" aria-expanded={suggestOpen && suggestions.length > 0}
+                aria-controls="university-suggestions" aria-autocomplete="list"
+                aria-activedescendant={suggestIndex >= 0 ? `university-suggestion-${suggestIndex}` : undefined}
+                aria-label="Search universities by name city country or domain" className={inputCls} value={query}
+                autoComplete="off"
+                onFocus={() => setSuggestOpen(true)}
+                onBlur={() => window.setTimeout(() => setSuggestOpen(false), 180)}
+                onChange={(e) => { setQuery(e.target.value); setSuggestOpen(true); setSuggestIndex(-1); }}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault(); setSuggestOpen(true);
+                    setSuggestIndex((i) => Math.min(suggestions.length - 1, i + 1));
+                  } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setSuggestIndex((i) => Math.max(-1, i - 1));
+                  } else if (e.key === "Escape") {
+                    setSuggestOpen(false); setSuggestIndex(-1);
+                  }
+                }}
+                placeholder={L("e.g. Oxford, KAUST, Karachi, metu.edu.tr…", "masalan Oxford, KAUST, Karachi, metu.edu.tr…")} />
+            </label>
+            {suggestOpen && debouncedQuery.length >= 2 && (
+              <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl">
+                {suggest.isFetching && suggestions.length === 0 ? (
+                  <p role="status" className="px-4 py-3 font-semibold">
+                    {L("Finding universities…", "Universities dhoondh rahe hain…")}
+                  </p>
+                ) : suggestions.length === 0 ? (
+                  <p role="status" className="px-4 py-3 font-semibold leading-relaxed">
+                    {L(`No close university name for “${debouncedQuery}”${country ? ` in ${country}` : ""}. Try a shorter name or clear the country filter.`,
+                       `“${debouncedQuery}” ke qareeb koi university naam nahi mila${country ? ` ${country} mein` : ""}. Chota naam likhein ya country filter clear karein.`)}
+                  </p>
+                ) : (
+                  <ul id="university-suggestions" role="listbox"
+                    aria-label={L("University suggestions", "University suggestions")}>
+                    {suggestions.map((suggestion, i) => (
+                      <li key={`${suggestion.kind}-${suggestion.label}-${suggestion.sub}`}
+                        id={`university-suggestion-${i}`} role="option"
+                        aria-selected={i === suggestIndex}>
+                        <button type="button"
+                          aria-label={`${L("Open details", "Details kholein")}: ${suggestion.label}, ${suggestion.sub}`}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => openDetail(suggestion.profile)}
+                          onMouseEnter={() => setSuggestIndex(i)}
+                          className={`flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left ${i === suggestIndex ? "bg-[var(--surface2)]" : ""}`}>
+                          <span className="min-w-0">
+                            <span className="block font-extrabold leading-snug">{suggestion.label}</span>
+                            <span className="block text-sm font-semibold text-[var(--dim)]">{suggestion.sub}</span>
+                          </span>
+                          <span className="shrink-0 rounded-full bg-[#a67c1f]/20 px-2.5 py-1 text-xs font-extrabold text-[var(--amber)]">
+                            {suggestion.matchKind === "verified"
+                              ? L("Verified route", "Verified route")
+                              : suggestion.matchKind === "alias"
+                                ? L("Short name match", "Short naam match")
+                                : suggestion.matchKind === "close-spelling"
+                                  ? L("Close spelling", "Qareebi spelling")
+                                  : L("View details", "Details dekhein")}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
           <button type="submit" className={`${primaryBtn} self-end`} aria-label="Search universities">
             <Search size={18} aria-hidden /> {L("Search", "Search karein")}
           </button>
@@ -203,7 +402,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
           <label className="block">
             <span className="mb-1 block text-sm font-bold">{L("Country", "Mulk")}</span>
             <select {...FIELDS.searchUniversities.country} aria-label="University country filter" className={inputCls} value={country}
-              onChange={(e) => { setCountry(e.target.value); setOffset(0); setShowAll(false); }}>
+              onChange={(e) => { setCountry(e.target.value); setScopedCountry(e.target.value || null); setOffset(0); setShowAll(false); }}>
               <option value="">{L("All countries", "Saaray mulk")}</option>
               {(uni.data?.countries ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -226,7 +425,9 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
         {uni.data && (
           <>
             <p role="status" className="mt-4 font-bold">
-              {activeFieldTitle
+              {scopedUnmatched
+                ? <><strong>0</strong> {L(`universities for ${scopedCountry} in our directory yet — official study route below, no other country mixed in`, `universities ${scopedCountry} ke liye hamari directory mein abhi nahi — official study route neeche hai, koi doosra mulk mix nahi`)}</>
+                : activeFieldTitle
                 ? <><strong>{directoryResults.length}</strong> {L(`universities shown — ${activeFieldTitle} exact course first, then related same-field, then other universities of this country labelled check-official, out of ${uni.data.totalMatches.toLocaleString()} in the directory`, `universities dikh rahi hain — ${activeFieldTitle} exact course pehle, phir related same-field, phir is mulk ki baaki universities check-official label ke saath, directory ki kul ${uni.data.totalMatches.toLocaleString()} mein se`)}</>
                 : <><strong>{uni.data.totalMatches.toLocaleString()}</strong> {L("universities found", "universities mili")}</>}
               {submitted ? <> · {L("Search:", "Search:")} <strong>{submitted}</strong></> : null}
@@ -255,6 +456,24 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
             </p>
             {directoryResults.length === 0 ? (
               <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 text-center">
+                {scopedUnmatched && scopedCountry && (
+                  <div className="mx-auto mb-4 max-w-2xl text-left">
+                    <p className="font-extrabold leading-relaxed">{L(`No university for ${scopedCountry} is loaded in our directory yet — that is why no university cards show here. This does not mean ${scopedCountry} has no universities, and we will not invent one or mix in another country.`, `Hamari directory mein ${scopedCountry} ki koi university abhi load nahi — is liye yahan university cards nahi dikh rahe. Is ka matlab yeh nahi ke ${scopedCountry} mein universities nahi hain, aur hum jhooti university ya doosra mulk mix nahi karenge.`)}</p>
+                    {scopedPortal ? (<>
+                      <p className="mt-2 leading-relaxed"><strong>{scopedPortal.label}.</strong> {scopedPortal.note}</p>
+                      <DeadlineFeeBox facts={DIRECTORY_UNIVERSITY_FACTS} L={L} compact className="my-2" />
+                      <StepByStepLinks lang={lang} className="mb-2" steps={universityStepLinks({ name: `${scopedCountry} official study route`, url: scopedPortal.url, country: scopedCountry, residence: residenceCountry, facts: DIRECTORY_UNIVERSITY_FACTS })} />
+                      <a href={scopedPortal.url} target="_blank" rel="noreferrer"
+                        aria-label={`${L("Open official study route", "Official study route kholein")}: ${scopedPortal.label}`}
+                        className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#1d4ed8] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
+                        <span className="break-all" dir="ltr">{scopedPortal.url}</span>
+                        <ExternalLink size={20} className="shrink-0" aria-hidden />
+                      </a>
+                    </>) : (
+                      <p className="mt-2 font-bold leading-relaxed">{L(`No verified official study portal for ${scopedCountry} is loaded yet, so we will not guess a link. Check recognition on WHED and confirm the institution with the education ministry / embassy directly.`, `${scopedCountry} ka verified official study portal abhi load nahi, is liye link ka andaza nahi lagayenge. WHED par recognition check karein.`)}</p>
+                    )}
+                  </div>
+                )}
                 <p className="font-bold">{activeFieldTitle ? L(`The directory has no university for this search/country on this page — that is why nothing shows here. Try the next page, another country, or show all universities. The verified routes below still show your field.`, `Directory mein is search/mulk ke liye is page par koi university nahi — is liye yahan kuch nahi dikh raha. Agla page, doosra mulk, ya saari universities dikha kar dekhein. Neeche verified routes mein aap ki field phir bhi dikhti hai.`) : L("No university matches that search.", "Us search par koi university nahi mili.")}</p>
                 <p className="mx-auto mt-1 max-w-xl text-sm leading-relaxed text-[var(--dim)]">
                   {L("Try a shorter name, the country only, or clear the country filter. If it is still missing, check recognition on WHED and search the university's own official name — never pay an agent who promises admission.",
@@ -289,31 +508,54 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                     <div className="mt-2.5 space-y-3">
                 {items.map((u) => {
                   const url = u.webPages[0] ?? (u.domains[0] ? `https://${u.domains[0]}` : "");
+                  const profile = profileFromDirectory(u);
+                  const summary = summarizeUniversity(profile);
                   return (
                     <article key={`${u.name}-${u.country}-${u.domains[0] ?? ""}`} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <h4 className="min-w-0 text-lg font-extrabold">{u.name}</h4>
+                        <h4 className="min-w-0 flex-1 text-lg font-extrabold">{u.name}</h4>
                         <SaveButton L={L} saved={props.saved} invalidate={props.invalidate} kind="university"
-                          refId={`${u.name}|${u.country}`.slice(0, 80)} title={u.name} deadline={null} />
+                          refId={`${u.name}|${u.country}`.slice(0, 80)} title={u.name} deadline={summary.nearestDeadline} />
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         <span className={eligibilityBadgeClass("check")}>{eligibilityBadge("check", P)}</span>
+                        <span className={`${chip} bg-[#15803d]/15 text-[var(--teal)]`}>{admissionLabel(summary.admission, L)}</span>
+                        {(summary.fundingLabels.length ? summary.fundingLabels : [L("Funding: Check Official", "Funding: Check Official")]).map((f) => (
+                          <span key={f} className={`${chip} bg-[#a67c1f]/20 text-[var(--amber)]`}>{f}</span>
+                        ))}
+                        {u.matchKind === "close-spelling" && <span className={chip}>{L("Close spelling match — confirm this is your university", "Qareebi spelling match — confirm karein yehi aap ki university hai")}</span>}
+                        {u.matchKind === "alias" && <span className={chip}>{L("Short name match", "Short naam match")}</span>}
                         {activeFieldTitle && <span className={`${chip} bg-[#1d4ed8]/10 text-[#1d4ed8] dark:text-[#93c5fd]`}>{fieldLock && directoryMatchedSubfields(u.name, fieldLock.subfield).length ? `${L("Exact course field in the name", "Exact course field naam mein hai")}: ${directoryMatchedSubfields(u.name, fieldLock.subfield).map((id) => SUBFIELD_TITLES[id] ?? id).join(" + ")}` : directoryTierOf(u.name) === "exact" ? L("Exact course field in the name", "Exact course field naam mein hai") : directoryTierOf(u.name) === "related" ? L("Related same-field university — exact course not proven", "Related same-field university — exact course proven nahi") : L(`Directory university in ${u.country} — your exact programme is not verified here, check the official site`, `Directory university ${u.country} mein — aap ka exact programme yahan verified nahi, official site check karein`)}</span>}
                         <span className={`${chip} bg-[#1d4ed8] text-white dark:bg-[#a67c1f] dark:text-[#0b1220]`}>{u.country}</span>
                         {u.stateProvince && <span className={chip}>{u.stateProvince}</span>}
                         {u.domains.map((d) => <span key={d} className={chip}><bdi dir="ltr">{d}</bdi></span>)}
-                        <span className={chip}>{L("Government/private: check official site", "Government/private: official site par check karein")}</span>
-                        <span className={chip}>{L("Fields/tuition/deadline: check official site", "Fields/tuition/deadline: official site par check karein")}</span>
-                        <span className={chip}>{L("Eligibility (marks/GPA, IELTS, subjects): not stated — check official programme page", "Eligibility (marks/GPA, IELTS, subjects): likhi nahi — official programme page check karein")}</span>
+                        {summary.routes.length > 0
+                          ? <span className={chip}>{L(`${summary.routes.length} verified route(s) — open details`, `${summary.routes.length} verified route — details kholein`)}</span>
+                          : <span className={chip}>{L("Subjects/levels/deadline: Check Official", "Subjects/levels/deadline: Check Official")}</span>}
                       </div>
-                      <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
-                        <FactRow label={L("Recognition", "Recognition")} text={L("Not stated in directory source. Check WHED and HEC/PM&DC equivalence before paying any deposit.", "Directory source mein likha nahi. Deposit dene se pehle WHED aur HEC/PM&DC equivalence check karein.")} />
-                        <FactRow label={L("Next step", "Agla qadam")} text={L("Open the official university website. Find Admissions / Apply, and apply yourself. Never pay an agent for admission.", "Official university website kholein. Admissions / Apply dhoondhein, aur khud apply karein. Admission ke liye agent ko paisay kabhi na dein.")} />
-                      </dl>
-                      <DeadlineFeeBox facts={DIRECTORY_UNIVERSITY_FACTS} L={L} compact className="mt-3" />
-                      <StepByStepLinks lang={lang} className="mt-3" steps={singleLinkStepLinks({ title: u.name, url, source: u.country, facts: DIRECTORY_UNIVERSITY_FACTS })} />
+                      {summary.subjects.length > 0 && (
+                        <p className="mt-2 text-sm font-semibold leading-relaxed text-[var(--dim)]">
+                          <strong className="text-[var(--text)]">{L("Subjects (verified routes):", "Subjects (verified routes):")}</strong>{" "}
+                          {summary.subjects.slice(0, 8).join(", ")}{summary.subjects.length > 8 ? "…" : ""}
+                          {summary.levels.length ? <> · <strong className="text-[var(--text)]">{L("Levels:", "Levels:")}</strong> {summary.levels.join(" / ")}</> : null}
+                        </p>
+                      )}
+                      <DeadlineFeeBox facts={{ deadline: summary.deadlineText, applicationFee: summary.applicationFeeText }} L={L} compact className="mt-3" />
+                      <div className="mt-3 flex flex-wrap items-start gap-2">
+                        <button type="button" onClick={() => openDetail(profile)}
+                          aria-label={`${L("View details", "Details dekhein")}: ${u.name}, ${u.country}`}
+                          className="flex min-h-11 items-center gap-1.5 rounded-xl bg-[#15803d] px-4 py-2.5 font-extrabold text-white">
+                          {L("View details — admissions, subjects, funding, apply steps",
+                             "Details dekhein — admissions, subjects, funding, apply steps")}
+                        </button>
+                        <CompareButton active={compare.ids.includes(universityProfileKey(profile))}
+                          title={u.name} labels={compareLabels}
+                          onToggle={() => toggleCompare(universityCompareItem(profile, L))} />
+                        <ShareDetailsButton L={L} profile={profile} />
+                      </div>
                       {url ? (
                         <a href={url} target="_blank" rel="noreferrer"
+                          aria-label={`${L("Official university website — find Admissions / Apply there", "Official university website — wahan Admissions / Apply dhoondhein")}: ${u.name} (${domainOf(url)})`}
                           className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#1d4ed8] px-4 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
                           <span>{L("Official university website — find Admissions / Apply there", "Official university website — wahan Admissions / Apply dhoondhein")} · <bdi dir="ltr">{domainOf(url)}</bdi></span>
                           <ExternalLink size={16} className="shrink-0" aria-hidden />
@@ -428,7 +670,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
               <article key={s.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <h4 className="min-w-0 text-lg font-extrabold">{displayTitle(s)}</h4>
-                  <SaveButton L={L} saved={props.saved} invalidate={props.invalidate} kind="study" refId={s.id} title={s.title} deadline={s.deadline} />
+                  <SaveButton L={L} saved={props.saved} invalidate={props.invalidate} kind="study" refId={s.id} title={displayTitle(s)} deadline={effectiveDeadline(s)} />
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <span className={eligibilityBadgeClass(savedAnswers ? (verdicts.get(s.id)?.state ?? "check") : "check")}>{eligibilityBadge(savedAnswers ? (verdicts.get(s.id)?.state ?? "check") : "check", P)}</span>
@@ -439,8 +681,8 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                   {fundingTags(s).map((t) => <span key={t} className={chip}>{t}</span>)}
                 </div>
                 <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
-                  <FactRow label={L("Deadline", "Deadline")} strong text={isExpired(s.deadline) ? `CLOSED — ${L("deadline passed", "deadline guzar gayi")} (${s.deadline})` : s.deadline ?? L("Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein")} />
-                  <FactRow label={L("Deadline details", "Deadline ki tafseel")} text={s.deadlineNote} />
+                  <FactRow label={L("Deadline", "Deadline")} strong text={isFullyExpired(s) ? `CLOSED — ${L("deadline passed", "deadline guzar gayi")} (${s.deadline})` : effectiveDeadline(s) ?? L("Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein")} />
+                  <FactRow label={L("Deadline details", "Deadline ki tafseel")} text={displayDeadlineNote(s)} />
                   <FactRow label={L("Funding", "Funding")} text={s.funding} />
                   <FactRow label={L("Tuition / total cost (not applying fee)", "Tuition / total cost (applying fee nahi)")} text={s.tuitionNote} strong />
                   <FactRow label={L("Recognition", "Recognition")} text={s.recognitionNote} />
@@ -450,7 +692,16 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                     {verdicts.get(s.id)!.notes.slice(0, 4).map((n) => <li key={n}>{n}</li>)}
                   </ul>
                 )}
-                <ListingWarning warning={s.warning} className="mt-3 text-base" />
+                <ListingWarning warning={displayWarning(s)} className="mt-3 text-base" />
+                <div className="mt-3 flex flex-wrap items-start gap-2">
+                  <button type="button" onClick={() => openDetail(profileFromRoute(s))}
+                    aria-label={`${L("View university details", "University details dekhein")}: ${s.institution}, ${s.country}`}
+                    className="flex min-h-11 items-center gap-1.5 rounded-xl bg-[#15803d] px-4 py-2.5 font-extrabold text-white">
+                    {L("View university details", "University details dekhein")}
+                  </button>
+                  <CompareButton active={compare.ids.includes(s.id)} title={displayTitle(s)}
+                    labels={compareLabels} onToggle={() => toggleCompare(routeCompareItem(s, L))} />
+                </div>
                 <DeadlineFeeBox facts={studyDeadlineFee(s)} L={L} compact className="mt-3" />
                 <StepByStepLinks lang={lang} className="mt-3" steps={studyStepLinks(s)} />
                 {effectiveStatus(s) === "closed" || effectiveStatus(s) === "discontinued" || effectiveStatus(s) === "upcoming" || effectiveStatus(s) === "not-open-pakistan" ? (
@@ -461,7 +712,7 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
                         ? L("UPCOMING — exact dates not officially announced yet; not open to apply today. Check the official page.", "UPCOMING — exact dates abhi officially announce nahi huin; aaj apply open nahi. Official page check karein.")
                         : effectiveStatus(s) === "not-open-pakistan"
                         ? L("NOT OPEN TO PAKISTAN — do not apply or pay anyone for this route.", "PAKISTAN KE LIYE OPEN NAHI — is route ke liye apply ya payment kisi ko na karein.")
-                        : <>CLOSED — {isExpired(s.deadline) ? L("deadline passed. Apply button removed; prepare for the next cycle and never pay anyone promising a place now.", "deadline guzar gayi. Apply button hata diya; agli dafa ki tayari karein aur ab jagah ka wada karne wale ko paisay kabhi na dein.") : L("currently closed; prepare for the next cycle and check the official page.", "abhi band hai; agli dafa ki tayari karein aur official page check karein.")}</>}
+                        : <>CLOSED — {listingDeadlinePassed(s) ? L("deadline passed. Apply button removed; prepare for the next cycle and never pay anyone promising a place now.", "deadline guzar gayi. Apply button hata diya; agli dafa ki tayari karein aur ab jagah ka wada karne wale ko paisay kabhi na dein.") : L("currently closed; prepare for the next cycle and check the official page.", "abhi band hai; agli dafa ki tayari karein aur official page check karein.")}</>}
                   </p>
                 ) : (
                   <a href={s.url} target="_blank" rel="noreferrer"
@@ -480,6 +731,10 @@ export function GlobalUniversities(props: { L: LFn; lang: Lang; saved: SavedRef[
           </div>
         )}
       </section>
+      <CompareTray labels={compareLabels} message={compare.message}
+        onRemove={(id) => compare.toggle(id, compareLabels.maxThree)}
+        onClear={compare.clear}
+        items={compare.ids.map((id) => compareItems[id]).filter(Boolean) as CompareItem[]} />
     </div>
   );
 }
@@ -506,7 +761,7 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
   const savedWork = loadEligibilityAnswers("work");
   const savedVisit = loadEligibilityAnswers("visit");
   const savedHajj = loadEligibilityAnswers("hajj");
-  const studyVerdict = (s: (typeof STUDY)[number]) => studyEligibility(s, savedStudy ?? {}, P);
+  const studyVerdict = (s: (typeof STUDY)[number]) => studyEligibility(s, savedStudy ?? {}, P, { nationality: loadGlobalContext().nationality });
   const workVerdict = (j: (typeof JOB_CHANNELS)[number]) => workEligibility(j, savedWork ?? {}, P);
   const visitVerdict = visitEligibility(savedVisit ?? {}, P);
   const hajjVerdict = hajjEligibility(savedHajj ?? {}, P);
@@ -553,14 +808,14 @@ export function OpportunitiesSummary({ L, lang }: { L: LFn; lang: Lang }) {
               <span className={`${chip} bg-[#a67c1f]/20 text-[var(--amber)]`}>{FUNDING_LABELS[fundingKind(s)]}</span>
             </div>
             <dl className="mt-3 space-y-3 rounded-2xl bg-[var(--surface2)] p-4">
-              <FactRow label={L("Deadline", "Deadline")} strong text={isExpired(s.deadline) ? `CLOSED — ${L("deadline passed", "deadline guzar gayi")} (${s.deadline})` : s.deadline ?? L("Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein")} />
+              <FactRow label={L("Deadline", "Deadline")} strong text={isFullyExpired(s) ? `CLOSED — ${L("deadline passed", "deadline guzar gayi")} (${s.deadline})` : effectiveDeadline(s) ?? L("Deadline not confirmed — check official page", "Deadline confirm nahi — official page check karein")} />
               <FactRow label={L("Funding", "Funding")} text={s.funding} />
               <FactRow label={L("Last checked", "Aakhri check")} text={s.lastChecked} strong />
             </dl>
-            <ListingWarning warning={s.warning} className="mt-3 text-base" />
+            <ListingWarning warning={displayWarning(s)} className="mt-3 text-base" />
             <DeadlineFeeBox facts={studyDeadlineFee(s)} L={L} compact className="mt-2" />
             {effectiveStatus(s) === "closed" || effectiveStatus(s) === "discontinued" || effectiveStatus(s) === "upcoming" || effectiveStatus(s) === "not-open-pakistan"
-              ? <p role="alert" className="mt-2 rounded-xl bg-[#a51f18]/10 p-3 font-extrabold text-[var(--red)]">{effectiveStatus(s) === "discontinued" ? L("DISCONTINUED — no applications accepted; do not apply or pay.", "DISCONTINUED — applications nahi li ja rahi; apply ya payment na karein.") : effectiveStatus(s) === "upcoming" ? L("UPCOMING — exact dates not announced yet; not open today.", "UPCOMING — exact dates abhi announce nahi huin; aaj open nahi.") : effectiveStatus(s) === "not-open-pakistan" ? L("NOT OPEN TO PAKISTAN — do not apply or pay.", "PAKISTAN KE LIYE OPEN NAHI — apply ya payment na karein.") : <>CLOSED — {isExpired(s.deadline) ? L("deadline passed; apply link removed, prepare for next cycle.", "deadline guzar gayi; apply link hata diya, agli dafa ki tayari karein.") : L("currently closed; prepare for next cycle.", "abhi band hai; agli dafa ki tayari karein.")}</>}</p>
+              ? <p role="alert" className="mt-2 rounded-xl bg-[#a51f18]/10 p-3 font-extrabold text-[var(--red)]">{effectiveStatus(s) === "discontinued" ? L("DISCONTINUED — no applications accepted; do not apply or pay.", "DISCONTINUED — applications nahi li ja rahi; apply ya payment na karein.") : effectiveStatus(s) === "upcoming" ? L("UPCOMING — exact dates not announced yet; not open today.", "UPCOMING — exact dates abhi announce nahi huin; aaj open nahi.") : effectiveStatus(s) === "not-open-pakistan" ? L("NOT OPEN TO PAKISTAN — do not apply or pay.", "PAKISTAN KE LIYE OPEN NAHI — apply ya payment na karein.") : <>CLOSED — {listingDeadlinePassed(s) ? L("deadline passed; apply link removed, prepare for next cycle.", "deadline guzar gayi; apply link hata diya, agli dafa ki tayari karein.") : L("currently closed; prepare for next cycle.", "abhi band hai; agli dafa ki tayari karein.")}</>}</p>
               : <ExampleLink L={L} url={s.url} label={effectiveStatus(s) === "unconfirmed" ? L("Official site — check deadline, then apply there", "Official site — deadline check karein, phir wahan apply karein") : undefined} />}
           </article>
         ))}

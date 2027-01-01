@@ -15,6 +15,7 @@
 // always decides.
 
 import { fieldForQuery } from "./catalogue";
+import { isoLocalDate } from "./tools-core";
 import type { Quad } from "./i18n";
 
 export type DocTypeId =
@@ -297,7 +298,7 @@ export function extractFields(type: DocTypeId, text: string): ScanFields {
       if (testDate) {
         const d = new Date(`${testDate}T00:00:00`);
         d.setFullYear(d.getFullYear() + 2);
-        f.expiryDate = d.toISOString().slice(0, 10);
+        f.expiryDate = isoLocalDate(d); // local date — UTC slice shifted a day in PKT
       }
     }
   }

@@ -191,3 +191,92 @@ describe("Institution-only routes never tell the student to apply", () => {
     expect(chain[1]!.links[0]!.label).toContain("institution-only");
   });
 });
+
+import { universityStepLinks } from "../client/src/step-links-core";
+import {
+  COUNTRY_STUDY_PORTALS, DIRECTORY_EMPTY_COUNTRIES, countryStudyPortal,
+} from "../client/src/country-study-portals";
+
+describe("Acceptance 29 Dec 2026 — universities in every country, ordered apply links", () => {
+  test("every directory-empty country has an honest portal entry, never a blank", () => {
+    expect(DIRECTORY_EMPTY_COUNTRIES.length).toBe(14);
+    for (const country of DIRECTORY_EMPTY_COUNTRIES) {
+      const portal = countryStudyPortal(country);
+      expect(portal, country).not.toBeNull();
+      expect(portal!.url).toMatch(/^https:\/\//);
+      expect(portal!.label.length).toBeGreaterThan(10);
+      expect(portal!.note.length).toBeGreaterThan(30);
+    }
+    // Guinea-Bissau: no working official country portal verified —
+    // labelled honestly, WHED recognition only, never invented.
+    const gb = countryStudyPortal("Guinea-Bissau")!;
+    expect(gb.officialCountryPortal).toBe(false);
+    expect(gb.note).toContain("will not invent");
+    for (const country of DIRECTORY_EMPTY_COUNTRIES.filter((c) => c !== "Guinea-Bissau")) {
+      expect(countryStudyPortal(country)!.officialCountryPortal, country).toBe(true);
+    }
+  });
+
+  test("France/Germany/UK/China/Saudi portals loaded with official URLs", () => {
+    expect(countryStudyPortal("France")!.url).toContain("campusfrance.org");
+    expect(countryStudyPortal("Germany")!.url).toContain("daad.de");
+    expect(countryStudyPortal("United Kingdom")!.url).toContain("study-uk.britishcouncil.org");
+    expect(countryStudyPortal("China")!.url).toContain("campuschina.org");
+    expect(countryStudyPortal("Saudi Arabia")!.url).toContain("studyinsaudi.sa");
+    for (const p of COUNTRY_STUDY_PORTALS) expect(p.url).toMatch(/^https:\/\//);
+  });
+
+  test("directory university chain: university first, where to apply next, in order", () => {
+    const chain = universityStepLinks({
+      name: "Example University", url: "https://example.edu/",
+      country: "Germany", residence: "Pakistan", facts: DIRECTORY_UNIVERSITY_FACTS,
+    });
+    expect(chain.length).toBe(5);
+    expect(chain[0]!.title[0]).toContain("University first");
+    expect(chain[2]!.title[0]).toContain("Scholarship / funding");
+    expect(chain[0]!.links[0]!.url).toBe("https://example.edu/");
+    expect(chain[1]!.title[0]).toContain("Where to apply");
+    // University Admissions first, then the country portal.
+    expect(chain[1]!.links[0]!.url).toBe("https://example.edu/");
+    expect(chain[1]!.links.some((l) => l.url.includes("daad.de"))).toBe(true);
+    for (const step of chain) {
+      expect(step.facts.deadline.length).toBeGreaterThan(0);
+      expect(step.facts.applicationFee.length).toBeGreaterThan(0);
+    }
+    // No other country's portal leaks into a Germany chain.
+    const all = chain.flatMap((s) => s.links.map((l) => l.url)).join(" ");
+    expect(all).not.toContain("campusfrance");
+    expect(all).not.toContain("campuschina");
+  });
+
+  test("France + Pakistan residence: EeF mandatory route, closed truth, PKR 30,000, France-Visas last", () => {
+    const chain = universityStepLinks({
+      name: "Université Exemple", url: "https://univ-exemple.fr/",
+      country: "France", residence: "Pakistan", facts: DIRECTORY_UNIVERSITY_FACTS,
+    });
+    const apply = chain[1]!.links.map((l) => l.url).join(" ");
+    expect(chain[1]!.links[0]!.url).toBe("https://univ-exemple.fr/");
+    expect(apply).toContain("campusfrance.org/en/finding-a-university-programme-France");
+    expect(apply).toContain("pakistan.campusfrance.org");
+    expect(chain[1]!.facts.deadline).toMatch(/CLOSED.*15 Dec 2026/);
+    expect(chain[1]!.facts.applicationFee).toContain("PKR 30,000");
+    expect(chain.at(-1)!.links[0]!.url).toContain("france-visas.gouv.fr");
+    // Non-Pakistan residence never gets the Pakistan EeF link.
+    const other = universityStepLinks({
+      name: "Université Exemple", url: "https://univ-exemple.fr/",
+      country: "France", residence: "India", facts: DIRECTORY_UNIVERSITY_FACTS,
+    });
+    expect(other.flatMap((s) => s.links.map((l) => l.url)).join(" "))
+      .not.toContain("pakistan.campusfrance.org");
+  });
+
+  test("smaller country empty-state chain carries its official portal", () => {
+    const portal = countryStudyPortal("Monaco")!;
+    const chain = universityStepLinks({
+      name: "Monaco official study route", url: portal.url,
+      country: "Monaco", residence: "Pakistan", facts: DIRECTORY_UNIVERSITY_FACTS,
+    });
+    expect(chain[0]!.links[0]!.url).toContain("cien.gouv.mc");
+    expect(chain[1]!.links.some((l) => l.url.includes("cien.gouv.mc"))).toBe(true);
+  });
+});

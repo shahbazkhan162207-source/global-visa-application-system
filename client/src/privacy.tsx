@@ -14,6 +14,10 @@ import { localizeError, type Lang } from "./i18n";
 import { EmailAuthForm } from "./email-auth";
 import { isStaticHost } from "./local-api";
 import { StructuredText } from "./structured-text";
+import {
+  clearDeviceOwnerKey, ownerKeyForAccountId, scopedGet, scopedRemove,
+  scopedSet, setDeviceOwnerKey,
+} from "./device-owner";
 
 type LFn = (en: string, ur: string) => string;
 type Dashboard = ApiResponse<typeof api, "getDashboard">;
@@ -23,15 +27,33 @@ const btnGold = "rounded-2xl bg-[#1d4ed8] px-5 py-3.5 font-bold text-white disab
 const btnGhost = "rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 font-bold disabled:opacity-50";
 const TOKEN_KEY = "visa-session-token";
 export const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) ?? ""; } catch { return ""; } };
-export const setToken = (t: string) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* private mode */ } };
+export const setToken = (t: string) => {
+  try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* private mode */ }
+  /* Sign-out closes the account's device partition at once: the next
+     person on this phone starts as a guest and cannot see this
+     account's device-saved rows or scoped values. */
+  if (!t) clearDeviceOwnerKey();
+};
 
 export type LoginState = ApiResponse<typeof api, "getAccountStatus">;
 /** Signed-in state from the server session (persists across reloads
  *  via the stored session token until sign-out or expiry). */
 export function useLoginState() {
   return useQuery({
-    queryKey: ["login-state"],
-    queryFn: () => api.getAccountStatus({ token: getSessionToken() || undefined }),
+    /* Token-scoped key: a previous account's cached state can never
+       render for the next account on this device. */
+    queryKey: ["login-state", getSessionToken()],
+    queryFn: async () => {
+      const status = await api.getAccountStatus({ token: getSessionToken() || undefined });
+      /* Keep the device partition pointed at the signed-in account;
+         guest/dead session = guest partition only. */
+      if (status.authenticated && status.accountId !== null) {
+        setDeviceOwnerKey(ownerKeyForAccountId(status.accountId));
+      } else {
+        clearDeviceOwnerKey();
+      }
+      return status;
+    },
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
@@ -64,7 +86,7 @@ export function GoogleLoginCard(props: { L: LFn; lang?: Lang; onLogin?: () => vo
   const [error, setError] = useState("");
   const data = status.data;
   const interests = useQuery({
-    queryKey: ["my-interests"],
+    queryKey: ["my-interests", getSessionToken()],
     queryFn: () => api.getMyInterests({ token: getSessionToken() || undefined }),
     enabled: data?.authenticated === true,
     staleTime: 30_000,
@@ -391,12 +413,12 @@ export function EmailAlertsCard(props: { L: LFn }) {
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
-  const [hasToken, setHasToken] = useState(() => { try { return !!localStorage.getItem(ALERT_TOKEN_KEY); } catch { return false; } });
+  const [hasToken, setHasToken] = useState(() => !!scopedGet(ALERT_TOKEN_KEY));
   const subscribe = useMutation({
     mutationFn: () => api.subscribeEmailAlerts({ email: email.trim(), purpose, destination: destination.trim(), nationality: "", criteriaJson: "{}", consent: true }),
     onSuccess: (res) => {
       if (res.unsubscribeToken) {
-        try { localStorage.setItem(ALERT_TOKEN_KEY, res.unsubscribeToken); } catch { /* private mode */ }
+        scopedSet(ALERT_TOKEN_KEY, res.unsubscribeToken);
         setHasToken(true);
       }
       setError("");
@@ -409,9 +431,9 @@ export function EmailAlertsCard(props: { L: LFn }) {
     onError: (e) => setError(e instanceof Error ? e.message : L("Could not save. Please check the email and try again.", "Save nahi hua. Email check karke dobara koshish karein.")),
   });
   const unsubscribe = useMutation({
-    mutationFn: () => api.unsubscribeEmailAlerts({ unsubscribeToken: localStorage.getItem(ALERT_TOKEN_KEY) ?? "" }),
+    mutationFn: () => api.unsubscribeEmailAlerts({ unsubscribeToken: scopedGet(ALERT_TOKEN_KEY) ?? "" }),
     onSuccess: () => {
-      try { localStorage.removeItem(ALERT_TOKEN_KEY); } catch { /* private mode */ }
+      scopedRemove(ALERT_TOKEN_KEY);
       setHasToken(false); setDone(L("Unsubscribed. No more follow-up emails will be queued for you.", "Unsubscribe ho gaya. Ab aap ke liye follow-up emails queue nahi hongi."));
     },
     onError: (e) => setError(e instanceof Error ? e.message : L("Could not unsubscribe. Please try again.", "Unsubscribe nahi hua. Dobara koshish karein.")),
@@ -480,10 +502,23 @@ export function AdminPanel(props: { L: LFn }) {
   const { L } = props;
   const queryClient = useQueryClient();
   const overview = useQuery({ queryKey: ["admin-overview"], queryFn: () => api.getAdminOverview({}) });
+  const automation = useQuery({ queryKey: ["automation-status"], queryFn: () => api.getAutomationStatus({}) });
+  const rollback = useMutation({
+    mutationFn: (id: number) => api.rollbackLearning({ id }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["automation-status"] }),
+  });
+  const decide = useMutation({
+    mutationFn: (input: { id: number; decision: "approved" | "rejected" }) =>
+      api.decideReviewItem(input),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["automation-status"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
   const [refreshMsg, setRefreshMsg] = useState("");
   const refreshUpdates = useMutation({
-    mutationFn: () => api.refreshVisaUpdates({}),
-    onSuccess: () => { setRefreshMsg(L("Official updates refreshed.", "Official updates refresh ho gaye.")); queryClient.invalidateQueries({ queryKey: ["admin-overview"] }); },
+    mutationFn: () => api.refreshVisaUpdates({ trigger: "admin" }),
+    onSuccess: () => { setRefreshMsg(L("Official updates refreshed.", "Official updates refresh ho gaye.")); queryClient.invalidateQueries({ queryKey: ["admin-overview"] }); queryClient.invalidateQueries({ queryKey: ["automation-status"] }); queryClient.invalidateQueries({ queryKey: ["dashboard"] }); },
     onError: (e) => setRefreshMsg(e instanceof Error ? e.message : L("Refresh failed — try again.", "Refresh nahi hua — dobara koshish karein.")),
   });
   const queue = useMutation({
@@ -591,6 +626,142 @@ export function AdminPanel(props: { L: LFn }) {
         </button>
       </div>
       {refreshMsg && <p role="status" className="mt-2 text-[14px] font-semibold text-[var(--teal)]">{refreshMsg}</p>}
+      <h3 className="mt-5 text-base font-bold">{L("Automation control room — whole software", "Automation control room — poora software")}</h3>
+      <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--dim)]">
+        {L("The software checks its official source registry by itself twice a day (about 9:35am and 10:20pm PKT) and on page open when stale — no one has to be online. Each run retries failed official pages once, drops duplicates, auto-closes passed deadlines, queues matching users' inbox/email follow-ups, and writes a run log below. Only high-confidence structured items (verified source + exact deadline/closure) auto-publish as Guide cards. Uncertain eligibility/fee items, broken links and redirects wait in the review queue — they are never auto-published. This is safe automation, not a promise that 100% runs without review.",
+           "Software apni official source registry khud roz 2 dafa check karta hai (lag bhag 9:35am aur 10:20pm PKT) aur page khulne par jab purana ho — kisi ka online hona lazmi nahi. Har run failed official pages ko ek dafa dobara try karta hai, duplicates hatata hai, guzri deadlines khud band karta hai, matching users ke inbox/email follow-ups queue karta hai, aur neeche run log likhta hai. Sirf high-confidence structured items (verified source + exact deadline/closure) khud Guide cards ban kar publish hote hain. Eligibility/fees wali ghair-yaqeeni cheezein, toote links aur redirects review queue mein rehte hain — kabhi khud publish nahi hote. Yeh mehfooz automation hai, yeh waada nahi ke 100% baghair review chalega.")}
+      </p>
+      {automation.data?.isOwner ? (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {([
+              [L("Registry sources", "Registry sources"), automation.data.sourcesTotal],
+              [L("Sources OK", "Sources OK"), automation.data.sourcesOk],
+              [L("Fetch failed", "Fetch failed"), automation.data.sourcesFetchFailed],
+              [L("Broken links", "Toote links"), automation.data.sourcesBroken],
+              [L("Search queries", "Search queries"), automation.data.searchQueries],
+              [L("Pending review", "Review baqi"), automation.data.pendingReview],
+              [L("Published Guide cards", "Published Guide cards"), automation.data.publishedGuideCards],
+            ] as [string, number][]).map(([label, value]) => (
+              <div key={label} className="rounded-2xl bg-[var(--surface2)] p-3.5">
+                <p className="text-2xl font-extrabold leading-none">{value}</p>
+                <p className="mt-1.5 text-[13px] font-semibold leading-snug text-[var(--dim)]">{label}</p>
+              </div>
+            ))}
+          </div>
+          {automation.data.failingSources.length > 0 && (
+            <>
+              <h4 className="mt-4 text-[15px] font-bold">{L("Failing official sources (failure alert)", "Fail honay walay official sources (failure alert)")}</h4>
+              <ul className="mt-2 space-y-1.5">
+                {automation.data.failingSources.map((x) => (
+                  <li key={x.url} className="rounded-xl border border-[var(--border)] p-3 text-[14px] leading-relaxed">
+                    <strong>{x.lastStatus === "broken" ? L("BROKEN", "TOOTA LINK") : L("FETCH FAILED", "FETCH FAILED")}</strong>
+                    {" · "}{x.title}
+                    <br /><span className="text-[var(--dim)]">
+                      {x.url}{x.httpStatus ? ` · HTTP ${x.httpStatus}` : ""} · {L("consecutive failures", "lagataar failures")}: {x.consecutiveFailures}
+                      {x.lastOkAt ? ` · ${L("last OK", "aakhri OK")}: ${new Date(x.lastOkAt).toLocaleString()}` : ""}
+                      {" · "}{L("retry: next scheduled run, page-open check, or Refresh above", "retry: agla scheduled run, page-open check, ya oopar Refresh")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <h4 className="mt-4 text-[15px] font-bold">{L("Review queue — approve to publish, reject to drop", "Review queue — approve = publish, reject = khatam")}</h4>
+          {automation.data.reviewQueue.length === 0 ? (
+            <p className="mt-1.5 text-[15px] text-[var(--dim)]">{L("Nothing waiting. Uncertain official items will appear here instead of publishing themselves.", "Kuch baqi nahi. Ghair-yaqeeni official items khud publish honay ke bajaye yahan ayenge.")}</p>
+          ) : (
+            <ul className="mt-2 space-y-2.5">
+              {automation.data.reviewQueue.map((x) => (
+                <li key={x.id} className="rounded-2xl border border-[var(--border)] p-3.5">
+                  <p className="text-[15px] font-bold leading-snug">{x.title}</p>
+                  <p className="mt-1 text-[14px] leading-relaxed text-[var(--dim)]">
+                    {x.kind} · {x.category}{x.country ? ` · ${x.country}` : ""} · {L("confidence", "confidence")}: {x.confidence}
+                    <br />{L("Deadline", "Deadline")}: {x.deadlineText}
+                    <br />{L("Applying fee", "Applying fee")}: {x.feeText}
+                    <br />{L("Official link", "Official link")}: <a href={x.url} target="_blank" rel="noreferrer" className="font-semibold underline">{x.url}</a>
+                    <br />{L("Why queued", "Queue mein kyun")}: {x.reason}
+                  </p>
+                  {x.snippet && <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--dim)]">{x.snippet.slice(0, 320)}</p>}
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <button type="button" disabled={decide.isPending}
+                      onClick={() => decide.mutate({ id: x.id, decision: "approved" })}
+                      aria-label={`${L("Approve and publish", "Approve karke publish karein")} ${x.title}`}
+                      className="min-h-11 rounded-xl bg-[#15803d] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                      {L("Approve — publish Guide card", "Approve — Guide card publish karein")}
+                    </button>
+                    <button type="button" disabled={decide.isPending}
+                      onClick={() => decide.mutate({ id: x.id, decision: "rejected" })}
+                      aria-label={`${L("Reject", "Reject karein")} ${x.title}`}
+                      className="min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-sm font-bold disabled:opacity-50">
+                      {L("Reject", "Reject")}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h4 className="mt-4 text-[15px] font-bold">{L("Self-improving loop — what it learned", "Self-improving loop — kya seekha")}</h4>
+          <p className="mt-1 text-[14px] leading-relaxed text-[var(--dim)]">
+            {L("Loop: official data → change understood → draft → test → high-confidence auto-publish / uncertain to review → user results (anonymous counts only) → learn → next check better. Safe config learning (check priority) applies itself with a rollback; content, eligibility, fee or code changes never apply themselves — they wait here for review with a suggested test.",
+               "Loop: official data → tabdeeli samjhi → draft → test → pakki cheez auto-publish / shak wali review → user result (sirf anonymous counts) → seekha → agla check behtar. Mehfooz config learning (check priority) rollback ke saath khud lagti hai; content, eligibility, fee ya code tabdeeli kabhi khud nahi lagti — suggested test ke saath yahan review ka intezar karti hai.")}
+          </p>
+          {automation.data.topSignals.length > 0 && (
+            <p className="mt-2 text-[14px] leading-relaxed text-[var(--dim)]">
+              {L("Top anonymous signals (30 days):", "Top anonymous signals (30 din):")}{" "}
+              {automation.data.topSignals.map((x) => `${x.key} × ${x.count}`).join(" · ")}
+            </p>
+          )}
+          {automation.data.learnings.length === 0 ? (
+            <p className="mt-1.5 text-[15px] text-[var(--dim)]">{L("No learnings yet — they appear after automation runs and anonymous user counts build up.", "Abhi koi learning nahi — automation runs aur anonymous user counts ke baad ayengi.")}</p>
+          ) : (
+            <ul className="mt-2 space-y-2">
+              {automation.data.learnings.map((x) => (
+                <li key={x.id} className="rounded-2xl border border-[var(--border)] p-3.5">
+                  <p className="text-[15px] font-bold leading-snug">
+                    <span className="me-2 rounded-full bg-[var(--surface2)] px-2.5 py-1 text-xs font-extrabold">{x.status}</span>
+                    {x.title}
+                  </p>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--dim)]">
+                    {x.detail}
+                    <br />{L("Evidence (counts)", "Evidence (counts)")}: {x.evidenceJson}
+                    <br />{L("Action taken", "Action liya")}: {x.actionTaken}
+                    <br />{L("Test", "Test")}: {x.testResult}
+                    <br />{L("Rollback", "Rollback")}: {x.rollbackNote}
+                  </p>
+                  {x.status === "applied" && (
+                    <button type="button" disabled={rollback.isPending}
+                      onClick={() => rollback.mutate(x.id)}
+                      aria-label={`${L("Roll back learning", "Learning rollback karein")} ${x.title}`}
+                      className="mt-2.5 min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-sm font-bold disabled:opacity-50">
+                      {L("Roll back this learning", "Yeh learning rollback karein")}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <h4 className="mt-4 text-[15px] font-bold">{L("Automation run log (latest first)", "Automation run log (latest pehle)")}</h4>
+          {automation.data.runs.length === 0 ? (
+            <p className="mt-1.5 text-[15px] text-[var(--dim)]">{L("No run logged yet — tap Refresh official updates above; scheduled runs will log themselves here.", "Abhi koi run log nahi — oopar Refresh dabayein; scheduled runs khud yahan log honge.")}</p>
+          ) : (
+            <ul className="mt-2 space-y-1.5">
+              {automation.data.runs.map((r) => (
+                <li key={r.id} className="rounded-xl bg-[var(--surface2)] p-3 text-[14px] leading-relaxed">
+                  <strong>{r.status.toUpperCase()}</strong> · {r.trigger} · {new Date(r.startedAt).toLocaleString()}
+                  <br /><span className="text-[var(--dim)]">
+                    {L("sources", "sources")} {r.sourcesOk}/{r.sourcesChecked} OK · {L("failed", "failed")} {r.sourcesFailed} · {L("search", "search")} {r.searchQueries - r.searchFailed}/{r.searchQueries} · {L("duplicates dropped", "duplicates hataye")} {r.duplicatesDropped}
+                    <br />NEW {r.newCount} · CHANGED {r.changedCount} · CLOSED {r.closedCount} · {L("drafts queued", "drafts queue")} {r.draftsCreated} · {L("auto-published", "auto-published")} {r.autoPublished} · {L("emails queued", "emails queue")} {r.queuedEmails} · {L("inbox matched", "inbox matched")} {r.inboxMatched}
+                    {r.error ? <><br />{L("Error", "Error")}: {r.error}</> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : (
+        <p className="mt-2 text-[14px] text-[var(--dim)]">{L("Automation registry is empty until the first run — tap Refresh official updates above.", "Pehle run se pehle automation registry khaali hai — oopar Refresh dabayein.")}</p>
+      )}
       <h3 className="mt-5 text-base font-bold">{L("Developer access — how it works", "Developer access — tareeqa")}</h3>
       <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-[var(--dim)]">
         <li>{L("Code: invite the developer as a collaborator on the GitHub repository (owner sends the invite from GitHub settings). They clone, branch, and open pull requests — no password is ever shared in chat.",
@@ -677,6 +848,12 @@ export function SystemStatusCard(props: { L: LFn }) {
               : L("This copy runs on this device only (no server). Everything works here; saved data stays in this browser. The live website connects the same system to the server backend.",
                   "Yeh copy sirf isi device par chalti hai (server nahi). Sab kuch yahin chalta hai; saved data isi browser mein rehta hai. Live website par yehi system server backend se connected hota hai.")}
           </p>
+          {d.automation && (
+            <p className="mt-2 text-[15px] leading-relaxed text-[var(--dim)]">
+              {L(`Automation: ${d.automation.sourcesTotal} official sources registered (${d.automation.sourcesOk} OK, ${d.automation.sourcesFailed} failing), last run ${d.automation.lastRunStatus}${d.automation.lastRunAt ? ` at ${new Date(d.automation.lastRunAt).toLocaleString()}` : ""}, ${d.automation.pendingReview} item(s) waiting in owner review, ${d.automation.publishedGuideCards} published Guide card(s). Uncertain eligibility/fee items are never auto-published.`,
+                 `Automation: ${d.automation.sourcesTotal} official sources registered (${d.automation.sourcesOk} OK, ${d.automation.sourcesFailed} failing), aakhri run ${d.automation.lastRunStatus}${d.automation.lastRunAt ? ` ${new Date(d.automation.lastRunAt).toLocaleString()} par` : ""}, ${d.automation.pendingReview} item(s) owner review mein baqi, ${d.automation.publishedGuideCards} published Guide card(s). Eligibility/fees wali ghair-yaqeeni cheezein kabhi khud publish nahi hotin.`)}
+            </p>
+          )}
           <ul className="mt-3 space-y-2">
             {rows.map(([label, live]) => (
               <li key={label} className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] p-3 text-[15px]">

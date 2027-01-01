@@ -10,6 +10,7 @@ import { HotelDirectory, MyHajjPlan, OperatorPayCheck } from "./hajj-hotels";
 import { DeadlineFeeBox, HAJJ_PAKISTAN_FACTS, HAJJ_UMRAH_INFO_FACTS, HOTEL_BOOKING_FACTS, UMRAH_OFFICIAL_FACTS } from "./deadline-fee";
 import { StepByStepLinks, hajjPakistanStepLinks, umrahStepLinks } from "./step-links";
 import { StructuredText } from "./structured-text";
+import { scopedGet, scopedSet } from "./device-owner";
 
 // Guidance only. No booking, payment, submission, document collection,
 // partnership or paid ranking. Every CTA shows the full official domain.
@@ -1407,11 +1408,11 @@ function PrepChecklist({ lang }: { lang: Lang }) {
     ["Family copies of itinerary + emergency contacts", "Ghar walon ke paas itinerary copies + emergency contacts", "گھر والوں کے پاس سفرنامہ کاپیاں + ہنگامی رابطے", "نسخ خط سير لدى العائلة + جهات طوارئ"],
   ];
   const [done, setDone] = useState<Record<number, boolean>>(() => {
-    try { return JSON.parse(localStorage.getItem("hajj-prep-checklist") ?? "{}") as Record<number, boolean>; }
+    try { return JSON.parse(scopedGet("hajj-prep-checklist") ?? "{}") as Record<number, boolean>; }
     catch { return {}; }
   });
   useEffect(() => {
-    try { localStorage.setItem("hajj-prep-checklist", JSON.stringify(done)); } catch { /* private mode */ }
+    scopedSet("hajj-prep-checklist", JSON.stringify(done));
   }, [done]);
   const count = items.filter((_, i) => done[i]).length;
   const download = () => {

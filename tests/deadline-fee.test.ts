@@ -16,7 +16,8 @@ import { readFileSync } from "node:fs";
 import { FEE_ROUTES, JOB_CHANNELS, STUDY } from "../client/src/catalogue";
 import { GUIDES } from "../client/src/visa-data";
 import {
-  factsForOfficialUrl, feeRouteDeadlineFee, guideDeadlineFee,
+  factsForOfficialUrl, feeRouteDeadlineFee, feeRouteFixedFee,
+  feeRouteSalaryItems, guideDeadlineFee,
   jobDeadlineFee, studyApplicationFeeText, studyDeadlineFee,
   studyDeadlineText, supervisorDeadlineFee,
 } from "../client/src/deadline-fee-core";
@@ -176,7 +177,7 @@ describe("Seven Erasmus Mundus programmes (checked 29 Dec 2026)", () => {
     "clmce-erasmus": { deadline: "2027-01-22", time: "13:00" },
     "fipdes-erasmus": { deadline: "2027-01-25", time: "14:00" },
     "epog-jm-erasmus": { deadline: "2027-01-27", time: "13:00" },
-    "glodep-erasmus": { deadline: "2027-01-31", time: "day early" },
+    "glodep-erasmus": { deadline: "2027-01-31", time: "before the last day" },
   };
   test("all seven exist, open, programme-only, correct dates", () => {
     for (const [id, want] of Object.entries(expected)) {
@@ -184,14 +185,14 @@ describe("Seven Erasmus Mundus programmes (checked 29 Dec 2026)", () => {
       expect(s.status).toBe("open");
       expect(s.deadline).toBe(want.deadline);
       expect(s.country).toBe("Multiple European countries");
-      expect(s.lastChecked).toBe("29 Dec 2026");
+      expect(["29 Dec 2026", "30 Dec 2026", "31 Dec 2026"]).toContain(s.lastChecked);
       const facts = studyDeadlineFee(s, NOW);
       expect(facts.deadline).toContain(want.time);
       expect(`${s.warning ?? ""} ${s.deadlineNote}`.toLowerCase()).toContain("programme");
       if (id === "gem-erasmus") {
         expect(facts.applicationFee).toStartWith("FREE");
       } else {
-        expect(facts.applicationFee.toLowerCase()).toContain("not confirmed");
+        expect(facts.applicationFee.toLowerCase()).toMatch(/not confirmed|not stated|check official portal/);
         expect(facts.applicationFee.toLowerCase()).toContain("check");
       }
     }
@@ -201,7 +202,12 @@ describe("Seven Erasmus Mundus programmes (checked 29 Dec 2026)", () => {
   test("no invented closing time for Euroculture/GLODEP; FIPDes says before", () => {
     for (const id of ["euroculture-erasmus", "glodep-erasmus"]) {
       const s = byId(id);
-      expect(`${s.deadlineNote} ${s.closingSoonNote ?? ""}`).not.toMatch(/\d{1,2}:\d{2}/);
+      // GLODEP 31 Dec 2026 verification: the 1st scholarship call has
+      // no stated closing time; only the 2nd self-paid call carries
+      // the official FAQ time 15 March 23:59 CET.
+      const text = `${s.deadlineNote} ${s.closingSoonNote ?? ""}`
+        .replace(/15 March,? 23:59 CET/g, "15 March");
+      expect(text).not.toMatch(/\d{1,2}:\d{2}/);
     }
     expect(byId("fipdes-erasmus").deadlineNote.toLowerCase()).toContain("before");
     expect(`${byId("epog-jm-erasmus").deadlineNote} ${byId("epog-jm-erasmus").warning ?? ""}`.toLowerCase()).toContain("1-year");
@@ -309,5 +315,84 @@ describe("Account, inbox, install and Apple honesty (source guards)", () => {
     const html = readFileSync("client/index.html", "utf8");
     expect(html).toContain("apple-mobile-web-app-capable");
     expect(html).toContain("viewport-fit=cover");
+  });
+});
+
+describe("Fees Calculator never converts a salary threshold into a fee", () => {
+  const route = (id: string) => {
+    const r = FEE_ROUTES.find((x) => x.id === id);
+    if (!r) throw new Error(`missing fee route ${id}`);
+    return r;
+  };
+  test("Belgium / Austria / Poland: thresholds are salary items; Poland Blue Card fee is exact 440 PLN, salary never the fee", () => {
+    for (const id of ["belgium-single-permit", "austria-rwr-blue-card", "poland-residence-work"]) {
+      // No €/£/$ fixed fee is invented from a salary threshold
+      // (Poland's exact fee is 440 PLN, shown as a fee item below).
+      expect(feeRouteFixedFee(route(id))).toBeNull();
+      expect(feeRouteSalaryItems(route(id)).length).toBeGreaterThan(0);
+    }
+    expect(JSON.stringify(feeRouteSalaryItems(route("belgium-single-permit")))).toContain("€50,278");
+    expect(JSON.stringify(feeRouteSalaryItems(route("austria-rwr-blue-card")))).toContain("€57,791");
+    const plSalary = JSON.stringify(feeRouteSalaryItems(route("poland-residence-work")));
+    expect(plSalary).toContain("PLN 4,950");
+    expect(plSalary).toContain("160,264.08");
+    expect(plSalary).not.toContain("440 PLN");
+    const plFees = JSON.stringify(route("poland-residence-work").official
+      .filter((i) => /applying fee/i.test(i.item)));
+    expect(plFees).toContain("440 PLN");
+    expect(plFees).toContain("paid in advance");
+    expect(plFees).not.toContain("160,264.08");
+  });
+  test("Luxembourg / Ireland / Finland: salary thresholds are salary items, real fees only", () => {
+    // Luxembourg: €80 issuance is not presented as a complete fixed
+    // total (visa D fee unconfirmed) — fixed fee stays null.
+    expect(feeRouteFixedFee(route("luxembourg-work"))).toBeNull();
+    const luSalary = JSON.stringify(feeRouteSalaryItems(route("luxembourg-work")));
+    expect(luSalary).toContain("€2,876.60");
+    expect(luSalary).toContain("€65,652");
+    // Ireland: €1,000 processing fee is the real applying fee;
+    // floors are salary items, never the fee.
+    expect(feeRouteFixedFee(route("ireland-employment-permits"))).toEqual({ symbol: "€", amount: 1000 });
+    const ieSalary = JSON.stringify(feeRouteSalaryItems(route("ireland-employment-permits")));
+    expect(ieSalary).toContain("€36,605");
+    expect(ieSalary).toContain("€40,904");
+    // Finland: employed-person €1,000 from 1 Jan 2027 is the work
+    // route's applying fee; €3,937/€1,600 stay salary items.
+    expect(feeRouteFixedFee(route("finland-work-permits"))).toEqual({ symbol: "€", amount: 1000 });
+    const fiSalary = JSON.stringify(feeRouteSalaryItems(route("finland-work-permits")));
+    expect(fiSalary).toContain("€3,937");
+    expect(fiSalary).toContain("€1,600");
+    // Finland study: €670 online from 1 Jan 2027.
+    expect(feeRouteFixedFee(route("finland-study-permit"))).toEqual({ symbol: "€", amount: 670 });
+  });
+  test("Sweden / France / Spain: salary thresholds are salary items, no invented fixed fee", () => {
+    for (const id of ["sweden-work-permit", "france-talent-work", "spain-highly-qualified"]) {
+      expect(feeRouteFixedFee(route(id))).toBeNull();
+      expect(feeRouteSalaryItems(route(id)).length).toBeGreaterThan(0);
+    }
+    const se = JSON.stringify(feeRouteSalaryItems(route("sweden-work-permit")));
+    expect(se).toContain("SEK 34,470");
+    expect(se).toContain("SEK 53,625");
+    const fr = JSON.stringify(feeRouteSalaryItems(route("france-talent-work")));
+    expect(fr).toContain("€39,582");
+    expect(fr).toContain("€59,373");
+    expect(fr).toContain("€22,768.20");
+    const es = JSON.stringify(feeRouteSalaryItems(route("spain-highly-qualified")));
+    expect(es).toContain("€41,356.36");
+    expect(es).toContain("€33,085.09");
+    expect(es).toContain("€3,000.67");
+  });
+  test("Spain Digital Nomad: exact UGE fee €73.26 is the fee, SMI-tied income is not", () => {
+    expect(feeRouteFixedFee(route("spain-digital-nomad"))).toEqual({ symbol: "€", amount: 73.26 });
+    const dn = JSON.stringify(feeRouteSalaryItems(route("spain-digital-nomad")));
+    expect(dn).toContain("€3,000.67");
+    expect(dn).toContain("€1,286");
+    expect(dn).not.toContain("€73.26");
+    // Highly Qualified fee route still has no invented fixed fee.
+    expect(feeRouteFixedFee(route("spain-highly-qualified"))).toBeNull();
+  });
+  test("Germany / Netherlands: real applying fee still found, thresholds excluded", () => {
+    expect(feeRouteFixedFee(route("germany-national"))).toEqual({ symbol: "€", amount: 75 });
+    expect(feeRouteFixedFee(route("netherlands-hsm-blue-card"))).toEqual({ symbol: "€", amount: 438 });
   });
 });

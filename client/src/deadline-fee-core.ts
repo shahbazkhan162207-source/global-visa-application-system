@@ -17,7 +17,7 @@
 // - Closed, upcoming, discontinued and not-open-to-Pakistan routes
 //   keep that status in the deadline line itself, so a future
 //   eligible-country date can never read as "apply now".
-import { FEE_ROUTES, JOB_CHANNELS, STUDY, type FeeRoute, type JobChannel, type StudyListing } from "./catalogue";
+import { FEE_ROUTES, JOB_CHANNELS, STUDY, cutoffPhaseNote, displayDeadlineNote, laterDeadlineOpen, listingDeadlinePassed, type FeeRoute, type JobChannel, type StudyListing } from "./catalogue";
 import { GUIDES, type Guide } from "./visa-data";
 
 export interface DeadlineFeeFacts {
@@ -93,19 +93,29 @@ const STUDY_EXACT_APPLICATION_FEE: Record<string, string> = {
   "turkiye-burslari":
     "FREE on the official TBBS online application according to the verified fee guide — confirm the current IsDB Joint / general call terms on the official Türkiye Scholarships page, and never pay an agent.",
   "gem-erasmus":
-    "FREE — no application fee for GEM, and scholarship consideration is automatic with no separate form (official GEM apply page, checked 29 Dec 2026).",
+    "FREE — no application fee for GEM, and scholarship consideration is automatic with no separate form (official GEM apply page, checked 30 Dec 2026).",
   "glocal-erasmus":
-    "Exact applying fee not confirmed here — check the official GLOCAL/Glasgow application page before paying. Tuition/participation cost is not the application fee.",
+    "Exact applying fee not confirmed here — check the official GLOCAL/Glasgow application page before paying (checked 30 Dec 2026). Tuition/participation cost is not the application fee.",
   "euroculture-erasmus":
-    "Exact applying fee not confirmed here — check the official Euroculture application page before paying. Tuition/participation cost is not the application fee.",
+    "Exact applying fee not confirmed here — check the official Euroculture admissions page before paying (checked 30 Dec 2026). Tuition/participation cost is not the application fee; the scholarship itself covers full tuition.",
   "clmce-erasmus":
-    "Exact applying fee not confirmed here — check the official CLMCE/Glasgow application page before paying. Tuition/participation cost is not the application fee.",
+    "Applying fee: not stated on the official CLMCE/Glasgow pages read — check official portal before paying; never pay an agent • Self-funded tuition: check official Glasgow page • Scholarship if awarded: all tuition + complete travel insurance + €1,400/month × 24 months (max €33,600), or 3 × €1,000 advances deducted leaving €1,275/month • Last checked: 30 Dec 2026",
   "fipdes-erasmus":
-    "Exact applying fee not confirmed here — check the official FIPDes application page before paying. Participation costs are not the application fee.",
+    "Applying fee: not stated on the official FIPDes pages read — check official portal before paying; never pay an agent • Self-funded participation costs (official scholarships page): non-EU €10,000/year, EU €5,000/year • Scholarship if awarded: participation costs covered + €1,400/month up to 24 months (max €33,600) • Last checked: 30 Dec 2026",
   "epog-jm-erasmus":
-    "Exact applying fee not confirmed here — check the official EPOG-JM admission page before paying. Tuition/participation cost is not the application fee.",
+    "Applying fee: not stated on the official EPOG pages read — check official portal before paying; never pay an agent • Self-funded tuition (official tuition page): waived to €1,000/year if personal income during EPOG studies is below €26,400/year (parents' support/savings do not count) • Scholarship if awarded: tuition covered incl. health + accident insurance + €1,400/month both academic years • Last checked: 31 Dec 2026",
   "glodep-erasmus":
-    "Exact applying fee not confirmed here — check the official GLODEP admission page before paying. Tuition/participation cost is not the application fee.",
+    "Applying fee: check official portal for exact fee — pay before your call deadline; application must be submitted AND paid before the deadline or it is invalid/ineligible (FAQ), and the generic 'payment before 15 March 2027' line does not extend the 31 January scholarship call • Self-paid tuition: €4,200/academic year by end of September • EMJM scholarship if awarded: tuition €4,200/year to consortium + €1,400/month + health insurance; GLODEP scholarship: tuition waiver + health insurance • Last checked: 31 Dec 2026",
+  "planthealth-erasmus":
+    "Applying fee: not stated on the official PlantHealth pages read — check official portal before paying; never pay an agent • Scholarship if awarded: 100% participation costs + €1,400/month up to 24 months; consortium scholarship is a fee waiver only, first call only • Last checked: 31 Dec 2026",
+  "emle-erasmus":
+    "Applying fee: not stated on the official EMLE application page — check official portal before paying; never pay an agent • Self-funded tuition: non-European €12,000/year, European €7,500/year (€800 first instalment; second €11,200 / €6,700 due 31 May) • Scholarship if awarded: up to €1,400/month + insurance; tuition waiver not stated in plain words officially — confirm with EMLE • Last checked: 31 Dec 2026",
+  "globe-erasmus":
+    "FREE — official GLOBE apply page states there is no application fee; Stage 1 is form-only with no supporting documents • Participation costs on the official page are worded for the second edition (2026–2028), not a confirmed 2027–2029 fee — check official page • Scholarship if awarded: full participation fees for 24 months + €1,400/month • Last checked: 1 Jan 2027",
+  "ilspsd-erasmus":
+    "Applying fee: not stated on the official ILSPSD pages read — check official portal before paying; never pay an agent • Scholarship if awarded: €1,400/month for 24 months + tuition fee exemption • Self-funded tuition: check official consortium fees page for 2027–2029 • Last checked: 1 Jan 2027",
+  "mundus-journalism":
+    "Applying fee: exact amount not confirmed here — check the official admissions/application-process page before paying; never pay an agent • Self-funded tuition 2027–2029 (not applying fee): Year 1 €9,000 non-EU (EU/EEA no Year 1 tuition under Danish law); Year 2 €12,000 EU/EEA and non-EU • Payment: invoiced in instalments before each semester • Erasmus+ stipend: up to €6,000 for Year 2 expected for non-scholarship students — expected/not guaranteed, applied after course start via Aarhus • Scholarship if awarded: full tuition waiver both years + €1,400/month up to 24 months + free health/liability insurance (10–15 expected, no guarantee) • Last checked: 31 Dec 2026",
   "erasmus-mundus":
     "No central Erasmus Mundus application form or central fee. The exact programme/consortium may set its own application fee — check your exact programme's official page before paying. Never pay for a 'central' Erasmus form.",
   "daad-database":
@@ -132,6 +142,8 @@ const STUDY_EXACT_APPLICATION_FEE: Record<string, string> = {
     "Exact student applying fee not confirmed here. Submission is institution-only — ask the French institution / check the official Campus France call; do not pay anyone promising to submit for you.",
   "ireland-goi":
     "Exact applying fee not confirmed for the unannounced 2027 call. Previous-cycle terms are preparation only, not a current fee promise — check the official HEA page and your Irish institution.",
+  "finland-study":
+    "Migri first residence permit for studies: €670 online from 1 January 2027 (was €600); applications pending before 1 January 2027 stay on the old €600 online fee. Pay only in Enter Finland — Migri does not start processing before payment. Tuition/living-cost proof is separate.",
   "hkpfs-hongkong":
     "Exact applying fee not confirmed here for the closed cycle — check the official RGC/university pages for the next cycle before paying.",
 };
@@ -165,6 +177,8 @@ const STUDY_DEADLINE_OVERRIDE: Record<string, string> = {
     "No single ADB-JSP deadline — your chosen designated institution sets it. Example only: Ritsumeikan APU deadline 8 January 2027, 23:59 Japan time; that date belongs to APU alone.",
   "aus-sharjah-private":
     "President's Scholarship Fall 2027 deadline 1 April 2027. You must first receive an AUS admission offer; general admission deadlines are programme/intake-specific on the official AUS page.",
+  "finland-study":
+    "No single central deadline — your Finnish institution sets the admission deadline. After admission, Migri study-permit fee is €670 online from 1 January 2027 (was €600; pending pre-1-Jan applications stay on the old fee).",
 };
 
 export function studyDeadlineText(s: StudyListing, now = new Date()): string {
@@ -172,29 +186,41 @@ export function studyDeadlineText(s: StudyListing, now = new Date()): string {
   if (override) return override;
 
   const date = formatDeadlineDate(s.deadline);
-  const days = daysUntilAt(s.deadline, now);
-  const expired = days !== null && days < 0;
+  // Cutoff-aware (1 Jan 2027 timezone fix): where the official
+  // page states an exact time/zone, expiry is that instant in
+  // absolute time — never the viewer's local calendar date.
+  const expired = listingDeadlinePassed(s, now);
+  const phase = cutoffPhaseNote(s, now);
+  const phaseText = phase ? ` ${phase}` : "";
 
   if (s.status === "discontinued") {
     return "DISCONTINUED — no application deadline. Do not apply or pay anyone for this programme.";
   }
   if (s.status === "not-open-pakistan") {
     return date
-      ? `NOT OPEN to Pakistan — do not apply or pay. Eligible-country date shown only for recognition: ${date}. ${firstSentence(s.deadlineNote)}`
-      : `NOT OPEN to Pakistan — do not apply or pay. ${firstSentence(s.deadlineNote)}`;
+      ? `NOT OPEN to Pakistan — do not apply or pay. Eligible-country date shown only for recognition: ${date}. ${firstSentence(displayDeadlineNote(s, now))}`
+      : `NOT OPEN to Pakistan — do not apply or pay. ${firstSentence(displayDeadlineNote(s, now))}`;
+  }
+  if (laterDeadlineOpen(s, now) && s.laterDeadline) {
+    // Split deadline: first group closed, later group still open
+    // (EMLE European to 15 Jan 2027) — never read as fully closed
+    // or as open for the group whose date has passed.
+    const laterTime = s.laterDeadlineTimeLabel ? `, ${s.laterDeadlineTimeLabel}` : "";
+    const laterNote = s.laterClosingSoonNote ? ` ${s.laterClosingSoonNote}` : "";
+    return `Deadline: ${formatDeadlineDate(s.laterDeadline)}${laterTime}.${laterNote}${phaseText}`;
   }
   if (expired) {
-    return `CLOSED — deadline was ${date}. Do not apply or pay unless the official page announces a new cycle. ${firstSentence(s.deadlineNote)}`;
+    return `CLOSED — deadline was ${date}. Do not apply or pay unless the official page announces a new cycle. ${firstSentence(displayDeadlineNote(s, now))}`;
   }
   if (s.status === "closed") {
     return date
-      ? `CLOSED NOW — stated/next date ${date} is not an open-now invitation. ${firstSentence(s.deadlineNote)}`
-      : `CLOSED — next cycle not confirmed here. ${firstSentence(s.deadlineNote)}`;
+      ? `CLOSED NOW — stated/next date ${date} is not an open-now invitation. ${firstSentence(displayDeadlineNote(s, now))}`
+      : `CLOSED — next cycle not confirmed here. ${firstSentence(displayDeadlineNote(s, now))}`;
   }
   if (s.status === "upcoming") {
     return date
-      ? `UPCOMING — not open yet. Stated closing date: ${date}. ${firstSentence(s.deadlineNote)}`
-      : `UPCOMING — exact dates not announced yet; no guessed deadline. ${firstSentence(s.deadlineNote)}`;
+      ? `UPCOMING — not open yet. Stated closing date: ${date}. ${firstSentence(displayDeadlineNote(s, now))}`
+      : `UPCOMING — exact dates not announced yet; no guessed deadline. ${firstSentence(displayDeadlineNote(s, now))}`;
   }
   if (s.deadlineChipLabel) {
     // Institution/course/round-dependent date: the chip label carries
@@ -204,20 +230,19 @@ export function studyDeadlineText(s: StudyListing, now = new Date()): string {
   if (s.deadline) {
     const time = s.deadlineTimeLabel ? `, ${s.deadlineTimeLabel}` : "";
     const note = s.closingSoonNote ? ` ${s.closingSoonNote}` : "";
-    return `Deadline: ${date}${time}.${note}`;
+    return `Deadline: ${date}${time}.${note}${phaseText}`;
   }
   if (s.status === "open") {
-    return `Open route, but no single confirmed deadline here — institution/programme-dependent. ${firstSentence(s.deadlineNote)}`;
+    return `Open route, but no single confirmed deadline here — institution/programme-dependent. ${firstSentence(displayDeadlineNote(s, now))}`;
   }
-  return `No single confirmed deadline here — programme/institution-dependent; check the official page. ${firstSentence(s.deadlineNote)}`;
+  return `No single confirmed deadline here — programme/institution-dependent; check the official page. ${firstSentence(displayDeadlineNote(s, now))}`;
 }
 
 export function studyApplicationFeeText(s: StudyListing, now = new Date()): string {
   const exact = STUDY_EXACT_APPLICATION_FEE[s.id];
   if (exact) return exact;
 
-  const days = daysUntilAt(s.deadline, now);
-  const expired = days !== null && days < 0;
+  const expired = listingDeadlinePassed(s, now) && !laterDeadlineOpen(s, now);
   const notNow = s.status === "closed" || s.status === "discontinued" ||
     s.status === "not-open-pakistan" || expired;
 
@@ -265,7 +290,7 @@ const JOB_DEADLINE_OVERRIDE: Record<string, string> = {
   "germany-ausbildung":
     "Employer/training-start deadlines vary by exact Ausbildung offer — check the employer offer and German mission timing. No single deadline is confirmed here.",
   "italy-flussi":
-    "Quota/window dates are set by the official Italian decree/call — not confirmed here. Check the official Italian page for the current window; do not pay for a quota slot.",
+    "Decreto Flussi 2027: employer files in the official window for 165,850 entries (76,200 non-seasonal, 89,000 seasonal, 650 self-employed) — check the official Italian page for the current window. Worker does not apply directly; do not pay for a quota slot.",
   "saudi-qiwa-check":
     "Contract-verification service, not a job deadline — check your exact contract/offer in Qiwa and with the employer. No fixed deadline is confirmed here.",
 };
@@ -286,7 +311,7 @@ const JOB_FEE_OVERRIDE: Record<string, string> = {
   "germany-ausbildung":
     "Germany national visa fee normally €75 — verify on the official German mission page before paying. Training salary is paid to you, not a fee.",
   "italy-flussi":
-    "Exact applying fee not confirmed here — check the official Italian decree/portal. Never pay for a quota slot.",
+    "Exact applying fee not confirmed here — check the official Italian consulate/portal page before paying; pay only officially. Never pay for a quota slot (2027 quota 165,850 entries, employer-led).",
   "saudi-qiwa-check":
     "Exact fee not confirmed here — verify in Qiwa / with the employer through official channels. Do not pay a middleman to 'verify' a contract.",
 };
@@ -360,6 +385,110 @@ const FEE_ROUTE_FACTS: Record<string, DeadlineFeeFacts> = {
     deadline: "No fixed deadline — employer/sponsor-led. Your application date decides the salary criteria: 2027 figures from 1 January 2027.",
     applicationFee: "IND application fee €438 from 1 January 2027 (2026 fee €423) — verify on ind.nl. Salary criteria are pay to you, not a fee.",
   },
+  "belgium-single-permit": {
+    deadline: "No single deadline — employer-led. The region of the principal place of work decides the salary threshold (Flanders / Wallonia / Brussels); Brussels figures are basic monthly remuneration only and subject to regional government approval.",
+    applicationFee: "Exact applying fee not confirmed here — check the official page of the region of your principal place of work before paying. Salary thresholds are pay to you, not a fee.",
+  },
+  "austria-rwr-blue-card": {
+    deadline: "No single deadline — employer-led. 2027 salary thresholds apply from 1 January 2027; confirm the updated official Austrian page before signing.",
+    applicationFee: "Exact applying fee not confirmed here — check the official Austrian migration portal page for your route before paying. Salary thresholds are pay to you, not a fee.",
+  },
+  "poland-residence-work": {
+    deadline: "No single deadline — employer/contract based. From 1 January 2027 at least PLN 4,950 gross/month (any hours/contract type); a 2026-filed case decided in 2027 needs an updated contract/annex at the new level. EU Blue Card: processing 60 days after a complete application; permit for the employment period plus 3 months, at most 3 years; you must already be legally residing in Poland when you apply.",
+    applicationFee: "EU Blue Card applying fee exact: 440 PLN, paid in advance when submitting (official MOS Q&A, checked 29 Dec 2026). Single-permit applying fee is separate and not confirmed here — check the official MOS page before paying. Salary figures (PLN 4,950/month; Blue Card 160,264.08 PLN/year for 2026 applications) are pay to you, not a fee.",
+  },
+  "luxembourg-work": {
+    deadline: "No single deadline — employer/ADEM-certificate based; visa D approved before travel. Social minimum wage from 1 January 2027: €2,876.60/month unqualified, €3,451.92/month qualified (old €2,771.33 / €3,325.59); Blue Card €65,652/year since 3 March 2026.",
+    applicationFee: "Residence-permit issuance fee €80 after approval; exact visa D fee not confirmed here — check the official Guichet.lu page/representation before paying. Salary amounts are pay to you, not a fee.",
+  },
+  "ireland-employment-permits": {
+    deadline: "No single deadline — apply at least 12 weeks before the proposed start date. General floors from 1 March 2026: €36,605 / €34,009 / €32,691; the January 2027 increase will not be implemented, no invented 2027 figure.",
+    applicationFee: "General Employment Permit processing fee €1,000 for 6–24 months (€500 for 6 months or less); Critical Skills fee €1,000 stated officially. Salary floors are pay to you, not a fee.",
+  },
+  "finland-work-permits": {
+    deadline: "No single deadline — job-offer based, first permit from abroad. Fees from 1 January 2027; salary limits €3,937/month and €1,600/month are 2026 limits — 2027 limits not published yet, recheck with Migri in January 2027.",
+    applicationFee: "Online first-permit fee from 1 January 2027: employed person €1,000 (was €750), specialist / EU Blue Card €530 unchanged; pending pre-1-Jan applications stay on old fees. Salary limits are pay to you, not a fee.",
+  },
+  "sweden-work-permit": {
+    deadline: "No single deadline — employer-offer based. Salary floor from 1 June 2026: SEK 34,470/month before tax (90% of median SEK 38,300); exempt SEK 28,725/month; extensions from 2 December 2026 meet the new requirement. Median updates every June — SEK 34,470 is not a fixed 2027 figure.",
+    applicationFee: "Exact applying fee not confirmed here — check the official Swedish Migration Agency page before paying. Salary floor (SEK 34,470/month; EU Blue Card SEK 53,625/month) is pay to you, not a fee.",
+  },
+  "france-talent-work": {
+    deadline: "No single deadline — contract/project based. Salarié qualifié €39,582/year (France master's / innovative R&D / intra-group only); EU Blue Card €59,373/year, contract 6+ months; arrêté of 21 August 2025 reference salary, old 2x SMIC gone.",
+    applicationFee: "Exact applying fee not confirmed here — check the official Service Public talent page before paying. Salary thresholds and founder resources (€22,768.20/year) are not a fee.",
+  },
+  "spain-highly-qualified": {
+    deadline: "No single deadline — employer/UGE-CE filing based. Blue Card general and national permit €41,356.36/year; reduced Blue Card €33,085.09/year in two cases only. No invented 2027 figure — update after the INE salary survey, expected mid-2027. Digital Nomad is a separate dedicated route — see its own card, Guide steps and fee route.",
+    applicationFee: "Exact applying fee not confirmed here — check the official inclusion.gob.es page/form before paying. Salary thresholds are pay to you, not a fee.",
+  },
+  "spain-digital-nomad": {
+    deadline: "No single deadline — company activity at least 1 year and your relationship at least 3 months before applying. Income floor €3,000.67/month from 1 January 2027, tied to SMI €1,286/month in 14 payments (€18,004/year) at 200%; when SMI changes the floor changes — recheck the official page. From abroad: consular teleworker visa (1 year).",
+    applicationFee: "UGE initial-application fee exactly €73.26 (main applicant and each family member, official UGE FAQ, paid online in advance). Consular visa fee separate — check the official Spanish consulate page before paying. Income floor €3,000.67/month is income you show, not a fee.",
+  },
+  "italy-work": {
+    deadline: "Blue Card: no quota deadline, employer/contract based, outside Decreto Flussi; pay guidance about €36,278–€36,300/year (earlier about €35,500) changes with ISTAT data — no fixed statutory amount. Decreto Flussi 2027 employer window: 165,850 entries (76,200 non-seasonal, 89,000 seasonal, 650 self-employed), worker does not apply directly.",
+    applicationFee: "Exact applying fee not confirmed here — check the official Italian consulate/portal page before paying. Blue Card salary guidance is pay to you, not a fee; never pay for a quota slot.",
+  },
+  "portugal-work": {
+    deadline: "No single deadline — contract based, residence visa first then AIMA permit. Minimum wage €920/month in 2026, €970/month from 1 January 2027 approved 16 December 2026 (confirm published decree-law). D3 3x IAS = €1,611.39/month in 2026 only (2027 IAS not published yet). Blue Card AIMA €2,157/month / shortage €1,725.60 uses 2023 salary data.",
+    applicationFee: "Exact applying fee not confirmed here — check the official Portuguese consulate and AIMA pages before paying. Salary amounts (D1 minimum wage; D3 1.5x average or 3x IAS; Blue Card 1.5x average, no IAS alternative) are pay to you, not a fee.",
+  },
+  "czechia-work": {
+    deadline: "No single deadline — listed-vacancy/contract based. Employee Card minimum wage CZK 22,400/month in 2026, CZK 24,900/month from 1 January 2027 (CZK 148.30/hour, at least 15 hours/week). Blue Card CZK 73,823 gross/month only for decisions 1 May 2026–30 April 2027; changes every May, decision date counts not filing.",
+    applicationFee: "Applying fee exact (official ipc.gov.cz): CZK 5,000 at a Czech diplomatic mission abroad; CZK 2,500 inside Czechia. Salary amounts are pay to you, not a fee.",
+  },
+  "greece-work": {
+    deadline: "No single deadline — employer/quota based. Metaklisi 2026 quota 94,240 (44,240 dependent, 48,000 seasonal, 2,000 highly qualified), worker does not apply directly; 2027 quota not announced yet. Minimum wage €920/month from 1 April 2026 in 14 payments (€12,880/year), no change on 1 January 2027. Blue Card 1.6x average, contract 6+ months, valid 3 years; portal €31,918.83 is a 2024 figure, not current 2027.",
+    applicationFee: "Exact applying fee not confirmed here — check the official Greek Ministry/consulate page before paying. Salary amounts are pay to you, not a fee; never pay for a quota place.",
+  },
+  "malta-work": {
+    deadline: "No single deadline — employer-led, decision may take up to 4 months. Single Permit has no named salary floor; minimum wage €229.44/week in 2026, €239.85/week from 1 January 2027 (legal notice 24 December 2026). Key Employee €45,000/year, Specialist €30,000/year, Blue Card 1.5x average (portal €34,956 is 2024-based, not fixed 2027).",
+    applicationFee: "Current fee exact: first-time Single Permit €600 (renewal €150/year, change of employer €600), pay only officially. Announced €800 plus €400/year adult contribution is NOT law yet — Parliament resumes 11 January 2027. Salary amounts are pay to you, not a fee.",
+  },
+  "hungary-work": {
+    deadline: "No single deadline — employer/contract based. Blue Card HUF 1,091,244/month from 1 January 2027 (listed health HUF 872,995/month), contract 6+ months, applies to cards valid in 2027 and 2026-filed cases decided in 2027; 2026 figures are old. Ordinary route only Armenia/Georgia/Philippines — Pakistan not eligible; guest-worker closed to new applicants from 6 June 2026; 2027 quota 10,000 including extensions.",
+    applicationFee: "Applying fee exact (official OIF): residence permit + entry visa EUR 110 at a diplomatic mission/consular post; EU Blue Card in Hungary HUF 39,000 in person or HUF 26,000 via Enter Hungary. Salary amounts (Blue Card HUF 1,091,244/month; minimum wage HUF 347,000/month, guaranteed HUF 396,000/month) are pay to you, not a fee.",
+  },
+  "romania-work-visa": {
+    deadline: "No single deadline — employer/quota based. Aviz de muncă ended 27 April 2026 (Ordinance 32/2026). D/AM2 shortage list 372 occupations, 2026 quota 90,000; 2027 quota 80,000 is a draft only, not adopted or settled. Minimum wage RON 4,325/month from 1 July 2026, same on 1 January 2027. D/AM1 floor RON 9,192/month in 2026; RON 9,649 for 2027 not shown in force without published-law confirmation. Employer/agency files; worker does not file directly.",
+    applicationFee: "Exact applying fee not confirmed here — check the official WorkinRomania/consulate page before paying. Salary amounts are pay to you, not a fee; never pay for a quota slot.",
+  },
+  "croatia-work-permit": {
+    deadline: "No single deadline — employer/HZZ-test based. Ordinary permit usually needs the HZZ labour-market test. Minimum wage €1,050/month rising to €1,130/month on 1 January 2027 (night/Sunday/overtime excluded; sector agreement may set higher). Blue Card: no test, contract 6+ months, €3,024/month dated 2026 reference (€2,419.20/month recent qualification) — no invented 2027 figure.",
+    applicationFee: "Applying fee exact (official mup.gov.hr): €74.32 for the granted stay and work permit, plus €31.85 biometric residence permit (€59.73 accelerated) and €9.29 issuance fee. Salary amounts are pay to you, not a fee.",
+  },
+  "lithuania-work": {
+    deadline: "No single deadline — quota based. 2027 quota 25,500; 2026 quota exhausted in September 2026. Minimum wage €1,245/month (€7.61/hour) from 1 January 2027 alone does not satisfy the tests. Ordinary: matching qualification or 1 year experience in last 3 years or pay €2,411.40/month; post-quota €2,893.68/month, listed shortage 1x average. Blue Card outside quota €3,617.10/month (shortage €2,893.68/month), contract 6+ months. Average figures May 2026, change spring 2027 — not fixed 2027.",
+    applicationFee: "EU Blue Card fee exact (EU Immigration Portal, checked 31 Dec 2026): €160 initial/renewal/replacement, €320 express; ordinary-route fee check official MIGRIS page. Salary amounts are pay to you, not a fee; never pay for a quota place.",
+  },
+  "bulgaria-work": {
+    deadline: "No single deadline \u2014 employer/labour-market-test/quota based. Minimum wage \u20ac620.20/month to \u20ac660/month on 1 January 2027. Single Permit quota 20% of average headcount (35% SME), up to 3 years. Blue Card outside quota, contract 6+ months, salary at least 1.5x national average \u2014 formula, about \u20ac2,120/month December 2026 estimate, not a fixed 2027 figure.",
+    applicationFee: "EU Blue Card fee exact (EU Immigration Portal): \u20ac55, express \u20ac45/\u20ac112; Single Permit fee check official Bulgarian page. Salary amounts are pay to you, not a fee; never pay for a quota place.",
+  },
+  "estonia-work": {
+    deadline: "No single deadline \u2014 employer/salary-floor based. Ordinary floor \u20ac2,092/month for applications 5 March 2026 to March 2027, resets March 2027. Blue Card outside quota \u20ac3,138/month (listed \u20ac2,594/month), contract 6+ months. Shortage route from 1 January 2027 at 0.8x \u20ac1,674/month, cap 2,569, listed industries \u2014 draft/proposed cap/list, not settled, check official final. Minimum wage separate from permit rule.",
+    applicationFee: "Applying fee exact (official politsei.ee): \u20ac250 in Estonia, \u20ac280 at a foreign representation. Salary amounts are pay to you, not a fee; never pay for a quota/cap place.",
+  },
+  "slovakia-work": {
+    deadline: "No single deadline \u2014 employer/vacancy-confirmation based. Slovakia Study NSP separate. Minimum wage \u20ac915/month to \u20ac972/month in 2027. Blue Card 1.2x previous-year average (graduate 1.0x), contract 6+ months, card up to 5 years; 2026 floor \u20ac1,944 (graduate \u20ac1,620), 2027 interim \u20ac1,994.40 (graduate \u20ac1,662) not confirmed final. Yearly maximum on ordinary confirmations may be set from 1 January 2027; none published, Blue Card outside cap.",
+    applicationFee: "EU Blue Card fee exact (official mic.iom.sk / EU Immigration Portal): \u20ac250 plus card \u20ac10/\u20ac39. Salary amounts are pay to you, not a fee; never pay for a confirmation place.",
+  },
+  "cyprus-work": {
+    deadline: "No single deadline — employer based. Republic of Cyprus only, north not covered, not Schengen. Minimum wage €979/month on hiring, €1,088/month after 6 months. General permit employer-led with labour-market test. BFU highly-paid €2,500/month, contract 2+ years, no labour test; €2,000 grace ended 31 December 2026. Blue Card only ICT/pharmaceutical research/maritime (not captains/crew), other sectors quota zero, €43,632/year decree-set, contract 6+ months, decision 90 days.",
+    applicationFee: "General permit fees exact (official gov.cy): €120 entry + residence/work permit, €130 issuance/renewal, €70 first registration; Blue Card/BFU fee check official gov.cy page. Salary amounts are pay to you, not a fee; never pay for a quota-zero sector place.",
+  },
+  "latvia-work": {
+    deadline: "No single deadline — employer based. Minimum wage €780/month is not the permit floor. Ordinary permit up to 1 year with NVA vacancy test, sector pay rule at least €1,815/month where it applies. Blue Card 2 years, €2,723/month (1.5x), shortage €2,178/month (1.2x), from 1 April 2026 resetting every 1 April, no NVA opinion, no invented 2027 figure. Confirm the competent Latvian mission officially before paying/travelling.",
+    applicationFee: "Applying fees exact (official pmlp.gov.lv): ordinary review €160/€280/€560 by speed; EU Blue Card review €160/€280. Salary amounts are pay to you, not a fee.",
+  },
+  "slovenia-work": {
+    deadline: "No single deadline — employer/ESS-consent based. Named job/contract first, ESS consent mandatory, labour test normally; first permit up to 2 years, renewal up to 3 years. Minimum wage €1,481.88/month in 2026, no invented 2027 figure. Shortage-exemption decree ran to 31 December 2026, not current for 2027 until renewal confirmed. Blue Card at average gross salary itself (about €2,536/month dated 2025 average), contract 6+ months, ESS check applies.",
+    applicationFee: "Applying fees exact: €70 in Slovenia, €102 at an embassy, plus card €15.47. Salary amounts are pay to you, not a fee; never pay for a permit without a contract.",
+  },
+  "finland-study-permit": {
+    deadline: "No single central deadline — your Finnish institution sets the admission deadline; apply to Migri after admission.",
+    applicationFee: "First residence permit for studies €670 online from 1 January 2027 (was €600); applications pending before 1 January 2027 stay on the old fee. Tuition/living costs are separate.",
+  },
   "hungary-scholarship": {
     deadline: "Deadline: 1 February 2027 — HEC Pakistan 16:00 PKT and Tempus Hungary 14:00 CET. Both portals are mandatory.",
     applicationFee: "FREE on the Hungarian portal. HEC application/test charges only as announced by HEC — verify before paying.",
@@ -397,6 +526,32 @@ const FEE_ROUTE_FACTS: Record<string, DeadlineFeeFacts> = {
     applicationFee: "US$80 visa fee + US$10.50 visa digital services + US$10.50 insurance digital services = US$101, plus medical insurance priced by the insurer. Nusuk Umrah/Rawdah permits are FREE.",
   },
 };
+
+/* Salary thresholds inside a fee route (Belgium / Austria / Poland /
+   Germany / Netherlands, 29 Dec 2026) are pay to the worker, never
+   an applying fee: the Fees Calculator must never pick one as the
+   "official fee" to convert into a total. Salary items are listed
+   separately under their own heading. */
+export function feeRouteSalaryItems(route: FeeRoute): FeeRoute["official"] {
+  return route.official.filter((i) =>
+    /salary|threshold|criterion|minimum pay|hourly rate|conversion note/i.test(i.item)
+    || /not a fee/i.test(i.item));
+}
+export function feeRouteFeeItems(route: FeeRoute): FeeRoute["official"] {
+  const salary = feeRouteSalaryItems(route);
+  return route.official.filter((i) => !salary.includes(i));
+}
+/** First fixed official applying-fee amount in a foreign currency,
+ *  salary/threshold items excluded. Null = no fixed fee confirmed
+ *  (check official), never a salary figure dressed as a fee. */
+export function feeRouteFixedFee(route: FeeRoute): { symbol: string; amount: number } | null {
+  for (const i of feeRouteFeeItems(route)) {
+    if (/re-verify|varies|market/i.test(i.amount)) continue;
+    const m = i.amount.match(/(€|£|\$|AED)\s?([\d,]+(?:\.\d+)?)/);
+    if (m) return { symbol: m[1] ?? "€", amount: Number((m[2] ?? "0").replace(/,/g, "")) };
+  }
+  return null;
+}
 
 export function feeRouteDeadlineFee(route: FeeRoute): DeadlineFeeFacts {
   return FEE_ROUTE_FACTS[route.id] ?? {

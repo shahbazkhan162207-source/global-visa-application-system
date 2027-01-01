@@ -5,6 +5,7 @@ import {
 DOC_KEYS, TEST_REPORT_INPUT, buildReportText, rankJobs, rankStudy, workRuleFor,
 type ReportInput,
 } from "./report-core";
+import { loadGlobalContext } from "./global-flow";
 import { requirementFor } from "./requirements";
 import { downloadBlob, textDocumentPdf } from "./file-tools";
 import { pick, type Lang, type Quad, speechLangFor } from "./i18n";
@@ -63,7 +64,7 @@ export function PersonalReport(props: { L: LFn; lang?: Lang; profileJson?: strin
     budgetPkr: saved.budget, fundingPref: "fully-funded", countries: saved.countries,
     trade: saved.trade, experience: saved.experience,
     documentsReady: saved.passport ? ["passport"] : [],
-    monthlyLivingPkr: "180000", oneTimePkr: "450000", // software ka andaza (masalan) — badal sakte hain, khali bhi theek
+    monthlyLivingPkr: "180000", oneTimePkr: "450000", nationality: loadGlobalContext().nationality, // software ka andaza (masalan) — badal sakte hain, khali bhi theek
   });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");

@@ -8,28 +8,45 @@ is faked as live anywhere in the product.
 
 - [x] **Backend**: typed server actions + SQLite database
   (`server/src/actions.ts`, `server/src/auth.ts`, `server/src/schema.ts`,
-  migrations `drizzle/0001`–`0013`).
+  migrations `drizzle/0001`–`0014`).
 - [x] **Per-user partition**: every personal row carries `account_id`;
   guests get only public data; legacy unowned rows stay hidden; one
   user can never read/edit/delete another's rows (enforced in every
   personal action, not just hidden in UI).
-- [x] **Mid-flow compulsory login** (27 Dec 2026 rule): steps first
-  (home country, purpose, destination, eligibility), then login
-  before the Guide/result — no login wall at the start, no
-  "no login needed" wording anywhere. Answers are preserved across
-  login and reload; on login, identity + details + interest group
-  save to the database and pre-login device data merges into the
-  account. Google ID-token verification is implemented server-side
-  (JWKS signature, issuer, audience, expiry, verified email).
-  **Working sign-in today is the email + password account**
-  (`createEmailAccount`/`loginWithEmail`, recovery key, lockout):
-  account + session + interest are created in the database at the
-  gate, reload persists, sign-out revokes, and per-user partition
-  was tested with two TEST accounts (each saw only its own
-  interest) then cleaned. Platform-account login also works where
-  the hosting environment has a signed-in identity. Live Google
-  sign-in itself waits for (B2) and is labelled "at public launch"
-  in the UI until then — never faked.
+- [x] **Optional login** (29 Dec 2026 rule, supersedes the 27 Dec
+  compulsory mid-flow login): the full software, Guide and tools work
+  without login. Login is offered for its benefits only — updates /
+  deadline alerts, data saved in the account across devices,
+  Favourites/tools in the account, in-account mailbox for matching
+  updates. Guest saves stay on the device and merge into the account
+  at login; signed-in data gives the Guide per that data every time
+  (edit/update or start new). Google ID-token verification is
+  implemented server-side (JWKS signature, issuer, audience, expiry,
+  verified email). **Working sign-in today is the email + password
+  account** (`createEmailAccount`/`loginWithEmail`, recovery key,
+  lockout): account + session + interest are created in the database,
+  reload persists, sign-out revokes, and per-user partition was
+  tested with two TEST accounts (each saw only its own interest)
+  then cleaned. Platform-account login also works where the hosting
+  environment has a signed-in identity. Live Google sign-in waits
+  for (B2) and Apple sign-in for the Apple Developer steps below;
+  neither button is presented as working until then — never faked.
+  Update emails send only once the email provider in (B3) is
+  connected.
+- [x] **Dedicated Work routes with 2027 thresholds** (29 Dec 2026):
+  Denmark (SIRI), Germany EU Blue Card, Netherlands HSM/Blue Card,
+  UK Graduate, Belgium (region-wise Flanders/Wallonia/Brussels
+  thresholds, Brussels basic-remuneration + regional-approval
+  caveat), Austria (EU Blue Card €57,791/yr across 14 payments;
+  Red-White-Red other key workers €3,705/mo plus special payments,
+  from 1 Jan 2027, old 2026 figures labelled) and Poland (PLN
+  4,950/mo from 1 Jan 2027 any hours/contract type, hourly PLN
+  32.30, updated-contract/annex warning on card + Guide, EU Blue
+  Card 150% rule only — 2027 amount unpublished). Same figures on
+  card, Guide, Compare, Timeline, fee route, deadline+fee box and
+  step-by-step official links; salary thresholds are never labelled
+  applying fees; strict country-scope (matrix tests). Sources and
+  caveats recorded in `DATA-PLAN.md`.
 - [x] **Admin panel**: owner-only (`ctx.viewer.isOwner` checked on the
   server; non-owners get `isOwner: false`, zero personal counts and
   only public updates totals). Aggregate counts incl. saved
@@ -62,7 +79,7 @@ is faked as live anywhere in the product.
   undelivered codes), all official links HTTPS, no secrets in the
   repository (`bun run check` + `bun run test` green).
 - [x] **Performance**: parallel dashboard queries, database indexes
-  (migrations 0011–0013, incl. fixed composite indexes), paginated university search, cached
+  (migrations 0011–0014, incl. fixed composite indexes), paginated university search, cached
   university directory (24h) with stale fallback, lazy country
   photos, small first load. Honest limit: first-open speed and very
   high traffic depend on the visitor's internet/phone and the host —
@@ -103,9 +120,9 @@ Nothing below has been bought or created. Do them in this order.
    self-hosted deployment use the env names in `.env.example`
    (`SITE_URL`, `GOOGLE_CLIENT_ID`, `EMAIL_PROVIDER_API_KEY`,
    `EMAIL_FROM`) instead of constants.
-5. Test on a real phone: steps → login appears before the Guide →
-   Google sign-in → same Guide opens, interest saved, reload stays
-   signed in, sign-out works.
+5. Test on a real phone: full flow and Guide work WITHOUT login
+   (guest), then Google sign-in → same Guide/data, interest saved,
+   reload stays signed in, sign-out works, guest data merged.
 
 ### 3. Email provider (free tier first)
 1. Create a transactional email account (e.g. Resend / Brevo / SES) in
@@ -126,11 +143,11 @@ Nothing below has been bought or created. Do them in this order.
 
 ### 5. Launch-day checks (30 minutes, on a real phone)
 - Open the domain fresh: brand, home, all 8 categories, Hajj separate.
-- Do the steps without login; confirm login appears only before
-  the Guide; sign in with Google; confirm the same Guide opens
-  with the same answers, the interest is saved, reload stays
-  signed in, sign-out works, and each account sees only its own
-  data.
+- Do the full flow and open the Guide WITHOUT login (guest must
+  work end to end); then sign in with Google; confirm the same
+  Guide/data, guest saves merged into the account, the interest is
+  saved, reload stays signed in, sign-out works, and each account
+  sees only its own data.
 - Subscribe to email alerts with a test email; verify; unsubscribe.
 - Admin panel as owner; confirm counts and queue.
 - Check one official link, fee and deadline against the official site.
@@ -154,3 +171,36 @@ only where official page states it, else "check official".
 - [ ] Signed Android APK/AAB (only if wanted): build with Capacitor or Trusted Web Activity, sign with the owner's own Android signing key (keep it safe — losing it blocks updates), Play Console account if publishing. Never distribute an unsigned/fake APK.
 - [ ] iPhone App Store app (only if wanted): Apple Developer Program enrolment, Xcode/App Store Connect, signing/provisioning, App Store review. Until then Safari Add to Home Screen is the iPhone install.
 - [ ] Sign in with Apple: enrol in Apple Developer Program → App ID with Sign in with Apple → Services ID for the public domain → verify domain with Apple → register exact return URL → set Services ID in `server/src/auth.ts` (`APPLE_CLIENT_ID`) and `client/src/auth-config.ts` (`APPLE_CLIENT_ID`, `APPLE_REDIRECT_URI`) → test real Apple sign-in, private-relay email, sign-out, and that email/Google login still work. Keep the Apple .p8 key/Team secrets out of client code and chat.
+
+## Developer package (29 Dec 2026)
+
+- [x] Fresh code ZIP from the latest source:
+  `viyora-developer-package-2026-12-29.zip` (owner-held, attachable
+  for sharing with a developer). Contains frontend (`client/`),
+  backend (`server/src/`), database schema + migrations
+  (`server/src/schema.ts`, `drizzle/0001`–`0014`), tests, scripts,
+  static GitHub Pages build, and docs (`README.md`, `BACKEND.md`,
+  `SECURITY.md`, `DEVELOPER-REVIEW.md`, `LAUNCH-CHECKLIST.md`,
+  `DATA-PLAN.md`, `.env.example` placeholders only).
+- [x] Secret scan before zipping: no `app.db`/`.db`, no `.env`, no
+  keys/passwords/tokens, no user data, no `node_modules`/caches.
+- [ ] Developer note: some dependencies in `package.json` are
+  `file:`-pinned to the owner's build environment; replace with
+  normal npm versions for public-launch hosting.
+- [ ] After any further code change, regenerate the ZIP from the
+  latest source and re-run the secret scan before sharing again.
+
+## Automation (30 Dec 2026)
+
+- [x] **Whole-software automation**: official source registry
+  (44 watchlist pages + university directory + 25 search queries),
+  twice-daily scheduled refresh + page-open stale check, retry,
+  duplicate/broken-link/redirect checks, expired auto-close,
+  structured draft Guide cards, owner review queue for uncertain
+  eligibility/fee items, auto-publish only for high-confidence
+  structured verified items, matching inbox/email queue, admin
+  run log + failure alerts. Detail: `AUTOMATION.md`.
+- [ ] **Owner server at launch**: cron/systemd timer for
+  `refreshVisaUpdates` (secret-gated), search API key in server
+  env, nightly SQLite backup + restore test, monitoring alerts
+  on failed/stale runs. Steps in `AUTOMATION.md`; nothing bought.

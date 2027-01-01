@@ -2,9 +2,9 @@ import { useMemo, useState } from "react";
 import {
 AlarmClock, ArrowLeftRight, BadgeEuro, Calculator, CalendarDays, ClipboardList,
 Coins, ExternalLink, FileText, GraduationCap, Landmark, Languages, MessageCircleQuestion,
-Scale, Search, ShieldAlert, Sparkles, Timer, Wallet, Wrench,
+Scale, Search, ShieldAlert, Sparkles, Stamp, Timer, Wallet, Wrench,
 } from "lucide-react";
-import { STUDY, daysUntil, deadlineSortKey, displayTitle, effectiveStatus, isExpired } from "./catalogue";
+import { STUDY, deadlineSortKey, displayDeadlineNote, displayTitle, displayWarning, effectiveDeadline, effectiveDaysLeft, effectiveStatus, isFullyExpired, laterDeadlineOpen } from "./catalogue";
 import {
 FamilyPlanTool, FinalCheckTool, First30DaysTool, OfficialWebsites, PracticeFormTool,
 DocumentTranslationTool, ProposalBuilderTool, SavingsPlanTool, SupervisorFinder, VoiceSearchButton,
@@ -18,7 +18,13 @@ import {
 import type { Quad } from "./i18n";
 import { FX_CHECKED, FX_SOURCE, PKR_PER, pkrPer } from "./fx-rates";
 import { DeadlineFeeBox, genericDeadlineFee, studyDeadlineFee, type DeadlineFeeFacts } from "./deadline-fee";
+import { loadGlobalContext } from "./global-flow";
 import { StructuredText } from "./structured-text";
+import {
+  num, nonNeg, ieltsOverall, marksResult, cgpaResult, exactAge,
+  documentExpiryCheck, currencyResult, fundsResult, chancenkarteTotal,
+  salaryResult, timelineSteps, schengenResult, scamResult, costTotal,
+} from "./tools-core";
 
 type LFn = (en: string, ur: string) => string;
 
@@ -28,7 +34,6 @@ const cardCls = "rounded-3xl border border-[var(--border)] bg-[var(--surface)] p
 const resultCls = "mt-4 rounded-2xl bg-[var(--surface2)] p-4";
 const btnCls = "rounded-xl bg-[#1d4ed8] px-4 py-3 font-bold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]";
 
-function num(v: string): number { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; }
 function fmt(n: number, digits = 0): string {
   return n.toLocaleString("en-PK", { maximumFractionDigits: digits, minimumFractionDigits: digits });
 }
@@ -69,11 +74,9 @@ function SourceNote({ L, children, href, facts }: { L: LFn; children: string; hr
 function IeltsTool({ L }: { L: LFn }) {
   const [scores, setScores] = useState({ listening: "6.5", reading: "6.0", writing: "6.0", speaking: "6.5" });
   const [target, setTarget] = useState("6.5");
-  const vals = [num(scores.listening), num(scores.reading), num(scores.writing), num(scores.speaking)];
-  const avg = vals.reduce((a, b) => a + b, 0) / 4;
-  // Official rule: average rounded to nearest half band; .25 rounds up to next half, .75 up to next whole.
-  const overall = Math.round(avg * 2 + 1e-9) / 2;
-  const weakest = ["Listening", "Reading", "Writing", "Speaking"][vals.indexOf(Math.min(...vals))] ?? "";
+  const { avg, overall, weakestIndex } = ieltsOverall(
+    [num(scores.listening), num(scores.reading), num(scores.writing), num(scores.speaking)]);
+  const weakest = ["Listening", "Reading", "Writing", "Speaking"][weakestIndex] ?? "";
   const need = Math.max(0, num(target) - overall);
   return (
     <div>
@@ -118,19 +121,12 @@ function MarksTool({ L }: { L: LFn }) {
   const [obtained, setObtained] = useState("880"); // MASALAN example — user badal de
   const [total, setTotal] = useState("1100");
   const [pass, setPass] = useState("33");
-  const o = num(obtained), t = num(total), p = num(pass);
-  const pct = t > 0 ? (o / t) * 100 : 0;
-  // Modified Bavarian formula used by uni-assist for German grade estimate (1.0 best, 4.0 pass).
-  const german = t > 0 && p >= 0 && p < 100 && pct >= p
-    ? 1 + 3 * ((100 - pct) / (100 - p)) : null;
+  const o = num(obtained), t = num(total);
+  const { pct, german, overTotal, belowPass } = marksResult(obtained, total, pass);
   const [semesters, setSemesters] = useState<{ gpa: string; credits: string }[]>([
     { gpa: "", credits: "18" }, { gpa: "", credits: "18" },
   ]);
-  const cgpa = useMemo(() => {
-    let pts = 0, cr = 0;
-    for (const s of semesters) { const g = num(s.gpa), c = num(s.credits); if (g > 0 && c > 0) { pts += g * c; cr += c; } }
-    return cr > 0 ? pts / cr : null;
-  }, [semesters]);
+  const { cgpa, invalid: cgpaInvalid } = useMemo(() => cgpaResult(semesters), [semesters]);
   return (
     <div className="space-y-6">
       <div>
@@ -147,7 +143,8 @@ function MarksTool({ L }: { L: LFn }) {
           <div className={resultCls} role="status">
             <p className="text-2xl font-extrabold">{pct.toFixed(2)}%</p>
             {german !== null && <p className="mt-1 text-sm">{L("Estimated German grade (1.0 = best, 4.0 = pass)", "Estimated German grade (1.0 = best, 4.0 = pass)")}: <strong>{german.toFixed(2)}</strong></p>}
-            {pct < p && <p className="mt-1 text-sm font-semibold text-[var(--red)]">{L("Below the pass percentage you entered.", "Aap ke likhe pass percentage se neeche hai.")}</p>}
+            {belowPass && <p className="mt-1 text-sm font-semibold text-[var(--red)]">{L("Below the pass percentage you entered.", "Aap ke likhe pass percentage se neeche hai.")}</p>}
+            {overTotal && <p className="mt-1 text-sm font-semibold text-[var(--red)]">{L("Obtained marks are more than total marks — check both numbers; percentage is capped at 100%.", "Hasil marks total se zyada hain — dono numbers check karein; percentage 100% par roka gaya hai.")}</p>}
           </div>
         )}
         <SourceNote L={L}>
@@ -173,6 +170,7 @@ function MarksTool({ L }: { L: LFn }) {
           onClick={() => setSemesters([...semesters, { gpa: "", credits: "18" }])}>
           + {L("Add semester", "Semester jorein")}
         </button>
+        {cgpaInvalid && <p className="mt-3 text-sm font-semibold text-[var(--red)]" role="status">{L("A semester GPA above 4.00 is not possible on a 4.00 scale — fix it; it was not counted.", "4.00 scale par semester GPA 4.00 se zyada nahi ho sakta — theek karein; woh count nahi hua.")}</p>}
         {cgpa !== null && <div className={resultCls} role="status"><p className="text-2xl font-extrabold">CGPA: {cgpa.toFixed(2)} / 4.00</p></div>}
       </div>
     </div>
@@ -183,27 +181,7 @@ function MarksTool({ L }: { L: LFn }) {
 function AgeTool({ L }: { L: LFn }) {
   const [dob, setDob] = useState("");
   const [onDate, setOnDate] = useState("");
-  const [expiry, setExpiry] = useState("");
-  const [travel, setTravel] = useState("");
-  const age = useMemo(() => {
-    if (!dob) return null;
-    const b = new Date(`${dob}T00:00:00`);
-    const at = onDate ? new Date(`${onDate}T00:00:00`) : new Date();
-    if (Number.isNaN(b.getTime()) || Number.isNaN(at.getTime()) || at < b) return null;
-    let years = at.getFullYear() - b.getFullYear();
-    let months = at.getMonth() - b.getMonth();
-    let days = at.getDate() - b.getDate();
-    if (days < 0) { months -= 1; days += new Date(at.getFullYear(), at.getMonth(), 0).getDate(); }
-    if (months < 0) { years -= 1; months += 12; }
-    return { years, months, days };
-  }, [dob, onDate]);
-  const passport = useMemo(() => {
-    if (!expiry || !travel) return null;
-    const e = new Date(`${expiry}T00:00:00`), tr = new Date(`${travel}T00:00:00`);
-    if (Number.isNaN(e.getTime()) || Number.isNaN(tr.getTime())) return null;
-    const monthsLeft = (e.getTime() - tr.getTime()) / (1000 * 60 * 60 * 24 * 30.44);
-    return monthsLeft;
-  }, [expiry, travel]);
+  const age = useMemo(() => exactAge(dob, onDate), [dob, onDate]);
   return (
     <div className="space-y-6">
       <div>
@@ -218,27 +196,164 @@ function AgeTool({ L }: { L: LFn }) {
           <p className="mt-1 text-sm text-[var(--dim)]">{age.years >= 35 && <strong>{L("Age note: Chancenkarte age points drop after 35 and again after 40 — plan early. ", "Age note: Chancenkarte age points 35 ke baad aur phir 40 ke baad kam hotay hain — jaldi plan karein. ")}</strong>}{L("Scholarships often check age on the deadline date — put the deadline above to be sure. Your date of birth stays in this browser only; nothing is saved or sent.",
             "Scholarships aksar deadline wali tareekh par umar check karti hain — yakeen ke liye oopar deadline likhein. Aap ki tareekh-e-paidaish sirf is browser mein rehti hai; kuch save ya send nahi hota.")}</p></div>}
       </div>
-      <div>
-        <h3 className="font-bold">{L("Passport validity checker", "Passport validity checker")}</h3>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div><label htmlFor="pp-exp" className={labelCls}>{L("Passport expiry date", "Passport expiry date")}</label>
-            <input id="pp-exp" aria-label="Passport expiry date" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} className={inputCls} /></div>
-          <div><label htmlFor="pp-travel" className={labelCls}>{L("Travel / return date", "Safar / wapsi ki tareekh")}</label>
-            <input id="pp-travel" aria-label="Travel date" type="date" value={travel} onChange={(e) => setTravel(e.target.value)} className={inputCls} /></div>
+    </div>
+  );
+}
+
+/* ---------- 3b. Passport & document expiry ---------- */
+function PassportExpiryTool({ L }: { L: LFn }) {
+  const [travelDate, setTravelDate] = useState("");
+  const [passportExpiry, setPassportExpiry] = useState("");
+  const [returnDate, setReturnDate] = useState("");
+  const [blankPages, setBlankPages] = useState<"" | "0" | "1" | "2+">("");
+  const [languageExpiry, setLanguageExpiry] = useState("");
+  const [medicalExpiry, setMedicalExpiry] = useState("");
+  const [policeExpiry, setPoliceExpiry] = useState("");
+  const [checked, setChecked] = useState(false);
+  const r = useMemo(() => documentExpiryCheck({
+    travelDate, passportExpiry, returnDate, blankPages,
+    languageExpiry, medicalExpiry, policeExpiry,
+  }), [travelDate, passportExpiry, returnDate, blankPages, languageExpiry, medicalExpiry, policeExpiry]);
+
+  const levelCls = (level: string) =>
+    level === "ok" ? "text-[var(--teal)]"
+    : level === "warning" || level === "within90" ? "text-[var(--amber)]"
+    : "text-[var(--red)]";
+  const passportLine = (months: number, level: string, afterReturn: boolean) => {
+    const m = Math.abs(months).toFixed(1);
+    if (level === "expired") return afterReturn
+      ? L(`Passport expires before your return date — renew first.`, `Passport wapsi ki tareekh se pehle expire ho jata hai — pehle renew karein.`)
+      : L(`Passport expired / expires before your travel date — renew first.`, `Passport expire ho chuka hai / safar se pehle expire ho jata hai — pehle renew karein.`);
+    if (level === "strong") return L(
+      `Only about ${m} months validity ${afterReturn ? "after return" : "after travel"} — under 3 months. Strong warning: many countries will not accept this. Renewing first is the safe step.`,
+      `Sirf takreeban ${m} mahinay validity ${afterReturn ? "wapsi ke baad" : "safar ke baad"} — 3 mahinay se kam. Strong warning: bohat se mulk ye accept nahi karte. Pehle renew karna safe step hai.`);
+    if (level === "warning") return L(
+      `About ${m} months validity ${afterReturn ? "after return" : "after travel"} — between 3 and 6 months. Warning: many countries ask for 3 or 6 months validity, so this may not be enough.`,
+      `Takreeban ${m} mahinay validity ${afterReturn ? "wapsi ke baad" : "safar ke baad"} — 3 se 6 mahinay ke darmiyan. Warning: bohat se mulk 3 ya 6 mahinay validity mangte hain, ye kaafi na ho sakta hai.`);
+    return L(
+      `About ${m} months validity ${afterReturn ? "after return" : "after travel"} — 6 months or more. This meets the common 6-month expectation.`,
+      `Takreeban ${m} mahinay validity ${afterReturn ? "wapsi ke baad" : "safar ke baad"} — 6 mahinay ya zyada. Ye aam 6-month expectation poori karta hai.`);
+  };
+  const docName = (key: string) => key === "language"
+    ? L("Language test (IELTS etc.)", "Language test (IELTS waghera)")
+    : key === "medical" ? L("Medical certificate", "Medical certificate")
+    : L("Police certificate", "Police certificate");
+  const docLine = (d: (typeof r.documents)[number]) => {
+    if (d.level === "expired") return L(
+      `${docName(d.key)}: expires ${d.expiry}, before your travel/apply date — expired for this plan. Renew / retake first.`,
+      `${docName(d.key)}: ${d.expiry} ko expire hota hai, safar/apply ki tareekh se pehle — is plan ke liye expired hai. Pehle renew / dobara dein.`);
+    if (d.level === "within30") return L(
+      `${docName(d.key)}: expires ${d.expiry} — within 30 days after your travel/apply date (${d.daysAfterTravel} days). Plan renewal now.`,
+      `${docName(d.key)}: ${d.expiry} ko expire hota hai — safar/apply ki tareekh ke 30 din ke andar (${d.daysAfterTravel} din). Renewal abhi plan karein.`);
+    if (d.level === "within90") return L(
+      `${docName(d.key)}: expires ${d.expiry} — within 90 days after your travel/apply date (${d.daysAfterTravel} days). Watch the date.`,
+      `${docName(d.key)}: ${d.expiry} ko expire hota hai — safar/apply ki tareekh ke 90 din ke andar (${d.daysAfterTravel} din). Date par nazar rakhein.`);
+    return L(
+      `${docName(d.key)}: expires ${d.expiry} — more than 90 days after your travel/apply date (${d.daysAfterTravel} days). Looks fine on dates.`,
+      `${docName(d.key)}: ${d.expiry} ko expire hota hai — safar/apply ki tareekh se 90 din se zyada baad (${d.daysAfterTravel} din). Dates ke hisaab se theek hai.`);
+  };
+  const errorText = (e: (typeof r.errors)[number]) =>
+    e === "travelMissing" ? L("Please enter your travel / apply date.", "Meharbani karke safar / apply ki tareekh likhein.")
+    : e === "passportMissing" ? L("Please enter your passport expiry date.", "Meharbani karke passport expiry date likhein.")
+    : e === "blankPagesMissing" ? L("Please select how many blank pages are in your passport.", "Meharbani karke batayein passport mein kitne blank pages hain.")
+    : L("Return date is before travel date — please fix the return date.", "Wapsi ki tareekh safar se pehle hai — meharbani karke wapsi ki tareekh theek karein.");
+
+  const dateField = (id: string, label: string, value: string, set: (v: string) => void) => (
+    <div>
+      <label htmlFor={id} className={labelCls}>{label}</label>
+      <input id={id} aria-label={label} type="date" value={value}
+        onChange={(e) => set(e.target.value)} className={inputCls} />
+    </div>
+  );
+
+  return (
+    <div>
+      <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-[var(--dim)]">
+        <li>{L("Dates only — never type a passport number, name, CNIC or any document number here.", "Sirf dates — yahan passport number, naam, CNIC ya koi document number kabhi na likhein.")}</li>
+        <li>{L("Everything is calculated on your phone/browser. Nothing is saved or sent, and no login is needed.", "Sab hisaab aap ke phone/browser par hota hai. Kuch save ya send nahi hota, login bhi lazmi nahi.")}</li>
+      </ul>
+
+      <h3 className="mt-5 font-bold">{L("Your dates", "Aap ki dates")}</h3>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {dateField("doc-travel", L("Travel / apply date", "Safar / apply ki tareekh"), travelDate, setTravelDate)}
+        {dateField("doc-passport-expiry", L("Passport expiry date", "Passport expiry date"), passportExpiry, setPassportExpiry)}
+        {dateField("doc-return", L("Return date (optional)", "Wapsi ki tareekh (optional)"), returnDate, setReturnDate)}
+        <div>
+          <label htmlFor="doc-blank-pages" className={labelCls}>{L("Blank pages in passport", "Passport mein blank pages")}</label>
+          <select id="doc-blank-pages" aria-label={L("Blank pages in passport", "Passport mein blank pages")}
+            value={blankPages} onChange={(e) => setBlankPages(e.target.value as "" | "0" | "1" | "2+")} className={inputCls}>
+            <option value="">{L("Select…", "Select karein…")}</option>
+            <option value="0">0</option>
+            <option value="1">1</option>
+            <option value="2+">2+</option>
+          </select>
         </div>
-        {passport !== null && (
-          <div className={resultCls} role="status">
-            <p className={`text-lg font-extrabold ${passport >= 6 ? "text-[var(--teal)]" : "text-[var(--red)]"}`}>
-              {passport >= 6
-                ? L(`About ${passport.toFixed(1)} months validity left — meets the common 6-month rule.`, `Takreeban ${passport.toFixed(1)} mahinay validity baaki — aam 6-month rule poora hai.`)
-                : passport >= 0
-                  ? L(`Only about ${passport.toFixed(1)} months left — many countries refuse entry/visa below 6 months. Renew first.`, `Sirf takreeban ${passport.toFixed(1)} mahinay baaki — bohat se mulk 6 mahinay se kam par visa/entry nahi dete. Pehle renew karein.`)
-                  : L("Passport expires before your travel date. Renew first.", "Passport safar se pehle expire ho jata hai. Pehle renew karein.")}
-            </p>
-            <p className="mt-1 text-sm text-[var(--dim)]">{L("Never type your passport number here — only dates. Each country sets its own rule; verify on the official site.", "Yahan passport number kabhi na likhein — sirf dates. Har mulk ka apna rule hai; official site par verify karein.")}</p>
-          </div>
-        )}
       </div>
+
+      <h3 className="mt-5 font-bold">{L("Other documents (optional)", "Doosray documents (optional)")}</h3>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {dateField("doc-language-expiry", L("Language test expiry (optional)", "Language test expiry (optional)"), languageExpiry, setLanguageExpiry)}
+        {dateField("doc-medical-expiry", L("Medical expiry (optional)", "Medical expiry (optional)"), medicalExpiry, setMedicalExpiry)}
+        {dateField("doc-police-expiry", L("Police certificate expiry (optional)", "Police certificate expiry (optional)"), policeExpiry, setPoliceExpiry)}
+      </div>
+
+      <button type="button" className={`${btnCls} mt-4`} onClick={() => setChecked(true)}>
+        {L("Check expiry", "Expiry check karein")}
+      </button>
+
+      {checked && r.errors.length > 0 && (
+        <div className="mt-4 rounded-2xl bg-[#b3261e]/10 p-4" role="alert">
+          <h4 className="font-extrabold text-[var(--red)]">{L("Please fix:", "Meharbani karke theek karein:")}</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm font-semibold">
+            {r.errors.map((e) => <li key={e}>{errorText(e)}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {checked && r.passport && (
+        <div className={resultCls} role="status">
+          <h4 className="font-extrabold">{L("Passport", "Passport")}</h4>
+          <ul className="mt-1.5 list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
+            <li className={`font-semibold ${levelCls(r.passport.level)}`}>
+              {passportLine(r.passport.monthsAfterTravel, r.passport.level, false)}
+            </li>
+            {r.returnValidity && (
+              <li className={`font-semibold ${levelCls(r.returnValidity.level)}`}>
+                {passportLine(r.returnValidity.monthsAfterReturn, r.returnValidity.level, true)}
+              </li>
+            )}
+            <li>{L("Confirm the exact validity rule on your destination country's official website before you apply or travel — every country sets its own rule.", "Apply ya safar se pehle exact validity rule apne destination mulk ki official website se confirm karein — har mulk ka apna rule hai.")}</li>
+          </ul>
+
+          {r.blankPages && (
+            <>
+              <h4 className="mt-4 font-extrabold">{L("Blank pages", "Blank pages")}</h4>
+              <ul className="mt-1.5 list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
+                <li className={`font-semibold ${levelCls(r.blankPages.level)}`}>
+                  {r.blankPages.value === "0"
+                    ? L("0 blank pages — strong warning: a visa sticker/stamp needs space. Renew the passport or get pages added where your passport office allows it, before applying.", "0 blank pages — strong warning: visa sticker/stamp ke liye jagah chahiye. Apply se pehle passport renew karein ya passport office se pages add karwayein jahan ijazat ho.")
+                    : r.blankPages.value === "1"
+                      ? L("1 blank page — some countries ask for 1–2 blank pages, so this may not be enough.", "1 blank page — kuch mulk 1–2 blank pages mangte hain, ye kaafi na ho sakta hai.")
+                      : L("2 or more blank pages — this looks fine for the usual blank-page requirement.", "2 ya zyada blank pages — aam blank-page requirement ke liye ye theek lagta hai.")}
+                </li>
+                <li>{L("Confirm the exact blank-page requirement on the destination country's official website.", "Exact blank-page requirement destination mulk ki official website se confirm karein.")}</li>
+              </ul>
+            </>
+          )}
+
+          {r.documents.length > 0 && (
+            <>
+              <h4 className="mt-4 font-extrabold">{L("Other documents", "Doosray documents")}</h4>
+              <ul className="mt-1.5 list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
+                {r.documents.map((d) => (
+                  <li key={d.key} className={`font-semibold ${levelCls(d.level)}`}>{docLine(d)}</li>
+                ))}
+                <li>{L("Every programme/embassy sets its own validity limit — confirm on the official programme/embassy page. This tool only uses the expiry date you typed.", "Har programme/embassy ki apni validity limit hoti hai — official programme/embassy page se confirm karein. Ye tool sirf aap ki likhi expiry date use karta hai.")}</li>
+              </ul>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -249,9 +364,9 @@ function CurrencyTool({ L }: { L: LFn }) {
   const [code, setCode] = useState("EUR");
   const [rate, setRate] = useState(String(pkrPer("EUR"))); // software ka rate, user badal sakta hai
   const [feePct, setFeePct] = useState("2");
-  const a = num(amount), r = num(rate);
-  const pkr = a * r;
-  const withFee = pkr * (1 + num(feePct) / 100);
+  const a = nonNeg(amount), r = nonNeg(rate);
+  const cur = currencyResult(amount, rate, feePct);
+  const withFee = cur?.withFee ?? 0;
   return (
     <div>
       <p className="text-sm leading-relaxed text-[var(--dim)]">
@@ -270,12 +385,12 @@ function CurrencyTool({ L }: { L: LFn }) {
         <div><label htmlFor="cur-fee" className={labelCls}>{L("Bank/card fee %", "Bank/card fee %")}</label>
           <input id="cur-fee" aria-label="Bank fee percent" inputMode="decimal" value={feePct} onChange={(e) => setFeePct(e.target.value)} className={inputCls} /></div>
       </div>
-      {r > 0 && a > 0 ? (
+      {cur ? (
         <div className={resultCls} role="status">
           <p className="text-sm">{fmt(a, 2)} {code} × {fmt(r, 2)} = </p>
-          <p className="text-3xl font-extrabold">Rs {fmt(pkr * 0.99)} – {fmt(pkr * 1.01)}</p>
+          <p className="text-3xl font-extrabold">Rs {fmt(cur?.low ?? 0)} – {fmt(cur?.high ?? 0)}</p>
           <p className="mt-1 text-xs text-[var(--dim)]">{L(`Range (±1%) because rates move. Software rate: ${FX_SOURCE}. Apna bank rate likhein to woh use hoga.`, `Range (±1%) kyunke rate badalta rehta hai. Software rate: SBP 24 Dec 2026, checked ${FX_CHECKED}. Apna bank rate likhein to woh use hoga.`)}</p>
-          <p className="mt-1 text-sm">{L("With bank/card fee", "Bank/card fee ke saath")}: <strong>Rs {fmt(withFee)}</strong> · {L("Reverse", "Ulta hisaab")}: Rs 100,000 = {fmt(100000 / r, 2)} {code}</p>
+          <p className="mt-1 text-sm">{L("With bank/card fee", "Bank/card fee ke saath")}: <strong>Rs {fmt(withFee)}</strong> · {L("Reverse", "Ulta hisaab")}: Rs 100,000 = {fmt(cur?.reverse100k ?? 0, 2)} {code}</p>
           <p className="mt-2 text-sm font-semibold text-[var(--amber)]">
             {L("If an agent asks much more than this for the same official fee, ask where the extra goes — in writing, with a government receipt.",
                "Agar agent isi official fee ke is se bohat zyada mangay, poochein extra kahan jata hai — likh kar, government receipt ke saath.")}
@@ -300,9 +415,8 @@ function FundsTool({ L }: { L: LFn }) {
   const [monthly, setMonthly] = useState("");
   const [rate, setRate] = useState(String(pkrPer("EUR"))); // software ka rate
   const preset = FUND_TARGETS.find((f) => f.id === targetId) ?? FUND_TARGETS[0]!;
-  const target = targetId === "custom" ? num(custom) : preset.amount;
-  const shortfall = Math.max(0, target - num(have));
-  const months = num(monthly) > 0 ? Math.ceil(shortfall / num(monthly)) : null;
+  const target = targetId === "custom" ? nonNeg(custom) : preset.amount;
+  const { shortfall, months, progressPct } = fundsResult(target, have, monthly);
   return (
     <div>
       <p className="text-sm text-[var(--dim)]">{L("No bank details, no account numbers — only amounts you type. Nothing is saved or sent.", "Koi bank details ya account number nahi — sirf amounts jo aap likhein. Kuch save ya send nahi hota.")}</p>
@@ -324,13 +438,13 @@ function FundsTool({ L }: { L: LFn }) {
       </div>
       {target > 0 && (
         <div className={resultCls} role="status">
-          <div className="h-3 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-valuenow={Math.min(100, (num(have) / target) * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Funds progress">
-            <div className="h-full bg-[#15803d]" style={{ width: `${Math.min(100, (num(have) / target) * 100)}%` }} />
+          <div className="h-3 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100} aria-label="Funds progress">
+            <div className="h-full bg-[#15803d]" style={{ width: `${progressPct}%` }} />
           </div>
           <p className="mt-2 text-lg font-extrabold">
             {shortfall <= 0
               ? L("Target reached — now keep the money traceable and do not borrow-and-return; embassies check history.", "Target poora — ab paisa traceable rakhein aur borrow-and-return na karein; embassies history check karti hain.")
-              : L(`Shortfall: ${fmt(shortfall)} ${preset.code}${num(rate) > 0 ? ` (about Rs ${fmt(shortfall * num(rate))})` : ""}`, `Kami: ${fmt(shortfall)} ${preset.code}${num(rate) > 0 ? ` (takreeban Rs ${fmt(shortfall * num(rate))})` : ""}`)}
+              : L(`Shortfall: ${fmt(shortfall)} ${preset.code}${nonNeg(rate) > 0 ? ` (about Rs ${fmt(shortfall * nonNeg(rate))})` : ""}`, `Kami: ${fmt(shortfall)} ${preset.code}${nonNeg(rate) > 0 ? ` (takreeban Rs ${fmt(shortfall * nonNeg(rate))})` : ""}`)}
           </p>
           {shortfall > 0 && months !== null && <p className="mt-1 text-sm">{L(`At this saving speed: about ${months} month(s) to reach the target. Start the account/history early — sudden large deposits are a top refusal reason.`,
             `Is saving speed par target tak takreeban ${months} mahinay. Account/history jaldi shuru karein — achanak bari deposits refusal ki sab se bari wajah hain.`)}</p>}
@@ -352,7 +466,7 @@ function ChancenkarteTool({ L }: { L: LFn }) {
   const [stay, setStay] = useState(0);
   const [partner, setPartner] = useState(0);
   const [basic, setBasic] = useState({ qual: false, lang: false });
-  const total = recognition + german + english + experience + age + shortage + stay + partner;
+  const total = chancenkarteTotal([recognition, german, english, experience, age, shortage, stay, partner]);
   const Row = ({ label, value, set, options }: { label: string; value: number; set: (n: number) => void; options: { label: string; points: number }[] }) => (
     <fieldset className="mt-4">
       <legend className="text-sm font-semibold">{label}</legend>
@@ -426,8 +540,8 @@ function DeadlinesTool({ L }: { L: LFn }) {
   const savedAnswers = useMemo(() => loadEligibilityAnswers("study"), []);
   const quadT = (q: Quad) => L(q[0], q[1]);
   const rows = useMemo(() => STUDY
-    .map((s) => ({ s, days: daysUntil(s.deadline),
-      verdict: studyEligibility(s, savedAnswers ?? {}, quadT) }))
+    .map((s) => ({ s, days: effectiveDaysLeft(s),
+      verdict: studyEligibility(s, savedAnswers ?? {}, quadT, { nationality: loadGlobalContext().nationality }) }))
     /* Eligibility gate: with saved answers, open routes this person
        is not eligible for are hidden here too. Closed/not-open
        warnings stay, labelled not eligible, so no agent can sell
@@ -457,8 +571,8 @@ function DeadlinesTool({ L }: { L: LFn }) {
             <div className="min-w-0">
               <p className="font-bold">{displayTitle(s)}</p>
               <span className={`mt-1.5 inline-block ${eligibilityBadgeClass(savedAnswers ? verdict.state : "check")}`}>{eligibilityBadge(savedAnswers ? verdict.state : "check", quadT)}</span>
-              <p className="text-sm text-[var(--dim)]">{s.country} · {s.deadline ? `${effectiveStatus(s) === "not-open-pakistan" ? L("Eligible-country closing date", "Eligible mulkon ki closing date") : L("Deadline", "Deadline")} ${s.deadline}${isExpired(s.deadline) ? ` — ${L("passed (CLOSED)", "guzar gayi (BAND)")}` : ""}` : `${effectiveStatus(s) === "discontinued" ? L("Discontinued — no deadline.", "Discontinued — koi deadline nahi.") : L("Deadline not confirmed — check official page.", "Deadline confirm nahi — official page check karein.")} ${s.deadlineNote}`}</p>
-              <ListingWarning warning={s.warning} className="mt-2 text-sm" />
+              <p className="text-sm text-[var(--dim)]">{s.country} · {effectiveDeadline(s) ? `${effectiveStatus(s) === "not-open-pakistan" ? L("Eligible-country closing date", "Eligible mulkon ki closing date") : laterDeadlineOpen(s) ? (s.laterDeadlineChipLabel ?? L("Deadline", "Deadline")) : L("Deadline", "Deadline")} ${effectiveDeadline(s)}${isFullyExpired(s) ? ` — ${L("passed (CLOSED)", "guzar gayi (BAND)")}` : ""}` : `${effectiveStatus(s) === "discontinued" ? L("Discontinued — no deadline.", "Discontinued — koi deadline nahi.") : L("Deadline not confirmed — check official page.", "Deadline confirm nahi — official page check karein.")} ${displayDeadlineNote(s)}`}</p>
+              <ListingWarning warning={displayWarning(s)} className="mt-2 text-sm" />
               <DeadlineFeeBox facts={studyDeadlineFee(s)} L={L} compact className="mt-2" />
               <a href={s.url} target="_blank" rel="noreferrer" className="text-sm font-bold text-[var(--teal)] underline">
                 {L("Official page", "Official page")} · {L("last checked", "last checked")} {s.lastChecked}
@@ -481,7 +595,7 @@ function DeadlinesTool({ L }: { L: LFn }) {
           : L("No eligible deadline to show for your answers/search. Ineligible open routes are hidden until you tap show all above — or improve the missing piece (IELTS, marks/GPA, qualification) and check again.", "Aap ke jawabon/search ke liye dikhane ko koi eligible deadline nahi. Ineligible open routes oopar show all dabane tak chhupaye gaye hain — ya kami puri karke (IELTS, marks/GPA, qualification) dobara check karein.")}</li>}
       </ul>
       <button type="button" className={`${btnCls} mt-4`}
-        onClick={() => downloadIcs("scholarship-deadlines.ics", rows.filter((r) => r.s.deadline && !isExpired(r.s.deadline) && effectiveStatus(r.s) === "open").map((r) => ({ date: r.s.deadline!, title: `Deadline: ${r.s.title}`, description: `${studyDeadlineFee(r.s).deadline} Applying fee: ${studyDeadlineFee(r.s).applicationFee}${r.s.warning ? ` ${r.s.warning}` : ""}` })))}>
+        onClick={() => downloadIcs("scholarship-deadlines.ics", rows.filter((r) => effectiveDeadline(r.s) && !isFullyExpired(r.s) && effectiveStatus(r.s) === "open").map((r) => ({ date: effectiveDeadline(r.s) ?? "", title: `Deadline: ${displayTitle(r.s)}`, description: `${studyDeadlineFee(r.s).deadline} Applying fee: ${studyDeadlineFee(r.s).applicationFee}${displayWarning(r.s) ? ` ${displayWarning(r.s)}` : ""}` })))}>
         {L("Add deadlines to my phone calendar (.ics)", "Deadlines phone calendar mein jorein (.ics)")}
       </button>
       <SourceNote L={L}>{L("Only verified deadlines from our catalogue are counted down. 'TBA' items show the official pattern — never trust an agent's invented closing date.",
@@ -551,9 +665,8 @@ function SalaryTool({ L }: { L: LFn }) {
   const [transport, setTransport] = useState("150");
   const [other, setOther] = useState("150");
   const [remit, setRemit] = useState("1000");
-  const s = num(salary);
-  const costs = num(rent) + num(food) + num(transport) + num(other);
-  const left = s - costs;
+  const s = nonNeg(salary);
+  const { left, pctOfSalary } = salaryResult(salary, [rent, food, transport, other], remit);
   const fields: [string, string, (v: string) => void][] = [
     [L("Monthly salary (offer letter)", "Mahina salary (offer letter)"), salary, setSalary],
     [L("Rent / accommodation", "Kiraya / rehaish"), rent, setRent],
@@ -574,13 +687,13 @@ function SalaryTool({ L }: { L: LFn }) {
       </div>
       {s > 0 && (
         <div className={resultCls} role="status">
-          <p className="text-lg font-extrabold">{L("Left after living costs", "Rehne ke kharchon ke baad baaki")}: {fmt(left)} ({s > 0 ? Math.round((left / s) * 100) : 0}% {L("of salary", "salary ka")})</p>
+          <p className="text-lg font-extrabold">{L("Left after living costs", "Rehne ke kharchon ke baad baaki")}: {fmt(left)} ({pctOfSalary}% {L("of salary", "salary ka")})</p>
           <p className="mt-1 text-sm leading-relaxed">
             {left < 0
               ? L("This offer does not cover living costs — renegotiate or walk away. Do not pay an agent for a job that loses money.", "Yeh offer rehne ke kharchay poora nahi karti — dobara baat karein ya chhor dein. Nuqsan wali job ke liye agent ko paisay na dein.")
-              : num(remit) > 0 && left < num(remit)
-                ? L(`You can send home at most ${fmt(left)} — less than your ${fmt(num(remit))} goal. Check if housing/food is employer-paid in the contract.`,
-                    `Aap zyada se zyada ${fmt(left)} ghar bhej saktay hain — aap ke ${fmt(num(remit))} goal se kam. Contract mein check karein rehaish/khana employer deta hai ya nahi.`)
+              : nonNeg(remit) > 0 && left < nonNeg(remit)
+                ? L(`You can send home at most ${fmt(left)} — less than your ${fmt(nonNeg(remit))} goal. Check if housing/food is employer-paid in the contract.`,
+                    `Aap zyada se zyada ${fmt(left)} ghar bhej saktay hain — aap ke ${fmt(nonNeg(remit))} goal se kam. Contract mein check karein rehaish/khana employer deta hai ya nahi.`)
                 : L("Workable on these numbers. Still verify the employer, Permission Number and contract before paying anything.", "In numbers par kaam chal sakta hai. Phir bhi kuch pay karne se pehle employer, Permission Number aur contract verify karein.")}
           </p>
         </div>
@@ -660,7 +773,9 @@ function TimelineTool({ L }: { L: LFn }) {
         [0, L("Departure date", "Departure date")],
       ],
     };
-    return (plans[kind] ?? plans.study!).map(([d, what]) => ({ when: minus(d), iso: new Date(base.getTime() - d * 86400000).toISOString().slice(0, 10), what, past: minus(d) && new Date(base.getTime() - d * 86400000) < new Date() && d > 0 }));
+    const plan = plans[kind] ?? plans.study!;
+    const core = timelineSteps(goal, plan);
+    return plan.map(([d], i) => ({ when: minus(d), iso: core[i]?.iso ?? goal, what: core[i]?.what ?? "", past: core[i]?.past ?? false }));
   }, [goal, kind, L]);
   return (
     <div>
@@ -707,23 +822,7 @@ function TimelineTool({ L }: { L: LFn }) {
 function SchengenTool({ L }: { L: LFn }) {
   const [trips, setTrips] = useState<{ entry: string; exit: string }[]>([{ entry: "", exit: "" }]);
   const [plannedEntry, setPlannedEntry] = useState("");
-  const result = useMemo(() => {
-    const day = 86400000;
-    const stays = trips
-      .map((t) => ({ e: new Date(`${t.entry}T00:00:00`).getTime(), x: new Date(`${t.exit}T00:00:00`).getTime() }))
-      .filter((t) => Number.isFinite(t.e) && Number.isFinite(t.x) && t.x >= t.e);
-    if (stays.length === 0 && !plannedEntry) return null;
-    const ref = plannedEntry ? new Date(`${plannedEntry}T00:00:00`).getTime() : Date.now();
-    if (!Number.isFinite(ref)) return null;
-    const windowStart = ref - 179 * day;
-    let used = 0;
-    for (const s of stays) {
-      const from = Math.max(s.e, windowStart);
-      const to = Math.min(s.x, ref);
-      if (to >= from) used += Math.round((to - from) / day) + 1;
-    }
-    return { used, left: Math.max(0, 90 - used) };
-  }, [trips, plannedEntry]);
+  const result = useMemo(() => schengenResult(trips, plannedEntry), [trips, plannedEntry]);
   return (
     <div>
       <p className="text-sm leading-relaxed text-[var(--dim)]">
@@ -948,7 +1047,7 @@ function RedFlagsTool({ L }: { L: LFn }) {
     [L("Says scholarship is 'confirm' for a fee (scholarships are free to apply)", "Fee par scholarship 'confirm' kehta hai (scholarships apply free hoti hain)"), 2],
   ];
   const [checked, setChecked] = useState<boolean[]>(flags.map(() => false));
-  const score = flags.reduce((sum, [, w], i) => sum + (checked[i] ? w : 0), 0);
+  const { score } = scamResult(flags.map(([, w]) => w), checked);
   const verdict = score === 0
     ? L("No red flags ticked. Still verify everything on official sites before paying.", "Koi red flag tick nahi. Phir bhi pay karne se pehle sab official sites par verify karein.")
     : score <= 2
@@ -991,8 +1090,8 @@ function CostTool({ L }: { L: LFn }) {
   ];
   const [vals, setVals] = useState<Record<string, string>>({});
   const [agent, setAgent] = useState("");
-  const total = rows.reduce((sum, [id]) => sum + num(vals[id] ?? ""), 0);
-  const agentNum = num(agent);
+  const total = costTotal(rows.map(([id]) => vals[id] ?? ""));
+  const agentNum = nonNeg(agent);
   return (
     <div>
       <p className="text-sm leading-relaxed text-[var(--dim)]">{L("Official fee software batata hai — neeche chip dabayein, rakam khud bhar jayegi. Baaki kharchay nahi pata to 0 chhor dein, total mein shamil nahi honge. Agent ka extra alag dikhta hai.", "Official fee software batata hai — neeche chip dabayein, rakam khud bhar jayegi. Baaki kharchay nahi pata to 0 chhor dein, total mein shamil nahi honge. Agent ka extra alag dikhta hai.")}</p>
@@ -1025,7 +1124,7 @@ function CostTool({ L }: { L: LFn }) {
         <p className="text-sm font-bold uppercase tracking-wide text-[var(--dim)]">{L("Your real total cost", "Aap ka asal kul kharcha")}</p>
         <p className="mt-1 text-3xl font-extrabold">PKR {fmt(total)}</p>
         <ul className="mt-2 space-y-1 text-sm">
-          {rows.map(([id, label]) => <li key={id} className="flex justify-between gap-3"><span>{label}</span><strong>PKR {fmt(num(vals[id] ?? ""))}</strong></li>)}
+          {rows.map(([id, label]) => <li key={id} className="flex justify-between gap-3"><span>{label}</span><strong>PKR {fmt(nonNeg(vals[id] ?? ""))}</strong></li>)}
         </ul>
         {agentNum > 0 && <p className="mt-3 rounded-xl bg-[#b3261e]/10 p-3 font-semibold text-[var(--red)]">{L(`Agent extra: PKR ${fmt(agentNum)} — this is not an official fee. You can apply yourself and keep this money.`, `Agent extra: PKR ${fmt(agentNum)} — ye official fee nahi hai. Aap khud apply karke ye paisay bacha saktay hain.`)}</p>}
         <p className="mt-2 text-xs text-[var(--dim)]">{L("Estimate from your typed amounts. Always confirm fees on the official portal before paying anyone.", "Ye aap ke likhe amounts ka estimate hai. Kisi ko pay karne se pehle fees official portal par lazmi confirm karein.")}</p>
@@ -1045,7 +1144,8 @@ export function ToolsHub({ L, lang, saved = [], invalidate }: { L: LFn; lang?: s
     { id: "cost", icon: Calculator, title: L("Real Total Cost Calculator", "Asal Kul Kharcha Calculator"), desc: L("Official fees + tests + documents + travel, clearly separated", "Official fees + tests + documents + travel, saaf alag alag"), render: () => <CostTool L={L} /> },
     { id: "ielts", icon: Languages, title: L("IELTS Band Calculator", "IELTS Band Calculator"), desc: L("Overall band with official rounding + target gap", "Official rounding ke saath overall band + target gap"), render: () => <IeltsTool L={L} /> },
     { id: "marks", icon: GraduationCap, title: L("Marks % / GPA / German Grade", "Marks % / GPA / German Grade"), desc: L("Percentage, CGPA and German grade estimate", "Percentage, CGPA aur German grade estimate"), render: () => <MarksTool L={L} /> },
-    { id: "age", icon: Timer, title: L("Age + Passport Validity", "Umar + Passport Validity"), desc: L("Exact age on any date; 6-month passport rule", "Kisi date par exact umar; 6-month passport rule"), render: () => <AgeTool L={L} /> },
+    { id: "age", icon: Timer, title: L("Exact Age Calculator", "Exact Umar Calculator"), desc: L("Exact age on any date, for age limits", "Kisi date par exact umar, age limits ke liye"), render: () => <AgeTool L={L} /> },
+    { id: "passport-expiry", icon: Stamp, title: L("Passport & Document Expiry Checker", "Passport & Document Expiry Checker"), desc: L("Passport validity, blank pages, language/medical/police expiry — dates only", "Passport validity, blank pages, language/medical/police expiry — sirf dates"), render: () => <PassportExpiryTool L={L} /> },
     { id: "currency", icon: Coins, title: L("PKR Currency Converter", "PKR Currency Converter"), desc: L("Official fees rupay mein — rate software batata hai", "Official fees rupay mein — rate software batata hai"), render: () => <CurrencyTool L={L} /> },
     { id: "funds", icon: Wallet, title: L("Proof-of-Funds Planner", "Proof-of-Funds Planner"), desc: L("Blocked account target, shortfall, saving months", "Blocked account target, kami, saving mahinay"), render: () => <FundsTool L={L} /> },
     { id: "chancenkarte", icon: BadgeEuro, title: L("Germany Chancenkarte Points", "Germany Chancenkarte Points"), desc: L("Official 6-point checker, step by step", "Official 6-point checker, step by step"), render: () => <ChancenkarteTool L={L} /> },
@@ -1071,7 +1171,7 @@ export function ToolsHub({ L, lang, saved = [], invalidate }: { L: LFn; lang?: s
   const [active, setActive] = useState("cost");
   const [toolOpen, setToolOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const synonyms: Record<string, string> = { paisa: "savings money", saving: "savings", family: "family spouse children", supervisor: "supervisor phd professor", proposal: "proposal research phd", official: "official websites government", practice: "practice form", arrival: "first 30 days", check: "final mistake check" };
+  const synonyms: Record<string, string> = { paisa: "savings money", saving: "savings", family: "family spouse children", supervisor: "supervisor phd professor", proposal: "proposal research phd", official: "official websites government", practice: "practice form", arrival: "first 30 days", check: "final mistake check", passport: "passport document expiry blank pages", expiry: "passport document expiry", blank: "passport blank pages" };
   const visible = tools.filter((t) => !query || query.toLowerCase().split(/\s+/).every((w) => `${t.title} ${t.desc} ${synonyms[w] ?? ""}`.toLowerCase().includes(w) || (synonyms[w] ?? "").split(" ").some((x) => `${t.title} ${t.desc}`.toLowerCase().includes(x))));
   const current = tools.find((t) => t.id === active) ?? tools[0]!;
   return (
@@ -1146,6 +1246,28 @@ export function ToolsHub({ L, lang, saved = [], invalidate }: { L: LFn; lang?: s
             ["UK Graduate visa length by application date: 2 years if you apply by 31 Dec 2026; 18 months from 1 Jan 2027 (bachelor's/master's/other eligible non-doctoral); PhD 3 years · fee £937 + health surcharge £2,070 / £1,552.50 / £3,105", "GOV.UK Graduate visa (official)", "29 Dec 2026"],
             ["Ireland Critical Skills €40,904 / €36,848 / €68,911", "enterprise.gov.ie (Government of Ireland)", "17 Dec 2026"],
             ["Netherlands salary criteria from 1 Jan 2027 (gross/month, no holiday allowance): Highly Skilled Migrant €6,168 / €4,523 / €3,241 · EU Blue Card €6,168 / reduced €4,935 — application date decides (2026 figures were €5,942 / €4,357 / €3,122 and €5,942 / €4,754)", "IND ind.nl", "29 Dec 2026"],
+            ["Belgium salary thresholds — region of principal place of work decides, no flat national figure: Flanders €50,278 / reduced €40,222.40 / Blue Card €65,362 / managerial €80,445 a year (divide by 13.92 local, 12 posting) · Wallonia €54,709 (under 30 €43,767) / Blue Card €70,741 (€56,593 under 3 years' experience) / management €91,275 a year · Brussels basic monthly only, subject to regional government approval: €4,015.44 / Blue Card €5,148.00 / management €7,207.20 a month", "Official regional pages: vlaanderen.be · emploi.wallonie.be · economie-emploi.brussels", "29 Dec 2026"],
+            ["Austria salary thresholds from 1 Jan 2027: EU Blue Card €57,791/year across 14 payments (old 2026: €55,678) · Red-White-Red other key workers €3,705/month plus special payments (old 2026: €3,465) — official portal still showed 2026 figures on 29 Dec 2026, confirm updated page", "migration.gv.at (official Austrian migration portal)", "29 Dec 2026"],
+            ["Poland from 1 Jan 2027: temporary residence-and-work pay at least PLN 4,950 gross/month any hours/contract type (old 2026: PLN 4,806) · minimum hourly PLN 32.30 · EU Blue Card salary for applications submitted in 2026 at least 160,264.08 PLN/year gross (monthly above 13,355.34 PLN), 2027 amount not published yet — check official · Blue Card fee exactly 440 PLN in advance on submission; single-permit fee separate, check official · Blue Card needs legal residence in Poland when you apply (not directly from Pakistan), contract at least 6 months, employer signs Annex No. 1 in MOS first, processing 60 days after complete application, permit employment + 3 months max 3 years", "mos.cudzoziemcy.gov.pl (official MOS, incl. Blue Card Q&A) · gov.pl minimum wage", "29 Dec 2026"],
+            ["Sweden work salary floor from 1 Jun 2026: SEK 34,470/month before tax (90% of median SEK 38,300) · exempt occupations/groups SEK 28,725/month (75%) · extensions from 2 Dec 2026 meet the new requirement (old 80% SEK 30,640/month, labelled old) · EU Blue Card SEK 53,625/month · median updates every June, SEK 34,470 is not a fixed 2027 figure", "migrationsverket.se (Swedish Migration Agency)", "30 Dec 2026"],
+            ["France talent thresholds: salarié qualifié €39,582/year (France master's / innovative-company R&D / intra-group transfer only, not a general foreign-degree route) · EU Blue Card €59,373/year, contract 6+ months, degree 3+ years or qualifying experience · arrêté 21 Aug 2025 reference salary, old 2x SMIC gone · founder resources €22,768.20/year (SMIC at 1 Dec 2026)", "service-public.gouv.fr (Service Public)", "30 Dec 2026"],
+            ["Spain highly qualified: EU Blue Card general and national permit both €41,356.36/year · reduced Blue Card €33,085.09/year only for qualification within 3 years or Group 1-2 shortage (national: no reduced figure) · old €54,142 / €40,077 / €39,269.92 labelled old · no invented 2027 figure, update after INE survey expected mid-2027 · SMI from 1 Jan 2027 €1,286/month in 14 payments (€18,004/year); Digital Nomad income €3,000.67/month — see dedicated Spain Digital Nomad route", "inclusion.gob.es (Ministry of Inclusion, sheet 66 / UGE)", "30 Dec 2026"],
+            ["Spain Digital Nomad (international teleworker): income €3,000.67/month from 1 Jan 2027 = 200% of SMI (€1,286/month in 14 payments = €18,004/year, annualised over 12 months) · remote only via computer/telematic/telecommunications for company outside Spain, company activity at least 1 year, relationship at least 3 months · employee foreign company only, professional Spanish-company work max 20% professional-only · UGE initial fee exactly €73.26, consular visa fee check official consulate page · income is not a fee", "inclusion.gob.es UGE teleworkers page + official teleworker FAQ (Ministry of Inclusion)", "30 Dec 2026"],
+            ["Italy work: EU Blue Card no fixed statutory amount — collective-agreement pay not below ISTAT average, guidance about €36,278–€36,300/year (earlier about €35,500), changes with ISTAT data, contract 6+ months, outside quota · Decreto Flussi 2027 quota 165,850 entries (76,200 non-seasonal / 89,000 seasonal / 650 self-employed), employer-led, worker does not apply directly, quota-slot scam warning", "esteri.it (Italian Foreign Ministry) · Interior Ministry Flussi 2026–2028", "30 Dec 2026"],
+            ["Portugal work: minimum wage €920/month in 2026, €970/month from 1 Jan 2027 approved Council of Ministers 16 Dec 2026 (decree-law publication to confirm) · D1 no salary multiple beyond minimum wage · D3 1.5x national average or 3x IAS (IAS 2026 €537.13 = €1,611.39/month, not a 2027 floor; shortage 1.2x or 2x IAS) · EU Blue Card no IAS alternative, 1.5x average / shortage 1.2x, AIMA €2,157/month, shortage €1,725.60, 2023 salary data caveat", "aima.gov.pt (AIMA) · Portuguese foreign-ministry visa portal", "30 Dec 2026"],
+            ["Czechia work: Employee Card listed vacancy, at least 15 hours/week, minimum wage CZK 22,400/month in 2026, CZK 24,900/month from 1 Jan 2027 (CZK 148.30/hour) · EU Blue Card CZK 73,823 gross/month (CZK 885,870/year = 1.5x announced average CZK 590,580) only for decisions 1 May 2026–30 Apr 2027, changes every May, decision date counts not filing, contract 6+ months full statutory hours · fees CZK 5,000 abroad / CZK 2,500 in Czechia", "ipc.gov.cz (Czech Ministry of the Interior)", "30 Dec 2026"],
+            ["Greece work: minimum wage \u20ac920/month from 1 Apr 2026 in 14 payments (\u20ac12,880/year), no change on 1 Jan 2027, no invented 2027 minimum \u00b7 EU Blue Card 1.6x average gross annual salary, contract 6+ months, valid 3 years, portal \u20ac31,918.83 is a 2024 figure not current 2027 \u00b7 Metaklisi employer/quota-led, 2026 quota 94,240 (44,240 dependent / 48,000 seasonal / 2,000 highly qualified), 2027 quota not announced, worker does not apply directly, quota scam warning", "ypergasias.gov.gr (Greek Ministry of Labour) \u00b7 EU Immigration Portal Greece", "30 Dec 2026"],
+            ["Malta work: Single Permit no named salary floor \u00b7 minimum wage \u20ac229.44/week in 2026, \u20ac239.85/week from 1 Jan 2027 (legal notice 24 Dec 2026) \u00b7 Key Employee \u20ac45,000/year, Specialist \u20ac30,000/year \u00b7 EU Blue Card 1.5x average, Identit\u00e0 publishes no euro amount, portal \u20ac34,956 is 2024-based not fixed 2027 \u00b7 fee today \u20ac600, announced \u20ac800 + \u20ac400/year adult contribution not law yet (Parliament resumes 11 Jan 2027)", "identita.gov.mt (Identit\u00e0 Malta) \u00b7 EU Immigration Portal Malta", "30 Dec 2026"],
+            ["Hungary work: EU Blue Card HUF 1,091,244/month from 1 Jan 2027 (listed health HUF 872,995/month), contract 6+ months, applies to cards valid in 2027 and 2026-filed cases decided in 2027, 2026 figures old \u00b7 minimum wage HUF 347,000/month, guaranteed HUF 396,000/month \u00b7 guest-worker closed to new applicants from 6 Jun 2026, ordinary route only Armenia/Georgia/Philippines \u2014 Pakistan not eligible \u00b7 2027 quota 10,000 including extensions, quota scam warning", "oif.gov.hu (OIF Hungary)", "30 Dec 2026"],
+                        ["Romania work: aviz de munc\u0103 ended 27 Apr 2026 (Ordinance 32/2026), WorkinRomania D/AM1 highly qualified 6+ months / D/AM2 permanent-seasonal only on 372-occupation shortage list \u00b7 2026 quota 90,000, 2027 quota 80,000 draft only not adopted \u00b7 minimum wage RON 4,325/month from 1 Jul 2026, same 1 Jan 2027 \u00b7 D/AM1 floor average gross RON 9,192/month in 2026, RON 9,649 for 2027 not in force without published-law confirmation \u00b7 employer/agency files, quota-slot scam warning", "workinromania.gov.ro (official WorkinRomania)", "31 Dec 2026"],
+            ["Croatia work: minimum wage \u20ac1,050/month to \u20ac1,130/month on 1 Jan 2027, night/Sunday/overtime excluded, sector agreement may set higher \u00b7 ordinary permit usually HZZ labour-market test \u00b7 EU Blue Card no test, contract 6+ months, 1.5x previous year's average = \u20ac3,024/month dated 2026 reference, \u20ac2,419.20/month qualification within 3 years, no invented 2027 figure \u00b7 fees \u20ac74.32 + \u20ac31.85 (\u20ac59.73 accelerated) + \u20ac9.29", "mup.gov.hr (Croatian Ministry of the Interior)", "31 Dec 2026"],
+            ["Lithuania work: minimum wage \u20ac1,245/month (\u20ac7.61/hour) from 1 Jan 2027, alone does not satisfy immigration tests \u00b7 2027 quota 25,500, 2026 exhausted Sep 2026 \u00b7 ordinary matching qualification or 1 year experience in 3 years or pay \u20ac2,411.40/month, post-quota \u20ac2,893.68/month, listed shortage 1x average \u00b7 EU Blue Card outside quota \u20ac3,617.10/month, shortage \u20ac2,893.68/month, contract 6+ months \u00b7 average figures May 2026, change spring 2027, not fixed 2027", "home-affairs.ec.europa.eu EU Immigration Portal Lithuania \u00b7 Migration Department/MIGRIS fee check official", "31 Dec 2026"],
+            ["Bulgaria work: minimum wage \u20ac620.20/month to \u20ac660/month on 1 Jan 2027 \u00b7 Single Permit employer-led, labour-market test, headcount quota 20% average headcount (35% SME), up to 3 years \u00b7 EU Blue Card outside quota, contract 6+ months, salary at least 1.5x national average \u2014 formula, about \u20ac2,120/month December 2026 estimate, not fixed 2027 \u00b7 Blue Card fee \u20ac55 exact, quota scam warning", "home-affairs.ec.europa.eu EU Immigration Portal Bulgaria", "31 Dec 2026"],
+            ["Estonia work: ordinary floor \u20ac2,092/month applications 5 Mar 2026\u2013Mar 2027, resets Mar 2027 \u00b7 EU Blue Card outside quota \u20ac3,138/month, listed occupations \u20ac2,594/month, contract 6+ months \u00b7 shortage route from 1 Jan 2027 listed industries 0.8x \u20ac1,674/month, cap 2,569 draft/proposed not settled, official final check \u00b7 minimum wage separate from permit rule \u00b7 fee \u20ac250/\u20ac280 exact", "politsei.ee (Police and Border Guard Board) \u00b7 EU Immigration Portal Estonia", "31 Dec 2026"],
+            ["Slovakia work: minimum wage \u20ac915/month to \u20ac972/month in 2027, Study NSP separate \u00b7 EU Blue Card 1.2x previous-year average (recent graduate 1.0x), contract 6+ months, card up to 5 years, fee \u20ac250 exact \u00b7 2026 floor \u20ac1,944 (graduate \u20ac1,620), 2027 interim \u20ac1,994.40 (graduate \u20ac1,662) not confirmed final \u00b7 yearly maximum on ordinary confirmations may be set from 1 Jan 2027, none published, Blue Card outside cap", "mic.iom.sk (IOM Slovakia) \u00b7 EU Immigration Portal Slovakia", "31 Dec 2026"],
+                        ["Cyprus work: Republic only, north not covered, not Schengen \u00b7 minimum wage \u20ac979/month hiring, \u20ac1,088/month after 6 months \u00b7 general permit employer-led labour-market test, fees \u20ac120/\u20ac130/\u20ac70 exact \u00b7 BFU highly-paid \u20ac2,500/month, contract 2+ years, no labour test, \u20ac2,000 grace ended 31 Dec 2026 \u00b7 EU Blue Card only ICT/pharmaceutical research/maritime (not captains/crew), other sectors quota zero, \u20ac43,632/year decree-set, contract 6+ months, decision 90 days", "gov.cy (Cyprus Migration Department)", "31 Dec 2026"],
+            ["Latvia work: minimum wage \u20ac780/month, not the permit floor \u00b7 ordinary permit up to 1 year, NVA vacancy test, sector pay rule at least \u20ac1,815/month where it applies \u00b7 EU Blue Card 2 years \u20ac2,723/month (1.5x), shortage \u20ac2,178/month (1.2x), from 1 Apr 2026 resets every 1 Apr, no NVA opinion, no invented 2027 figure \u00b7 fees \u20ac160/\u20ac280/\u20ac560, Blue Card \u20ac160/\u20ac280 exact \u00b7 confirm competent Latvian mission officially", "pmlp.gov.lv (OCMA) \u00b7 lm.gov.lv (Ministry of Welfare)", "31 Dec 2026"],
+            ["Slovenia work: minimum wage \u20ac1,481.88/month in 2026, no invented 2027 figure \u00b7 single permit first up to 2 years, renewal up to 3 years, ESS consent mandatory, labour test normally, shortage-exemption decree to 31 Dec 2026 not current 2027 until renewal confirmed \u00b7 EU Blue Card average gross salary itself, about \u20ac2,536/month dated 2025 average, contract 6+ months, ESS check applies \u00b7 fees \u20ac70 / embassy \u20ac102 / card \u20ac15.47 exact, no-contract scam warning", "infotujci.si \u00b7 EU Immigration Portal Slovenia", "31 Dec 2026"],
             ["Canada study/work biometrics CAD 85 where required", "canada.ca (IRCC)", "17 Dec 2026"],
             ["USA student/work visa fees — verify exact category", "travel.state.gov (US Department of State)", "17 Dec 2026"],
             ["AUS tuition AED 110,876/year; President's Scholarship 100%", "aus.edu official tuition/scholarships pages", "17 Dec 2026"],

@@ -8,7 +8,7 @@ Search, Trash2, TriangleAlert, Undo2, Volume2, Wallet
 import { pick, fmtDate, localeForLang, type Lang, type Quad, speechLangFor } from "./i18n";
 import {
 ALL_FIELD_LABELS, JOB_CHANNELS, STUDY, TRADES,
-daysUntil, isExpired, listingFieldTier, verifiedFields,
+displayDeadlineNote, displayTitle, displayWarning, effectiveDeadline, effectiveDaysLeft, isFullyExpired, listingFieldTier, verifiedFields,
 } from "./catalogue";
 import { ROUTES, type RouteId } from "./file-tools";
 import { ageFromDob, type ScanFields } from "./document-scan";
@@ -929,7 +929,7 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
     : desiredLevel ? desiredLevel[0]!.toUpperCase() + desiredLevel.slice(1) : "next";
   const nationality = ctx?.nationality || p.nationality;
   const studyScored = STUDY
-    .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isExpired(s.deadline))
+    .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isFullyExpired(s))
     .filter((s) => nationality === "Pakistan" || !isPakistanOnlyText(`${s.title} ${s.eligibility}`))
     .filter((s) => studyCountryInScope(s.country, p.country))
     .filter((s) => !p.field || listingFieldTier(s, p.field) !== "none" || s.subjects.includes("All subjects"))
@@ -978,9 +978,9 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
       }
       if (s.scholarship) missing.push(t(["Scholarship is competitive and never guaranteed. Apply to 2–3 options.", "Scholarship mein muqabla hota hai, guarantee kabhi nahi. 2–3 options mein apply karein.", "اسکالرشپ میں مقابلہ ہوتا ہے، ضمانت کبھی نہیں۔ 2–3 آپشنز میں اپلائی کریں۔", "المنحة تنافسية وغير مضمونة أبداً. قدّم لخيارين أو ثلاثة."]));
       if (passportGap) missing.push(passportGap);
-      const d = daysUntil(s.deadline);
+      const d = effectiveDaysLeft(s);
       if (d !== null && d >= 0 && d <= 45) missing.push(t([`Only ${d} days left. Start today.`, `Sirf ${d} din baqi hain. Aaj hi shuru karein.`, `صرف ${d} دن باقی ہیں۔ آج ہی شروع کریں۔`, `تبقّى ${d} يوماً فقط. ابدأ اليوم.`]));
-      let verdict = studyEligibility(s, studyAnswers, t, { preferences: true });
+      let verdict = studyEligibility(s, studyAnswers, t, { preferences: true, nationality });
       if (p.field && !verifiedFields(s).includes(p.field)) {
         const related = listingFieldTier(s, p.field) === "related";
         verdict = capCheck(verdict, related
@@ -1003,15 +1003,15 @@ function buildOpportunities(p: Profile, t: (q: Quad) => string, lang: Lang, ctx?
     const merged = mergeVerdict(why, missing, verdict);
     out.push({
       key: `study-${s.id}`, door: "study", closest: false, eligibility: verdict.state, deadlineText: studyDeadlineFee(s).deadline, applicationFee: studyDeadlineFee(s).applicationFee,
-      title: `${s.title} — ${s.country}`,
+      title: `${displayTitle(s)} — ${s.country}`,
       why: merged.why, missing: merged.missing,
       cost: `${studyApplicationFeeText(s).startsWith("FREE") ? t(["Applying is free. ", "Apply free hai. ", "اپلائی مفت ہے۔ ", "التقديم مجاني. "]) : ""}${firstSentence(s.funding)} ${t(["Other real costs (documents, test, travel) are separate — confirm the full cost on the official call before applying.", "Baqi asal kharchay (documents, test, safar) alag hain — apply se pehle official call par kul kharcha confirm karein.", "باقی اصل اخراجات (دستاویزات، ٹیسٹ، سفر) الگ ہیں — اپلائی سے پہلے سرکاری کال پر کل لاگت تصدیق کریں۔", "التكاليف الحقيقية الأخرى (مستندات، اختبار، سفر) منفصلة — أكّد التكلفة الكاملة في الإعلان الرسمي قبل التقديم."])}`,
       lastDate: s.deadline
-        ? `${fmtDate(s.deadline, localeForLang(lang))}. ${firstSentence(s.deadlineNote)}`
-        : `Deadline not confirmed — check official page. ${firstSentence(s.deadlineNote)}`,
+        ? `${fmtDate(effectiveDeadline(s) ?? s.deadline, localeForLang(lang))}. ${firstSentence(displayDeadlineNote(s))}`
+        : `Deadline not confirmed — check official page. ${firstSentence(displayDeadlineNote(s))}`,
       nextStep: s.steps[0] ?? t(["Open the official site below.", "Neeche official site kholein.", "نیچے سرکاری ویب سائٹ کھولیں۔", "افتح الموقع الرسمي أدناه."]),
       process: [...s.steps, ...finalSteps],
-      url: s.url, source: s.source, checked: s.fieldChecked ?? s.lastChecked, warning: s.warning,
+      url: s.url, source: s.source, checked: s.fieldChecked ?? s.lastChecked, warning: displayWarning(s),
       docsRoute: "study",
     });
   }

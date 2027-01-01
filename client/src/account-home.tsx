@@ -137,13 +137,13 @@ export function AccountHome(props: {
   const [notice, setNotice] = useState("");
 
   const interests = useQuery({
-    queryKey: ["my-interests"],
+    queryKey: ["my-interests", getSessionToken()],
     queryFn: () => api.getMyInterests({ token: getSessionToken() || undefined }),
     enabled: props.signedIn,
     staleTime: 30_000,
   });
   const inbox = useQuery({
-    queryKey: ["my-inbox"],
+    queryKey: ["my-inbox", getSessionToken()],
     queryFn: () => api.getMyInbox({ token: getSessionToken() || undefined }),
     enabled: props.signedIn,
     staleTime: 30_000,

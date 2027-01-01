@@ -7,6 +7,7 @@ import { FlagCircle } from "./flag-circle";
 import { PhotoImg } from "./photo-img";
 import { DeadlineFeeBox, OFFICIAL_INFO_LINK_FACTS } from "./deadline-fee";
 import { StructuredText } from "./structured-text";
+import { scopedGet, scopedSet } from "./device-owner";
 
 // Global-first foundation (owner order, 18 Dec 2026): before Study/Work we
 // ask region -> country you live in -> your nationality/passport -> where
@@ -29,7 +30,7 @@ export const EMPTY_GLOBAL: GlobalContext = { region: "", residence: "", national
 const LS_KEY = "global-context-v1";
 export function loadGlobalContext(): GlobalContext {
   try {
-    const raw = localStorage.getItem(LS_KEY);
+    const raw = scopedGet(LS_KEY);
     if (raw) {
       const p = JSON.parse(raw) as Partial<GlobalContext>;
       const destination = p.destination ?? "any";
@@ -46,7 +47,7 @@ export function loadGlobalContext(): GlobalContext {
   return EMPTY_GLOBAL;
 }
 export function saveGlobalContext(ctx: GlobalContext) {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(ctx)); } catch { /* ignore */ }
+  scopedSet(LS_KEY, JSON.stringify(ctx));
 }
 
 export interface Region { id: string; label: Quad; examples: string; countries: string[] }

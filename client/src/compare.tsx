@@ -109,9 +109,16 @@ export function deadlineChipKind(
   deadline: string | null | undefined,
   status?: string,
 ): { kind: DeadlineChipKind; days: number | null } {
-  const days = daysLeftUntil(deadline);
+  const rawDays = daysLeftUntil(deadline);
   if (status === "closed" || status === "discontinued" || status === "not-open-pakistan")
-    return { kind: "closed", days };
+    return { kind: "closed", days: rawDays };
+  // Cutoff-aware status wins over the local calendar date (1 Jan
+  // 2027 timezone fix): callers pass effectiveStatus(), which
+  // compares the explicit official cutoff instant where one is
+  // verified. An "open" listing whose stated date is already
+  // yesterday locally (east of Europe, cutoff not yet reached in
+  // absolute time) is closing now — 0 days — never CLOSED.
+  const days = status === "open" && rawDays !== null && rawDays < 0 ? 0 : rawDays;
   if (days !== null && days < 0) return { kind: "closed", days };
   if (days === null || status === "upcoming" || status === "unconfirmed")
     return { kind: "check", days };

@@ -11,6 +11,7 @@
 import { useEffect, useState } from "react";
 import { BadgeCheck, Landmark, ShieldAlert, Sparkles } from "lucide-react";
 import type { Quad } from "./i18n";
+import { scopedGet, scopedSet } from "./device-owner";
 
 type T = (q: Quad) => string;
 
@@ -87,7 +88,7 @@ export function SelfTrackingTimeline({ t, storageKey, applyBy }: { t: T; storage
   const [done, setDone] = useState<boolean[]>(() => STAGES.map(() => false));
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(key);
+      const raw = scopedGet(key);
       if (raw) {
         const parsed = JSON.parse(raw) as unknown;
         if (Array.isArray(parsed)) setDone(STAGES.map((_, i) => parsed[i] === true));
@@ -97,7 +98,7 @@ export function SelfTrackingTimeline({ t, storageKey, applyBy }: { t: T; storage
   const toggle = (i: number, value: boolean) => {
     setDone((prev) => {
       const next = prev.map((v, j) => (j === i ? value : v));
-      try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* ignore */ }
+      scopedSet(key, JSON.stringify(next));
       return next;
     });
   };

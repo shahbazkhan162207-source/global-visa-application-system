@@ -99,6 +99,27 @@
       "when": 1798533228652,
       "tag": "0014_account_inbox_reads_and_apple_login",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798633392499,
+      "tag": "0015_automation_registry_runs_review_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1798633849105,
+      "tag": "0016_automation_learning_loop_signals",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1798714517427,
+      "tag": "0017_university_directory_snapshot_and_apple_subject_unique",
+      "breakpoints": true
     }
   ]
 }

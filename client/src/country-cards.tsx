@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { pick, type Lang, type Quad } from "./i18n";
-import { STUDY, daysUntil, effectiveStatus, fundingKind } from "./catalogue";
+import { STUDY, effectiveDeadline, effectiveDaysLeft, effectiveStatus, fundingKind } from "./catalogue";
 import { studyApplicationFeeText } from "./deadline-fee-core";
 import { ALL_COUNTRIES_SORTED } from "./global-flow";
 import { FilterChips, type ChipId } from "./compare-shift";
@@ -274,16 +274,16 @@ export function PopularCountryCards(props: {
     const live = STUDY.filter((x) =>
       ALL_COUNTRIES_SORTED.includes(x.country)
       && (effectiveStatus(x) === "open" || effectiveStatus(x) === "upcoming")
-      && (daysUntil(x.deadline) === null || (daysUntil(x.deadline) ?? -1) >= 0));
+      && (effectiveDaysLeft(x) === null || (effectiveDaysLeft(x) ?? -1) >= 0));
     const byCountry = new Map<string, number>();
     for (const x of live) {
       const match = chip === "deadline"
-        ? effectiveStatus(x) === "open" && x.deadline !== null && (daysUntil(x.deadline) ?? 999) <= 90
+        ? effectiveStatus(x) === "open" && effectiveDeadline(x) !== null && (effectiveDaysLeft(x) ?? 999) <= 90
         : chip === "scholarship" ? x.scholarship
         : chip === "fully" ? fundingKind(x) === "fully-funded"
         : studyApplicationFeeText(x).startsWith("FREE");
       if (!match) continue;
-      const key = chip === "deadline" ? (daysUntil(x.deadline) ?? 999) : 0;
+      const key = chip === "deadline" ? (effectiveDaysLeft(x) ?? 999) : 0;
       if (!byCountry.has(x.country) || key < (byCountry.get(x.country) ?? 999)) {
         byCountry.set(x.country, key);
       }

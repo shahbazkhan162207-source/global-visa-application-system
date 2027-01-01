@@ -14,10 +14,11 @@
    success percentage or guarantee is ever produced. Guidance only. */
 import type { Quad } from "./i18n";
 import {
-  effectiveStatus, fundingKind, isExpired,
+  effectiveStatus, fundingKind, isFullyExpired, laterDeadlineOpen,
   type JobChannel, type StudyListing,
 } from "./catalogue";
 import { requirementFor } from "./requirements";
+import { scopedGet, scopedSet } from "./device-owner";
 import { exactSubfieldsOf, listingMatchesFieldSelection, listingMatchesLevel, listingMatchesSubfield, parseSelection } from "./field-groups";
 
 export type EligibilityState = "yes" | "check" | "no";
@@ -47,15 +48,15 @@ export const eligibilityBadgeClass = (state: EligibilityState): string =>
 const LS_KEY = "gvas-eligibility-v1";
 export function saveEligibilityAnswers(door: string, answers: Record<string, string>): void {
   try {
-    const raw = localStorage.getItem(LS_KEY);
+    const raw = scopedGet(LS_KEY);
     const all = raw ? (JSON.parse(raw) as Record<string, Record<string, string>>) : {};
     all[door] = { ...answers };
-    localStorage.setItem(LS_KEY, JSON.stringify(all));
+    scopedSet(LS_KEY, JSON.stringify(all));
   } catch { /* private mode — gating still works inside the Guide */ }
 }
 export function loadEligibilityAnswers(door: string): Record<string, string> | null {
   try {
-    const raw = localStorage.getItem(LS_KEY);
+    const raw = scopedGet(LS_KEY);
     if (!raw) return null;
     const all = JSON.parse(raw) as Record<string, Record<string, string>>;
     const a = all[door];
@@ -108,9 +109,47 @@ export function studyEligibility(
   const downgrade = (to: "check" | "no") => { if (to === "no" || state === "yes") state = to; };
   const fail = (note: Quad): EligibilityVerdict => ({ state: "no", notes: [t(note)] });
 
+  /* Pakistan-only routes (found in the 100 demo-user test,
+     30 Dec 2026): CSC via HEC, US–Pakistan Knowledge Corridor and
+     the DAAD Pakistan programmes page are for Pakistani nationals.
+     A known non-Pakistani nationality must never see them as an
+     option; unknown nationality stays check-official via notes. */
+  const PAKISTAN_ONLY_STUDY = new Set([
+    "csc-china-hec", "us-pak-knowledge-corridor", "daad-database",
+  ]);
+  if (PAKISTAN_ONLY_STUDY.has(s.id) && opts?.nationality && opts.nationality !== "Pakistan") {
+    return fail(q("This route is only for Pakistani nationals — it is hidden for your nationality. Look at the other routes for this country.",
+      "Yeh route sirf Pakistani nationals ke liye hai — aap ki nationality ke liye chhupaya gaya hai. Is mulk ke doosre routes dekhein."));
+  }
+
   const status = effectiveStatus(s);
-  if (status === "closed" || status === "discontinued" || status === "not-open-pakistan" || isExpired(s.deadline)) {
+  if (status === "closed" || status === "discontinued" || status === "not-open-pakistan" || isFullyExpired(s)) {
     return fail(q("Not open to apply now — do not pay anyone for this route.", "Abhi apply ke liye open nahi — is route ke liye kisi ko paisay na dein."));
+  }
+  /* Split deadline (EMLE, 31 Dec 2026): once the non-European date
+     passes, only European-category passports (EU Member State or
+     North Macedonia, Serbia, Iceland, Liechtenstein, Norway,
+     Türkiye — official EMLE category list) can still apply, to
+     15 Jan 2027. Everyone else, Pakistan included, is closed. */
+  if (s.id === "emle-erasmus" && laterDeadlineOpen(s)) {
+    const EUROPEAN = new Set([
+      "Austria", "Belgium", "Bulgaria", "Croatia", "Cyprus", "Czechia",
+      "Denmark", "Estonia", "Finland", "France", "Germany", "Greece",
+      "Hungary", "Ireland", "Italy", "Latvia", "Lithuania", "Luxembourg",
+      "Malta", "Netherlands", "Poland", "Portugal", "Romania", "Slovakia",
+      "Slovenia", "Spain", "Sweden",
+      "North Macedonia", "Serbia", "Iceland", "Liechtenstein", "Norway",
+      "Turkey (Türkiye)", "Türkiye", "Turkey",
+    ]);
+    if (opts?.nationality && !EUROPEAN.has(opts.nationality)) {
+      return fail(q("Non-European deadline passed 31 December 2026 — only European applicants remain open to 15 January 2027. Do not pay anyone claiming late entry.",
+        "Non-European deadline 31 December 2026 guzar gayi — sirf European applicants 15 January 2027 tak open hain. Late entry ka wada karne wale ko paisay na dein."));
+    }
+    if (!opts?.nationality) {
+      downgrade("check");
+      notes.push(t(q("Non-European deadline passed 31 December 2026; European applicants only to 15 January 2027 — check your category on the official EMLE page.",
+        "Non-European deadline 31 December 2026 guzar gayi; sirf European applicants 15 January 2027 tak — apni category official EMLE page par check karein.")));
+    }
   }
   if (status === "upcoming") {
     downgrade("check");
@@ -416,8 +455,138 @@ export function workEligibility(
   }
   const degreeRoute = /degree|graduate|highly qualified|highly skilled|professional|critical skills|blue card/.test(text);
   const healthPro = /doctor|nurse|health professional/.test(text) && /qualified|registration|professional/.test(text);
+  /* Dedicated Belgium / Austria / Poland Work cards (29 Dec 2026
+     trade-gating fix): shown for every trade so selecting that
+     country never gives a blank/generic-only result, but never as
+     guaranteed eligible. Belgium/Austria are always check-if-you-
+     qualify (diploma/region threshold/employer single permit;
+     points/salary/labour-market test/job offer). Poland's single
+     permit is a worker route — only its Blue Card part needs the
+     diploma/experience + legal residence in Poland, so a lower
+     qualification must not hide the whole Poland card. */
+  const checkQualifyRoute = j.id === "belgium-single-permit" || j.id === "austria-rwr-blue-card"
+    || j.id === "sweden-work-permit" || j.id === "france-talent-work" || j.id === "spain-highly-qualified" || j.id === "spain-digital-nomad"
+    || j.id === "italy-work" || j.id === "portugal-work" || j.id === "czechia-work"
+    || j.id === "greece-work" || j.id === "malta-work" || j.id === "hungary-work"
+    || j.id === "romania-work-visa" || j.id === "croatia-work-permit" || j.id === "lithuania-work"
+    || j.id === "bulgaria-work" || j.id === "estonia-work" || j.id === "slovakia-work"
+    || j.id === "cyprus-work" || j.id === "latvia-work" || j.id === "slovenia-work";
+  if (j.id === "belgium-single-permit") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Belgium route is shown for every trade, but the highly qualified / EU Blue Card categories need a highly skilled diploma/qualification and the salary threshold of the region of your principal place of work, and the employer applies for the single permit. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Belgium route har trade par dikhaya jata hai, lekin highly qualified / EU Blue Card categories ke liye highly skilled diploma/qualification aur principal place of work walay region ki salary hadd chahiye, aur employer single permit apply karta hai. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "austria-rwr-blue-card") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Austria route is shown for every trade, but a real job offer is required first and points, the salary threshold and the labour-market test decide. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Austria route har trade par dikhaya jata hai, lekin pehle asal job offer lazmi hai aur points, salary hadd aur labour-market test faisla karte hain. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "sweden-work-permit") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Sweden route is shown for every trade, but a real Swedish employer offer paying at least SEK 34,470/month before tax (90% of the SEK 38,300 median; exempt occupations/groups SEK 28,725/month) decides. The median updates every June, so SEK 34,470 is not a fixed 2027 figure. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Sweden route har trade par dikhaya jata hai, lekin asal Swedish employer ki offer kam az kam SEK 34,470/month tax se pehle (median SEK 38,300 ka 90%; exempt occupations/groups SEK 28,725/month) faisla karti hai. Median har June update hoti hai, is liye SEK 34,470 fixed 2027 figure nahi hai. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "france-talent-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this France route is shown for every trade, but salarié qualifié (€39,582/year) is not a general foreign-degree route — only a master's obtained in France, an innovative-company R&D role, or an intra-group transfer. From abroad with a non-French degree the usual route is the EU Blue Card (€59,373/year, contract 6+ months, degree 3+ years or qualifying experience). Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh France route har trade par dikhaya jata hai, lekin salarié qualifié (€39,582/saal) general foreign-degree route nahi hai — sirf France se mili master's, innovative company mein R&D role, ya intra-group transfer. Bahar se non-French degree par aam route EU Blue Card hai (€59,373/saal, contract 6+ months, degree 3+ saal ya qualifying experience). Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "spain-highly-qualified") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Spain route is shown for every trade, but a real Spanish employer offer at €41,356.36/year gross (Blue Card general and national permit both) and a higher-education qualification decide. Reduced €33,085.09/year is Blue Card only, for qualification within 3 years or a Group 1-2 shortage occupation; the national permit has no reduced figure. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Spain route har trade par dikhaya jata hai, lekin asal Spanish employer ki offer €41,356.36/saal gross par (Blue Card general aur national permit dono) aur higher-education qualification faisla karte hain. Reduced €33,085.09/saal sirf Blue Card hai, qualification 3 saal ke andar ya Group 1-2 shortage occupation ke liye; national permit ka reduced figure nahi hai. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "spain-digital-nomad") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Spain Digital Nomad route is shown for every trade, but qualified remote work exclusively through computer/telematic/telecommunications systems for a company outside Spain decides — company activity at least 1 year, your relationship at least 3 months, income at least €3,000.67/month from 1 Jan 2027 (200% of SMI €1,286/month in 14 payments). Employee: foreign company only; professional: Spanish-company work max 20%, professional relationship only. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Spain Digital Nomad route har trade par dikhaya jata hai, lekin Spain se bahar ki company ke liye sirf computer/telematic/telecommunications systems se qualified remote work faisla karta hai — company activity kam az kam 1 saal, aap ka relationship kam az kam 3 months, income kam az kam €3,000.67/month 1 Jan 2027 se (SMI €1,286/month 14 payments ka 200%). Employee: sirf foreign company; professional: Spanish company ka kaam max 20%, sirf professional relationship. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "italy-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Italy route is shown for every trade, but the EU Blue Card needs high qualification, a contract of at least 6 months and pay per collective agreement not below the ISTAT average (guidance about €36,278–€36,300/year, earlier about €35,500, no fixed statutory amount, changes with ISTAT data), outside the quota. The Decreto Flussi 2027 quota (165,850 entries: 76,200 non-seasonal, 89,000 seasonal, 650 self-employed) is employer-led — the worker does not apply directly and nobody can sell a quota slot. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Italy route har trade par dikhaya jata hai, lekin EU Blue Card ke liye high qualification, kam az kam 6 months contract aur collective agreement ke mutabiq pay jo ISTAT average se neeche na ho chahiye (guidance qareeb €36,278–€36,300/saal, pehle qareeb €35,500, fixed statutory raqam nahi, ISTAT data se badalta hai), quota se bahar. Decreto Flussi 2027 quota (165,850 entries: 76,200 non-seasonal, 89,000 seasonal, 650 self-employed) employer-led hai — worker seedha apply nahi karta aur quota slot koi bech nahi sakta. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "portugal-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Portugal route is shown for every trade, but a real Portuguese employer contract decides. D1: no salary multiple beyond the minimum wage (€920/month in 2026; €970 from 1 Jan 2027 approved 16 Dec 2026, decree-law publication to confirm). D3: 1.5x national average or 3x IAS (€1,611.39/month in 2026, not a 2027 floor), shortage 1.2x or 2x IAS. Blue Card: no IAS alternative, 1.5x average / shortage 1.2x (AIMA €2,157/month, shortage €1,725.60, 2023 salary data caveat). Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Portugal route har trade par dikhaya jata hai, lekin asal Portuguese employer contract faisla karta hai. D1: minimum wage se aage salary multiple nahi (€920/month 2026; €970 1 Jan 2027 se approved 16 Dec 2026, decree-law publication confirm karein). D3: 1.5x national average ya 3x IAS (€1,611.39/month 2026 mein, 2027 floor nahi), shortage 1.2x ya 2x IAS. Blue Card: IAS alternative nahi, 1.5x average / shortage 1.2x (AIMA €2,157/month, shortage €1,725.60, 2023 salary data caveat). Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "czechia-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Czechia route is shown for every trade, but a real Czech employer job as a listed vacancy decides. Employee Card: at least 15 hours/week, pay at least minimum wage (CZK 22,400/month in 2026; CZK 24,900/month from 1 Jan 2027, CZK 148.30/hour). EU Blue Card: highly qualified, contract at least 6 months full statutory hours, CZK 73,823 gross/month (CZK 885,870/year) only for decisions 1 May 2026–30 Apr 2027 — changes every May, decision date counts not filing. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Czechia route har trade par dikhaya jata hai, lekin asal Czech employer job listed vacancy ke tor par faisla karti hai. Employee Card: kam az kam 15 hours/week, pay kam az kam minimum wage (CZK 22,400/month 2026; CZK 24,900/month 1 Jan 2027 se, CZK 148.30/hour). EU Blue Card: highly qualified, contract kam az kam 6 months full statutory hours, CZK 73,823 gross/month (CZK 885,870/saal) sirf 1 May 2026–30 Apr 2027 decisions ke liye — har May badalta hai, decision date count hoti hai filing nahi. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "greece-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Greece route is shown for every trade, but a real Greek employer decides. Metaklisi is employer/quota-led (2026 quota 94,240: 44,240 dependent, 48,000 seasonal, 2,000 highly qualified; 2027 quota not announced yet) and the worker does not apply directly. EU Blue Card: highly qualified, contract at least 6 months, salary at least 1.6x the average gross annual salary (portal \u20ac31,918.83 is a 2024 figure, not current 2027), valid 3 years. Minimum wage \u20ac920/month from 1 Apr 2026 in 14 payments (\u20ac12,880/year), no change on 1 Jan 2027. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Greece route har trade par dikhaya jata hai, lekin asal Greek employer faisla karta hai. Metaklisi employer/quota-led hai (2026 quota 94,240: 44,240 dependent, 48,000 seasonal, 2,000 highly qualified; 2027 quota announce nahi hua) aur worker seedha apply nahi karta. EU Blue Card: highly qualified, contract kam az kam 6 months, salary kam az kam average gross annual salary ka 1.6 guna (portal \u20ac31,918.83 2024 figure hai, current 2027 nahi), valid 3 saal. Minimum wage \u20ac920/month 1 Apr 2026 se 14 payments mein (\u20ac12,880/saal), 1 Jan 2027 change nahi. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "malta-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Malta route is shown for every trade, but a real Maltese employer offer decides. Single Permit has no named salary floor; minimum wage \u20ac229.44/week in 2026, \u20ac239.85/week from 1 Jan 2027 (legal notice 24 Dec 2026). Key Employee \u20ac45,000/year, Specialist \u20ac30,000/year. EU Blue Card 1.5x the average gross annual salary \u2014 Identit\u00e0 publishes no euro amount and the portal \u20ac34,956 is 2024-based, not a fixed 2027 figure. Fee today \u20ac600; announced \u20ac800 plus \u20ac400/year adult contribution is not law yet (Parliament resumes 11 Jan 2027). Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Malta route har trade par dikhaya jata hai, lekin asal Maltese employer offer faisla karti hai. Single Permit ka named salary floor nahi; minimum wage \u20ac229.44/week 2026 mein, \u20ac239.85/week 1 Jan 2027 se (legal notice 24 Dec 2026). Key Employee \u20ac45,000/saal, Specialist \u20ac30,000/saal. EU Blue Card average gross annual salary ka 1.5 guna \u2014 Identit\u00e0 euro raqam publish nahi karta aur portal \u20ac34,956 2024-based hai, fixed 2027 figure nahi. Fees aaj \u20ac600; announced \u20ac800 plus \u20ac400/saal adult contribution abhi law nahi (Parliament 11 Jan 2027 resume). Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "hungary-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Hungary route is shown for every trade, but the ordinary employment route is only for citizens of Armenia, Georgia and the Philippines \u2014 Pakistan is not eligible, and the guest-worker route closed to new applicants from 6 Jun 2026 (2027 quota 10,000 including extensions). The separate EU Blue Card needs high qualification, a contract of at least 6 months and gross salary of at least HUF 1,091,244/month from 1 Jan 2027 (listed health HUF 872,995/month; 2026 figures old), applying to cards valid in 2027 and 2026-filed cases decided in 2027. Minimum wage HUF 347,000/month, guaranteed HUF 396,000/month. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Hungary route har trade par dikhaya jata hai, lekin ordinary employment route sirf Armenia, Georgia aur Philippines ke shehriyon ke liye hai \u2014 Pakistan eligible nahi, aur guest-worker route naye applicants ke liye 6 Jun 2026 se band hai (2027 quota 10,000 extensions samait). Alag EU Blue Card ke liye high qualification, kam az kam 6 months contract aur gross salary kam az kam HUF 1,091,244/month 1 Jan 2027 se chahiye (listed health HUF 872,995/month; 2026 figures puranay), jo 2027 mein valid cards aur 2026 file 2027 decide cases par lagta hai. Minimum wage HUF 347,000/month, guaranteed HUF 396,000/month. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "romania-work-visa") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Romania route is shown for every trade, but a real Romanian employer, the shortage list and the quota decide. Aviz de munc\u0103 ended 27 Apr 2026 (Ordinance 32/2026). D/AM1 highly qualified 6+ months at the average-gross floor RON 9,192/month in 2026 (RON 9,649 for 2027 not confirmed in force). D/AM2 permanent/seasonal only for the 372-occupation shortage list inside the quota (2026: 90,000; 2027: 80,000 draft only, not adopted). Minimum wage RON 4,325/month from 1 Jul 2026, same 1 Jan 2027. Employer/agency files; worker does not file directly. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Romania route har trade par dikhaya jata hai, lekin asal Romanian employer, shortage list aur quota faisla karte hain. Aviz de munc\u0103 27 Apr 2026 ko khatam (Ordinance 32/2026). D/AM1 highly qualified 6+ months average-gross floor RON 9,192/month 2026 mein (RON 9,649 2027 in force confirm nahi). D/AM2 permanent/seasonal sirf 372-occupation shortage list par quota ke andar (2026: 90,000; 2027: 80,000 sirf draft, adopted nahi). Minimum wage RON 4,325/month 1 Jul 2026 se, 1 Jan 2027 bhi wahi. Employer/agency file karta hai; worker seedha file nahi karta. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "croatia-work-permit") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Croatia route is shown for every trade, but a real Croatian employer decides. Ordinary permit usually needs the HZZ labour-market test; minimum wage \u20ac1,050/month rising to \u20ac1,130/month on 1 Jan 2027 (night/Sunday/overtime excluded; sector agreement may set higher). EU Blue Card: no test, contract 6+ months, gross salary at least 1.5x the previous year's average \u2014 \u20ac3,024/month dated 2026 reference, \u20ac2,419.20/month if qualification within 3 years, no invented 2027 figure. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Croatia route har trade par dikhaya jata hai, lekin asal Croatian employer faisla karta hai. Ordinary permit ko aam tor par HZZ labour-market test chahiye; minimum wage \u20ac1,050/month se \u20ac1,130/month 1 Jan 2027 ko (night/Sunday/overtime count nahi; sector agreement zyada floor de sakta hai). EU Blue Card: test nahi, contract 6+ months, gross salary kam az kam pichlay saal ki average ka 1.5 guna \u2014 \u20ac3,024/month dated 2026 reference, \u20ac2,419.20/month agar qualification 3 saal ke andar ho, invented 2027 figure nahi. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "lithuania-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Lithuania route is shown for every trade, but a real Lithuanian employer, the quota and the tests decide. Minimum wage \u20ac1,245/month (\u20ac7.61/hour) from 1 Jan 2027 alone does not satisfy the immigration tests. 2027 quota 25,500 (2026 exhausted September 2026). Ordinary: matching qualification OR 1 year experience in the last 3 years OR pay \u20ac2,411.40/month; after quota exhaustion \u20ac2,893.68/month, listed shortage 1x average. EU Blue Card outside quota: contract 6+ months, \u20ac3,617.10/month (shortage \u20ac2,893.68/month). Average figures are May 2026, changing spring 2027 \u2014 not fixed 2027. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Lithuania route har trade par dikhaya jata hai, lekin asal Lithuanian employer, quota aur tests faisla karte hain. Minimum wage \u20ac1,245/month (\u20ac7.61/hour) 1 Jan 2027 se akelay immigration tests poore nahi karta. 2027 quota 25,500 (2026 September 2026 exhaust). Ordinary: matching qualification YA pichlay 3 saal mein 1 saal experience YA pay \u20ac2,411.40/month; quota exhaust baad \u20ac2,893.68/month, listed shortage 1x average. EU Blue Card quota se bahar: contract 6+ months, \u20ac3,617.10/month (shortage \u20ac2,893.68/month). Average figures May 2026 se hain, spring 2027 badlenge \u2014 fixed 2027 nahi. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "bulgaria-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Bulgaria route is shown for every trade, but a real Bulgarian employer, the labour-market test and the headcount quota decide. Minimum wage \u20ac620.20/month to \u20ac660/month on 1 Jan 2027. Single Permit: employer-led, labour-market test, quota 20% of average headcount (35% SME), up to 3 years. EU Blue Card outside quota: contract 6+ months, salary at least 1.5x national average \u2014 formula, about \u20ac2,120/month December 2026 estimate, not a fixed 2027 figure. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Bulgaria route har trade par dikhaya jata hai, lekin asal Bulgarian employer, labour-market test aur headcount quota faisla karte hain. Minimum wage \u20ac620.20/month se \u20ac660/month 1 Jan 2027 ko. Single Permit: employer-led, labour-market test, quota average headcount ka 20% (SME 35%), up to 3 saal. EU Blue Card quota se bahar: contract 6+ months, salary kam az kam national average ka 1.5 guna \u2014 formula hai, qareeb \u20ac2,120/month December 2026 estimate, fixed 2027 figure nahi. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "estonia-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Estonia route is shown for every trade, but a real Estonian employer, the salary floor and the quota/cap decide. Ordinary floor \u20ac2,092/month for applications 5 Mar 2026 to Mar 2027, resets Mar 2027. EU Blue Card outside quota: contract 6+ months, \u20ac3,138/month (1.5x), listed occupations \u20ac2,594/month (1.24x). Shortage route from 1 Jan 2027 at 0.8x \u20ac1,674/month, cap 2,569, listed industries \u2014 draft/proposed cap/list, not settled, check official final. Minimum wage (\u20ac997/month from 1 Jan 2027) is separate and does not meet the permit floor. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Estonia route har trade par dikhaya jata hai, lekin asal Estonian employer, salary floor aur quota/cap faisla karte hain. Ordinary floor \u20ac2,092/month applications 5 Mar 2026 se Mar 2027 tak, Mar 2027 reset. EU Blue Card quota se bahar: contract 6+ months, \u20ac3,138/month (1.5x), listed occupations \u20ac2,594/month (1.24x). Shortage route 1 Jan 2027 se 0.8x \u20ac1,674/month, cap 2,569, listed industries \u2014 cap/list draft/proposed hain, settled nahi, official final check karein. Minimum wage (\u20ac997/month 1 Jan 2027 se) alag hai aur permit floor poora nahi karti. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "slovakia-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Slovakia Work route is shown for every trade, but a real Slovak employer and the vacancy confirmation decide; Slovakia Study NSP is separate. Minimum wage \u20ac915/month to \u20ac972/month in 2027. EU Blue Card: 1.2x previous-year average (recent graduate within 3 years 1.0x), contract 6+ months, card up to 5 years, fee \u20ac250 exact; 2026 floor \u20ac1,944 (graduate \u20ac1,620, base \u20ac1,620), 2027 interim \u20ac1,994.40 (graduate \u20ac1,662) not confirmed final. From 1 Jan 2027 a yearly maximum on ordinary confirmations may be set; none published, no invented quota; Blue Card outside any cap. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Slovakia Work route har trade par dikhaya jata hai, lekin asal Slovak employer aur vacancy confirmation faisla karte hain; Slovakia Study NSP alag hai. Minimum wage \u20ac915/month se \u20ac972/month 2027 mein. EU Blue Card: pichlay saal ki average ka 1.2 guna (recent graduate 3 saal andar 1.0x), contract 6+ months, card up to 5 saal, fees \u20ac250 exact; 2026 floor \u20ac1,944 (graduate \u20ac1,620, base \u20ac1,620), 2027 interim \u20ac1,994.40 (graduate \u20ac1,662) pakka confirm nahi. 1 Jan 2027 se ordinary confirmations par yearly maximum lag sakta hai; publish nahi hua, invented quota nahi; Blue Card cap se bahar. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "cyprus-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Cyprus route is shown for every trade, but a real employer in the Republic of Cyprus decides — the north of the island is not covered and Cyprus is not in Schengen. Minimum wage \u20ac979/month on hiring, \u20ac1,088/month after 6 months. General permit: employer-led labour-market test. BFU highly-paid: \u20ac2,500/month, contract 2+ years, no labour test; \u20ac2,000 grace ended 31 Dec 2026. EU Blue Card only ICT, pharmaceutical research and maritime (not captains/crew), other sectors quota zero, \u20ac43,632/year decree-set, contract 6+ months, decision 90 days. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Cyprus route har trade par dikhaya jata hai, lekin asal employer Republic of Cyprus mein faisla karta hai — island ka north cover nahi aur Cyprus Schengen mein nahi hai. Minimum wage \u20ac979/month hiring par, \u20ac1,088/month 6 months baad. General permit: employer-led labour-market test. BFU highly-paid: \u20ac2,500/month, contract 2+ saal, labour test nahi; \u20ac2,000 grace 31 Dec 2026 ko khatam. EU Blue Card sirf ICT, pharmaceutical research aur maritime (captains/crew nahi), baqi sectors quota zero, \u20ac43,632/saal decree se, contract 6+ months, decision 90 din. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "latvia-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Latvia route is shown for every trade, but a real Latvian employer and the salary rules decide. Minimum wage \u20ac780/month is not the permit floor. Ordinary permit up to 1 year with the NVA vacancy test, sector pay rule at least \u20ac1,815/month where it applies. EU Blue Card 2 years, \u20ac2,723/month (1.5x), shortage \u20ac2,178/month (1.2x), from 1 Apr 2026 resetting every 1 Apr, no NVA opinion, no invented 2027 figure. Confirm the competent Latvian mission for your residence officially before paying or travelling. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Latvia route har trade par dikhaya jata hai, lekin asal Latvian employer aur salary rules faisla karte hain. Minimum wage \u20ac780/month permit floor nahi hai. Ordinary permit zyada se zyada 1 saal NVA vacancy test ke saath, sector pay rule jahan laagu kam az kam \u20ac1,815/month. EU Blue Card 2 saal, \u20ac2,723/month (1.5x), shortage \u20ac2,178/month (1.2x), 1 Apr 2026 se har 1 Apr reset, NVA opinion nahi, invented 2027 figure nahi. Pay ya safar se pehle apni residence ke liye competent Latvian mission officially confirm karein. Sirf trade se eligible nahi hotay.")));
+  }
+  if (j.id === "slovenia-work") {
+    downgrade("check");
+    notes.push(t(q("Check if you qualify: this Slovenia route is shown for every trade, but a Slovenian employer with a named job/contract must hire you first — no contract, no permit. Minimum wage \u20ac1,481.88/month in 2026, no invented 2027 figure. Single permit first up to 2 years, renewal up to 3 years, ESS consent mandatory, labour test normally; shortage-exemption decree ran to 31 Dec 2026 and is not current for 2027 until renewal is confirmed. EU Blue Card at the average gross salary itself (about \u20ac2,536/month dated 2025 average), contract 6+ months, ESS check applies. Your trade alone does not make you eligible.",
+      "Check karein ke aap qualify karte hain ya nahi: yeh Slovenia route har trade par dikhaya jata hai, lekin Slovenian employer ko named job/contract par pehle hire karna hoga — contract nahi to permit nahi. Minimum wage \u20ac1,481.88/month 2026 mein, invented 2027 figure nahi. Single permit pehla zyada se zyada 2 saal, renewal 3 saal, ESS consent lazmi, labour test aam taur; shortage-exemption decree 31 Dec 2026 tak thi aur renewal confirm honay tak 2027 current nahi. EU Blue Card average gross salary itself par (qareeb \u20ac2,536/month dated 2025 average), contract 6+ months, ESS check laagu. Sirf trade se eligible nahi hotay.")));
+  }
   if (degreeRoute && (answers.jobQual === "matric" || answers.jobQual === "fsc")) {
-    return fail(q("This route needs a degree / professional qualification — hidden for your qualification. Diploma/trade channels that fit you are shown instead.", "Is route ke liye degree / professional qualification chahiye — aap ki qualification ke liye chhupaya gaya hai. Aap ke liye fit diploma/trade channels dikhaye gaye hain."));
+    if (checkQualifyRoute) {
+      notes.push(t(q("Qualification check: the categories on this card are degree/professional level, so with your current qualification you may not qualify — the card is shown so you can see the real requirements, not as a promise. Never pay anyone for this permit.",
+        "Qualification check: is card ki categories degree/professional level hain, is liye maujooda qualification par aap qualify na karein — card asal requirements dikhane ke liye hai, wada nahi. Is permit ke paisay kisi ko kabhi na dein.")));
+    } else if (j.id === "poland-residence-work") {
+      downgrade("check");
+      notes.push(t(q("Qualification check: Poland's temporary residence-and-work (single) permit is the worker route on this card; only the EU Blue Card part needs at least a 3-year higher-education diploma or 5 years of professional experience (some professions 3 years in the last 7) and legal residence in Poland when you apply. Check which route fits you on the official MOS page.",
+        "Qualification check: Poland ka temporary residence-and-work (single) permit is card ka worker route hai; sirf EU Blue Card hissay ke liye kam az kam 3-year higher-education diploma ya 5 years professional experience (kuch professions mein last 7 years mein 3 years) aur apply ke waqt Poland mein legal residence chahiye. Official MOS page par check karein konsa route aap par fit hai.")));
+    } else {
+      return fail(q("This route needs a degree / professional qualification — hidden for your qualification. Diploma/trade channels that fit you are shown instead.", "Is route ke liye degree / professional qualification chahiye — aap ki qualification ke liye chhupaya gaya hai. Aap ke liye fit diploma/trade channels dikhaye gaye hain."));
+    }
   }
   if (degreeRoute && !answers.jobQual) {
     downgrade("check");

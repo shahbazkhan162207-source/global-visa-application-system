@@ -144,3 +144,23 @@ the database is one SQLite file — back it up with SQLite's online
 backup (`VACUUM INTO`) on a schedule, keep copies off-host, and
 test a restore before launch; migrations are forward-only, so a
 restore plus the current code always matches.
+
+## Full-software automation (30 Dec 2026)
+
+See `AUTOMATION.md` for the complete picture. In short: an official
+source registry (`automation_sources`: 44 watchlist pages + university
+directory + 25 official-domain search queries), twice-daily scheduled
+`refreshVisaUpdates` runs plus page-open stale checks, one in-run
+retry per official page, duplicate dropping, broken-link (404/410)
+and cross-host redirect detection, expired-deadline auto-close,
+structured draft Guide cards (deadline/fee/official-link rows,
+explicit-only extraction in `server/src/automation-core.ts`), a
+review queue (`automation_review_items`) where uncertain
+eligibility/fee items wait for owner approval, auto-publish only for
+high-confidence structured verified items, matching-user inbox +
+consented email queueing, and a per-run log (`automation_runs`)
+shown in the Admin automation control room with failure alerts.
+Launch on the owner's own server: cron/systemd timer, search API
+key in server env, SQLite `VACUUM INTO` backups, `getSystemStatus`
+monitoring — exact steps in `AUTOMATION.md`. No purchase, account or
+terms acceptance is made by this code.

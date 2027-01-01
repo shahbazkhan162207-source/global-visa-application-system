@@ -3,7 +3,7 @@ import {
 AlertTriangle, Bookmark, CheckCircle2, Copy, Download, ExternalLink, Mic, MicOff,
 Plus, Search, ShieldAlert, Trash2, X,
 } from "lucide-react";
-import { JOB_CHANNELS, STUDY, displayTitle, effectiveStatus, isExpired, jobSector, studySector } from "./catalogue";
+import { JOB_CHANNELS, STUDY, displayTitle, displayWarning, effectiveStatus, jobSector, studySector, listingDeadlinePassed } from "./catalogue";
 import { GUIDES } from "./visa-data";
 import { StepByStepLinks, singleLinkStepLinks } from "./step-links";
 import { DeadlineFeeBox, HAJJ_PAKISTAN_FACTS, UMRAH_OFFICIAL_FACTS, factsForOfficialUrl, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee, supervisorDeadlineFee, type DeadlineFeeFacts } from "./deadline-fee";
@@ -19,14 +19,16 @@ import {
 
 type LFn = (en: string, ur: string) => string;
 import { pkrPer } from "./fx-rates";
+import { loadGlobalContext } from "./global-flow";
 import { StructuredText } from "./structured-text";
+import { savingsResult, familyResult, namesMatch, fileSizeOk } from "./tools-core";
+import { scopedGet, scopedSet } from "./device-owner";
 const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-base outline-none focus:border-[#a67c1f]";
 const labelCls = "mb-1.5 block text-sm font-bold";
 const cardCls = "rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6";
 const btnCls = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-4 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]";
 const btn2Cls = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 font-extrabold";
 export const domainOf = (url: string) => url.replace(/^https?:\/\//, "").split("/")[0] ?? url;
-function num(v: string): number { const n = parseFloat(v.replace(/,/g, "")); return Number.isFinite(n) ? n : 0; }
 function fmt(n: number): string { return Math.round(n).toLocaleString("en-PK"); }
 function downloadText(filename: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
@@ -86,7 +88,7 @@ export interface OfficialSite {
 export const OFFICIAL_SITES: OfficialSite[] = [
   ...STUDY.filter((s) => s.status !== "not-open-pakistan").map((s) => ({
     id: `study-${s.id}`, name: displayTitle(s), country: s.country, purpose: "Study" as const,
-    whatFor: `${s.level} · ${s.institution}. ${effectiveStatus(s) === "discontinued" ? "DISCONTINUED — no applications are accepted; this official page is the closure notice, not an apply page. Do not pay anyone for a place." : effectiveStatus(s) === "closed" ? (isExpired(s.deadline) ? `CLOSED — deadline passed (${s.deadline}); check here for the next cycle, do not pay anyone promising a place now.` : "Currently closed — check here for the next cycle.") : effectiveStatus(s) === "upcoming" ? "UPCOMING — exact dates not officially announced yet; check here for the announcement." : effectiveStatus(s) === "unconfirmed" ? "Deadline not confirmed — check deadline and fees on this official page before applying." : "Apply yourself here; check deadline and fees on this official page."}${s.warning ? ` ${s.warning}` : ""}`,
+    whatFor: `${s.level} · ${s.institution}. ${effectiveStatus(s) === "discontinued" ? "DISCONTINUED — no applications are accepted; this official page is the closure notice, not an apply page. Do not pay anyone for a place." : effectiveStatus(s) === "closed" ? (listingDeadlinePassed(s) ? `CLOSED — deadline passed (${s.deadline}); check here for the next cycle, do not pay anyone promising a place now.` : "Currently closed — check here for the next cycle.") : effectiveStatus(s) === "upcoming" ? "UPCOMING — exact dates not officially announced yet; check here for the announcement." : effectiveStatus(s) === "unconfirmed" ? "Deadline not confirmed — check deadline and fees on this official page before applying." : "Apply yourself here; check deadline and fees on this official page."}${displayWarning(s) ? ` ${displayWarning(s)}` : ""}`,
     url: s.url, source: s.source, lastChecked: s.lastChecked,
     sector: studySector(s) === "private" ? "Private university" : "Government / public",
   })),
@@ -142,7 +144,7 @@ export function OfficialWebsites({ L, lang }: { L: LFn; lang?: string }) {
     if (site.purpose === "Study") {
       const listing = STUDY.find((x) => `study-${x.id}` === site.id);
       if (listing) {
-        state = studyEligibility(listing, saved ?? {}, quadT).state;
+        state = studyEligibility(listing, saved ?? {}, quadT, { nationality: loadGlobalContext().nationality }).state;
         warningOnly = ["closed", "discontinued", "not-open-pakistan"].includes(effectiveStatus(listing));
       }
     } else if (site.purpose === "Work") {
@@ -320,16 +322,13 @@ export function PracticeFormTool({ L }: { L: LFn }) {
 export function SavingsPlanTool({ L }: { L: LFn }) {
   /* Currency follows the user's own choice (25 Dec 2026 global
      audit) — never assumed PKR. */
-  const CUR = (() => { try { return localStorage.getItem("currency") ?? "USD"; } catch { return "USD"; } })();
+  const CUR = (() => { try { return scopedGet("currency") ?? "USD"; } catch { return "USD"; } })();
   const big = CUR === "PKR"; // MASALAN numbers currency ke hisab se
   const [total, setTotal] = useState(big ? "1500000" : "5500");
   const [saved, setSaved] = useState(big ? "200000" : "700");
   const [monthly, setMonthly] = useState(big ? "80000" : "300");
   const [months, setMonths] = useState("12");
-  const remaining = Math.max(0, num(total) - num(saved));
-  const monthsNeeded = num(monthly) > 0 ? Math.ceil(remaining / num(monthly)) : 0;
-  const neededMonthly = num(months) > 0 ? Math.ceil(remaining / num(months)) : 0;
-  const pct = num(total) > 0 ? Math.min(100, Math.round((num(saved) / num(total)) * 100)) : 0;
+  const { remaining, monthsNeeded, neededMonthly, pct } = savingsResult(total, saved, monthly, months);
   const field = (id: string, en: string, ur: string, v: string, set: (x: string) => void) => (
     <div><label htmlFor={id} className={labelCls}>{L(en, ur)}</label>
       <input id={id} aria-label={L(en, ur)} inputMode="numeric" type="number" min="0" className={inputCls} value={v} onChange={(e) => set(e.target.value)} /></div>
@@ -371,7 +370,7 @@ export function FamilyPlanTool({ L }: { L: LFn }) {
     "Hajj & Umrah": Math.round(101 * pkrPer("USD")), Work: 0,
   };
   const [feeEach, setFeeEach] = useState(String(Math.round(75 * pkrPer("EUR"))));
-  const people = 1 + num(spouse) + num(children);
+  const { people, totalFee } = familyResult(spouse, children, feeEach);
   return (
     <div>
       <StructuredText force className="leading-relaxed text-[var(--dim)]" text={L("Family rules are different for every country and visa. Spouse work rights are never automatic, children need their own visa, and income, housing, marriage/birth certificates and per-person fees are checked by the official authority. Always confirm on the official website for your exact route.", "Family rules har mulk aur visa ke liye alag hain. Spouse ko kaam ka haq khud-ba-khud nahi milta, bachon ko apna visa chahiye, aur income, rehaish, marriage/birth certificates aur har shakhs ki fee official authority check karti hai. Apne exact route ke liye hamesha official website par confirm karein.")} />
@@ -390,7 +389,7 @@ export function FamilyPlanTool({ L }: { L: LFn }) {
       </div>
       <div role="status" className="mt-4 space-y-2 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
         <p><strong>{L("People in this plan:", "Is plan mein log:")}</strong> <strong>{people}</strong> ({L("you + spouse + children", "aap + spouse + bachay")})</p>
-        <p><strong>{L("Official fees estimate (Rs):", "Official fees estimate (Rs):")}</strong> <strong>Rs {fmt(people * num(feeEach))}</strong> {L("(software ki official fee × log; pay karne se pehle official site par confirm karein)", "(software ki official fee × log; pay karne se pehle official site par confirm karein)")}</p>
+        <p><strong>{L("Official fees estimate (Rs):", "Official fees estimate (Rs):")}</strong> <strong>Rs {fmt(totalFee)}</strong> {L("(software ki official fee × log; pay karne se pehle official site par confirm karein)", "(software ki official fee × log; pay karne se pehle official site par confirm karein)")}</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>{L("Documents usually needed: marriage certificate, children birth certificates, family registration, passports for everyone — attested/translated where the official list says so.", "Aam documents: marriage certificate, bachon ke birth certificates, family registration, sab ke passports — jahan official list kahe wahan attested/translated.")}</li>
           <li>{door === "Study" ? L("Study: some countries allow spouse/children, many do not. Check dependant rules and extra proof-of-funds before admission.", "Study: kuch mulk spouse/bachon ko ijazat dete hain, bohat se nahi. Admission se pehle dependant rules aur extra proof-of-funds check karein.")
@@ -497,12 +496,11 @@ export function FinalCheckTool({ L }: { L: LFn }) {
       : pe < 180 ? { ok: false, text: L("Passport expires in under 6 months — renew before applying where the 6-month rule applies.", "Passport 6 mahinay se kam mein expire hota hai — jahan 6-month rule hai wahan apply se pehle renew karein.") }
       : { ok: true, text: L("Passport validity looks fine (still check your route's exact rule).", "Passport validity theek lagti hai (apne route ka exact rule phir bhi check karein).") });
     if (tv !== null && pe !== null) results.push({ ok: pe > tv, text: pe > tv ? L("Passport is valid beyond your travel/start date.", "Passport aap ki travel/start date ke baad tak valid hai.") : L("Passport expires before travel/start — fix this first.", "Passport travel/start se pehle expire hota hai — pehle yeh theek karein.") });
-    const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ");
     results.push(!namePassport || !nameForm ? { ok: false, text: L("Enter name on passport and name on form to check spelling match.", "Naam match check karne ke liye passport wala aur form wala naam likhein.") }
-      : norm(namePassport) === norm(nameForm) ? { ok: true, text: L("Names match exactly.", "Naam bilkul match karte hain.") }
+      : namesMatch(namePassport, nameForm) ? { ok: true, text: L("Names match exactly.", "Naam bilkul match karte hain.") }
       : { ok: false, text: L("Name mismatch! Fix the form to match the passport spelling exactly.", "Naam match nahi! Form ko passport spelling jaisa theek karein.") });
-    results.push(!sizeMb || !limitMb ? { ok: false, text: L("Enter file size and portal limit (MB) to check size.", "Size check ke liye file size aur portal limit (MB) likhein.") }
-      : num(sizeMb) <= num(limitMb) ? { ok: true, text: L("File size is within the portal limit.", "File size portal limit ke andar hai.") }
+    results.push(fileSizeOk(sizeMb, limitMb) === null ? { ok: false, text: L("Enter file size and portal limit (MB) to check size.", "Size check ke liye file size aur portal limit (MB) likhein.") }
+      : fileSizeOk(sizeMb, limitMb) ? { ok: true, text: L("File size is within the portal limit.", "File size portal limit ke andar hai.") }
       : { ok: false, text: L("File is too big — compress it in File Builder, then re-check readability.", "File bohat bari hai — File Builder mein compress karein, phir readability dobara check karein.") });
     results.push({ ok: !!fee.trim(), text: fee.trim() ? L(`Fee you will pay: ${fee}. Pay only this amount, only on the official portal.`, `Jo fee dein ge: ${fee}. Sirf yahi amount, sirf official portal par dein.`) : L("Fee not entered — copy the exact fee from the official site.", "Fee nahi likhi — exact fee official site se likhein.") });
     results.push({ ok: /^https:\/\//i.test(link.trim()), text: /^https:\/\//i.test(link.trim()) ? L(`Official link domain: ${domainOf(link.trim())} — compare it letter by letter with the directory.`, `Official link domain: ${domainOf(link.trim())} — directory se harf ba harf milayein.`) : L("Paste the official https link and check its domain.", "Official https link paste karein aur domain check karein.") });
@@ -723,10 +721,10 @@ export function SupervisorFinder({ L, lang, onSave }: { L: LFn; lang?: string; o
   const [copied, setCopied] = useState("");
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [follow, setFollow] = useState<Record<string, string>>(() => {
-    try { return JSON.parse(localStorage.getItem("viyora-supervisor-followup-v1") ?? "{}") as Record<string, string>; } catch { return {}; }
+    try { return JSON.parse(scopedGet("viyora-supervisor-followup-v1") ?? "{}") as Record<string, string>; } catch { return {}; }
   });
   const carriedFields = (() => {
-    try { return JSON.parse(localStorage.getItem("viyora-selected-fields-v1") ?? "[]") as string[]; } catch { return []; }
+    try { return JSON.parse(scopedGet("viyora-selected-fields-v1") ?? "[]") as string[]; } catch { return []; }
   })();
   const [fields, setFields] = useState<string[]>(() =>
     SUPERVISOR_FIELDS.filter(([name]) => carriedFields.some((f) =>
@@ -748,7 +746,7 @@ export function SupervisorFinder({ L, lang, onSave }: { L: LFn; lang?: string; o
   const setFollowStatus = (id: string, v: string) => {
     const next = { ...follow, [id]: v };
     setFollow(next);
-    try { localStorage.setItem("viyora-supervisor-followup-v1", JSON.stringify(next)); } catch { /* private mode */ }
+    scopedSet("viyora-supervisor-followup-v1", JSON.stringify(next));
   };
   const copy = async (text: string, id: string) => {
     try { await navigator.clipboard.writeText(text); setCopied(id); }

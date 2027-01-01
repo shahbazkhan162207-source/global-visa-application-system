@@ -32,8 +32,8 @@ import { CategoryDoorPage, type CategoryDoor } from "./visa-categories";
 import { PersonalReport } from "./personal-report";
 import { PopupForm } from "./popup-form";
 import { BrandIntro } from "./brand-intro";
-import { QualityPanel, trackUsage } from "./quality";
-import { FEE_ROUTES, JOB_CHANNELS, STUDY, daysUntil, displayTitle, effectiveStatus, isExpired } from "./catalogue";
+import { QualityPanel, flushSignals, queueSignal, trackUsage } from "./quality";
+import { FEE_ROUTES, JOB_CHANNELS, STUDY, closingSoonListings, cutoffClosedLabel, cutoffPhaseNote, daysUntil, displayTitle, displayWarning, effectiveDeadline, effectiveDaysLeft, effectiveStatus, isFullyExpired } from "./catalogue";
 import { DeadlineFeeBox, RESEARCH_RESULT_FACTS, feeRouteDeadlineFee, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
 import { StepByStepLinks, guideStepLinks, studyStepLinks } from "./step-links";
 import { DaysLeftChip, ListingWarning, defaultCompareLabels } from "./compare";
@@ -43,6 +43,11 @@ import { LoginGate } from "./login-gate";
 import { AccountHome, type GuideEntry } from "./account-home";
 import { InstallAppCard, setupPwa } from "./pwa-install";
 import { runLocalAction } from "./local-api";
+import { UPDATE_AREAS, updateAreaLabel, updateAreaOf } from "./update-areas-core";
+import { extractSalary, sponsorshipLabel } from "../../server/src/automation-core";
+import {
+  ownerKeyForAccountId, scopedGet, scopedRemove, scopedSet, setDeviceOwnerKey,
+} from "./device-owner";
 import {
   eligibilityBadge, eligibilityBadgeClass, eligibilityBanner, eligibilityHidesRoute,
   loadEligibilityAnswers, showAllEligibilityBanner, visitEligibility,
@@ -212,18 +217,18 @@ function ClosingSoonStrip(props: {
   onGoTab: (tab: Tab) => void;
 }) {
   const { lang } = props;
-  const soon = STUDY
-    .filter((s) => effectiveStatus(s) === "open" && (!s.deadlineChipLabel || s.nextRoundDeadline || (s.closingSoonInclude && s.closingSoonWarning)))
-    .map((s) => {
-      const roundDays = daysUntil(s.nextRoundDeadline ?? null);
-      const usingRound = roundDays !== null && roundDays >= 0;
-      const date = usingRound ? s.nextRoundDeadline ?? null : s.deadline;
-      return { s, date, days: usingRound ? roundDays : daysUntil(s.deadline), usingRound };
-    })
-    .filter((x): x is { s: (typeof STUDY)[number]; date: string; days: number; usingRound: boolean } =>
-      x.date !== null && x.days !== null && x.days >= 0 && x.days <= 30)
-    .sort((a, b) => a.days - b.days || a.date.localeCompare(b.date)
-      || (a.s.closingSoonPriority ?? 99) - (b.s.closingSoonPriority ?? 99));
+  // Selection + order live in catalogue.closingSoonListings
+  // (cutoff-aware since the 1 Jan 2027 timezone fix: where an exact
+  // official cutoff instant is verified the card stays until that
+  // instant passes in absolute time, whatever the local date says,
+  // and leaves right after it). Tick every 30s so an open page
+  // switches at the cutoff instant itself, not on next reload.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(id);
+  }, []);
+  const soon = closingSoonListings(now);
   if (!soon.length) return null;
   return (
     <section aria-label={pick(lang, ["Closing soon — nearest verified deadlines", "Jald band ho raha hai — sab se qareeb verified deadlines", "جلد بند ہو رہا ہے — قریب ترین تصدیق شدہ آخری تاریخیں", "يُغلق قريباً — أقرب المواعيد النهائية الموثقة"])}
@@ -240,9 +245,9 @@ function ClosingSoonStrip(props: {
         </span>
       </div>
       <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-        {soon.map(({ s, date, days, usingRound }, idx) => {
+        {soon.map(({ s, date, days, usingRound, usingLater, cutoffAt }, idx) => {
           const singleCountry = regionOf(s.country) ? s.country : null;
-          const shortTitle = displayTitle(s).split(" — ")[0] ?? displayTitle(s);
+          const shortTitle = displayTitle(s, now).split(" — ")[0] ?? displayTitle(s, now);
           return (
             <article key={s.id} className={`flex min-w-0 flex-col gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface2)]/50 p-3.5 ${soon.length % 2 === 1 && idx === soon.length - 1 ? "sm:col-span-2" : ""}`}>
               <div className="flex min-w-0 items-start gap-2.5">
@@ -253,7 +258,7 @@ function ClosingSoonStrip(props: {
                   <p className="text-[15px] font-extrabold leading-snug">{shortTitle}</p>
                   <p className="mt-0.5 text-[13px] font-semibold text-[var(--dim)]">
                     {s.country} · {fmtDate(date, localeForLang(lang))}
-                    {!usingRound && s.deadlineTimeLabel ? ` · ${s.deadlineTimeLabel}` : ""}
+                    {usingLater && s.laterDeadlineTimeLabel ? ` · ${s.laterDeadlineTimeLabel}` : !usingRound && !usingLater && s.deadlineTimeLabel ? ` · ${s.deadlineTimeLabel}` : ""}
                   </p>
                 </div>
                 {s.closingSoonInclude && s.deadlineChipLabel && !usingRound ? (
@@ -262,17 +267,36 @@ function ClosingSoonStrip(props: {
                   </span>
                 ) : (
                   <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold leading-snug ${days <= 7 ? "bg-[#b3261e] text-white" : "bg-[#b3261e]/12 text-[var(--red)]"}`}>
-                    {days === 0
-                      ? pick(lang, ["Last day today", "Aaj aakhri din", "آج آخری دن", "اليوم الأخير اليوم"])
-                      : pick(lang, [`${days} days left`, `${days} din baqi`, `${days} دن باقی`, `${days} يوم متبقٍ`])}
+                    {(() => {
+                      // Final 24 hours to an explicit official cutoff
+                      // instant: count down in hours/minutes (absolute
+                      // time), never "last day today" by local date.
+                      const remainingMs = cutoffAt ? Date.parse(cutoffAt) - now.getTime() : null;
+                      if (remainingMs !== null && remainingMs > 0 && remainingMs <= 24 * 3600 * 1000) {
+                        const totalMinutes = Math.max(1, Math.ceil(remainingMs / 60000));
+                        const h = Math.floor(totalMinutes / 60);
+                        const m = totalMinutes % 60;
+                        const span = h > 0 ? `${h}h ${m}m` : `${m}m`;
+                        return pick(lang, [`Closing in ${span}`, `${span} mein band`, `${span} میں بند`, `يُغلق خلال ${span}`]);
+                      }
+                      return days === 0
+                        ? pick(lang, ["Last day today", "Aaj aakhri din", "آج آخری دن", "اليوم الأخير اليوم"])
+                        : pick(lang, [`${days} days left`, `${days} din baqi`, `${days} دن باقی`, `${days} يوم متبقٍ`]);
+                    })()}
                   </span>
                 )}
               </div>
               {usingRound && s.nextRoundNote && (
                 <StructuredText text={s.nextRoundNote} className="text-[13px] font-semibold text-[var(--text)]" />
               )}
-              {!usingRound && s.closingSoonNote && (
+              {usingLater && s.laterClosingSoonNote && (
+                <StructuredText text={s.laterClosingSoonNote} className="text-[13px] font-semibold text-[var(--text)]" />
+              )}
+              {!usingRound && !usingLater && s.closingSoonNote && (
                 <StructuredText text={s.closingSoonNote} className="text-[13px] font-semibold text-[var(--text)]" />
+              )}
+              {(usingLater || cutoffPhaseNote(s, now)) && displayWarning(s, now) && (
+                <div className="rounded-xl bg-[#b3261e]/5 px-3 py-2.5 text-[13px] text-[var(--red)]"><StructuredText text={displayWarning(s, now) ?? ""} heading="Important" force firstLineStrong /></div>
               )}
               {s.closingSoonWarning && (
                 <div className="rounded-xl bg-[#b3261e]/5 px-3 py-2.5 text-[13px] text-[var(--red)]"><StructuredText text={s.closingSoonWarning} heading="Important" force firstLineStrong /></div>
@@ -280,7 +304,7 @@ function ClosingSoonStrip(props: {
               <p className="text-xs font-semibold text-[var(--dim)]">
                 {pick(lang, [`Checked ${s.lastChecked}`, `Checked ${s.lastChecked}`, `تصدیق ${s.lastChecked}`, `تم التحقق ${s.lastChecked}`])}
               </p>
-              <DeadlineFeeBox facts={studyDeadlineFee(s)} lang={lang} compact />
+              <DeadlineFeeBox facts={studyDeadlineFee(s, now)} lang={lang} compact />
               <StepByStepLinks lang={lang} steps={studyStepLinks(s)} />
               <div className="mt-auto grid grid-cols-2 gap-2">
                 <button type="button"
@@ -336,7 +360,7 @@ export function App() {
      account and the exact Guide reopens. */
   const [pendingGuide, setPendingGuide] = useState<{ door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext; chosenKey?: string } | null>(() => {
     try {
-      const raw = localStorage.getItem("viyora-pending-guide-v1");
+      const raw = scopedGet("viyora-pending-guide-v1");
       return raw ? JSON.parse(raw) as { door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext; chosenKey?: string } : null;
     } catch { return null; }
   });
@@ -348,15 +372,38 @@ export function App() {
   const signedIn = loginState.data?.authenticated === true;
   const [easyResume, setEasyResume] = useState<{ door: EasyDoor | null; answers: Record<string, string>; gStep?: number; qIndex?: number; pickedCountry?: string; nonce: number }>({ door: null, answers: {}, nonce: 0 });
   const [easyPhase, setEasyPhase] = useState("purpose");
+  /* University-by-name search entry (31 Dec 2026): home shortcut
+     carries the typed name into the Universities page, where
+     suggestions + the detail profile live. Opening Universities
+     any other way clears it, so an old search never haunts a
+     fresh visit. */
+  const [universitySearch, setUniversitySearch] = useState<{ q: string; nonce: number }>({ q: "", nonce: 0 });
+  const [homeUniversityQuery, setHomeUniversityQuery] = useState("");
   const [globalCtx, setGlobalCtx] = useState<GlobalContext>(() => loadGlobalContext());
   const [openId, setOpenId] = useState<number | null>(null);
   const presetDestination = "Portugal";
-  const [nationalityCode, setNationalityCode] = useState(() => localStorage.getItem("nationality") ?? "OTHER");
-  const [residenceCode, setResidenceCode] = useState(() => localStorage.getItem("residence") ?? "OTHER");
-  const [currency, setCurrency] = useState(() => localStorage.getItem("currency") ?? "USD");
+  const [nationalityCode, setNationalityCode] = useState(() => scopedGet("nationality") ?? "OTHER");
+  const [residenceCode, setResidenceCode] = useState(() => scopedGet("residence") ?? "OTHER");
+  const [currency, setCurrency] = useState(() => scopedGet("currency") ?? "USD");
   const L = makeL(lang);
   const changeLang = (v: Lang) => { setLang(v); localStorage.setItem("lang", v); trackUsage(`lang:${v}`); };
-  useEffect(() => { trackUsage(`tab:${tab}`); }, [tab]);
+  useEffect(() => { trackUsage(`tab:${tab}`); queueSignal(`tab:${tab}`); }, [tab]);
+  useEffect(() => {
+    /* Marketing learning: arrival bucket only (utm_source/ref),
+       counted once, no identity. */
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const src = (params.get("utm_source") ?? params.get("ref") ?? "")
+        .toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+      if (src && !sessionStorage.getItem("marketing-counted")) {
+        sessionStorage.setItem("marketing-counted", "1");
+        queueSignal(`marketing:${src}`);
+      }
+    } catch { /* ignore */ }
+    const onHide = () => { if (document.visibilityState === "hidden") void flushSignals(); };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, []);
   useEffect(() => { setupPwa(); }, []);
   useEffect(() => { ensureScriptFont(lang); }, [lang]);
   /* GitHub Pages copy: country photos/flags stream in AFTER first
@@ -370,7 +417,9 @@ export function App() {
   // database per account; data saved on this device before login is
   // merged into the account on login and never deleted.
   const dashboard = useQuery({
-    queryKey: ["dashboard"],
+    /* Token-scoped: the previous account's cached dashboard can
+       never flash on screen for the next account on this phone. */
+    queryKey: ["dashboard", getSessionToken()],
     queryFn: () => api.getDashboard({ token: getSessionToken() || undefined }),
     /* Cache-first (performance pass): reopening/returning shows the
        last data instantly and revalidates in the background instead
@@ -381,7 +430,8 @@ export function App() {
   });
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   const refresh = useMutation({
-    mutationFn: () => api.refreshVisaUpdates({}),
+    mutationFn: (trigger: "scheduled" | "page_open" | "manual" | "admin" = "manual") =>
+      api.refreshVisaUpdates({ trigger }),
     onError: () => {},
     onSettled: invalidate,
   });
@@ -393,7 +443,7 @@ export function App() {
     const newest = dashboard.data.updates.reduce((m, u) => Math.max(m, new Date(u.fetchedAt).getTime()), 0);
     if (newest && Date.now() - newest < 12 * 3600 * 1000) return;
     autoChecked.current = true;
-    refresh.mutate();
+    refresh.mutate("page_open");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dashboard.data]);
 
@@ -418,6 +468,7 @@ export function App() {
     focusPageHeading();
   };
   const goBack = () => {
+    queueSignal(`back:${tab}`);
     if (openId) { setOpenId(null); focusPageHeading(); return; }
     const prev = history[history.length - 1] ?? "start";
     setHistory((h) => h.slice(0, -1));
@@ -440,7 +491,7 @@ export function App() {
      (alert consent left exactly as they set it before). */
   const openGuide = (entry: { door: EasyDoor; answers: Record<string, string>; ctx: GlobalContext; chosenKey?: string }) => {
     setPendingGuide(entry);
-    try { localStorage.setItem("viyora-pending-guide-v1", JSON.stringify(entry)); } catch { /* private mode */ }
+    scopedSet("viyora-pending-guide-v1", JSON.stringify(entry));
     setGuideEntry(entry);
     setEasyResume((prev) => ({ door: entry.door, answers: entry.answers, qIndex: 99, nonce: prev.nonce + 1 }));
     setHistory((h) => [...h.slice(-11), tab]);
@@ -463,7 +514,7 @@ export function App() {
            consent the user already gave (or did not give). */
       }).then(() => {
         setPendingGuide(null);
-        try { localStorage.removeItem("viyora-pending-guide-v1"); } catch { /* private mode */ }
+        scopedRemove("viyora-pending-guide-v1");
         void queryClient.invalidateQueries({ queryKey: ["my-interests"] });
       }).catch(() => { /* Guide is open; pending Guide stays for a later retry */ });
     }
@@ -480,7 +531,7 @@ export function App() {
   const startNewGuide = () => {
     setPendingGuide(null);
     setGuideEntry(null);
-    try { localStorage.removeItem("viyora-pending-guide-v1"); } catch { /* private mode */ }
+    scopedRemove("viyora-pending-guide-v1");
     setEasyResume((prev) => ({ door: null, answers: {}, gStep: 0, nonce: prev.nonce + 1 }));
     setEasyPhase(globalCtx.residence && globalCtx.nationality ? "purpose" : "origin");
     goTab("start");
@@ -500,7 +551,7 @@ export function App() {
     if (prev && prev !== key) {
       setPendingGuide(null);
       setGuideEntry(null);
-      try { localStorage.removeItem("viyora-pending-guide-v1"); } catch { /* private mode */ }
+      scopedRemove("viyora-pending-guide-v1");
       setEasyResume((r) => ({ door: null, answers: {}, nonce: r.nonce + 1 }));
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["my-interests"] });
@@ -536,7 +587,7 @@ export function App() {
           alertConsent,
         });
         interestSaved = saved.ok === true;
-        try { localStorage.setItem("viyora-selected-fields-v1", JSON.stringify((pending.answers.field ?? "").split(",").filter(Boolean))); } catch { /* private mode */ }
+        scopedSet("viyora-selected-fields-v1", JSON.stringify((pending.answers.field ?? "").split(",").filter(Boolean)));
         setLoginNotice({
           ok: interestSaved,
           text: interestSaved
@@ -601,6 +652,17 @@ export function App() {
         cvJson: local.cvJson ?? "{}",
         vaultCiphertext: local.vaultCiphertext ?? "",
       });
+      /* Same-device privacy (30 Dec 2026): the guest rows above were
+         ONLY the pre-login guest partition. Now that they are merged
+         into this account, claim them out of the guest partition —
+         kept on device, hidden — so a later guest or second account
+         on this phone can never see or re-merge them. */
+      const status = await api.getAccountStatus({ token });
+      if (status.authenticated && status.accountId !== null) {
+        const ownerKey = ownerKeyForAccountId(status.accountId);
+        setDeviceOwnerKey(ownerKey);
+        await runLocalAction("claimGuestDeviceData", { deviceOwnerKey: ownerKey });
+      }
     } catch {
       /* Login itself succeeded; Guide still opens. If the interest
          save failed, say so plainly and keep the pending Guide on
@@ -623,7 +685,7 @@ export function App() {
     if (pending) {
       if (interestSaved) {
         setPendingGuide(null);
-        try { localStorage.removeItem("viyora-pending-guide-v1"); } catch { /* private mode */ }
+        scopedRemove("viyora-pending-guide-v1");
       }
       setGuideEntry(pending);
       setEasyResume((prev) => ({ door: pending.door, answers: pending.answers, qIndex: 99, nonce: prev.nonce + 1 }));
@@ -701,7 +763,7 @@ export function App() {
     { id: "medical", en: "Medical", ur: "Medical / Ilaaj", icon: HeartPulse },
     { id: "transit", en: "Transit", ur: "Transit / Guzarna", icon: Plane },
     { id: "hajj", en: "Hajj & Umrah", ur: "Hajj & Umrah", icon: MoonStar },
-    { id: "universities", en: "Universities", ur: "Universities", icon: Building2 },
+    { id: "universities", en: "University Search", ur: "University Search", icon: Building2 },
     { id: "official", en: "Official Sites", ur: "Sarkari Sites", icon: Landmark },
     { id: "tools", en: "Tools", ur: "Tools", icon: Wrench },
     { id: "my", en: "My Applications", ur: "Meri Applications", icon: ClipboardCheck },
@@ -730,7 +792,7 @@ export function App() {
     medical: ["Medical", "Medical / Ilaaj", "طبی / علاج", "العلاج الطبي"],
     transit: ["Transit", "Transit / Guzarna", "ٹرانزٹ / گزرنا", "العبور / الترانزيت"],
     file: ["My File", "Meri File", "میری فائل", "ملفي"],
-    universities: ["Universities", "Universities", "یونیورسٹیاں", "الجامعات"],
+    universities: ["University Search", "University Search", "یونیورسٹی تلاش", "بحث الجامعات"],
     official: ["Official Sites", "Sarkari Sites", "سرکاری سائٹس", "المواقع الرسمية"],
     guide: ["Help", "Madad", "مدد", "المساعدة"],
     tools: ["Tools", "Tools", "ٹولز", "الأدوات"],
@@ -898,7 +960,7 @@ export function App() {
                   initialQIndex={easyResume.qIndex}
                   onSeeMore={(door: EasyDoor, answers?: Record<string, string>) => { setEasyResume((prev) => ({ door, answers: answers ?? {}, gStep: 4, nonce: prev.nonce + 1 })); goTab(door); }}
                   onOpenFileBuilder={() => goTab("file")}
-                  onOpenUniversities={() => goTab("universities")}
+                  onOpenUniversities={() => { setUniversitySearch((prev) => ({ q: "", nonce: prev.nonce + 1 })); goTab("universities"); }}
                   onContextChange={setGlobalCtx}
                   onPhaseChange={setEasyPhase}
                   onHome={() => { setEasyResume((prev) => ({ door: null, answers: {}, nonce: prev.nonce + 1 })); setEasyPhase(globalCtx.residence && globalCtx.nationality ? "purpose" : "origin"); setShowMore(false); window.scrollTo({ top: 0, behavior: "auto" }); }}
@@ -911,6 +973,50 @@ export function App() {
                   <ClosingSoonStrip lang={lang}
                     onPickCountry={(c, door) => pickCountry(c, door)}
                     onGoTab={(t) => goTab(t)} />
+                )}
+                {/* University-by-name search (31 Dec 2026 owner ask):
+                    type a specific university, get its detail page —
+                    admissions, subjects, funding, deadline, fee and
+                    step-by-step official apply links. Optional
+                    shortcut; the residence-first flow above stays
+                    first and unchanged. */}
+                {(easyPhase === "purpose" || easyPhase === "origin") && (
+                  <section aria-label={pick(lang, ["Search a university by name", "University naam se search karein", "یونیورسٹی نام سے تلاش کریں", "ابحث عن جامعة بالاسم"])}
+                    className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
+                    <h2 className="flex items-center gap-2 text-lg font-extrabold leading-tight sm:text-xl">
+                      <Building2 size={22} aria-hidden className="shrink-0 text-[var(--gold)]" />
+                      {pick(lang, ["Search a university by name", "University naam se search karein", "یونیورسٹی نام سے تلاش کریں", "ابحث عن جامعة بالاسم"])}
+                    </h2>
+                    <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+                      {pick(lang, [
+                        "Oxford, KAUST, HBKU, Karachi — type the name and open its details: admissions open or closed, subjects, fully/partially/self-funded, deadline, applying fee, and how to apply step by step.",
+                        "Oxford, KAUST, HBKU, Karachi — naam likhein aur details kholein: admissions open ya band, subjects, fully/partially/self-funded, deadline, applying fee, aur step by step apply kaise karein.",
+                        "آکسفورڈ، KAUST، HBKU، کراچی — نام لکھیں اور تفصیلات کھولیں: داخلہ کھلا یا بند، مضامین، فنڈنگ، آخری تاریخ، فیس اور قدم بہ قدم اپلائی۔",
+                        "أكسفورد، KAUST، HBKU، كراتشي — اكتب الاسم وافتح التفاصيل: القبول مفتوح أم مغلق، المواد، التمويل، الموعد، الرسوم وكيفية التقديم خطوة بخطوة.",
+                      ])}
+                    </p>
+                    <form className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        setUniversitySearch((prev) => ({ q: homeUniversityQuery.trim(), nonce: prev.nonce + 1 }));
+                        goTab("universities");
+                      }}>
+                      <label className="block">
+                        <span className="sr-only">{pick(lang, ["University name", "University naam", "یونیورسٹی کا نام", "اسم الجامعة"])}</span>
+                        <input value={homeUniversityQuery} maxLength={120}
+                          onChange={(e) => setHomeUniversityQuery(e.target.value)}
+                          aria-label={pick(lang, ["University name to search", "Search karne ke liye university naam", "تلاش کے لیے یونیورسٹی کا نام", "اسم الجامعة للبحث"])}
+                          placeholder={pick(lang, ["e.g. University of Oxford, KAUST…", "masalan University of Oxford, KAUST…", "مثلاً یونیورسٹی آف آکسفورڈ، KAUST…", "مثال: جامعة أكسفورد، KAUST…"])}
+                          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-base outline-none" />
+                      </label>
+                      <button type="submit"
+                        aria-label={pick(lang, ["Search this university", "Ye university search karein", "یہ یونیورسٹی تلاش کریں", "ابحث عن هذه الجامعة"])}
+                        className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] px-5 py-3 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
+                        <Building2 size={18} aria-hidden />
+                        {pick(lang, ["Search university", "University search karein", "یونیورسٹی تلاش کریں", "ابحث عن الجامعة"])}
+                      </button>
+                    </form>
+                  </section>
                 )}
                 {/* Recently viewed (26 Dec 2026): small section under
                     the purpose doors, only when this device has
@@ -960,7 +1066,7 @@ export function App() {
                     const Icon = t.icon;
                     const label = `${L(t.en, t.ur)}${t.id === "my" && apps.length ? ` (${apps.length})` : ""}`;
                     return (
-                      <button key={t.id} type="button" onClick={() => goTab(t.id)} aria-label={label}
+                      <button key={t.id} type="button" onClick={() => { if (t.id === "universities") setUniversitySearch((prev) => ({ q: "", nonce: prev.nonce + 1 })); goTab(t.id); }} aria-label={label}
                         className="flex min-h-[52px] items-center gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-left text-[15px] font-semibold shadow-sm">
                         <Icon size={19} aria-hidden className="shrink-0 text-[var(--accent)]" />
                         <span className="min-w-0 flex-1">{label}</span>
@@ -986,9 +1092,9 @@ export function App() {
                   openLabel={L("Open", "Kholein")} closeLabel={L("Close", "Band karein")}>
                 <GlobalPanel lang={lang} L={L}
                   nationalityCode={nationalityCode} residenceCode={residenceCode} currency={currency}
-                  onNationality={(v) => { setNationalityCode(v); localStorage.setItem("nationality", v); const c = profileFor(v).currency; setCurrency(c); localStorage.setItem("currency", c); }}
-                  onResidence={(v) => { setResidenceCode(v); localStorage.setItem("residence", v); }}
-                  onCurrency={(v) => { setCurrency(v); localStorage.setItem("currency", v); }} />
+                  onNationality={(v) => { setNationalityCode(v); scopedSet("nationality", v); const c = profileFor(v).currency; setCurrency(c); scopedSet("currency", c); }}
+                  onResidence={(v) => { setResidenceCode(v); scopedSet("residence", v); }}
+                  onCurrency={(v) => { setCurrency(v); scopedSet("currency", v); }} />
                 </PopupForm>
                 <PopupForm hideSummary open={openPopup === "details"} onOpenChange={(v) => setOpenPopup(v ? "details" : null)}
                   title={L("My Details", "Meri Details")} summary=""
@@ -1035,7 +1141,7 @@ export function App() {
               <EasyResultGuide lang={lang} door={guideEntry.door} answers={guideEntry.answers} ctx={guideEntry.ctx} initialChosenKey={guideEntry.chosenKey}
                 onSeeMore={(door: EasyDoor) => goTab(door)}
                 onOpenFileBuilder={() => goTab("file")}
-                onOpenUniversities={() => goTab("universities")}
+                onOpenUniversities={() => { setUniversitySearch((prev) => ({ q: "", nonce: prev.nonce + 1 })); goTab("universities"); }}
                 signedIn={signedIn} saved={dashboard.data?.saved ?? []} onSavedChange={invalidate}
                 onLoginOptional={() => goTab("login")}
                 onChangeAnswers={() => { setEasyResume((prev) => ({  door: guideEntry.door, answers: guideEntry.answers, gStep: -1, qIndex: 99, nonce: prev.nonce + 1 })); goTab("start"); }}
@@ -1063,8 +1169,9 @@ export function App() {
             {(tab === "business" || tab === "family" || tab === "medical" || tab === "transit") && (
               <CategoryDoorPage lang={lang} door={tab} onStart={(door) => { setEasyResume((prev) => ({ door, answers: {}, gStep: 3, nonce: prev.nonce + 1 })); setEasyPhase("region"); goTab("start"); }} />
             )}
-            {tab === "universities" && <GlobalUniversities key={`uni-${globalCtx.destination}`} L={L} lang={lang} saved={dashboard.data?.saved ?? []} invalidate={invalidate}
-              initialCountry={globalCtx.destination !== "any" ? globalCtx.destination : ""} />}
+            {tab === "universities" && <GlobalUniversities key={`uni-${globalCtx.destination}-${universitySearch.nonce}`} L={L} lang={lang} saved={dashboard.data?.saved ?? []} invalidate={invalidate}
+              initialCountry={universitySearch.q ? "" : globalCtx.destination !== "any" ? globalCtx.destination : ""}
+              initialQuery={universitySearch.q} />}
             {tab === "official" && <OfficialWebsites L={L} lang={lang} />}
             {tab === "guide" && (<div><HelpExtras lang={lang} onPickDoor={(door) => {
                     if (door === "hajj") { goTab("hajj"); return; }
@@ -1970,7 +2077,7 @@ function FaqSection({ L, lang }: { L: (en: string, ur: string) => string; lang: 
 /* ---------------- Updates ---------------- */
 function Updates(props: {
   data: Dashboard | undefined; L: (en: string, ur: string) => string;
-  refresh: ReturnType<typeof useMutation<{ status: Dashboard["status"] }, Error, void>>;
+  refresh: ReturnType<typeof useMutation<{ status: Dashboard["status"] }, Error, "scheduled" | "page_open" | "manual" | "admin">>;
 }) {
   const { L, data } = props;
   const [cat, setCat] = useState("all");
@@ -2003,7 +2110,19 @@ function Updates(props: {
     const t = Date.UTC(Number(m[2]), months.indexOf((m[1] ?? "").toLowerCase()), 1);
     return t <= Date.now() ? t : null;
   };
-  const displayTitle = (u: Dashboard["updates"][number]): string => {
+  const updateDisplayTitle = (u: Dashboard["updates"][number]): string => {
+    // Auto-CLOSED in the title itself once the matched listing's
+    // exact official cutoff has passed (1 Jan 2027 rule) — the
+    // badge alone is not enough, and a stale stored "current" row
+    // must never read as open. EMLE stays open (European group).
+    const matched = STUDY.find((x) => x.url === u.url);
+    if (matched && isFullyExpired(matched) && !/\bCLOSED\b/.test(u.title)) {
+      const cutoff = matched.laterDeadlineCutoffAt ?? matched.deadlineCutoffAt;
+      const label = cutoff ? cutoffClosedLabel(cutoff) : null;
+      return label
+        ? `${u.title} — CLOSED (${label} — do not apply or pay)`
+        : `${u.title} — CLOSED (do not apply or pay)`;
+    }
     if (!/^visa application fees?$/i.test(u.title.trim())) return u.title;
     const slug = u.url.match(/\/y\/([a-z-]+)\//i)?.[1];
     if (!slug) return u.title;
@@ -2012,7 +2131,15 @@ function Updates(props: {
     return `${u.title.trim()} — ${country}`;
   };
   const effectiveRaw = (u: Dashboard["updates"][number]): string => {
-    if (u.status === "closed" && !/official page itself says/i.test(u.changeNote)) return "archived";
+    // Exact official cutoff passed = CLOSED on this surface too,
+    // whatever the stored status says (read-time rule, 1 Jan 2027).
+    const matched = STUDY.find((x) => x.url === u.url);
+    if (matched && isFullyExpired(matched)) return "closed";
+    // A stored "closed" row stays CLOSED when its note proves an
+    // official closure OR a passed verified deadline / auto-close;
+    // only legacy disappearance-closures become "archived".
+    if (u.status === "closed" &&
+        !/official page itself says|deadline .* has passed|auto-closed|now CLOSED/i.test(u.changeNote)) return "archived";
     // Standing fee/statistics reference pages (e.g. per-country child
     // visitor fee tables) are background, never announcements.
     if ((u.status === "new" || u.status === "changed") &&
@@ -2037,7 +2164,7 @@ function Updates(props: {
   const statusRank = (st: string) =>
     st === "changed" ? 0 : st === "new" ? 1 : st === "first-seen" ? 2 : st === "current" ? 3 : st === "archived" ? 4 : 5;
   const list = all.filter((u) =>
-    (cat === "all" || u.category === cat) &&
+    (cat === "all" || updateAreaOf(u) === cat) &&
     (statusFilter === "all" || effective(u) === statusFilter ||
       (statusFilter === "new" && effective(u) === "first-seen")))
     .sort((a, b) => statusRank(effective(a)) - statusRank(effective(b)) ||
@@ -2066,13 +2193,13 @@ function Updates(props: {
     const t = new Date(r.lastChecked).getTime();
     return !Number.isNaN(t) && Date.now() - t > 45 * 24 * 3600 * 1000;
   }).length;
-  const expiredRoutes = STUDY.filter((s) => isExpired(s.deadline));
+  const expiredRoutes = STUDY.filter((s) => isFullyExpired(s));
   const savedAlerts = (data?.saved ?? []).flatMap((s) => {
     /* Heal stale saved dates/titles from the current catalogue
        (e.g. ADB-JSP now institution-dependent, deadline null). */
     const study = s.kind === "study" ? STUDY.find((x) => x.id === s.refId) : undefined;
-    const liveTitle = study?.title ?? s.title;
-    const d = daysUntil(study ? study.deadline : s.deadline);
+    const liveTitle = study ? displayTitle(study) : s.title;
+    const d = study ? effectiveDaysLeft(study) : daysUntil(s.deadline);
     const matched = all.filter((u) => ["new", "changed", "closed", "first-seen"].includes(effective(u)) &&
       s.title.toLowerCase().split(/\W+/).filter((w) => w.length > 4).some((w) => u.title.toLowerCase().includes(w)));
     const out: string[] = [];
@@ -2083,19 +2210,16 @@ function Updates(props: {
     const savedGuide = s.kind === "visit" ? GUIDES.find((x) => x.destination === s.refId) : undefined;
     const savedFacts = study ? studyDeadlineFee(study) : savedJob ? jobDeadlineFee(savedJob) : savedGuide ? guideDeadlineFee(savedGuide) : null;
     if (savedFacts) out.push(`${liveTitle} — ${L("Deadline / apply timing", "Deadline / apply timing")}: ${savedFacts.deadline} ${L("Applying fee", "Applying fee")}: ${savedFacts.applicationFee}`);
-    const savedWarning = study?.warning;
+    const savedWarning = study ? displayWarning(study) : undefined;
     if (savedWarning) out.push(`${liveTitle} — ${savedWarning}`);
     for (const m of matched.slice(0, 2)) out.push(`${liveTitle} — ${effective(m).toUpperCase()}: ${m.title}`);
     return out;
   });
-  const cats: [string, string, string][] = [
-    ["all", "All updates", "Sab updates"],
-    ["scholarship", "Scholarships", "Scholarships"],
-    ["job", "Jobs", "Jobs"],
-    ["visa", "Visa rules (Study/Job/Visit)", "Visa rules (Study/Job/Visit)"],
-    ["hajj-umrah", "Hajj & Umrah", "Hajj & Umrah"],
-    ["university", "Universities", "Universities"],
-  ];
+  /* Alag alag areas (31 Dec 2026): Study / Jobs / Visit / Business /
+     Family-Spouse / Medical / Transit / Hajj-Umrah / Visa Rules &
+     Fees / Universities. User jo select kare, sirf wohi updates. */
+  const cats: [string, string, string][] =
+    UPDATE_AREAS.map((a) => [a.id, a.en, a.ur]);
   const statuses: [string, string, string][] = [
     ["all", "All marks", "Saaray marks"],
     ["new", "NEW / First seen here", "NAYA / Pehli dafa yahan dekha"],
@@ -2104,7 +2228,7 @@ function Updates(props: {
     ["archived", "Not in latest check", "Aakhri check mein nahi"],
     ["closed", "Officially CLOSED", "Sarkari tor par BAND"],
   ];
-  const catLabel = (c: string) => cats.find((x) => x[0] === c)?.[1] ?? c;
+  const catLabel = (u: { category: string; title: string; snippet?: string }) => updateAreaLabel(updateAreaOf(u));
   const renderUpdate = (u: Dashboard["updates"][number]) => {
     const eff = effective(u);
     // Same honest days-left chip as the Study cards, from the matched
@@ -2121,6 +2245,7 @@ function Updates(props: {
       : matchedGuide ? guideDeadlineFee(matchedGuide)
       : matchedFeeRoute ? feeRouteDeadlineFee(matchedFeeRoute)
       : RESEARCH_RESULT_FACTS;
+    const warningStudy = STUDY.find((x) => displayWarning(x) && (x.url === u.url || (domainOf(u.url) === "hec.gov.pk" && /chinese government scholarship|cgs/i.test(`${u.title} ${u.url}`)) || (x.id === "turkiye-burslari" && domainOf(u.url) === "turkiyeburslari.gov.tr" && /isdb/i.test(`${u.title} ${u.url}`))));
     const updateFacts = eff === "closed"
       ? { deadline: `Official update says CLOSED — do not apply/pay. Catalogue/status: ${baseFacts.deadline}`, applicationFee: baseFacts.applicationFee }
       : baseFacts;
@@ -2158,7 +2283,7 @@ function Updates(props: {
                   <span>{L("Country not stated — check official page", "Mulk nahi likha — official page check karein")}</span>
                 </span>
               )}
-              <span className={`inline-flex min-h-11 items-center rounded-full px-3 py-2 text-xs font-extrabold ${catChip}`}>{catLabel(u.category)}</span>
+              <span className={`inline-flex min-h-11 items-center rounded-full px-3 py-2 text-xs font-extrabold ${catChip}`}>{catLabel(u)}</span>
               {eff === "new" && <span className="inline-flex min-h-11 items-center rounded-full bg-[#15803d]/15 px-3 py-2 text-xs font-extrabold text-[var(--teal)]">{L("NEW", "NAYA")}</span>}
               {eff === "first-seen" && <span className="inline-flex min-h-11 items-center rounded-full bg-[#15803d]/10 px-3 py-2 text-xs font-extrabold text-[var(--teal)]">{L("First seen here", "Pehli dafa yahan dekha")}</span>}
               {eff === "changed" && <span className="inline-flex min-h-11 items-center rounded-full bg-[#a67c1f]/20 px-3 py-2 text-xs font-extrabold text-[var(--amber)]">{L("CHANGED", "TABDEEL SHUDA")}</span>}
@@ -2167,16 +2292,25 @@ function Updates(props: {
               {eff === "current" && <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{L("Current", "Current")}</span>}
               {matchedStudy && (
                 <span className="inline-flex min-h-11 items-center">
-                  <DaysLeftChip deadline={matchedStudy.deadline} status={matchedStudy.status} labels={defaultCompareLabels(L)} chipLabel={matchedStudy.deadlineChipLabel} />
+                  <DaysLeftChip deadline={effectiveDeadline(matchedStudy)} status={effectiveStatus(matchedStudy)} labels={defaultCompareLabels(L)} chipLabel={matchedStudy.deadlineChipLabel} />
                 </span>
               )}
             </div>
             <DeadlineFeeBox facts={updateFacts} L={L} compact className="mt-3" />
-            <a href={u.url} target="_blank" rel="noreferrer" className="mt-2.5 block text-[17px] font-bold leading-snug underline decoration-[#a67c1f] decoration-2 underline-offset-2">
-              {displayTitle(u)}
+            <a href={u.url} target="_blank" rel="noreferrer" onClick={() => queueSignal(`update_click:${u.category}`)} className="mt-2.5 block text-[17px] font-bold leading-snug underline decoration-[#a67c1f] decoration-2 underline-offset-2">
+              {updateDisplayTitle(u)}
             </a>
             {u.snippet && <StructuredText text={u.snippet} className="mt-1.5 text-sm text-[var(--dim)]" />}
-            <ListingWarning warning={STUDY.find((x) => x.warning && (x.url === u.url || (domainOf(u.url) === "hec.gov.pk" && /chinese government scholarship|cgs/i.test(`${u.title} ${u.url}`)) || (x.id === "turkiye-burslari" && domainOf(u.url) === "turkiyeburslari.gov.tr" && /isdb/i.test(`${u.title} ${u.url}`))))?.warning} className="mt-2 text-sm" />
+            <ListingWarning warning={warningStudy ? displayWarning(warningStudy) : undefined} className="mt-2 text-sm" />
+            {u.category === "job" && (
+              <dl className="mt-3 space-y-2.5 rounded-xl bg-[var(--surface2)] p-3" aria-label={L("Job details", "Job details")}>
+                <FactRow label={L("Employer / official source", "Employer / official source")} text={u.source || domainOf(u.url)} />
+                <FactRow label={L("Salary", "Salary")} text={extractSalary(u.title, u.snippet)} />
+                <FactRow label={L("Visa sponsorship", "Visa sponsorship")} text={sponsorshipLabel(u.title, u.snippet)} />
+                <FactRow label={L("How to apply", "Apply ka tareeqa")} text={L("1) Open the official listing (title link above). 2) Check requirements, deadline and sponsorship wording on that page. 3) Apply yourself on the official portal/employer page. 4) Work-permit/visa step only after a real offer, through the official route for that country.", "1) Official listing kholein (oopar title link). 2) Us page par requirements, deadline aur sponsorship wording check karein. 3) Official portal/employer page par khud apply karein. 4) Work-permit/visa step sirf asal offer ke baad, us mulk ke official route se.")} />
+                <FactRow label={L("Scam warning", "Scam warning")} text={L("Real employers and government portals never ask you to pay an agent, personal account or WhatsApp for a job, permit or sponsorship. Fee mangne wali job = scam, walk away.", "Asal employer aur government portal kabhi agent, personal account ya WhatsApp ko job, permit ya sponsorship ke paisay nahi mangte. Fee mangne wali job = scam, ruk jayein.")} />
+              </dl>
+            )}
             {u.changeNote && (eff === "changed" || eff === "closed" || eff === "archived" || eff === "first-seen") && (
               <div className="mt-2 rounded-xl bg-[var(--surface2)] p-3 text-sm">
                 <StructuredText text={u.changeNote} heading={eff === "changed" ? L("What changed", "Kya badla") : L("Status note", "Status note")} />
@@ -2202,7 +2336,7 @@ function Updates(props: {
     <section className="mt-5 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-xl font-bold"><RefreshCw className="text-[var(--gold)]" aria-hidden /> {L("Official Updates — exact, with date & time", "Official Updates — exact, date & time ke saath")}</h2>
-        <button type="button" onClick={() => props.refresh.mutate()} disabled={props.refresh.isPending}
+        <button type="button" onClick={() => props.refresh.mutate("manual")} disabled={props.refresh.isPending}
           className="rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-bold text-white disabled:opacity-60 dark:bg-[#a67c1f] dark:text-[#0b1220]">
           {props.refresh.isPending ? L("Checking…", "Check ho raha hai…") : L("Refresh now", "Abhi refresh karein")}
         </button>
@@ -2221,10 +2355,10 @@ function Updates(props: {
         <dl className="mt-3 space-y-3">
           <FactRow label={L("Last checked", "Aakhri check")} strong text={newest ? fmtPKT(new Date(newest).toISOString()) : L("not run yet — tap Refresh now", "abhi run nahi hua — Refresh dabayein")} />
           <FactRow label={L("What changed", "Kya badla")} text={`${countStatus("new")} ${L("NEW", "NAYA")} · ${countStatus("first-seen")} ${L("first seen here", "pehli dafa yahan dekha")} · ${countStatus("changed")} ${L("CHANGED", "TABDEEL SHUDA")} · ${countStatus("closed")} ${L("officially CLOSED", "sarkari tor par BAND")} · ${countStatus("archived")} ${L("not in latest check", "aakhri check mein nahi")} · ${countStatus("current")} ${L("current", "current")}`} />
-          <FactRow label={L("Expired routes archived", "Expired routes archive")} text={`${expiredRoutes.length}${expiredRoutes.length ? ` — ${expiredRoutes.map((s) => s.title).join("; ")}` : ""}`} />
-          <FactRow label={L("Catalogue / guides freshness (separate from this feed)", "Catalogue / guides freshness (is feed se alag)")} text={L("Each Study/Job/Visit listing shows its own last-checked date (16–20 Dec 2026 for current listings). The twice-daily claim applies only to this updates feed, not to catalogue entries.", "Har Study/Job/Visit listing apni last-checked date dikhati hai (current listings 16–20 Dec 2026). Roz 2 dafa wala claim sirf is updates feed ke liye hai, catalogue entries ke liye nahi.")} />
+          <FactRow label={L("Expired routes archived", "Expired routes archive")} text={`${expiredRoutes.length}${expiredRoutes.length ? ` — ${expiredRoutes.map((s) => displayTitle(s)).join("; ")}` : ""}`} />
+          <FactRow label={L("Catalogue / guides freshness (separate from this feed)", "Catalogue / guides freshness (is feed se alag)")} text={L("Each Study/Job/Visit listing shows its own last-checked date; the latest verified listings were checked through 1 Jan 2027 (for example PlantHealth first scholarship call CLOSED 1 Jan 2027, 00:00 CET / 04:00 PKT — do not apply or pay; EMLE non-European CLOSED, European applicants only to 15 Jan 2027, GLOBE and ILSPSD added for 4 Jan 2027, and Mundus Journalism, EPOG-JM and GLODEP re-verified on their official pages on 31 Dec 2026; Romania, Croatia and Lithuania dedicated Work routes added/verified on official pages on 31 Dec 2026; Bulgaria, Estonia and Slovakia dedicated Work routes added/verified on official pages on 31 Dec 2026 (Slovakia Study NSP separate); nearest deadlines KAUST, Flood Risk, GroundwatCh (Partner Countries 3 Jan 2027, 23:59 CET / 03:59 PKT 4 Jan; 7 Feb is Programme Countries only), CYBERSURE, GLOBE and ILSPSD re-verified 1 Jan 2027 with no date change (KAUST/GLOBE state no closing hour — submit early; CYBERSURE English results + recommendation letters may arrive by 18 Jan 2027; ILSPSD self-funded separately to 31 Mar 2027); CSC via HEC and Eiffel checked 31 Dec 2026; GLOCAL, Euroculture, GEM, CLMCE and FIPDes on 30 Dec 2026). The twice-daily claim applies only to this updates feed, not to catalogue entries.", "Har Study/Job/Visit listing apni last-checked date dikhati hai; sab se latest verified listings 1 Jan 2027 tak check hui hain (maslan PlantHealth pehli scholarship call 1 Jan 2027, 00:00 CET / 04:00 PKT par CLOSED — apply/pay na karein; EMLE non-European CLOSED, sirf European applicants 15 Jan 2027 tak, GLOBE aur ILSPSD 4 Jan 2027 ke liye add hue, aur Mundus Journalism, EPOG-JM aur GLODEP 31 Dec 2026 ko official pages par dobara verify hue; Romania, Croatia aur Lithuania ke dedicated Work routes 31 Dec 2026 ko official pages par add/verify hue; Bulgaria, Estonia aur Slovakia ke dedicated Work routes bhi 31 Dec 2026 ko official pages par add/verify hue (Slovakia Study NSP alag hai); sab se qareebi deadlines KAUST, Flood Risk, GroundwatCh (Partner Countries 3 Jan 2027, 23:59 CET / 03:59 PKT 4 Jan; 7 Feb sirf Programme Countries ke liye), CYBERSURE, GLOBE aur ILSPSD 1 Jan 2027 ko dobara verify huin, koi date change nahi (KAUST/GLOBE closing hour nahi batate — jaldi submit karein; CYBERSURE English results + recommendation letters 18 Jan 2027 tak aa sakte hain; ILSPSD self-funded alag se 31 Mar 2027 tak); CSC via HEC aur Eiffel 31 Dec 2026 ko check hue; GLOCAL, Euroculture, GEM, CLMCE aur FIPDes 30 Dec 2026 ko). Roz 2 dafa wala claim sirf is updates feed ke liye hai, catalogue entries ke liye nahi.")} />
           <FactRow label={L("Stale records flagged for re-check (45+ days)", "Stale records re-check ke liye flagged (45+ din)")} text={String(staleRecords)} strong />
-          <FactRow label={L("By category", "Category ke hisaab se")} text={cats.slice(1).map(([id, en]) => `${en}: ${all.filter((u) => u.category === id).length}`).join(". ")} />
+          <FactRow label={L("By category", "Category ke hisaab se")} text={cats.slice(1).map(([id, en]) => `${en}: ${all.filter((u) => updateAreaOf(u) === id).length}`).join(". ")} />
           <FactRow label={L("Official domains in this feed", "Is feed ke official domains")} text={`${officialDomains.length}${officialDomains.length ? ` — ${officialDomains.slice(0, 10).join(", ")}${officialDomains.length > 10 ? "…" : ""}` : ""}`} />
           <FactRow label={L("Automatic runs", "Automatic runs")} text={L("Every day about 9:35am and 10:20pm Pakistan time. Also on page open when over 12 hours old.", "Rozana lag bhag 9:35am aur 10:20pm Pakistan time. Page kholne par bhi, jab 12 ghantay se purana ho.")} />
         </dl>
@@ -2237,11 +2371,48 @@ function Updates(props: {
           </ul>
         </div>
       )}
+      {(data?.guideCards ?? []).length > 0 && (
+        <div className="mt-4" aria-label={L("Auto-checked Guide cards", "Auto-checked Guide cards")}>
+          <h3 className="font-extrabold">{L("Auto-checked Guide cards — structured, official source first", "Auto-checked Guide cards — structured, official source pehle")}</h3>
+          <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+            {L("These cards are built automatically from official pages. Only high-confidence structured items (verified source + exact deadline/closure) publish by themselves; anything uncertain about eligibility or fees waits in the owner's review queue and never appears here until approved. Deadline, fee and official link are separate rows — where a fee or deadline could not be extracted exactly, the row says check the official page instead of guessing.",
+               "Yeh cards official pages se khud bante hain. Sirf high-confidence structured items (verified source + exact deadline/closure) khud publish hote hain; eligibility ya fees wali ghair-yaqeeni cheez owner ki review queue mein rehti hai aur approve honay se pehle yahan kabhi nahi aati. Deadline, fee aur official link alag rows hain — jahan fee ya deadline exact na mile, row andaza lagane ke bajaye official page check karne ko kehti hai.")}
+          </p>
+          <div className="mt-3 space-y-3">
+            {(data?.guideCards ?? []).filter((g) => cat === "all" || updateAreaOf(g) === cat).slice(0, 12).map((g) => (
+              <article key={g.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex min-h-11 items-center rounded-full bg-[#0b2a5b] px-3.5 py-2 text-sm font-extrabold text-white">
+                    {L("Country:", "Mulk:")} {g.country || L("not stated — check official page", "nahi likha — official page check karein")}
+                  </span>
+                  <span className="inline-flex min-h-11 items-center rounded-full bg-[var(--surface2)] px-3 py-2 text-xs font-extrabold">{catLabel(g)}</span>
+                  <span className="inline-flex min-h-11 items-center rounded-full bg-[#15803d]/10 px-3 py-2 text-xs font-extrabold text-[var(--teal)]">
+                    {g.status === "auto_published" ? L("Auto-published · high confidence", "Auto-published · high confidence") : L("Owner approved", "Owner approved")}
+                  </span>
+                </div>
+                <a href={g.url} target="_blank" rel="noreferrer" onClick={() => queueSignal(`guide_card_click:${g.category}`)} className="mt-2.5 block text-[17px] font-bold leading-snug underline decoration-[#a67c1f] decoration-2 underline-offset-2">{g.title}</a>
+                <dl className="mt-3 space-y-2.5">
+                  <FactRow label={L("Deadline", "Deadline")} strong text={g.deadlineText} />
+                  <FactRow label={L("Applying fee", "Applying fee")} text={g.feeText} />
+                  {g.category === "job" && (<>
+                    <FactRow label={L("Salary", "Salary")} text={extractSalary(g.title, g.snippet)} />
+                    <FactRow label={L("Visa sponsorship", "Visa sponsorship")} text={sponsorshipLabel(g.title, g.snippet)} />
+                    <FactRow label={L("How to apply", "Apply ka tareeqa")} text={L("1) Open the official listing below. 2) Check you meet the stated requirements and sponsorship wording. 3) Apply yourself on the official portal/employer page before the deadline. 4) Never pay an agent, personal account or WhatsApp for a job, permit or sponsorship.", "1) Neeche official listing kholein. 2) Requirements aur sponsorship wording check karein. 3) Deadline se pehle official portal/employer page par khud apply karein. 4) Job, permit ya sponsorship ke liye agent, personal account ya WhatsApp ko kabhi paisay na dein.")} />
+                  </>)}
+                  <FactRow label={L("Official link", "Official link")} text={g.url} />
+                  <FactRow label={L("Source", "Source")} text={g.source || domainOf(g.url)} />
+                  <FactRow label={L("Last checked", "Aakhri check")} text={fmtPKT(g.lastCheckedAt)} />
+                </dl>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Update categories">
         {cats.map(([id, en, ur]) => (
           <button key={id} type="button" aria-pressed={cat === id} onClick={() => setCat(id)}
             className={`rounded-full px-3.5 py-2.5 text-sm font-bold ${cat === id ? "bg-[#1d4ed8] text-white dark:bg-[#a67c1f] dark:text-[#0b1220]" : "border border-[var(--border)]"}`}>
-            {L(en, ur)} ({id === "all" ? all.length : all.filter((u) => u.category === id).length})
+            {L(en, ur)} ({id === "all" ? all.length : all.filter((u) => updateAreaOf(u) === id).length})
           </button>
         ))}
       </div>

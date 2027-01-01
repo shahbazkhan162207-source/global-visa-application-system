@@ -2,7 +2,7 @@
 // Every fact is labelled Official / Estimate (user-entered) / Check official.
 // Nothing is invented: no fees, work rules or success percentages are guessed.
 import {
-STUDY, JOB_CHANNELS, effectiveStatus, fundingKind, verifiedFields, daysUntil, isExpired,
+STUDY, JOB_CHANNELS, displayTitle, displayWarning, effectiveDaysLeft, effectiveStatus, fundingKind, verifiedFields, isFullyExpired,
 type StudyListing, type JobChannel,
 } from "./catalogue";
 import { requirementFor, requirementLines } from "./requirements";
@@ -30,6 +30,7 @@ export interface ReportInput {
   documentsReady: string[]; // keys from DOC_KEYS
   monthlyLivingPkr: string; // user estimate, optional
   oneTimePkr: string; // user estimate: visa + ticket + medical, optional
+  nationality?: string; // home country, for Pakistan-only route gating
 }
 
 export const DOC_KEYS: { key: string; label: string }[] = [
@@ -123,7 +124,13 @@ function fieldMatch(field: string, hay: string[]): boolean {
   return f.some((w) => h.includes(w));
 }
 
-export function rankStudy(input: ReportInput, limit = 8): RankedStudy[] {
+export function rankStudy(rawInput: ReportInput, limit = 8): RankedStudy[] {
+  /* Unknown level (e.g. "diploma" from another flow) means Any —
+     never an empty report (100-demo-user test 30 Dec 2026). */
+  const levelNorm = ["bachelor", "master", "phd"].includes(rawInput.level.trim().toLowerCase())
+    ? rawInput.level.trim()[0]!.toUpperCase() + rawInput.level.trim().slice(1).toLowerCase()
+    : "Any";
+  const input: ReportInput = { ...rawInput, level: levelNorm === "Phd" ? "PhD" : levelNorm };
   const prefCountries = norm(input.countries).split(/\s+/).filter((w) => w.length > 3);
   const hasIelts = /\d/.test(input.ielts);
   const bands = marksAndGpaBands(input.marks);
@@ -135,7 +142,7 @@ export function rankStudy(input: ReportInput, limit = 8): RankedStudy[] {
     ...ieltsAnswers(input.ielts),
   });
   return STUDY
-    .filter((s) => s.status !== "not-open-pakistan" && s.status !== "discontinued" && !isExpired(s.deadline))
+    .filter((s) => s.status !== "not-open-pakistan" && s.status !== "discontinued" && !isFullyExpired(s))
     .filter((s) => effectiveStatus(s) !== "closed")
     .filter((s) => input.level === "Any" || listingMatchesLevel(s, input.level.toLowerCase()) || /\ball\b/i.test(s.level))
     .filter((s) => !input.field || fieldMatch(input.field, [...verifiedFields(s), ...s.subjects]) || s.subjects.includes("All subjects"))
@@ -152,7 +159,7 @@ export function rankStudy(input: ReportInput, limit = 8): RankedStudy[] {
       if (input.level !== "Any" && norm(s.level).includes(norm(input.level))) { score += 15; reasons.push(`Level match: ${s.level}`); }
       else if (norm(s.level).includes("all")) { score += 8; reasons.push(`Open to levels: ${s.level}`); }
       if (prefCountries.length && prefCountries.some((c) => norm(s.country).includes(c))) { score += 12; reasons.push(`Preferred country: ${s.country}`); }
-      const d = daysUntil(s.deadline);
+      const d = effectiveDaysLeft(s);
       if (s.deadlineChipLabel) { score += 6; reasons.push(s.deadlineChipLabel); }
       else if (d !== null && d >= 0) { score += d <= 60 ? 6 : 10; reasons.push(`Deadline in ${d} day(s)`); }
       if (s.budget === "Free to apply") { score += 8; reasons.push("Free to apply (official)"); }
@@ -162,7 +169,7 @@ export function rankStudy(input: ReportInput, limit = 8): RankedStudy[] {
       else if (hasIelts) { score += 5; reasons.push("You have an IELTS score to submit"); }
       if (effectiveStatus(s) === "upcoming") gaps.push("Upcoming only — exact dates not officially announced yet, not open to apply today");
       if (effectiveStatus(s) === "unconfirmed") gaps.push("Deadline not confirmed — check the official page before planning or paying anything");
-      let verdict = studyEligibility(s, answers, reportT, { preferences: true });
+      let verdict = studyEligibility(s, answers, reportT, { preferences: true, nationality: input.nationality });
       const capCheck = (note: string) => {
         verdict = { state: verdict.state === "yes" ? "check" : verdict.state,
           notes: [...new Set([...verdict.notes, note])] };
@@ -279,14 +286,14 @@ export function buildReportText(input: ReportInput, generatedOn: string, testMar
     study.forEach((r, i) => {
       const s = r.listing;
       L.push("");
-      L.push(`### ${i + 1}. ${s.title} — ${s.country} (${r.fit})`);
+      L.push(`### ${i + 1}. ${displayTitle(s)} — ${s.country} (${r.fit})`);
       L.push(`- Your eligibility: ${r.fit}.`);
       L.push(`- Institution/route: ${s.institution}; level ${s.level}; subjects ${s.subjects.join(", ")}`);
       L.push(`- Funding [Official]: ${s.funding}`);
       L.push(`- Deadline / apply timing: ${studyDeadlineFee(s).deadline}`);
       L.push(`- Applying fee: ${studyDeadlineFee(s).applicationFee}`);
       L.push(`- Budget level (not applying fee): ${s.budget}${s.tuitionNote ? `; tuition / total cost (not applying fee): ${s.tuitionNote}` : ""}`);
-      if (s.warning) L.push(`- ${s.warning}`);
+      if (displayWarning(s)) L.push(`- ${displayWarning(s)}`);
       L.push(`- Eligibility: ${s.eligibility}`);
       L.push(`- Documents + IELTS each and every detail:`);
       for (const line of requirementLines(s)) L.push(`  - ${line}`);
@@ -356,7 +363,7 @@ export function buildReportText(input: ReportInput, generatedOn: string, testMar
   L.push("");
   L.push("## 7. Timeline and next steps");
   const dated = study.filter((r) => r.listing.deadline).sort((a, b) => (a.listing.deadline ?? "").localeCompare(b.listing.deadline ?? ""));
-  if (dated.length) for (const r of dated) L.push(`- ${r.listing.title}: ${studyDeadlineFee(r.listing).deadline} Applying fee: ${studyDeadlineFee(r.listing).applicationFee}`);
+  if (dated.length) for (const r of dated) L.push(`- ${displayTitle(r.listing)}: ${studyDeadlineFee(r.listing).deadline} Applying fee: ${studyDeadlineFee(r.listing).applicationFee}`);
   else L.push("- No fixed verified deadlines in your shortlist — check each official call for its cycle dates.");
   L.push("- Next 7 days: confirm missing documents, book IELTS if required, shortlist your top 3 and open their official pages.");
   L.push("- Next 30 days: tailor CV + SOP per opportunity, ask referees early, submit the earliest deadline first — yourself, on the official portal.");

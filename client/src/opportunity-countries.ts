@@ -9,7 +9,7 @@
 // says so, deadlines only from verified catalogue entries, and closed
 // or not-yet-open items are labelled honestly, never as open.
 
-import { STUDY, JOB_CHANNELS, effectiveStatus, daysUntil } from "./catalogue";
+import { STUDY, JOB_CHANNELS, displayTitle, effectiveDeadline, effectiveDaysLeft, effectiveStatus, laterDeadlineOpen } from "./catalogue";
 import { ALL_COUNTRIES_SORTED, regionOf } from "./global-flow";
 
 export interface FeedUpdate {
@@ -84,6 +84,8 @@ const SOURCE_COUNTRY: [RegExp, string][] = [
   [/ssw\.go\.jp|emb-japan\.go\.jp/, "Japan"],
   [/mohre\.gov\.ae|(^|[^a-z])u\.ae/, "United Arab Emirates"],
   [/enterprise\.gov\.ie/, "Ireland"],
+  [/guichet\.public\.lu/, "Luxembourg"],
+  [/migri\.fi/, "Finland"],
   [/immigration\.govt\.nz/, "New Zealand"],
   [/mfa\.gov\.bn/, "Brunei"],
   [/studyinitaly\.esteri\.it|universitaly\.it/, "Italy"],
@@ -338,16 +340,16 @@ export function opportunityCountries(updates: FeedUpdate[], homeCountry = ""): C
     if (st !== "open" && st !== "upcoming") continue;
     const country = normalizeCountry(s.country);
     if (!country) continue;
-    const days = daysUntil(s.deadline);
+    const days = effectiveDaysLeft(s);
     if (st === "open" && days !== null && days < 0) continue;
     add({
       country,
       kind: "scholarship",
       badge: st === "open" ? "open" : "upcoming",
-      title: s.title.replace(/\s*[—-]\s*OPEN.*$/i, "").trim(),
-      deadline: s.deadline,
+      title: displayTitle(s).replace(/\s*[—-]\s*OPEN.*$/i, "").trim(),
+      deadline: effectiveDeadline(s),
       daysLeft: days,
-      deadlineChipLabel: s.deadlineChipLabel,
+      deadlineChipLabel: laterDeadlineOpen(s) ? s.laterDeadlineChipLabel : s.deadlineChipLabel,
       freshAt: parseChecked(s.lastChecked),
     });
   }

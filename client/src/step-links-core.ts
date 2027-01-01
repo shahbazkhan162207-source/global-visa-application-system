@@ -32,6 +32,7 @@ import {
   type DeadlineFeeFacts,
 } from "./deadline-fee-core";
 import type { Quad } from "./i18n";
+import { countryStudyPortal } from "./country-study-portals";
 
 export interface StepLinkItem { label: string; url: string }
 export interface OrderedStep {
@@ -303,6 +304,39 @@ export function jobStepLinks(j: JobChannel): OrderedStep[] {
   const applyExtra = mentioned.filter((l) => norm(l.url) !== norm(j.url) && !TEST_DOMAIN.test(l.url));
   const testLinks = mentioned.filter((l) => TEST_DOMAIN.test(l.url));
   const singleCountry = j.countries.length === 1 ? (j.countries[0] ?? "") : "";
+  /* Dedicated Work routes (29 Dec 2026): Belgium / Austria / Poland
+     and Luxembourg / Ireland General / Finland carry their own
+     verified official permit pages in `how`, so the final step
+     shows those official links in order instead of a generic
+     "no link loaded" step that would contradict them. */
+  const dedicatedWorkFinal: OrderedStep | null =
+    ["belgium-single-permit", "austria-rwr-blue-card", "poland-residence-work",
+     "luxembourg-work", "ireland-general-employment", "finland-work",
+     "sweden-work-permit", "france-talent-work", "spain-highly-qualified", "spain-digital-nomad",
+     "italy-work", "portugal-work", "czechia-work",
+     "greece-work", "malta-work", "hungary-work",
+     "romania-work-visa", "croatia-work-permit", "lithuania-work",
+     "bulgaria-work", "estonia-work", "slovakia-work",
+     "cyprus-work", "latvia-work", "slovenia-work"].includes(j.id)
+      ? {
+          title: q("Work visa / permit — official government page", "Work visa / permit — official government page",
+            "ورک ویزا / پرمٹ — سرکاری حکومتی صفحہ", "تأشيرة/تصريح العمل — صفحة الحكومة الرسمية"),
+          what: j.id === "spain-digital-nomad"
+            ? q("Spain Digital Nomad: follow the official UGE teleworker route only on the official page(s) in this step, in this order — from abroad, the Spanish consulate teleworker visa (1 year); UGE initial-application fee exactly €73.26, consular fee check the official consulate page. Income €3,000.67/month from 1 Jan 2027 (200% of SMI) is income you show, not an applying fee.",
+              "Spain Digital Nomad: official UGE teleworker route sirf is step ki official page(s) par isi order mein follow karein — bahar se Spanish consulate teleworker visa (1 saal); UGE initial-application fees exactly €73.26, consular fees official consulate page par check karein. Income €3,000.67/month 1 Jan 2027 se (SMI ka 200%) aap ki dikhai jane wali income hai, applying fees nahi.",
+              "Spain Digital Nomad: سرکاری UGE teleworker راستہ صرف اس قدم کے سرکاری صفحات پر فالو کریں — بیرون ملک سے ہسپانوی قونصل خانہ ویزا (1 سال)؛ UGE فیس درست €73.26۔ آمدنی €3,000.67 ماہانہ درخواست فیس نہیں۔",
+              "Spain Digital Nomad: اتبع مسار UGE الرسمي فقط في صفحات هذه الخطوة — من الخارج تأشيرة القنصلية الإسبانية (سنة واحدة)؛ رسم UGE الدقيق €73.26. الدخل €3,000.67 شهرياً ليس رسم تقديم.")
+            : q(`After a real employer offer, follow the official ${singleCountry} permit route only on the official page(s) in this step, in this order. No other country's permit page applies here, and the salary threshold is pay to you, not an applying fee.`,
+            `Asal employer offer ke baad, official ${singleCountry} permit route sirf is step ki official page(s) par isi order mein follow karein. Kisi doosray mulk ki permit page yahan nahi lagti, aur salary hadd aap ko milne wali tankhwah hai, applying fees nahi.`,
+            `اصل آجر پیشکش کے بعد، سرکاری ${singleCountry} پرمٹ راستہ صرف اس قدم کے سرکاری صفحات پر اسی ترتیب میں فالو کریں۔ تنخواہ حد درخواست فیس نہیں۔`,
+            `بعد عرض صاحب عمل حقيقي، اتبع مسار تصريح ${singleCountry} الرسمي فقط في صفحات هذه الخطوة الرسمية وبهذا الترتيب. حد الراتب ليس رسم تقديم.`),
+          links: dedupeLinks([
+            { label: `Official permit page — ${domainOfUrl(j.url)}`, url: j.url },
+            ...applyExtra.map((l) => ({ label: `Official page — ${l.label}`, url: l.url })),
+          ]),
+          facts,
+        }
+      : null;
   const steps: OrderedStep[] = [
     {
       title: q("Official job list / employer page", "Official job list / employer page",
@@ -344,7 +378,7 @@ export function jobStepLinks(j: JobChannel): OrderedStep[] {
         applicationFee: "Document/test/medical charges are separate: exact amount is not confirmed here — pay only the official centre/authority amount with receipt, never cash to an agent.",
       },
     },
-    visaStep(singleCountry || j.countries.join(", "), "work"),
+    dedicatedWorkFinal ?? visaStep(singleCountry || j.countries.join(", "), "work"),
   ];
   if (/^(beoe|oec)-/i.test(j.id)) {
     steps.push({
@@ -491,6 +525,131 @@ export function singleLinkStepLinks(opts: {
       facts: opts.facts,
     },
   ];
+}
+
+
+/** Directory-university chain (acceptance fix 29 Dec 2026): the
+ *  university itself first, then where to apply, then every further
+ *  apply link in sequence. The directory states only name/country/
+ *  official website, so programme, deadline and fee stay
+ *  check-official on the university's own Admissions page. A
+ *  verified country study portal is added in order where one is
+ *  loaded; France + residence in Pakistan also gets the mandatory
+ *  Études en France / Campus France Pakistan route with its real
+ *  closed Candidature dates and PKR 30,000 fee. No apply portal is
+ *  ever invented for a country that has none loaded. */
+export function universityStepLinks(opts: {
+  name: string;
+  url: string;
+  country: string;
+  residence?: string;
+  facts: DeadlineFeeFacts;
+}): OrderedStep[] {
+  const has = /^https?:\/\//i.test(opts.url);
+  const uniLink = has
+    ? [{ label: `${opts.name} — official university website (${domainOfUrl(opts.url)})`, url: opts.url }]
+    : [];
+  const portal = countryStudyPortal(opts.country);
+  const francePakistan = opts.country === "France" && opts.residence === "Pakistan";
+  const applyLinks: StepLinkItem[] = [];
+  if (has) {
+    applyLinks.push({
+      label: `${opts.name} — Admissions / Apply on its official website (${domainOfUrl(opts.url)})`,
+      url: opts.url,
+    });
+  }
+  if (portal) applyLinks.push({ label: portal.label, url: portal.url });
+  if (francePakistan) {
+    applyLinks.push({
+      label: "Campus France Pakistan — Études en France mandatory route (official)",
+      url: "https://www.pakistan.campusfrance.org/apply-to-french-higher-education-institutions-through-etudes-en-france-candidature-campaign",
+    });
+  }
+  const applyFacts: DeadlineFeeFacts = francePakistan
+    ? {
+        deadline: "University programme deadline: check official programme page. Études en France Candidature for September 2027 intake from Pakistan is CLOSED — applications closed 15 Dec 2026 and fee payment closed 20 Dec 2026; the Pre-Consular route with a final admission letter for Sep–Nov 2027 closes 30 Aug 2027. Confirm the current route on Campus France Pakistan before planning.",
+        applicationFee: "University application fee: not stated in this directory — check official programme page. Études en France fee from Pakistan: PKR 30,000, non-refundable, only after Campus France Pakistan sends its payment request — never pay an agent for this.",
+      }
+    : opts.facts;
+  const steps: OrderedStep[] = [
+    {
+      title: q(`University first — ${opts.name}`, `Pehle university — ${opts.name}`,
+        `پہلے یونیورسٹی — ${opts.name}`, `الجامعة أولاً — ${opts.name}`),
+      what: has
+        ? q(`Step 1 is this university itself: open the official website of ${opts.name} in ${opts.country} and confirm your exact programme, level, language, deadline and fee there. This directory does not prove the programme exists.`,
+            `Step 1 yehi university hai: ${opts.country} mein ${opts.name} ki official website kholein aur exact programme, level, language, deadline aur fee wahin confirm karein. Directory programme ke honay ka saboot nahi hai.`,
+            `قدم 1 یہی یونیورسٹی ہے: ${opts.name} کی سرکاری ویب سائٹ کھول کر درست پروگرام خود تصدیق کریں۔`,
+            `الخطوة 1 هي هذه الجامعة نفسها: افتح الموقع الرسمي لـ ${opts.name} وأكّد برنامجك الدقيق هناك.`)
+        : q(`No verified official website is loaded for ${opts.name} in this directory, so we will not guess one. Search the university's exact official name and verify the domain before applying.`,
+            `${opts.name} ki verified official website is directory mein loaded nahi, is liye andaza nahi lagayenge. University ka exact official naam search karke domain verify karein, phir apply karein.`,
+            `${opts.name} کی تصدیق شدہ سرکاری ویب سائٹ یہاں موجود نہیں۔`,
+            `لا موقع رسمي موثّق محمّل لـ ${opts.name} هنا.`),
+      links: uniLink,
+      facts: opts.facts,
+    },
+    {
+      title: q("Where to apply — in this order", "Kahan apply karna hai — is order mein",
+        "کہاں اپلائی کرنا ہے — اسی ترتیب میں", "أين تقدّم — بهذا الترتيب"),
+      what: q(
+        `Apply yourself in this order: first the Admissions / Apply route on ${opts.name}'s official website${portal ? `, then the official ${opts.country} study route linked here (${portal.note})` : ""}${francePakistan ? ", and for residence in Pakistan the mandatory Études en France route through Campus France Pakistan" : ""}. If the university page names a different official apply portal, that university instruction wins. Never pay an agent for admission.`,
+        `Khud is order mein apply karein: pehle ${opts.name} ki official website par Admissions / Apply${portal ? `, phir yahan diya official ${opts.country} study route` : ""}${francePakistan ? ", aur Pakistan residence ke liye Campus France Pakistan se lazmi Études en France route" : ""}. Agar university page koi aur official apply portal bataye to wohi instruction final hai. Admission ke liye agent ko paisay kabhi na dein.`,
+        `خود اسی ترتیب میں اپلائی کریں: پہلے ${opts.name} کی سرکاری ویب سائٹ پر داخلہ/اپلائی، پھر یہاں دیا سرکاری راستہ۔`,
+        `قدّم بنفسك بهذا الترتيب: أولاً القبول/التقديم في موقع ${opts.name} الرسمي، ثم المسار الرسمي المرتبط هنا.`),
+      links: dedupeLinks(applyLinks),
+      facts: applyFacts,
+    },
+    {
+      // Step 3 of 5 (31 Dec 2026): funding is its own step on every
+      // university chain. The directory states no funding, so this
+      // step can only point at the official university/country
+      // pages — it must never claim fully/partially funded.
+      title: q("Scholarship / funding — check official only", "Scholarship / funding — sirf official check karein",
+        "اسکالرشپ / فنڈنگ — صرف سرکاری چیک کریں", "المنحة / التمويل — تحقق رسمياً فقط"),
+      what: q(`Funding for ${opts.name} is not stated in this directory, so we will not call it fully funded, partially funded or self-funded. Check scholarship/funding only on the university's official website${portal ? ` and the official ${opts.country} study route` : ""}: read who can apply, what is covered (tuition only, or tuition + living), and the scholarship deadline — it is often earlier than the admission deadline. Never pay anyone promising a scholarship.`,
+        `${opts.name} ki funding is directory mein likhi nahi, is liye hum isay fully funded, partially funded ya self-funded nahi kahenge. Scholarship/funding sirf university ki official website${portal ? ` aur official ${opts.country} study route` : ""} par check karein: kon apply kar sakta hai, kya cover hota hai (sirf tuition, ya tuition + living), aur scholarship deadline — aksar admission deadline se pehle hoti hai. Scholarship ka wada karne walay ko paisay kabhi na dein.`,
+        `${opts.name} کی فنڈنگ اس ڈائریکٹری میں نہیں لکھی، اس لیے ہم اسے مکمل یا جزوی فنڈڈ نہیں کہیں گے۔ اسکالرشپ صرف یونیورسٹی کی سرکاری ویب سائٹ پر چیک کریں۔`,
+        `تمويل ${opts.name} غير مذكور في هذا الدليل، لذا لن نصفه بأنه ممول كلياً أو جزئياً. تحقق من المنحة فقط في موقع الجامعة الرسمي.`),
+      links: dedupeLinks([
+        ...uniLink,
+        ...(portal ? [{ label: portal.label, url: portal.url }] : []),
+      ]),
+      facts: {
+        deadline: "Scholarship deadline is not stated in this directory — check the official scholarship page; it is often earlier than the admission deadline.",
+        applicationFee: "No scholarship applying fee is stated here — a real scholarship does not charge you through an agent. Pay only a fee shown inside the official portal, with receipt.",
+      },
+    },
+    {
+      title: q("Documents / required test — confirm before paying", "Documents / required test — pay karne se pehle confirm karein",
+        "دستاویزات، آخری تاریخ اور فیس — ادائیگی سے پہلے تصدیق کریں", "المستندات والموعد والرسوم — أكّد قبل الدفع"),
+      what: q("Prepare exactly the documents and required test (for example IELTS/TOEFL, marks/GPA, subject prerequisites) the official programme / apply page lists. The directory states no deadline, test or applying fee, so all stay check-official until you read them on that page; tuition is not the application fee.",
+        "Sirf wohi documents aur required test (masalan IELTS/TOEFL, marks/GPA, subject prerequisites) tayyar karein jo official programme / apply page list karta hai. Directory deadline, test ya applying fee nahi batati, is liye sab check-official hain jab tak aap us page par na parh lein; tuition application fee nahi hoti.",
+        "صرف وہی دستاویزات تیار کریں جو سرکاری پروگرام صفحہ بتاتا ہے۔",
+        "جهّز فقط المستندات التي تذكرها صفحة البرنامج الرسمية."),
+      links: uniLink,
+      facts: applyFacts,
+    },
+    {
+      title: q(`Student visa — ${opts.country} official route only`, `Student visa — sirf ${opts.country} ka official route`,
+        `طالب علم ویزا — صرف ${opts.country} کا سرکاری راستہ`, `تأشيرة الطالب — المسار الرسمي لـ ${opts.country} فقط`),
+      what: francePakistan
+        ? q("After admission and Études en France clearance, apply yourself for the long-stay student visa on France-Visas and attend TLScontact only as instructed officially. Nobody can guarantee a visa.",
+            "Admission aur Études en France clearance ke baad long-stay student visa ke liye France-Visas par khud apply karein aur TLScontact sirf official instruction par jayein. Visa ki guarantee koi nahi de sakta.",
+            "داخلے اور کلیئرنس کے بعد France-Visas پر خود اپلائی کریں۔",
+            "بعد القبول والتخليص، قدّم بنفسك في France-Visas.")
+        : q(`After admission, use only ${opts.country}'s official government student-visa route for your residence country. No verified single visa link is loaded on this directory card, so we will not guess one — check the official embassy / government page. Nobody can guarantee a visa.`,
+            `Admission ke baad sirf ${opts.country} ka official government student-visa route use karein apne residence mulk ke hisab se. Is directory card par verified single visa link loaded nahi, is liye andaza nahi lagayenge — official embassy / government page check karein. Visa ki guarantee koi nahi de sakta.`,
+            `داخلے کے بعد صرف ${opts.country} کا سرکاری طالب علم ویزا راستہ استعمال کریں۔`,
+            `بعد القبول، استخدم فقط مسار تأشيرة الطالب الحكومي الرسمي لـ ${opts.country}.`),
+      links: francePakistan
+        ? [{ label: "France-Visas — long-stay student visa (official)", url: "https://france-visas.gouv.fr/en" }]
+        : [],
+      facts: {
+        deadline: "Visa timing depends on admission and your residence country — check the official government visa page before booking anything.",
+        applicationFee: "Visa fee is separate from the university application fee and is not stated on this directory card — pay only the official amount with receipt.",
+      },
+    },
+  ];
+  return steps;
 }
 
 /* ------------------------------------------------------------------ */

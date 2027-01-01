@@ -223,3 +223,125 @@ export const inboxReads = sqliteTable("inbox_reads", {
   updateKey: text("update_key").notNull(),
   readAt: integer("read_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
 });
+
+// Full-software automation layer (30 Dec 2026): the official source
+// registry, every automation run's log, and the draft/review queue.
+// Uncertain official information (eligibility, fees, ambiguous
+// deadlines, broken/redirected links) is queued here for owner
+// review and is NEVER auto-published as a Guide card; only
+// high-confidence structured official changes auto-publish.
+// No personal data lives in these tables.
+export const automationSources = sqliteTable("automation_sources", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  url: text("url").notNull(),
+  title: text("title").notNull(),
+  source: text("source").notNull().default(""),
+  category: text("category").notNull().default("visa"),
+  kind: text("kind").notNull().default("watchlist"),
+  enabled: integer("enabled").notNull().default(1),
+  openUntil: text("open_until"),
+  verifiedAt: text("verified_at"),
+  lastCheckedAt: integer("last_checked_at", { mode: "timestamp_ms" }),
+  lastOkAt: integer("last_ok_at", { mode: "timestamp_ms" }),
+  lastStatus: text("last_status").notNull().default("never_checked"),
+  httpStatus: integer("http_status"),
+  finalUrl: text("final_url").notNull().default(""),
+  consecutiveFailures: integer("consecutive_failures").notNull().default(0),
+  lastSignature: text("last_signature").notNull().default(""),
+  changeCount: integer("change_count").notNull().default(0),
+  priority: integer("priority").notNull().default(0),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+});
+
+export const automationRuns = sqliteTable("automation_runs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  trigger: text("trigger").notNull().default("manual"),
+  status: text("status").notNull().default("running"),
+  startedAt: integer("started_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
+  sourcesChecked: integer("sources_checked").notNull().default(0),
+  sourcesOk: integer("sources_ok").notNull().default(0),
+  sourcesFailed: integer("sources_failed").notNull().default(0),
+  searchQueries: integer("search_queries").notNull().default(0),
+  searchFailed: integer("search_failed").notNull().default(0),
+  duplicatesDropped: integer("duplicates_dropped").notNull().default(0),
+  newCount: integer("new_count").notNull().default(0),
+  changedCount: integer("changed_count").notNull().default(0),
+  closedCount: integer("closed_count").notNull().default(0),
+  draftsCreated: integer("drafts_created").notNull().default(0),
+  autoPublished: integer("auto_published").notNull().default(0),
+  queuedEmails: integer("queued_emails").notNull().default(0),
+  inboxMatched: integer("inbox_matched").notNull().default(0),
+  error: text("error").notNull().default(""),
+  detailsJson: text("details_json").notNull().default("{}"),
+});
+
+export const automationReviewItems = sqliteTable("automation_review_items", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  dedupeKey: text("dedupe_key").notNull(),
+  kind: text("kind").notNull().default("guide_card"),
+  title: text("title").notNull(),
+  snippet: text("snippet").notNull().default(""),
+  url: text("url").notNull(),
+  source: text("source").notNull().default(""),
+  category: text("category").notNull().default("visa"),
+  country: text("country").notNull().default(""),
+  deadlineText: text("deadline_text").notNull().default(""),
+  deadlineDate: text("deadline_date"),
+  feeText: text("fee_text").notNull().default(""),
+  confidence: text("confidence").notNull().default("low"),
+  status: text("status").notNull().default("pending"),
+  reason: text("reason").notNull().default(""),
+  signature: text("signature").notNull().default(""),
+  firstSeenAt: integer("first_seen_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  lastSeenAt: integer("last_seen_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  decidedAt: integer("decided_at", { mode: "timestamp_ms" }),
+});
+
+// Self-improving loop (30 Dec 2026): privacy-safe aggregate signals
+// ONLY — day-level counts by allowlisted key (tab/back/search-gap/
+// update-click/marketing-source). No user id, no account, no
+// document, no answers, no free-text beyond a normalized
+// no-result search term bucket. Learnings are the loop's log:
+// what was observed, what safe action was applied (check priority
+// only — code is never self-edited live), test result and rollback.
+export const automationSignals = sqliteTable("automation_signals", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  day: text("day").notNull(),
+  signalKey: text("signal_key").notNull(),
+  count: integer("count").notNull().default(0),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+});
+
+export const automationLearnings = sqliteTable("automation_learnings", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  dedupeKey: text("dedupe_key").notNull(),
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  detail: text("detail").notNull().default(""),
+  evidenceJson: text("evidence_json").notNull().default("{}"),
+  actionTaken: text("action_taken").notNull().default(""),
+  status: text("status").notNull().default("observed"),
+  testResult: text("test_result").notNull().default(""),
+  rollbackNote: text("rollback_note").notNull().default(""),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+});
+
+// Durable university-directory snapshot (31 Dec 2026 database
+// strengthening): ONE row (id = 1) holding the last verified copy of
+// the official Hipo directory, so university search keeps working —
+// honestly marked stale — even if the source is unreachable on a cold
+// start. Public reference data only; no personal data. The snapshot
+// is replaced only by a fresh fetch that passes the record-count
+// sanity check, and its checksum is verified before use.
+export const universityDirectorySnapshot = sqliteTable("university_directory_snapshot", {
+  id: integer("id").primaryKey(),
+  sourceUrl: text("source_url").notNull(),
+  fetchedAt: integer("fetched_at", { mode: "timestamp_ms" }).notNull(),
+  recordCount: integer("record_count").notNull(),
+  countryCount: integer("country_count").notNull(),
+  checksum: text("checksum").notNull(),
+  payloadJson: text("payload_json").notNull(),
+});

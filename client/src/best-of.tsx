@@ -8,7 +8,7 @@ import { useState } from "react";
 import { CheckCircle2, Plane, Home, Languages, Wallet, FileCheck2, TriangleAlert } from "lucide-react";
 import { JOB_CHANNELS, STUDY, effectiveStatus, type JobChannel, type StudyListing } from "./catalogue";
 import { GUIDES } from "./visa-data";
-import { FactRow, StructuredText } from "./structured-text";
+import { FactRow } from "./structured-text";
 
 type LFn = (en: string, ur: string) => string;
 
