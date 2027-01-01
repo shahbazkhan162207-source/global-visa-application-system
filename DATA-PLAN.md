@@ -2001,3 +2001,1516 @@ directly to institution/consortium, most applications Oct-Jan,
 each programme own requirements/deadline, NO single deadline and
 NO central form; bold warning on card.
 https://erasmus-plus.ec.europa.eu/opportunities/individuals/students/erasmus-mundus-joint-masters
+
+## Shift 28 Dec 2026 17:10 PKT (KAUST Round 3 / CSC re-check)
+KAUST Fall 2027 re-checked 28 Dec 2026 on official timeline
+https://admissions.kaust.edu.sa/how-to-apply/admission-timelines :
+Round 2 deadline 3 January 2027 (decisions by 17 March 2027),
+Round 3 opens 4 January 2027, deadline 21 March 2027 (decisions
+by 12 May 2027); dates tentative. Listing deadline now stores the
+final Round 3 date with a chip label naming both rounds so users
+are not misled that KAUST fully closes on 3 Jan; Guide/freshness
+text and Updates seed updated, last-checked 28 Dec 2026.
+CSC China via HEC re-checked 28 Dec 2026 on official
+https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx :
+61 seats (25 Bachelors, 21 Masters, 15 PhD), HEC portal deadline
+Tuesday 5 January 2027 04:00 PM PKT, only SUBMITTED applications
+considered, both portals; last-checked updated to 28 Dec 2026.
+28 Dec corrections confirmed still in catalogue: Chevening /
+Australia Awards / Fulbright / Romania CLOSED no guessed dates,
+Erasmus per-programme, JJ/WBGSP admission-first, GKS Graduate
+upcoming no invented date, Eiffel institution-only, Sweden SI
+Pakistan-ineligible, Ireland GOI-IES unpublished, Hajj 2027
+separate page OPEN first-come no invented closing/seats.
+Guidance only; no guarantee, no fees/documents collected.
+
+## Denmark Work route added 28 Dec 2026 (Talha change request)
+Denmark had no Work card/Guide (generic steps only, Work search empty).
+Verified 28 Dec 2026: official SIRI page
+https://www.nyidanmark.dk/en-GB/News-Front-Page/2026/10/New-work-scheme-at-SIRI-per-1-January-2027
+(published 13-10-2026, updated 18-12-2026) confirms the Collective
+Agreement Scheme from 1 Jan 2027: collective-agreement-covered job,
+SIRI-certified employer, citizens of 16 countries only, DKK 322,000
+(2026 level) on that page. The 2027-level amounts (Collective
+Agreement DKK 333,000; Pay Limit/Fast Track DKK 571,000;
+Supplementary Pay Limit DKK 462,000; SIRI work fee DKK 6,395, family
+DKK 2,805) and the 16-country list (Albania, Australia, Brazil,
+Canada, China incl. Hong Kong, India, Japan, Malaysia, Moldova,
+Montenegro, North Macedonia, Serbia, Singapore, Ukraine, UK, USA —
+Pakistan NOT listed) are SIRI's December 2026 announcements as
+reported by Deloitte Denmark
+https://www.deloitte.com/dk/en/services/tax/perspectives/immigration-news-december-2026.html
+and KPMG Denmark
+https://kpmg.com/dk/en/insights/mobility/danish-immigration-updates-requirements-updates-2027.html
+— the official application pages launch 1 Jan 2027, so every surface
+says confirm there before applying. Official scheme pages:
+https://www.nyidanmark.dk/en-GB/Applying/Work/Pay-limit-scheme and
+https://www.nyidanmark.dk/en-GB/Applying/Work/Beloebsordningerne/Supplementary%20Pay%20Limit%20scheme
+(still showing 2026 amounts when checked 28 Dec 2026).
+Added: JOB_CHANNELS denmark-work-siri with bold Pakistan-ineligible
+warning + agent-scam warning (other Denmark routes stay open),
+JobChannel.warning rendered on Work card/Guide/compare, FEE_ROUTES
+denmark-work ("What you really pay" via costNote DKK 6,395),
+Updates WATCHLIST (3 SIRI pages) + nyidanmark.dk search query +
+official-domain allowlist entry.
+
+## Türkiye–IsDB / Hungary correction 28 Dec 2026 (scheduled shift)
+Official YTB announcement https://turkiyeburslari.gov.tr/news/ytb-islamic-development-bank-isdb-joint-scholarship-program-2027-applicaiton-period-128
+(23 Dec 2026): IsDB Joint applications 10 Jan–20 Feb 2027, only via
+official Türkiye Scholarships website, select Yes under Joint
+Scholarship Programs. Official eligible-fields/countries PDF linked
+there (https://storagetbbsweb.blob.core.windows.net/tbbsweb/Contents/YTB-IsDB-Joint-Scholarship-Program-2027.pdf):
+Pakistan ONLY in PhD Merit/High Technology list, NOT in Associate/
+Bachelor/Master (LDMC) lists — card/Guide/fee note/Updates now say
+boldly Pakistan = PhD high-technology only; general 2027 call separate.
+Hungary: official Tempus news 22 Dec 2026 extends Hungarian portal to
+1 Feb 2027 (https://stipendiumhungaricum.hu/news/application-deadline-extended-to-1-february-2027-important-updates-for-applicants/),
+so 1 Feb kept with provenance; original deadline 15 Jan 2027 14:00 CET
+(18:00 PKT) stated, Pakistan guidance: HEC nomination/portal required,
+HEC 2027-28 deadline NOT confirmed, finish both portals well before
+15 Jan, never state HEC time as confirmed.
+GitHub Pages copy: no git repo/connector route in this edit session —
+sync not done here, blocker reported.
+
+## Denmark dedicated Guide added 28 Dec 2026 (Talha change request)
+The Denmark Work card/fee/Updates existed (above) but selecting
+Denmark for Work still showed generic Guide steps. Added
+denmarkWorkSteps in client/src/process-steps.tsx: dedicated
+Work/SIRI steps (Collective Agreement DKK 333,000, 16 listed
+countries only, Pakistan-ineligible + agent-scam warning when the
+user's origin is Pakistan, generic citizenship-check warning for
+other origins; Pay Limit/Fast Track DKK 571,000; Supplementary
+DKK 462,000; SIRI fee DKK 6,395 from 1 Jan 2027, confirm on the
+official pages launching that day; other Denmark routes stay
+open) with the three official nyidanmark.dk links recorded above.
+Fee card (catalogue costNote) and card/compare warning now also
+carry the 16-country/Pakistan-ineligible warning. Fixed the
+Pakistan-government channel filter (BEOE/OEC by id only) which
+had hidden the Denmark card for non-Pakistani nationalities
+because its title mentions Pakistan. Sources: same verified
+28 Dec 2026 SIRI/nyidanmark.dk pages and Deloitte/KPMG Denmark
+announcement reports recorded in the section above — no new
+external source.
+
+## Denmark Work Step 1 names the 16 countries 28 Dec 2026 (Talha request)
+Step 1 of denmarkWorkSteps (both Pakistan-origin and other-origin
+variants, all four languages) now names the Collective Agreement
+Scheme's 16 eligible countries itself — Albania, Australia, Brazil,
+Canada, China incl. Hong Kong, India, Japan, Malaysia, Moldova,
+Montenegro, North Macedonia, Serbia, Singapore, Ukraine, UK, USA —
+so the user does not have to rely on the card below. Figures
+(DKK 333,000 / 571,000 / 462,000 / 6,395), the Pakistan-ineligible
+warning and the agent-scam warning are unchanged. Same verified
+28 Dec 2026 SIRI/Deloitte/KPMG sources recorded above — no new
+external source. The country-scope matrix test and allowedSet()
+permit exactly those 16 names for Denmark Work only.
+
+## Galtian check + attractive upgrade 28 Dec 2026 (owner request)
+Full check run before changing anything: test suite 19/19 pass
+(country-scope matrices 1,576 spouse + 3,152 all-category + 256
+option-card combos, 0 leaks); catalogue scan — no duplicate study/job
+ids, no OPEN listing with a passed deadline, all deadlines valid ISO,
+all official links https; 197 countries = 197 unique, 197 country
+photos, 25 languages ready; no dead buttons, placeholder text,
+console logs, alert/confirm, or href="#" anywhere in client/src.
+Nearest deadlines spot-checked live 28 Dec 2026 on official pages:
+Mundus Journalism application period 1 Nov–10 Jan 13:00 CET
+https://mundusjournalism.com/admissions and MEXT Teacher Training
+last date 22 Jan 2027
+https://www.pk.emb-japan.go.jp/itpr_en/MEXT_Teachers_Training.html
+— both already correct in catalogue; lastChecked refreshed to
+28 Dec 2026. CSC 5 Jan / KAUST rounds / Hungary / Eiffel / Gates
+were re-verified 27–28 Dec in earlier shifts (above).
+Upgrade shipped: home "Closing soon" strip under the hero showing
+the nearest verified OPEN deadlines (student's own date only —
+deadlineChipLabel institution/course-dependent rows excluded, ≤30
+days, max 4) with flag, days-left, Check eligibility into the Study
+flow and the official-site link; design polish v9 in theme.css
+(slow hero photo drift, door-card lift, gold-edged closing-soon
+panel; transform/opacity only, reduced-motion safe). No new
+external source; guidance only, no guarantee, no fees collected.
+
+## 28 Dec 2026 audit fix + attractive upgrade
+- Home: one nav per breakpoint (mobile Updates/Help/My Data — Help back; desktop Updates/Help/Tools), one hero purpose selector + one destination search with residence-first Step 1 wording; country chips sticky after Step 1.
+- Speed: hero collage 6→4 photos, country-card eager 4→2, PhotoImg lazy+async default, GitHub Pages photo chunks load in parallel, brand-splash fallback 6s→2s.
+- Hajj banner: verified-until expiry (11 Jan 2027) then "check MoRA" state — no forever-open hardcode. Umrah date unchanged with source.
+- Login: email primary; Google demoted to small "public launch par" note (never fake-working); recovery-key-lost path stated honestly.
+- 197 counted in visa-data COUNTRIES = 197 incl. Hong Kong/Kosovo/Palestine/Taiwan/Vatican City → labelled "countries & territories"; placeholder shows country initial; decorative images alt="".
+- user-scalable=no removed; favicon added to root index.html + Pages build script; --dim contrast darkened, 11/12px floor 12.5px; catalogue shortTitle/titleDetail split on study cards.
+- Hungary: HEC deadline confirmed 1 Feb 2027 16:00 PKT (HEC announcement 23 Dec 2026, per owner audit brief), Tempus 1 Feb 2027 14:00 CET; stale not-confirmed/website-unavailable text removed everywhere incl. local-api seed; short title.
+- GitHub Pages: no git repo in this workspace, so Pages sync was NOT pushed from here — index.html/build script updated in source; sync pending owner/parent push.
+
+## 28 Dec 2026 — residence-first hero fix
+- Removed the hero destination search ("Destination, e.g. Germany")
+  and the second hero purpose selector. Hero now explains Step 1
+  residence -> Step 2 passport -> Step 3 purpose, with one Continue
+  button into the single EasyStart flow; destination/plain-language
+  search appears only on the Step 3 purpose page.
+- Closing-soon deadline strip moved below the residence-first flow
+  (still on home). Destination-first taps (deadline strip, country
+  cards, category/help shortcuts) are remembered but residence +
+  passport are asked first when not saved, then the tapped choice
+  resumes. Sticky residence/passport/destination chips unchanged.
+- Hungary stale text aligned everywhere to the confirmed datum:
+  both portals close 1 Feb 2027 — HEC Pakistan 16:00 PKT (HEC
+  announcement 23 Dec 2026), Tempus Hungary 14:00 CET.
+- GitHub Pages sync: NOT pushed from this edit session (no git repo
+  in this workspace). Live Pages copy checked 28 Dec 2026 still
+  shows the old hero purpose/search copy; sync pending owner/parent
+  push of the rebuilt Pages bundle + source.
+
+### Hungary feed alignment completed (28 Dec 2026, same edit)
+- Server watchlist (`server/src/actions.ts`) Hungary title/note aligned with catalogue/Tools/doors/local-api: both portals close 1 Feb 2027 — HEC Pakistan 16:00 PKT (HEC announcement 23 Dec 2026), Tempus Hungary 14:00 CET; both portals mandatory; HAT/USAT minimum 50%. Note prefixed "OPEN — CONFIRMED" so the verified snippet is preserved and the row survives a blocked official-page fetch.
+- Verified in sandbox: `refreshVisaUpdates` saved 28 Dec 2026 17:59 UTC and `getDashboard` then returned the corrected Hungary title/snippet. `refreshVisaUpdates` is declared as the post-submit action so the durable feed row rewrites on submit (system runs bypass the per-viewer burst limit).
+- GitHub Pages: still NOT synced from this session (no git repo in workspace; live Pages copy checked 28 Dec 2026 still showed the old hero). Owner/parent push of the rebuilt Pages bundle remains pending.
+
+## 29 Dec 2026 — Closing Soon context/warning fix (scheduled shift)
+Official sources checked 29 Dec 2026 PKT (per shift brief):
+- Mundus Journalism: https://mundusjournalism.com/admissions
+  (application period 1 Nov 2026–10 Jan 2027, 13:00 CET = 5:00 PM
+  Pakistan time; 10–15 Erasmus Mundus scholarships expected for
+  2027–2029). General Erasmus Mundus rule (no single deadline, each
+  programme its own, most Oct–Jan):
+  https://erasmus-plus.ec.europa.eu/opportunities/individuals/students/erasmus-mundus-joint-masters
+- MEXT Teacher Training 2027 Pakistan (serving school teachers only,
+  5+ years primary/secondary or teacher-training school, university
+  faculty not eligible, born on/after 2 Apr 1992, non-degree
+  18-month training, last date 22 Jan 2027, no closing time stated):
+  https://www.pk.emb-japan.go.jp/itpr_en/MEXT_Teachers_Training.html
+  MEXT Research (Master/PhD) 2027 CLOSED, last date 26 May 2026:
+  https://www.pk.emb-japan.go.jp/itpr_en/MEXT_Research_Scholarship.html
+- France Excellence Eiffel (institution-only, students cannot apply
+  directly; Campus France body 6 Jan 2027 vs one 8 Jan line — 6 Jan
+  shown as safe date, confirm on official page):
+  https://www.campusfrance.org/en/actu/call-for-france-excellence-eiffel-applications-2027
+Change: home Closing Soon cards now show Mundus closing time +
+programme-only context, MEXT teacher-only context + bold Research-
+closed warning, and an Eiffel card (CSC 5 Jan → Eiffel 6 Jan →
+Mundus 10 Jan) with bold institution-only warning and an
+"Institution date" pill (no days-left countdown). Every card shows
+"Checked <lastChecked>" (29 Dec 2026 for KAUST/CSC/Eiffel/Mundus/
+MEXT; KAUST tentative/Round 3 note and CSC 16:00 PKT kept). Max
+cards 4→5 so MEXT (22 Jan) is not pushed out. Catalogue MEXT
+listing gained the Research-closed `warning`; Updates watchlist
+(server + local-api) Mundus/MEXT/Eiffel notes aligned, key facts
+first so the 420-char snippet keeps them. Guidance only; Hajj/Umrah
+untouched; no user data touched.
+GitHub Pages sync: NOT pushed from this session (no git repo in
+workspace; pushing would need an approval card, which this shift
+must not trigger). Sync pending owner/parent push.
+
+## 2027 threshold updates (29 Dec 2026, Talha request)
+
+Figures supplied in the change request and corroborated by web
+search/open on 29 Dec 2026 before editing:
+
+- Germany EU Blue Card from 1 Jan 2027: €53,100/year gross standard;
+  €48,108.60/year reduced (shortage occupations, recent graduates
+  whose degree is within 3 years, qualifying IT specialists; reduced
+  rate needs Federal Employment Agency approval). 2026 figures
+  €50,700 / €45,934.20 kept only clearly labelled as 2026.
+  Official page already in catalogue:
+  https://www.make-it-in-germany.com/en/visa-recognition/visa-types/eu-blue-card
+- Netherlands Highly Skilled Migrant / EU Blue Card from 1 Jan 2027,
+  gross per month without holiday allowance: HSM €6,168 (30+),
+  €4,523 (under 30), €3,241 reduced; EU Blue Card €6,168, reduced
+  €4,935. Application date decides which year's figures apply.
+  IND application fee €438 from 1 Jan 2027 (2026 fee €423),
+  researched the same day. Sources:
+  https://ind.nl/en/business-newsletter
+  https://ind.nl/en/required-amounts-income-requirements
+- UK Graduate visa dedicated card/Guide added: application on or
+  before 31 Dec 2026 = 2 years; on or after 1 Jan 2027 = 18 months
+  (bachelor's/master's/other eligible non-doctoral) or 3 years
+  (PhD/doctorate). Application date decides. Fee £937; Immigration
+  Health Surcharge £2,070 / £1,552.50 / £3,105 by length. Budget
+  announcement on high-compliance universities stated only as not
+  yet in the Immigration Rules. Official page opened 29 Dec 2026:
+  https://www.gov.uk/graduate-visa
+
+Applied across cards, Guide process steps, Compare, Timeline,
+"What you really pay" and fee routes with country-scope (no
+country's figures inside another country's Guide); last-checked
+29 Dec 2026 on all three routes.
+
+## Five Erasmus Mundus programmes closing 3–8 Jan 2027 (29 Dec 2026 shift)
+
+Facts supplied in the shift brief from the official programme pages
+(last-checked 29 Dec 2026) and added as verified Study listings
+(mundus-journalism pattern) + Official Updates watchlist rows
+(server + local-api), each labelled "Multiple countries (Erasmus+)"
+in Updates / "Multiple European countries" in the catalogue, with
+the programme-only deadline note (Erasmus Mundus has no single
+deadline; apply to the programme/consortium, never the European
+Commission). Generic Erasmus Mundus listing and its honesty framing
+preserved unchanged. Home Closing Soon max 5→10 cards so all ten
+nearest deadlines show in date order (KAUST 3 Jan, Flood Risk 3 Jan,
+GroundwatCh 3 Jan, CYBERSURE 4 Jan, CSC 5 Jan, Eiffel 6 Jan,
+IMSISS 7 Jan, Europubhealth+ 8 Jan, Mundus Journalism 10 Jan,
+MEXT 22 Jan); same-day tie-break via closingSoonPriority.
+Flood Risk / GroundwatCh use the KAUST two-date pattern (stored
+deadline 7 Feb 2027 Programme Countries, nextRoundDeadline 3 Jan
+2027 Partner Countries, deadlineChipLabel naming both — no false
+countdown for either category). No figure written that the brief's
+official pages did not state (CYBERSURE/Europubhealth+ amounts not
+stated, so none claimed). Guidance only; Hajj/Umrah untouched; no
+user data touched.
+
+- Flood Risk Management (Partner Countries 3 Jan 2027 23:59 CET;
+  Programme Countries + Albania/Bosnia and Herzegovina/Kosovo/
+  Montenegro 7 Feb 2027 23:59 CET; English result upload by
+  1 Feb 2027 + re-submit + email condition; outcome beginning
+  April 2027, EC approval):
+  https://www.floodriskmaster.org/apply
+- GroundwatCh (Partner Countries 3 Jan 2027 23:59 Dutch time;
+  Programme Countries 7 Feb 2027; ~15 scholarships/year,
+  participation costs + €1,400/month 2 years; select 'Erasmus
+  Mundus scholarship' funding question; outcome April 2027):
+  https://www.groundwatermaster.eu/scholarships
+- CYBERSURE (deadline 4 Jan 2027 23:59 GMT+1; English results by
+  18 Jan 2027 no exception; IELTS 6.5/Writing 6.0 etc.; full +
+  partial scholarships, no amount stated):
+  https://www.cybersure-master.eu/admission
+- IMSISS (scholarship deadline 7 Jan 2027 13:00 UK time; Glasgow
+  conditional/unconditional offer required first, 'holding for
+  documents' = no scholarship consideration; subsistence options
+  3×€1,000 + €1,275/month or €1,400/month; results April 2027):
+  https://www.securityintelligence-erasmusmundus.eu/scholarships-fees-and-funding/other-funding-opportunities/
+  https://www.securityintelligence-erasmusmundus.eu/apply/
+- Europubhealth+ (scholarship deadline 8 Jan 2027 13:00 CET,
+  January round only; self-funded 24 Mar 2027 13:00 CET not a
+  scholarship deadline; language proficiency mandatory; interview
+  18 Feb 2027, results mid-March 2027):
+  https://www.europubhealth.org/application-procedure/
+
+## 29 Dec 2026 — Optional login (owner: "login ko optional rakho agr koi krna chay to us ko faida ho ga hamri updates milti rahan ge or us ka data us ka account ma sra save ho jay ga or hamara tools be login kr ka use kr ska ga")
+
+Supersedes the 27 Dec compulsory mid-flow login. Guests open every
+page — steps, Guide/result, Study/Job/Visit catalogues, tools — with
+saves on their device. Login is offered (header "Login (optional)",
+home banner, Guide save card, My Data card) only for its benefits:
+updates/deadline alerts (explicit consent checkbox, unchanged),
+all data saved in the account on every device (device data merges
+on login, never deleted), tools/saved items kept in the account.
+Signed-in Guide completion auto-saves interest; `saveInterest`
+alertConsent is now optional — omitted keeps the user's earlier
+consent choice (server + static local-api mirror). Same-day owner
+add-on: no country/category/language/text mixing anywhere —
+re-verified with the country-scope matrix tests plus category,
+language and text-mixing checks after this change.
+
+## GitHub sync 29 Dec 2026 (owner present, approved)
+- Owner: "github pa kr ka muja bjo" + "codes be update kr do". Fresh build + `scripts/build-github-pages.mjs` regenerated Pages bundle (app-19ecba7513.js, 394 images in gv-0..7).
+- Pushed 100 files in 4 snapshot commits to shahbazkhan162207-source/global-visa-application-system main: source code 90 files (142c696b), app bundle (6984dab6), gv-0..3 (65c8bec0), gv-4..7 (71410082). Single 14.6MB push was rejected HTTP 413, hence batches. check-repo OK, no secrets; binary country photos stay out (connector UTF-8 only), package.json kept sanitized.
+- Verified live: https://shahbazkhan162207-source.github.io/global-visa-application-system/ HTTP 200, index references app-19ecba7513.js, live bundle SHA-256 == local bundle. Repo: https://github.com/shahbazkhan162207-source/global-visa-application-system
+
+## 29 Dec 2026 — Deadline + applying fee on every university/link; account Guide/Favourites/Inbox; mobile install; Apple login readiness
+
+Owner orders (verbatim): "jo be university ya link batata ho us ke sth deadline be must honi chaya", "or applying fees be must show ho", "or hn sra combinations be check kro kisi trn be galat information nhi show honi chaya 0% be nhi", account data saved with Guide from that data every time + edit/update + new data/profile + Favourites, account mailbox/inbox for matched updates, mobile view + downloadable mobile app, iOS setup, iPhone download fit on every device + Apple account login.
+
+### Deadline + applying-fee rule (system-wide)
+
+- Every university, scholarship/study route, job route, visit/business/family/medical/transit route, Hajj/Umrah link, official-site card, update card, supervisor/university profile, compare item, saved/Favourite/recent item, research-result link, fee-calculator route, generated summary/report and other external-link card shows BOTH facts adjacent to the link, immediately before the official-link/apply button where there is one:
+  1. Deadline / apply timing — verified date, or honest status (closed/upcoming/institution-dependent/programme-dependent/not confirmed/check official page).
+  2. Applying fee — exact verified fee, FREE, or "exact fee not confirmed — check official page before paying".
+- Single source of truth: `client/src/deadline-fee-core.ts` (pure facts) + `client/src/deadline-fee.tsx` (`DeadlineFeeBox`). Surfaces must not hand-write their own deadline/fee wording.
+- Exact/FREE only where verified catalogue text states it (examples: Qatar University QR 350, HBKU QAR 250, AUS AED 400 + 5% VAT, AUB was USD 50 in its closed cycle, CSC via HEC free apart from test fee, MEXT no embassy application fee, GEM no application fee). Generic Erasmus Mundus/DAAD never claim a universal free/exact fee — programme/course sets it.
+- Tuition, stipends, salary thresholds, blocked-account amounts, hotel/package charges, treatment cost and total package cost are never relabelled as the applying fee; budget level and tuition/total cost are labelled "not applying fee".
+- Closed/upcoming/discontinued/not-open-to-Pakistan status stays inside the deadline line itself. Institution-only (Eiffel), programme-only (Mundus/Erasmus), teachers-only (MEXT Teacher Training), admission-first (JJ/WBGSP, AUS) and multi-round (KAUST Round 2 3 Jan 2027 + final 21 Mar 2027) qualifications are preserved; no false days-left countdown.
+- Directory universities, supervisors, hotels and research results never get invented programme deadlines/fees; they state programme/route dependence and check-official. Supervisor facts are the university admission route, labelled as such.
+- `factsForOfficialUrl` inherits facts only on an exact route URL match (plus MoRA/Nusuk domain rules), so one country's deadline/fee cannot leak onto another link.
+
+### Seven Erasmus Mundus programmes (checked 29 Dec 2026)
+
+Added as Study listings + Updates watchlist rows (server and device copy), each date programme-only (Erasmus Mundus has no single deadline and no central form; apply direct to the programme). Generic `erasmus-mundus` deadline remains `null`. Closing Soon silent cap removed; every qualifying card in the 30-day window shows in date order with existing warnings preserved.
+
+1. GLOCAL — scholarship deadline 14 Jan 2027 13:00 UK time, all tracks. https://globallocal-erasmusmundus.eu/how-to-apply/
+2. Euroculture — complete scholarship application by 15 Jan 2027; no closing time on official page (none invented; submit a day early). https://www.euroculturemaster.eu/application-procedure
+3. GEM — 15 Jan 2027 23:59 CET; automatic scholarship consideration, no separate form, no application fee (FREE). https://www.gem-msc.eu/apply-to-gem/
+4. CLMCE — scholarship deadline 22 Jan 2027 13:00 UK time. https://www.gla.ac.uk/postgraduate/erasmusmundus/clmce/howtoapply/
+5. FIPDes — first round online application before 25 Jan 2027 14:00 CET; only first round has Erasmus Mundus scholarship chance. https://www.fipdes.eu/?FIPDes-application-Calendar-Deadlines and https://www.fipdes.eu/?Scholarships-160
+6. EPOG-JM — 27 Jan 2027 13:00 Paris time; separate 1-year EPOG is closed, do not confuse. https://www.epog.eu/admission-and-scholarships/admission/
+7. GLODEP — 1st call 5 Nov 2026–31 Jan 2027 for scholarship seekers (no closing time on official page; none invented); 2nd call 1 Feb–15 Mar 2027 self-paid only. https://glodep.eu/admission/criteria-and-requirements/
+
+Applying fee: GEM FREE (verified no application fee); the other six state exact applying fee not confirmed — check official programme page. Participation costs/tuition are not the applying fee. At 29 Dec 2026 the 30-day Closing Soon window holds 16 cards; GLODEP (31 Jan, 33 days away) is in Study/Updates immediately and enters the strip when within 30 days.
+
+### Account Guide, edit/new, Favourites, Inbox
+
+- Login stays optional; guests use everything with device saves. Signed-in data is per-account in the server database; device data merges into the account on login without duplicates or deletion.
+- `getMyInterests` returns the caller's own saved interests including `id` + `detailsJson`, so the exact Guide reopens from account data every time (home compact card + My Data list, latest first). Malformed/foreign records never open.
+- Edit/update: saved answers reopen for editing and saving updates the same purpose+country interest (a different purpose/country creates another). Profile edit/save syncs immediately; "Start new profile" clears fields locally only until Save. "Start new Guide / new data" clears only the current flow. `deleteInterest` deletes only the caller's own saved Guide, with in-page confirmation; account/Favourites/applications untouched.
+- Sign-out/account switch clears the previous person's Guide/answers from screen and device pending slot; a guest who never signed in keeps their pending Guide.
+- Favourites = the saved-items system, labelled Favourites everywhere (Guide cards, doors, universities, scan, supervisors, result save). My Favourites lists each item with kind, deadline/apply timing, applying fee, official link where known, and remove. Guest favourites stay on device and merge on login; signed-in favourites are per-account only.
+- Inbox/mailbox (`getMyInbox`, `markInboxRead`, `inbox_reads` table, migration 0014): real official `visa_updates` matched conservatively to the caller's own interests (category + destination actually named; Erasmus multi-country only for European destinations), Favourites (exact ref/title), and profile preferred countries. Another country's update is never matched merely for being new. Items show read/unread, country/category/status labels, match reason, deadline/fee box and official link; mark one/all read is per-account. No message is invented. Email sending remains provider-dependent: the in-app inbox works now, email starts only when the owner connects an email provider and the user gave alert consent; queue rows stay honestly `pending_provider` until then.
+
+### Mobile install (Android/iPhone/computer) — honest routes
+
+- Real installable PWA: runtime-generated manifest with owned PNG icons (180/192/512 in `client/src/assets/pwa/`), Apple touch icon, `apple-mobile-web-app-*` meta, `viewport-fit=cover`, safe-area handling, 44–48px touch targets. Public/static copy also ships `manifest.webmanifest`, `icon.svg` and `sw.js` (offline shell caches app shell/static assets only, never API/account data; offline copy tells the user to reconnect before trusting any deadline/fee).
+- Install card (My Data): real `beforeinstallprompt` button where the browser offers it, iPhone/iPad Safari Share → Add to Home Screen steps, Android Chrome menu steps, desktop steps, standalone "installed" detection, and a real downloadable install guide (.txt) clearly labelled as a guide.
+- No fake APK/IPA: a signed Android APK/AAB requires the owner's Android signing key via Capacitor or Trusted Web Activity (Play Console if publishing); an iPhone App Store app requires the owner's Apple Developer Program enrolment, signing/provisioning and App Store review. The PWA home-screen install is the real phone app until then.
+
+### Sign in with Apple — code-ready, owner setup at launch
+
+- Server verifies Apple identity tokens against Apple JWKS (RS256, issuer, audience = configured Services ID, expiry, subject) and find-or-creates the account by hashed Apple subject (`apple_subject_hash`, migration 0014); client loads Apple JS and calls `completeAppleLogin` only when configured.
+- Live use requires the owner to: enrol in the Apple Developer Program, create an App ID with Sign in with Apple, create a Services ID for the website's own domain, verify the domain with Apple, register the exact return URL, then set the same Services ID in `server/src/auth.ts` (`APPLE_CLIENT_ID`) and `client/src/auth-config.ts` (`APPLE_CLIENT_ID` + `APPLE_REDIRECT_URI`). No Apple private key/secret in client code.
+- Until configured, no Apple button is shown as working; the login screen and My Data carry a plain launch note and email login remains the real working sign-in. Same honesty pattern as Google login.
+
+### Combination checks (29 Dec 2026)
+
+`tests/deadline-fee.test.ts` at fixed date 2026-12-29 checks: 73 study listings, 29 job channels, 16 visit guides, 12 fee routes (130 route deadline+fee combinations), 21 study status×budget×dated cells, exact/FREE fee scope, closed/upcoming/not-open wording, 7 Erasmus programmes, 16-card Closing Soon window with no silent cap, watchlist rows in both copies, exact-URL fact inheritance/no country leak, supervisor facts, 14 external-link surface files (53 `href={` occurrences) all using deadline/fee facts, and account/inbox/install/Apple honesty source guards. Existing no-mixing and guide-country-scope suites continue to cover category/language/country combinations. Counts are reported exactly as checked; no claim beyond the evidence.
+
+## 29 Dec 2026 — Step-by-step links, France + worldwide universities, full matrix
+
+Owner orders (verbatim): "tum jab kisa ko links do to step by steps links do
+jaisa pehla university wala us ka bad jidr apply krna ho next phr step by step
+all links jidr jidr us na apply krna ho all must be shown"; "dekho jaisa best
+tarika ho"; France video fault (CS/AI/Data/IT/Cyber showed only generic route,
+no universities); "Yar france ma nhi thorugh out the world jitni be han sab
+show honi chayan lazmi"; "Yar ya sra check kro na jo jo masla a raha hn thk
+kro"; "cheez jo be links or updates hon ya steps hon wo authentic hon us
+details ka hisab sa jo slect ke hn plz koi galti na ho"; "sri countries ka
+combination or sra visas sab check kro sai a raha ha ya nhi jitni countries
+han sab check kro jitna combinations banta han sab tarika sa sab visas ka sth".
+
+### Step-by-step chain (client/src/step-links-core.ts + step-links.tsx)
+Order everywhere it applies: Step 1 university/programme/official route page,
+Step 2 apply portal(s) — EVERY mandatory portal (e.g. Hungary Tempus + HEC,
+CSC HEC + campuschina, France university direct + Études en France), Step 3
+scholarship/funding (always shown; self-funded says so honestly), Step 4
+documents/required test, Step 5 visa (official government page of that one
+country only). Every step carries deadline + applying fee (exact / FREE /
+check-official). Links come only from already-verified codebase data: listing
+URL, official programme-finder source, verified requirements source (same
+site family or gov/edu only — third-party requirement sources blocked),
+full URLs / bare official domains already written in that listing's own
+verified steps, and the single-country visa guide. Visit-only eVisas are
+never a student/work visa link; multi-country routes get no single-country
+visa link. Wired into: Study/Work/Visit door cards, category cards
+(business/family/medical/transit), Hajj + Umrah, Guide result + destination
+guides, Easy Start result cards, Easy Start university/route/work cards,
+Universities directory cards + verified-route cards.
+
+### France truth (official, checked 29 Dec 2026)
+Pakistan IS an Études en France (EeF) country; EeF is mandatory for a
+long-stay student visa (programme > 3 months), through Campus France of the
+country of residence. Candidature (apply to institutions via EeF) for
+Sep 2027 intake CLOSED 15 Dec 2026, fee payment closed 20 Dec 2026.
+Pre-Consular (final acceptance letter already held): 30 Dec 2026 for
+Jan–Mar 2027 intake, 30 Aug 2027 for Sep–Nov 2027 intake. EeF fee
+PKR 30,000 non-refundable, paid only after Campus France Pakistan payment
+request (Alliance Française Karachi). Then France-Visas + TLScontact
+appointment (EeF certificate needed to book). Eiffel is institution-only;
+students cannot apply directly (see eiffel-france listing).
+
+Official URLs used verbatim:
+- https://www.pakistan.campusfrance.org/apply-to-french-higher-education-institutions-through-etudes-en-france-candidature-campaign
+- http://www.pakistan.campusfrance.org/frequently-asked-questions-students
+- https://www.pakistan.campusfrance.org/apply-to-long-stay-french-student-visa
+- https://www.campusfrance.org/en/finding-a-university-programme-France
+- https://www.campusfrance.org/en/actu/call-for-france-excellence-eiffel-applications-2027
+- https://france-visas.gouv.fr/en
+- https://ai-master.lisn.upsaclay.fr/admissions/what-is-this-master-program/
+- https://inception.universite-paris-saclay.fr
+- https://ensimag.grenoble-inp.fr/fr/formation/master-of-artificial-intelligence
+- https://master-informatique.univ-grenoble-alpes.fr/academic-program/master-of-science-mosig/master-of-science-mosig-79796.kjsp
+- https://master-informatique.univ-grenoble-alpes.fr/academic-program/cybersecurity/cybersecurity-79397.kjsp
+- https://etudier.univ-grenoble-alpes.fr/en/apply-and-register/application/all-procedures/apply-on-the-etudes-en-france-pef-platform/
+- https://sciences.sorbonne-universite.fr/en/study/degree-seeking/masters/master-computer-science
+- https://www.ip-paris.fr/en/education/graduate-programs/masters-science/computer-science-program/masters-data-and-artificial-intelligence
+- https://www.ip-paris.fr/en/news/masters-and-phd-tracks-your-guide-2027-admissions
+- https://univ-cotedazur.fr/formation/offre-de-formation/master-informatique
+
+7 French university listings added (Paris-Saclay AI, Grenoble INP Ensimag
+AI, UGA MoSIG, UGA Cybersecurity M2, Sorbonne CS DIGIT, IP Paris DataAI,
+Côte d'Azur CS) with verified fieldTags (CS/AI/Data Science/Cybersecurity),
+placed before the generic france-study route, which now states the EeF
+truth. IP Paris 2027 university sessions verified to 31 May 2027; other
+university own deadlines are check-official (previous-cycle dates never
+presented as current). Applying fee: EeF PKR 30,000 verified; university
+applying fee check-official; tuition never relabelled as applying fee.
+
+### Worldwide universities
+Root cause fixed in both directory surfaces (Universities tab +
+Easy Start Guide): a field selection filtered directory universities by
+field words in the name only, hiding most universities. Now exact-name
+first, related same-field next, then the country's remaining directory
+universities labelled "Directory university in {country} — your exact
+programme is not verified here, check the official site" (never claimed
+exact/related). Honest empty only when the directory truly has none for
+that country/search, with the reason stated. A chosen country's Study
+routes all show (6-card cap only for any-country browsing).
+
+### Full matrix check (tests/step-links.test.ts)
+197 countries x 8 doors (study/work/visit/hajj/business/family/medical/
+transit) = 1,576 combinations, 1,657 cards, 0 honest-empty, 0 country
+leaks, 0 placeholders, deadline + fee present on every card. All 80 STUDY
+listings, 29 job channels, 16 guides: ordered chains with facts on every
+step; no guide link lost. Whole suite: 59 tests pass (5 files).
+
+### Show-all routes fix (owner report 29 Dec 2026)
+"jab be hum kisi cheez ma check krta han show all routes to aga
+frence ka link kue show hota ha sra routes kue nhi show hota" —
+root cause: browse lists (Study/Work/Visit doors, Business/Family/
+Medical/Transit category pages) are scoped to the saved destination
+(France), and every "Show all routes/channels/guides" button cleared
+only the visible filters — never the destination scope, the
+selected-field lock, or eligibility hiding. So show-all still showed
+only France. Fix: browseScopeDestination() (global-flow) — scope
+applies only until explicit show-all or a typed search; saved
+destination is never erased (show-only-{country} brings it back).
+eligibilityHidesRoute() (eligibility) — personalised lists still hide
+not-eligible open routes, but explicit show-all shows them with the
+red "Not eligible for you now" label + reason, never as eligible;
+closed/discontinued/not-open warnings always visible. Every scoped
+list now shows a plain banner ("Right now only France … because
+France is your selected destination") with an always-visible
+"Show all routes — every country" button and live count, plus an
+"All countries" filter chip. Same treatment: Global Universities
+(country note + show-all clears country/field/filters), Official
+Websites (hidden-count banner), Detailed guides and Deadline
+calendar (show-all buttons). Hardcoded other-country empty-state
+links removed (Hungary Study Finder in Study empty state, first-two
+job channels in Work empty state) — an empty France list must not end
+with another country's link. Closest-broad routes now respect the
+destination scope too. Guide/personalised results unchanged: still
+country-scoped, still eligibility-gated. Tests:
+tests/show-all-routes.test.ts (12 tests; suite 72 pass).
+
+## 29 Dec 2026 (afternoon) — structured professional format + GitHub update
+
+- User direction (29 Dec 2026, Hungary/Stipendium screenshot): nothing anywhere in paragraph form and no childish presentation — professional format only: short headings, bullet lines, deadline/fee/link in separate clear rows, warnings in short lines under an "Important — read first" heading.
+- Implementation: new `client/src/structured-text-core.ts` (sentence/line splitter that only re-presents exact verified wording; domains, decimals, times and abbreviations never split; dependent fragments merged; bullets capitalised) + `client/src/structured-text.tsx` (`StructuredText`, `FactRow`). Applied across Guide/study/job/visit/Hajj cards, universities, compare, Closing Soon, step-by-step links, account inbox, tools, privacy and ~93 authored long paragraphs. Emoji fee/time markers replaced with text labels. Catalogue-freshness mega-paragraph is now a collapsible structured section. No facts, fees, dates or links changed.
+- Tests: `bun test tests/` 77 pass / 0 fail (incl. new `tests/structured-text.test.ts`: Hungary warning → short lines with all facts intact; every catalogue warning/funding/eligibility presents as lines < 420 chars). Audit pass, mobile overflow 0, no console errors. Probe drove Pakistan → Study → Europe → Hungary Guide at phone width; structured deadline/fee rows confirmed on screen.
+- GitHub (`shahbazkhan162207-source/global-visa-application-system`, main): source commit `d7639fa0c6032eae87a752574fff9ac89e8b989b` (step-by-step links, France + worldwide universities, show-all fix, inbox/favourites, PWA), then structured-format source `3a0f3e5ac887040a4c7a058b51f06b55c2c7a8d3` (29 files) and live Pages bundle `afd22da17b7bf0ec501e85b85b1274b76a764440` (`assets/app-933a4ec23e.js` + css + index; photo chunks unchanged).
+- Live verification 29 Dec 2026: https://shahbazkhan162207-source.github.io/global-visa-application-system/ returned HTTP 200 referencing `app-933a4ec23e.js`; downloaded bundle SHA-256 `933a4ec23ebb2c15a19c82a31455257369fd541c957338464a7a62f7864e807c` matches local byte-for-byte; structured warning heading present in live bundle.
+
+## 29 Dec 2026 — Belgium / Austria / Poland dedicated Work routes (Talha request)
+
+- Request (Talha Islam Jadoon, collaborator edit): dedicated Belgium,
+  Austria and Poland Work card, Guide and fee route on the Denmark
+  pattern, same figures on card, Guide, Compare, Timeline, "What you
+  really pay", deadline+fee box and step-by-step links, strict
+  country-scope; salary thresholds never labelled applying fees;
+  official links shown; whole system rechecked afterwards.
+- Implementation: `JOB_CHANNELS` ids `belgium-single-permit`,
+  `austria-rwr-blue-card`, `poland-residence-work` + matching
+  `FEE_ROUTES` ids in `client/src/catalogue.ts`; dedicated Guide steps
+  `belgiumWorkSteps` / `austriaWorkSteps` / `polandWorkSteps` in
+  `client/src/process-steps.tsx` (4 languages); `FEE_ROUTE_FACTS` in
+  `client/src/deadline-fee-core.ts`; step-by-step final step in
+  `client/src/step-links-core.ts` shows the routes' own official
+  permit pages in order (no generic "no link loaded" step); Trust
+  Centre rows in `client/src/tools.tsx`; Compare deadline chip uses
+  `timelineLabel` (`client/src/doors.tsx`). Applying fees for the
+  three routes were not verified from an official source in this
+  edit, so every fee surface honestly says exact fee not confirmed —
+  check the official page; `costNote` carries no currency amount, so
+  the short-fee chip can never extract a salary threshold as a fee.
+- Belgium (no flat national figure; region of principal place of
+  work decides). Official pages checked 29 Dec 2026, URLs verbatim:
+  - Flanders highly skilled: https://www.vlaanderen.be/en/working-enterprise-and-investment/working/employing-a-foreigner-in-flanders/categories/highly-skilled
+  - Flanders managerial: https://www.vlaanderen.be/en/working-enterprise-and-investment/working/employing-a-foreigner-in-flanders/categories/managerial
+  - Flanders wages/conversion: https://www.vlaanderen.be/en/working-enterprise-and-investment/working/employing-a-foreigner-in-flanders/wages-and-allowances
+  - Flanders European Blue Card: https://www.vlaanderen.be/en/working-enterprise-and-investment/working/employing-a-foreigner-in-flanders/categories/european-blue-card
+  - Wallonia thresholds: https://emploi.wallonie.be/actualite/autorisations-de-travail-et-permis-de-travail-b-seuils-salariaux-a-respecter-par-les-employeurs
+  - Brussels minimum remuneration: https://economie-emploi.brussels/permis-unique-remuneration-minimum
+  - Figures used exactly as requested: Flanders gross annual highly
+    qualified €50,278, reduced €40,222.40, EU Blue Card €65,362,
+    managerial €80,445 (local Belgian employment divide by 13.92,
+    posting divide by 12); Wallonia gross annual highly qualified
+    €54,709 (under 30 €43,767), EU Blue Card €70,741 (less than 3
+    years' relevant experience €56,593), management €91,275;
+    Brussels gross monthly basic remuneration only, subject to
+    regional government approval (caveat shown wherever Brussels
+    figures appear): highly qualified €4,015.44, EU Blue Card
+    €5,148.00, management €7,207.20.
+  - Caveats: official Flanders page rounds the reduced figure to
+    €40,223; exact €40,222.40 corroborated by KPMG (corroboration
+    only, not linked in UI): https://kpmg.com/xx/en/our-insights/gms-flash-alert/2026/flash-alert-2026-312.html
+    and Wallonia KPMG PDF: https://kpmg.com/content/dam/kpmgsites/xx/pdf/2026/11/fa26-290.pdf.coredownload.pdf
+    Flanders Blue Card 2027 €65,362 corroborated by Agoria:
+    https://www.agoria.be/en/services/expertise/hr-legal-social-dialogue/international-employment/flemish-salary-thresholds-for-economic-migration-to-increase-from-1-january-2027
+    UI links are the official regional pages only.
+- Austria (from 1 Jan 2027): EU Blue Card €57,791 gross/year across
+  14 payments (old 2026: €55,678, labelled old); Red-White-Red Card
+  other key workers €3,705 gross/month plus special payments (old
+  2026: €3,465, labelled old); 55 of 90 points, labour-market test,
+  employer/job offer required, card generally 24 months. Official
+  pages checked 29 Dec 2026, URLs verbatim:
+  - EU Blue Card: https://www.migration.gv.at/en/types-of-immigration/permanent-immigration/eubluecard/index.html
+  - Other key workers: https://www.migration.gv.at/en/types-of-immigration/permanent-immigration/other-key-workers/index.html
+  - Caveat: the official portal still displayed the 2026 figures
+    when checked on 29 Dec 2026; 2027 figures corroborated by EY Tax
+    Alert dated 21 Dec 2026 (corroboration only, not linked in UI):
+    https://globaltaxnews.ey.com/news/2026-2728-austria-increases-minimum-salary-requirements-for-certain-categories-of-foreign-employees
+    UI wording says confirm the updated official page before signing.
+- Poland (from 1 Jan 2027): temporary residence-and-work permit pay
+  at least PLN 4,950 gross/month regardless of working hours or
+  contract type (old 2026: PLN 4,806, labelled old); minimum hourly
+  rate PLN 32.30; warning on card and Guide that a case filed in
+  2026 at PLN 4,806 but decided in 2027 needs an updated
+  contract/annex at the PLN 4,950 level; EU Blue Card only 150% of
+  the previous year's average wage, 2027 amount not published yet,
+  check the official page (no invented amount; 2026 amount not
+  presented as 2027). Official pages checked 29 Dec 2026, URLs
+  verbatim:
+  - MOS single permit: https://mos.cudzoziemcy.gov.pl/en/categories-information/possibilities-legalization/non-eu-continued-stay/permit-temporary/work/single-permit/
+  - MOS single-permit requirements: https://mos.cudzoziemcy.gov.pl/en/categories-information/possibilities-legalization/non-eu-continued-stay/permit-temporary/work/single-permit/requirements/
+  - MOS Blue Card: https://mos.cudzoziemcy.gov.pl/en/categories-information/possibilities-legalization/non-eu-continued-stay/permit-temporary/work/blue-card/
+  - MOS Blue Card requirements: https://mos.cudzoziemcy.gov.pl/en/categories-information/possibilities-legalization/non-eu-continued-stay/permit-temporary/work/blue-card/requirements/
+  - gov.pl minimum wage: https://www.gov.pl/web/family/minimum-wage
+  - gov.pl minimum hourly rate: https://www.gov.pl/web/family/Minimum-hourly-rate
+- Tests: `tests/guide-country-scope.test.ts` new describe block
+  (Belgium/Austria/Poland Guide + card + fee route + step-links +
+  deadline/fee facts, foreign-figure absence, leaks = []).
+
+## 29 Dec 2026 — Acceptance check: universities in every Study country
+
+- Directory coverage re-checked 29 Dec 2026 against the Hipo
+  university-domains-list the app already uses
+  (https://raw.githubusercontent.com/Hipo/university-domains-list/master/world_universities_and_domains.json):
+  10,281 records, 201 directory countries. France 294, Germany 321,
+  United Kingdom 193, China 399, Saudi Arabia 63, Andorra 1.
+  Fourteen offered destinations have no directory university:
+  Comoros, Guinea-Bissau, Kiribati, Marshall Islands, Micronesia,
+  Monaco, Nauru, Palau, Sao Tome and Principe, Solomon Islands,
+  Timor-Leste, Tonga, Tuvalu, Vanuatu.
+- Fix: `client/src/country-study-portals.ts` (new) +
+  `universityStepLinks` in `client/src/step-links-core.ts`.
+  Directory university cards now show, in order: Step 1 the named
+  university's official website, Step 2 where to apply (university
+  Admissions/Apply first, then the verified country study route;
+  France + Pakistan residence also Études en France / Campus France
+  Pakistan with closed Candidature truth + PKR 30,000), Step 3
+  documents/deadline/fee check-official, Step 4 student visa
+  (France-Visas for France+Pakistan; otherwise honest check-official,
+  no guessed visa link). Guide empty/error states and the Global
+  Universities chosen-country scope no longer fall back to a silent
+  blank or to every country: they show the honest empty state plus
+  the official country route below, with an explicit
+  "Show all universities — every country" escape.
+- Official portal URLs added verbatim (checked 29 Dec 2026; each
+  labelled for exactly what it is — ministry/scholarship board/
+  national university pages are not claimed to be single national
+  application portals):
+  - France: https://www.campusfrance.org/en/finding-a-university-programme-France (existing verified catalogue entry)
+  - Germany: https://www2.daad.de/deutschland/stipendium/datenbank/en/21148-scholarship-database/?status=3&origin=17&subjectGrps=&intention=&daad=1&q=&page=1&target=&back=1
+  - United Kingdom: https://study-uk.britishcouncil.org/plan-studies/apply
+  - China: https://www.campuschina.org/ (opened and read 29 Dec 2026; existing verified CSC portal)
+  - Saudi Arabia: https://studyinsaudi.sa/en/Faq (official Study in Saudi Arabia platform; the old studyinsaudi.moe.gov.sa address did not resolve when checked 29 Dec 2026)
+  - Comoros: https://mineducomores.gouv.km/en/ministry/
+  - Kiribati: https://www.moe.gov.ki/divisions/senior-secondary-and-scholarship-unit
+  - Marshall Islands: https://www.misglb.com/
+  - Micronesia: https://www.comfsm.edu.fm/programs-2/
+  - Monaco: https://cien.gouv.mc/en/study-information/higher-education-qualifications-in-monaco
+  - Nauru: https://www.usp.ac.fj/about-usp/campuses/
+  - Palau: https://pcc.palau.edu/admissions/apply-pcc/
+  - Sao Tome and Principe: https://ustp.gov.st/ (opened and read 29 Dec 2026)
+  - Solomon Islands: https://www.sitesa.gov.sb/node/26
+  - Timor-Leste: https://timor-leste.gov.tl/?p=13&print=1&lang=en
+  - Tonga: https://www.education.gov.to/index.php/divisions/finance
+  - Tuvalu: https://www.usp.ac.fj/usp-tuvalu/about-tuvalu-campus/
+  - Vanuatu: https://moet.gov.vu/index.php?id=scholarship-announcements
+  - Guinea-Bissau: no working official country study portal could
+    be verified (the Universidade Amílcar Cabral site uac.gw showed
+    "Account Suspended" when opened 29 Dec 2026), so the UI honestly
+    says so and links only WHED recognition checking
+    https://whed.net/home.php — no portal invented.
+
+## 29 Dec 2026 (evening) — Luxembourg Work, Ireland General, Finland Work+Study
+
+Talha change request, Denmark pattern: dedicated card, Guide steps,
+fee route(s), Compare/Timeline/deadline+fee/step-links all carry the
+same figures, country-scoped; salary thresholds/floors/limits are
+never labelled applying fees.
+
+- Luxembourg: social minimum wage from 1 Jan 2027 €2,876.60/month
+  gross unqualified, €3,451.92 qualified (old €2,771.33 / €3,325.59
+  labelled old; official social-parameters page still showed the
+  2026 amounts when opened 29 Dec 2026, so UI says confirm the
+  updated official page before signing). Salaried-worker permit
+  needs minimum wage AND the employer's ADEM labour-market
+  certificate — minimum wage alone is never shown as a guarantee.
+  EU Blue Card one single €65,652/year gross since 3 Mar 2026, no
+  lower shortage figure. Residence-permit issuance fee €80
+  (official first-permit page); exact visa D fee not confirmed —
+  check official. Official URLs verbatim:
+  https://guichet.public.lu/en/citoyens/immigration/vivre/non-luxembourg/immigration/pays-tiers/salarie/salarie-pays-tiers.html
+  https://guichet.public.lu/en/citoyens/immigration/vivre/non-luxembourg/immigration/pays-tiers/hautement-qualifie.html
+  https://guichet.public.lu/en/citoyens/outils/parametres-sociaux.html
+- Ireland General Employment Permit: January 2027 increase will
+  not be implemented; no invented 2027 figure anywhere. 1 Mar 2026
+  floors €36,605 general, €34,009 recent Irish graduate, €32,691
+  healthcare assistant/home support/meat/horticulture (hourly
+  €16.12 for those roles), processing fee €1,000 (6–24 months) /
+  €500 (≤6 months), 12-weeks-before-start, Labour Market Needs
+  Test + 50:50 rule — all read on the official page opened
+  29 Dec 2026. Critical Skills card unchanged
+  (€40,904 / €68,911 / €36,848). Official URL verbatim:
+  https://enterprise.gov.ie/en/what-we-do/workplace-and-skills/employment-permits/permit-types/general-employment-permit/general-employment-permit.html
+- Finland Work+Study: online first-permit fees from 1 Jan 2027 —
+  employed person (labour-market-tested) €750 → €1,000, studies
+  €600 → €670, specialist/EU Blue Card €530 unchanged;
+  applications pending before 1 Jan 2027 stay on old fees.
+  Salary limits for 2027 not published yet: specialist/EU Blue
+  Card €3,937/month gross (fringe benefits not counted) and
+  employed-person €1,600/month gross are 2026 limits, labelled
+  2026, with "recheck with Migri in January 2027" everywhere.
+  Official URLs verbatim:
+  https://migri.fi/en/residence-permit-for-an-employee
+  https://migri.fi/en/residence-permit-for-a-specialist
+  https://migri.fi/en/residence-permit-application-for-studies
+  https://migri.fi/en/information-for-employees
+
+## 29 Dec 2026 (night shift) — Poland EU Blue Card exact facts + Belgium/Austria trade-gating
+
+Official sources verified 29 Dec 2026 (figures supplied in the shift
+brief from those pages; no invented figure):
+
+- Poland EU Blue Card applying fee exact 440 PLN, paid in advance
+  when submitting. Official MOS Q&A URL verbatim:
+  https://www.mos.cudzoziemcy.gov.pl/en/question-and-answer-database/permits-residence-and-work/eu-blue-card
+  Single-permit applying fee stays separate check-official; the two
+  fees are never mixed and salary is never labelled a fee.
+- Poland EU Blue Card salary for applications submitted in 2026:
+  annual gross at least 160,264.08 PLN (monthly gross above
+  13,355.34 PLN), formula 1.5 x 8,903.56 PLN x 12. Labelled
+  2026-applications only; 2027 amount not published yet — check
+  official. Existing PLN 4,950/month from 1 Jan 2027 single-permit
+  minimum preserved unchanged.
+- Blue Card applicant must already be legally residing in Poland
+  when applying (some stay purposes excluded) — not directly from
+  Pakistan. Requirements URL verbatim:
+  https://mos.cudzoziemcy.gov.pl/en/categories-information/possibilities-legalization/non-eu-continued-stay/permit-temporary/work/blue-card/requirements/
+  Contract at least 6 months; employer completes/signs Annex No. 1
+  electronically in MOS first, then applicant applies via MOS;
+  processing 60 days after a complete application; permit for the
+  employment period plus 3 months, at most 3 years. Qualification:
+  at least 3-year higher-education diploma, or 5 years professional
+  experience (some professions 3 years in the last 7).
+- Belgium/Austria trade-gating fix: dedicated cards now carry
+  "All trades" so selecting Belgium/Austria in Work shows the
+  dedicated card/Guide for every trade (incl. Construction Worker,
+  Driver, Cleaner), always check-if-you-qualify, never guaranteed
+  eligible (Belgium: highly skilled diploma + region salary
+  threshold, employer applies for single permit; Austria: points /
+  salary / labour-market test, job offer required). Existing
+  Belgium/Austria/Poland figures, official links and country-scope
+  preserved; Poland was already All trades.
+
+## 30 Dec 2026 shift — three 3 Jan 2027 closing-soon routes re-verified
+
+Official sources checked 30 Dec 2026 (URLs verbatim); existing cards
+updated in place, no duplicate cards, last-checked shown as 30 Dec 2026:
+
+- KAUST Fall 2027 — https://admissions.kaust.edu.sa/how-to-apply/admission-timelines
+  Round 2 deadline 3 Jan 2027, decisions released by 17 Mar 2027; Round 3
+  opens 4 Jan 2027, deadline 21 Mar 2027, decisions by 12 May 2027; Fall
+  semester starts 29 Aug 2027. Dates tentative / may change with
+  application volume; no closing time stated — submit before deadline.
+- Erasmus Mundus Flood Risk Management — https://www.floodriskmaster.org/apply
+  Partner Countries scholarship deadline 3 Jan 2027 23:59 CET; Programme
+  Countries 7 Feb 2027 23:59 CET; English result not ready: submit by
+  3 Jan, upload result by 1 Feb 2027 (re-submit + email programme).
+- Erasmus Mundus GroundwatCh — https://www.groundwatermaster.eu/scholarships
+  Partner Countries scholarship deadline 3 Jan 2027 23:59 Dutch time;
+  Programme Countries 7 Feb 2027 23:59 Dutch time; outcome April 2027;
+  after the scholarship deadline applications are academic-admission only.
+- Guinea-Bissau: still no verified working official country study portal
+  on 30 Dec 2026 — honest no-directory state + WHED recognition link kept,
+  no invented portal.
+
+## 30 Dec 2026 shift — CYBERSURE / CSC via HEC / Eiffel final official check
+
+Official sources checked 30 Dec 2026 (URLs verbatim); existing cards,
+Guides, Closing Soon and Updates watchlist updated in place, no
+duplicate cards, last-checked shown as 30 Dec 2026:
+
+- CYBERSURE Erasmus Mundus Joint Master in Cybersecurity and Assurance
+  — https://www.cybersure-master.eu/admission
+  Application period 16 Nov 2026 09:00 GMT+1 to 4 Jan 2027 23:59 GMT+1;
+  online form with all requested documents closes 4 Jan 2027, no
+  extension of the main form. English results must arrive at the
+  Admissions Office by 18 Jan 2027. Outside EU/EEA: final degree
+  certificate + consolidated transcripts by the application deadline.
+  IELTS Academic minimum 6.5 total / 6.0 writing; TOEFL iBT 92/22 for
+  tests before 21 Jan 2026 and 4.5/4.5/4.5 for tests on/after
+  21 Jan 2026; scores cannot be combined; valid 2 years; tests
+  on/after 16 Nov 2024 acceptable; IELTS Online and TOEFL Home
+  Edition accepted. 25–35 students/year; full and partial
+  scholarships; Erasmus Mundus covers tuition, travel, monthly living
+  allowance (no amount stated). Selection results March 2027 at
+  latest; offer acceptance per offer letter (31 May 2027 line);
+  EU/EEA incomplete-degree graduation by 31 July 2027; certified
+  copies arrive by 15 Aug 2027.
+- Chinese Government Scholarship 2027–28 via HEC Pakistan
+  — https://www.hec.gov.pk/english/HECAnnouncements/Pages/cgs.aspx
+  61 seats (25 Bachelors, 21 Masters, 15 PhD) for Pakistani students,
+  academic year 2027; HEC is the nominating agency; only applications
+  marked SUBMITTED on the HEC scholarship portal are considered,
+  SAVED are not; HEC portal deadline Tuesday 5 Jan 2027 04:00 PM
+  Pakistan Standard Time. Last checked 30 Dec 2026; users are told to
+  recheck the official HEC page before submitting. No stipend/fee
+  figure added from this page.
+- France Excellence Eiffel 2027
+  — https://www.campusfrance.org/en/actu/call-for-france-excellence-eiffel-applications-2027
+  Call open until 6 Jan 2027 (one English line on the same page says
+  8 Jan — safe date 6 Jan used, conflict noted) and exclusively for
+  French higher education institutions; students cannot apply
+  directly to Campus France; institution internal deadline is earlier
+  and many may already have passed. Results from 12 Apr 2027.
+  Monthly allowance EUR 1,200 master / EUR 2,000 doctoral from
+  1 Jan 2026; tuition/fees NOT paid by Eiffel; funded study must
+  begin 1 Sep–30 Nov 2027, cannot postpone. Closing Soon keeps
+  Eiffel as an institution-only labelled date after CSC (5 Jan),
+  never as a student deadline.
+
+## 30 Dec 2026 — Sweden / France / Spain dedicated Work routes (Talha request)
+
+Denmark pattern: dedicated Work card + Guide steps + fee route +
+deadline/fee facts + step-by-step links + Trust Centre row, same
+figures on every surface, salary never labelled an applying fee,
+strict country-scope, check-if-you-qualify label on every trade.
+Official sources checked 30 Dec 2026 (URLs verbatim):
+
+- Sweden — https://www.migrationsverket.se/en/word-explanations/salary-requirements-for-a-work-permit.html
+  and https://www.migrationsverket.se/en/news/2026-06-16-new-median-salary-affects-the-salary-requirement-for-work-permits.html
+  and https://www.migrationsverket.se/en/employers/you-want-to-employ/employing-someone-from-outside-the-eu-eea/employment/eu-blue-cards/flikar/important-to-know.html
+  From 1 Jun 2026 floor 90% of median current at application;
+  median SEK 38,300, floor SEK 34,470/month before tax; exempt
+  occupations/groups 75% = SEK 28,725/month; extensions from
+  2 Dec 2026 meet the new requirement; EU Blue Card
+  SEK 53,625/month; old 80% SEK 30,640/month labelled old;
+  median updates every June, SEK 34,470 not a fixed 2027 figure.
+- France — https://www.service-public.gouv.fr/particuliers/vosdroits/F16922
+  Talent salarié qualifié €39,582/year gross, EU Blue Card
+  €59,373/year gross, arrêté of 21 Aug 2025 reference salary
+  (old 2x SMIC gone); salarié qualifié only France master's /
+  innovative-company R&D / intra-group transfer, not a general
+  foreign-degree route; from abroad non-French degree usually
+  Blue Card, contract 6+ months, degree 3+ years or qualifying
+  experience; founder resources €22,768.20/year (SMIC at
+  1 Dec 2026) plus €30,000 project funding.
+- Spain — https://www.inclusion.gob.es/web/migraciones/w/66.-autorizacion-inicial-de-residencia-y-trabajo-de-profesionales-altamente-cualificados
+  and https://inclusion.gob.es/web/unidadgrandesempresas/autorizaciones-y-requisitos
+  EU Blue Card general and national Highly Qualified both
+  €41,356.36/year gross; reduced Blue Card €33,085.09/year only
+  qualification within 3 years or Group 1-2 shortage, national
+  no reduced figure; old €54,142 / €40,077 / €39,269.92 labelled
+  old; SMI from 1 Jan 2027 €1,286/month in 14 payments
+  (€18,004/year), Digital Nomad €3,000.67/month separate route;
+  no invented 2027 Blue Card figure, update after INE salary
+  survey expected mid-2027.
+
+## 30 Dec 2026 — Spain Digital Nomad dedicated route (Talha request)
+
+Denmark pattern: dedicated Work card + Guide steps (Spain Work
+Guide steps 6-10, after the Highly Qualified steps 1-5) + fee
+route + deadline/fee facts + step-by-step links + Trust Centre
+row, All trades with check-if-you-qualify label, income never
+labelled an applying fee, strict country-scope. Spain Highly
+Qualified card/Guide/fee-route Digital Nomad mentions now point
+to this dedicated route; all Sweden/France/Spain figures
+unchanged. Official Spanish sources checked 30 Dec 2026
+(URLs verbatim):
+
+- UGE international teleworkers page —
+  https://bibliovirtual.inclusion.gob.es/web/unidadgrandesempresas/teletrabajadores
+  Third-country nationals working remotely for companies outside
+  Spain, exclusively through computer/telematic/telecommunications
+  systems (Ley 14/2013 art. 74 bis).
+- UGE teleworker FAQ (English) —
+  https://inclusion.gob.es/documents/d/unidadgrandesempresas/digital-nomad-faqs-english
+  Remote only via computer/telematic/telecommunications systems
+  (no on-site supervision/management, production, HR management,
+  sales visits); self-employed commercial contract at least
+  3 months; employee = foreign company only, professional =
+  Spanish-company work max 20% of total professional activity,
+  professional relationship only, never employment; branch in
+  Spain = intra-company transfer, not teleworker; from abroad
+  consular teleworker visa (1 year), no direct residence
+  authorisation application; income 200% of SMI per month
+  (family additions on top of the main 200%: family unit of two
+  at least a further 75% of SMI, +25% each additional member); UGE initial-application fee exactly €73.26 (main
+  applicant and each family member, paid online in advance);
+  Social Security registration mandatory; public or equivalent
+  private health insurance with insurer authorised in Spain.
+- Income floor shown: €3,000.67/month from 1 Jan 2027, tied to
+  SMI €1,286/month in 14 payments = €18,004/year
+  (€18,004 x 200% / 12 months); when SMI changes the floor
+  changes with it. Consular visa fee not confirmed — check the
+  official consulate page; income is never an applying fee.
+
+## 30 Dec 2026 — Europubhealth+ / IMSISS detail refresh (existing cards only)
+
+No duplicate cards. Existing `europubhealth-plus` and `imsiss`
+catalogue cards, requirements/Guide data, Closing Soon notes and
+Updates watchlist rows (server + local/static) updated; structured
+format kept (deadline/fee/link separate rows via existing
+DeadlineFeeBox/StepByStepLinks), guidance only, no guarantee, no
+invented figure. Official sources checked 30 Dec 2026 (URLs verbatim):
+
+- Europubhealth+ — https://www.europubhealth.org/application-procedure/
+  Scholarship deadline 8 Jan 2027, 13:00 CET (submit before), January
+  round only, results mid-March 2027; self-funded 24 Mar 2027,
+  13:00 CET, results mid-May 2027. eMundus portal, whole application
+  in English, required documents uploaded; two different countries
+  for the two years, neither the residence country at enrolment.
+  Language proficiency proof mandatory (no review without it), book
+  test early; visa-needed applicants advised to apply before the
+  January deadline. Best-ranked January candidates: 15-minute online
+  interview 18 Feb 2027, slots 08:00–20:00 CET, no date/time change;
+  shortlist informed 1 week before, exact slot 4 days before.
+  Funding limited, no guarantee — explore alternative funding first.
+- IMSISS — https://www.securityintelligence-erasmusmundus.eu/apply/
+  Scholarship deadline kept unchanged at 7 Jan 2027, 13:00 UK time
+  (date not re-found in this page's text; not changed). Glasgow
+  portal, 42 days once started, save and return; search
+  Postgraduate Taught / Admit Term 2027/8 / Full time / Programme
+  Description 'Security'. Scholarship documents incl. English proof
+  by the deadline: degree certificate(s), transcripts, official
+  English translations, 2 reference letters (headed paper, signed,
+  within 24 months, official email, at least 1 academic), English
+  evidence, CV, passport photo-page copy, personal statement.
+  Strict 2:1 UK Honours or equivalent, humanities/social sciences;
+  Pathway B (Trento) second language other than English/Italian at
+  B2, Computer Science/Engineering/Philosophy not eligible for
+  Pathway B. September 2027 entry: all final documents by
+  21 Aug 2027, 23:59 UK time; 'holding for documents' not considered.
+- Closing Soon order verified by deadline: 3 Jan KAUST/Flood Risk/
+  GroundwatCh, 4 Jan CYBERSURE, 5 Jan CSC, 6 Jan Eiffel
+  (institution date, labelled), 7 Jan IMSISS, 8 Jan Europubhealth+.
+  Updates freshness line (EN + Roman Urdu) updated to 30 Dec 2026.
+
+## 30 Dec 2026 shift — GLOCAL / Euroculture / GEM re-verified (existing routes updated, no duplicates)
+- GLOCAL — https://globallocal-erasmusmundus.eu/how-to-apply/
+  Scholarship (all tracks) closes 14 Jan 2027, 13:00 UK time;
+  results April 2027. Glasgow online only, no email
+  applications/documents. Self-funded Tracks A,B,C,E,F,G:
+  EU/International 8 July 2027 23:59 UK, Home/RUK 24 Aug 2027
+  23:59 UK; Track D self-funded also 14 Jan 2027 13:00 UK;
+  Track I 14 June 2027 13:00 UK; Track H not recruiting for
+  2027. Only 1 track, specified on application. All documents
+  at initial submission, no resubmission: Scholarship/
+  Self-Funding form, CV (Europass preferred), 2 signed
+  references on headed paper within 24 months (at least 1
+  academic, official email only), transcripts + degree
+  certificates with official English translation where
+  applicable, English proof by deadline, colour passport
+  photo-page scan, personal statement max 1200 words.
+- Euroculture — https://euroculture.wsmip.uj.edu.pl/admissions
+  Scholarship deadline 15 Jan 2027, no closing time stated
+  (date only, submit a day early). Open since 15 Oct 2026,
+  2027–2029 intake, 7 European partner universities.
+  Self-funded recommended non-EU/EEA 1 May 2027, EU/EEA
+  1 June 2027; rolling evaluation from end March 2027.
+  Scholarship Bachelor's complete by 15 Jan 2027 + official
+  proof; self-funded may apply before graduating. Scholarship
+  €1,400/month × 24 months (total €33,600), full tuition
+  waiver, health insurance; no separate form (Online
+  Application Tool). 2 referees (at least 1 academic),
+  direct questionnaire, 2 working weeks; shortlisted
+  interview possible; results expected end March 2027.
+  (Replaces previous euroculturemaster.eu link as the
+  official source for this card.)
+- GEM — https://www.gem-msc.eu/apply-to-gem/
+  Deadline 15 Jan 2027, 23:59 CET; portal open 1 Oct 2026;
+  no application fee; no separate scholarship application
+  (automatic consideration). Only 1 of 4 tracks (Geospatial
+  Planner/Analyst/Developer/Modeller), no change after
+  admission. Strict requirements; minimum ≠ admission.
+  English test before deadline, late results not accepted.
+  CV official GEM template max 2 pages; First/Second Upper
+  Bachelor's, transcript, certified English translations,
+  valid passport copy, financial-plan info in euros (no
+  separate proof-of-funds upload). Interview about top 25/
+  track invited February, interviews Feb–March, required to
+  stay scholarship-eligible. Results 31 March 2027, tuition
+  payment 1 May 2027, certified graduation documents
+  31 July 2027; max 8 enrol/track, up to 100 provisional
+  offers/track.
+- Closing Soon order: 3 Jan KAUST/Flood Risk/GroundwatCh,
+  4 Jan CYBERSURE, 5 Jan CSC via HEC, 6 Jan Eiffel
+  (institution date), 7 Jan IMSISS, 8 Jan Europubhealth+,
+  10 Jan Mundus Journalism (unchanged this shift), 14 Jan
+  GLOCAL 13:00 UK, 15 Jan Euroculture (date only) then GEM
+  23:59 CET (closingSoonPriority 4/5). Updates watchlist
+  (server + local) and catalogue freshness line EN + Roman
+  Urdu updated to 30 Dec 2026 with the three source links.
+
+## Italy / Portugal / Czechia dedicated Work routes (30 Dec 2026, Talha request, Denmark pattern)
+
+- Italy (`italy-work` card + Guide + fee route; existing
+  `italy-flussi` card updated to same figures): EU Blue Card
+  has no fixed statutory amount — collective-agreement pay not
+  below ISTAT average gross annual pay, guidance about
+  €36,278–€36,300/year, earlier about €35,500, changes with
+  ISTAT data; contract 6+ months, outside quota. Decreto
+  Flussi 2027 quota 165,850 (76,200 non-seasonal / 89,000
+  seasonal / 650 self-employed), employer-led, worker does not
+  apply directly, quota-slot scam warning kept. Official links:
+  https://www.esteri.it/en/ministero/sportello_info/domandefrequenti/sezione_visti_entrare_in_italia/
+  and
+  https://prefettura.interno.gov.it/it/prefetture/perugia/notizie/dpcm-flussi-2026-2028-precompilazione-domande
+  Applying fee: check official page (not confirmed exact).
+- Portugal (`portugal-work`): minimum wage €920/month 2026,
+  €970/month from 1 Jan 2027 approved Council of Ministers
+  16 Dec 2026 (decree-law publication status labelled
+  approved/to-confirm). D1 no multiple beyond minimum wage.
+  D3 1.5x average or 3x IAS (IAS 2026 €537.13 = €1,611.39/
+  month, not a 2027 floor; 2027 IAS unpublished), shortage
+  1.2x or 2x IAS. Blue Card no IAS alternative, 1.5x /
+  shortage 1.2x, AIMA €2,157/month, shortage €1,725.60,
+  2023 salary data caveat. Official links:
+  https://aima.gov.pt and https://pedidodevistos.mne.gov.pt
+  Applying fee: check official consulate/AIMA pages.
+- Czechia (`czechia-work`): Employee Card listed vacancy,
+  15+ hours/week, minimum wage CZK 22,400/month 2026,
+  CZK 24,900/month from 1 Jan 2027 (CZK 148.30/hour). Blue
+  Card CZK 73,823 gross/month (CZK 885,870/year = 1.5x
+  announced average CZK 590,580), decisions 1 May 2026–
+  30 Apr 2027 only, changes every May, decision date counts
+  not filing, April expiry stated; contract 6+ months full
+  statutory hours. Fees exact official: CZK 5,000 abroad /
+  CZK 2,500 in Czechia. Official links:
+  https://ipc.gov.cz/en/visa-and-residence-permit-types/third-country-nationals/long-term-residence-permits/blue-card/?iqTabs=%7B%220%22%3A2%7D
+  and
+  https://mzv.gov.cz/losangeles/en/visa_information/long_term_residence_permit/employee_card.html?force_format=mobile
+- All three: All trades, "Check if you qualify" on card,
+  Guide, eligibility, doors/easy-start labels, step-links,
+  deadline/fee facts and Trust Centre; salary never labelled
+  a fee; country-scope (own country figures/links only).
+
+## Mundus Journalism update in place (30 Dec 2026)
+
+- Existing `mundus-journalism` card/Guide updated only — no
+  duplicate, no new route claim. Official sources checked
+  30 Dec 2026:
+  https://mundusjournalism.com/admissions
+  https://mundusjournalism.com/admissions/application-process
+  https://mundusjournalism.com/admissions/admission-requirements
+  https://mundusjournalism.com/admissions/tuition-stipends-and-scholarships
+- Deadline 10 Jan 2027, 13:00 CET (17:00 PKT), NOT midnight;
+  application period 1 Nov 2026 – 10 Jan 2027; IT Support only
+  until 8 Jan 2027, 12:00 CET (safety deadline 8 Jan, AU account
+  early: 30 min + 30 min waits, 2FA, up to 24h sync).
+- One application = admission + scholarship; results by email
+  1 Mar 2027, confirm acceptance by 15 Mar 2027 if offered.
+  Scholarships 10–15 expected 2027–2029, all nationalities, full
+  tuition waiver both years + €1,400/month up to 24 months + free
+  health/liability insurance; ineligible if master's 2+ years
+  after 3-year bachelor's already completed or previous Erasmus
+  Mundus scholarship (self-funded still possible); no guarantee.
+- Self-funded tuition: Year 1 €9,000 non-EU (EU/EEA no Year 1
+  tuition under Danish law), Year 2 €12,000 EU/EEA and non-EU,
+  instalments before each semester; Erasmus+ stipend up to
+  €6,000 Year 2 expected/not guaranteed for non-scholarship
+  students, applied after course start via Aarhus. Applying fee
+  exact amount not confirmed in these facts — check official.
+- Bachelor complete before start or document by 1 Aug 2027;
+  above-average performance expected. English CEFR C1+, IELTS
+  Academic 7.0 overall; Amsterdam each 6.5 centre-only/no One
+  Skill Retake/under 2 years; London/Munich/Prague each 6.0 own
+  rules; missing English docs = cannot be considered; Pakistan
+  not on exemption lists shown.
+- One Application Package PDF max 100 MB, correct order/name
+  (Firstname Surname – City – EU/EEA or Non-EU citizenship):
+  Application Form (Application Reflections, no separate
+  motivation letter), CV max 2 pages, certificates/transcripts
+  (+ certified English translations), signed employer proof,
+  exactly 3 work samples, English proof/exemption/waiver,
+  2 signed reference letters on letterhead (1 academic +
+  1 professional). Passport scan separate in Online Registration
+  Form, max 10 MB. Year 2 specialisation binding; draft with
+  placeholder docs + email copy/Save response; final version
+  before deadline evaluated; only complete applications
+  considered.
+- Closing Soon order unchanged: Europubhealth+ 8 Jan,
+  Mundus Journalism 10 Jan 13:00 CET, GLOCAL 14 Jan. Updates
+  watchlist (server + local) note prefixed UPDATED, verifiedAt
+  2026-12-30 (server); catalogue/doors/App freshness EN + Roman
+  Urdu to 30 Dec 2026. Guidance only, no fees/documents
+  collected, no guarantee.
+
+## Full-software automation layer (30 Dec 2026)
+
+Owner order: automate the whole software, not only the updates
+feed, so it keeps running safely when nobody is online. Built:
+official source registry (`automation_sources`, migration 0015:
+44-page watchlist + university directory + 25 official-domain
+search queries with last-checked/last-OK/HTTP/consecutive
+failures), twice-daily scheduled `refreshVisaUpdates` (morning +
+evening space actions) + page-open stale check + manual/admin,
+one in-run retry per official page, NEW/CHANGED/CLOSED honesty
+rules unchanged, expired verified-deadline auto-close, duplicate
+counting, broken-link (404/410) and cross-host redirect review
+items, structured draft Guide cards (deadline/fee/official-link
+separate rows, source + last-checked; explicit-only extraction in
+`server/src/automation-core.ts`, never invented fee/deadline/link),
+auto-publish only high-confidence structured verified items,
+uncertain eligibility/fee items to the owner review queue
+(`automation_review_items`, `decideReviewItem`), matching-user
+inbox (live) + consented verified-subscriber email queue
+(deduped, `pending_provider`), per-run log (`automation_runs`)
+and Admin automation control room with failure alerts/retry.
+Launch independent-server steps (cron, search API dependency,
+backup, monitoring) documented in `AUTOMATION.md`; no domain,
+package, account, terms or payment. No new external source was
+added — the registry reuses the already-verified watchlist and
+search queries recorded above.
+
+## Self-improving loop (30 Dec 2026)
+
+Owner goal verbatim: "Ok but aisa automate ho chay jo be ho jay
+sri life khud seekhta raha khud automate krta raha khud research
+krta raha ?" Built the loop: official data → change understood →
+structured draft → classify/test → high-confidence auto-publish,
+uncertain to review queue → anonymous aggregate user signals
+(`automation_signals` day-level counts, allowlisted keys only,
+identity-shaped keys dropped server-side, user opt-out) →
+learnings log (`automation_learnings`: evidence counts, action,
+test result, rollback) → next check better (learned source check
+priority + 13-query search rotation so runs finish in budget).
+Signals cover stuck/Back points, no-result searches, source
+change/failure patterns, update click/save/apply categories,
+repeated review reasons (suggested rule/test, needs_review) and
+marketing arrival buckets. Safe config learning only auto-applies;
+code/content/eligibility/fees never self-edit live. Honest split
+documented in AUTOMATION.md: deterministic automation runs without
+AI credits while hosting lives; deep research/new verified content
+depends on AI credits; domain/server/API/email/developer accounts
+need owner approval and spend. No lifetime no-cost guarantee.
+
+## Greece / Malta / Hungary dedicated Work routes (30 Dec 2026)
+
+Talha change request, Denmark pattern: dedicated Work card +
+Guide steps + fee route for Greece, Malta and Hungary, shown for
+All trades as "Check if you qualify", country-scoped (Hungary
+ordinary-route citizenships Armenia/Georgia/Philippines named on
+purpose in Step 1, like Denmark's 16; Pakistan warning bold on
+the card and origin-tailored in the Guide). Hungary Study
+(Stipendium Hungaricum) unchanged. Salary is never a fee; exact
+official fee only where verified, otherwise check official.
+
+- Greece: minimum wage €920/month from 1 Apr 2026, 14 payments
+  €12,880/year, no change 1 Jan 2027, no invented 2027 minimum.
+  Blue Card 1.6x average gross annual salary, contract 6+ months,
+  valid 3 years, portal €31,918.83 with 2024 label caveat (not a
+  current 2027 figure). Metaklisi employer/quota-led, 2026 quota
+  94,240 (44,240 dependent, 48,000 seasonal, 2,000 highly
+  qualified), 2027 quota not announced, worker does not apply
+  directly, quota scam warning. Official links checked
+  30 Dec 2026:
+  https://ypergasias.gov.gr/en/labour-relations/individual-employment-relations/work-for-third-country-nationals-in-greece
+  https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/eu-blue-card/eu-blue-card-greece_en
+- Malta: Single Permit no named salary floor. Minimum wage
+  €229.44/week 2026, €239.85/week 2027 (legal notice published
+  24 Dec 2026). Key Employee €45,000/year, Specialist
+  €30,000/year. Blue Card 1.5x average formula, Identità
+  publishes no euro amount, portal €34,956 2024-based caveat, no
+  fixed 2027 figure. Fee current €600 exact (Identità page
+  opened 30 Dec 2026); announced €800 plus €400/year adult
+  contribution not law yet, Parliament resumes 11 Jan 2027,
+  announced label kept everywhere. Official links:
+  https://identita.gov.mt/working-residing-in-malta/
+  https://identita.gov.mt/expatriates-unit-main-page/noneu-nationals/employment-related-permits/highly-qualified-individuals/specialist-employee-initiative/who-is-eligible/
+  https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/eu-blue-card/eu-blue-card-malta_en
+- Hungary: Blue Card 1 Jan 2027 HUF 1,091,244/month, listed
+  health HUF 872,995/month, 2026 figures (HUF 1,001,048 /
+  HUF 800,838) labelled old, 2027 figures apply to cards valid
+  in 2027 and 2026-filed cases decided in 2027, contract
+  6+ months. Minimum wage HUF 347,000/month, guaranteed
+  HUF 396,000/month. Guest-worker closed to new applicants from
+  6 Jun 2026, ordinary route only Armenia/Georgia/Philippines,
+  Pakistan not eligible (bold warning, ordinary route never
+  shown open to Pakistanis), 2027 quota 10,000 including
+  extensions, quota scam warning. Fees exact from official OIF
+  fees page opened 30 Dec 2026: residence permit + entry visa
+  EUR 110 at mission; Blue Card HUF 39,000 in person /
+  HUF 26,000 Enter Hungary. Official links:
+  https://oif.gov.hu/en/residence-permit-for-the-purpose-of-employment
+  https://oif.gov.hu/en/eljarasi-dijak
+  https://oif.gov.hu/en/frequently-asked-question
+
+## CLMCE + FIPDes Erasmus Mundus update (30 Dec 2026)
+
+Existing cards/Guides updated in place (no duplicates), structured
+format, OPEN — UPDATED in Updates (server + local), freshness
+EN/Roman Urdu 30 Dec 2026. Official pages read 30 Dec 2026:
+https://www.gla.ac.uk/postgraduate/erasmusmundus/clmce/howtoapply/
+https://www.gla.ac.uk/postgraduate/erasmusmundus/clmce/scholarships
+https://www.fipdes.eu/applications/application-procedure
+https://www.fipdes.eu/?FIPDes-application-Calendar-Deadlines
+https://www.fipdes.eu/?Scholarships-160
+- CLMCE: scholarship deadline 22 Jan 2027 13:00 UK; self-funded
+  EU/Intl 8 Jul 2027 23:59 UK, UK 24 Aug 2027 23:59 UK; opened
+  1 Oct 2026, 42 days once started, Glasgow online only; outcome
+  April 2027; all documents incl. English at initial submission,
+  no resubmit, 'holding for documents' not considered; scholarship
+  all tuition + travel insurance + EUR 1,400/mo x24 (max 33,600)
+  or 3x EUR 1,000 advances leaving EUR 1,275/mo; up to 90 over 4
+  editions, max 6/nationality regular; previous EMJM ineligible.
+  Application fee not stated officially — check official portal,
+  never FREE. Stale 2025/2026 timeline + May/Sep 2026 advance
+  months on the Scholarships page deliberately NOT copied.
+- FIPDes: first round before 25 Jan 2027 14:00 CET (18:00 PKT),
+  verified on official calendar; only first round scholarship;
+  AgroParisTech tool, select FIPDes, must VALIDATE, incomplete
+  not considered; English B2 (IELTS 6.5 / TOEFL iBT 90 or 4.5 /
+  ITP 575 / Cambridge / MOI etc.); scholarship participation
+  costs + EUR 1,400/mo up to 24 (max 33,600); self-funded
+  non-EU EUR 10,000/yr, EU EUR 5,000/yr verified on official
+  scholarships page; application fee not stated — check official
+  portal, never FREE. Guidance only, no guarantee.
+
+## 31 Dec 2026 — EPOG-JM + GLODEP final verification (scheduled shift)
+- EPOG-JM official sources re-checked 31 Dec 2026: https://www.epog.eu/admission-and-scholarships/admission/ , https://www.epog.eu/admission-and-scholarships/scholarships , https://www.epog.eu/admission-and-scholarships/tuition-fees/ , FAQ https://www.epog.eu/news-and-faq/faq/ — 2-year 2027–2029 deadline 27 Jan 2027 13:00 Paris (17:00 PKT), 1-year closed, scholarship tuition+insurance+€1,400/month, self-funded waiver €1,000/year below €26,400 personal income, graduation cut-off differs admission page (31 July) vs FAQ (31 Aug) — both shown with confirm warning; application fee not stated officially.
+- GLODEP official sources re-checked 31 Dec 2026: https://glodep.eu/admission/criteria-and-requirements/ , https://glodep.eu/admission/fees-and-funding/ , https://glodep.eu/faq/ — 1st scholarship call to 31 Jan 2027 (no closing time stated), 2nd call self-paid to 15 Mar 2027 23:59 CET, EMJM €4,200/year + €1,400/month + insurance, GLODEP scholarship waiver+insurance, self-paid €4,200/year; application fee exact amount not on current official pages (pay before call deadline; old 690 CZK figure not used).
+
+## 31 Dec 2026 — PlantHealth + EMLE (CLOSING) + GLOBE + ILSPSD (NEW) + Mundus Journalism re-verified (scheduled shift)
+- PlantHealth official pages read 31 Dec 2026: https://www.planthealth.upv.es/web/apply/calendar-deadlines/ , https://www.planthealth.upv.es/web/apply/application-procedure/ , https://www.planthealth.upv.es/web/apply/financial-support/ , https://www.planthealth.upv.es/web/apply/faq/ — first call 1 Oct–31 Dec 2026, Calendar wording "Online application: before 01 January, 00:00 (CET)" (04:00 PKT 1 Jan); no 31 Dec 00:00 CET wording found on the official pages read, so card shows both official wordings found + submit-now/check-portal warning, CLOSING TODAY. BSc 180 ECTS agronomy/agricultural + 4 ECTS plant health/crop protection, English B2/MOI, 2 templated references; EMJM 100% participation + €1,400/month up to 24, consortium fee waiver first call only, up to 30 students; second round 20 May–15 Jun 2027 self-funded only; results end Feb 2027; application fee not stated — check official, never FREE.
+- EMLE official page verified live 31 Dec 2026: https://emle.org/application-2/ + https://emle.org/application-for-the-emle-2027-2028-open/ — non-European 31 Dec 2026 23:59, European 15 Jan 2027 23:59, BOTH official time wordings shown (CET UTC+1 and CEST UTC+2) with submit-before-earlier warning (02:59 PKT 1 Jan); European = EU + North Macedonia/Serbia/Iceland/Liechtenstein/Norway/Türkiye passports; ≥240 ECTS, law/economics preferred; tuition non-European €12,000 / European €7,500; scholarship up to €1,400/month + insurance ~15/year, tuition waiver not stated plainly — confirm; application fee not stated — check official.
+- GLOBE official page verified live 31 Dec 2026: https://globe-master.eu/apply/ — 3rd edition 2027–2029 up to 25, Stage 1 28 Sep 2026–4 Jan 2027 form-only/no documents/no fee, NO closing clock time stated; English B2 by Stage 1 deadline (IELTS 5.5/TOEFL iBT 72/Cambridge B2 160), MOI not accepted; BSc ≥180 ECTS qualifying fields; Stage 2 Jan–Feb 2027 shortlisted only; scholarship full participation fees + €1,400/month; participation costs on page are SECOND edition (2026–2028) wording, not presented as 2027–29 fee.
+- ILSPSD official pages read 31 Dec 2026: https://master-international-law-erasmusmundus.eu/ + https://www.leuphana.de/en/graduate-school/masters-programmes/international-law-of-security-peace-sustainable-development.html — scholarship deadline 4 Jan 2027 23:59 CET (03:59 PKT 5 Jan), self-funded 31 Mar 2027 23:59 CEST; ≥180 ECTS, LL.M. 60 ECTS law / M.A. 60 ECTS relevant, English C1; €1,400/month 24 months + tuition exemption; application fee not stated — check official.
+- Mundus Journalism official pages re-read 31 Dec 2026: https://mundusjournalism.com/admissions + https://mundusjournalism.com/admissions/application-process — period 1 Nov–10 Jan 13:00 CET unchanged, results by 1 Mar, 10–15 scholarships expected 2027–2029, IT Support until 8 Jan 12:00 CET confirmed; last-checked updated 30→31 Dec 2026 in place, no figure changed, no duplicate.
+- Closing Soon order by date+priority: 31 Dec PlantHealth, EMLE; 3 Jan KAUST/Flood Risk/GroundwatCh; 4 Jan CYBERSURE/GLOBE/ILSPSD; 5 Jan CSC; 6 Jan Eiffel; 7 Jan IMSISS; 8 Jan Europubhealth+; 10 Jan Mundus Journalism. Updates watchlist server+local NEW/CLOSING/UPDATED 31 Dec 2026; freshness EN+Roman Urdu updated. GitHub Pages sync pending (not done this shift).
+
+## Romania / Croatia / Lithuania dedicated Work routes (31 Dec 2026)
+
+Talha change request, Denmark pattern: dedicated Work card +
+Guide steps + fee route for Romania, Croatia and Lithuania,
+shown for All trades as "Check if you qualify", country-scoped.
+Existing `romania-work-visa` and `croatia-work-permit` cards
+updated in place (no duplicates); new `lithuania-work` card.
+Salary is never a fee; exact official fee only where verified
+(Croatia), otherwise check official (Romania, Lithuania).
+
+- Romania: aviz de muncă ended 27 Apr 2026 under Ordinance
+  32/2026. WorkinRomania.gov.ro single application: D/AM1
+  highly qualified 6+ months, D/AM2 permanent/seasonal only
+  for the 372-occupation shortage list. D/AM2 quota 2026:
+  90,000; 2027 figure 80,000 is a draft only, not adopted or
+  settled. Minimum wage RON 4,325/month from 1 Jul 2026, same
+  on 1 Jan 2027, no invented rise. D/AM1/Blue Card floor is
+  the average gross wage: RON 9,192/month in 2026; RON 9,649
+  for 2027 not shown in force without published-law
+  confirmation. Employer/agency files, worker does not file
+  directly, quota-slot scam warning. Official links checked
+  31 Dec 2026:
+  https://workinromania.gov.ro/workinro/default/vize-si-sedere?lang=en
+  https://workinromania.gov.ro/workinro/default/angajatori?lang=en
+  Applying fee: check official WorkinRomania/consulate page.
+- Croatia: minimum wage €1,050/month to €1,130/month on
+  1 Jan 2027; night/Sunday/overtime supplements do not count
+  toward it; a sector agreement can set a higher floor.
+  Ordinary permit usually needs the HZZ labour-market test.
+  EU Blue Card: no test, contract 6+ months, salary 1.5x the
+  previous year's average — €3,024/month dated 2026
+  reference, €2,419.20/month if qualification within 3 years;
+  no invented 2027 figure. Fees exact from official
+  mup.gov.hr page opened 31 Dec 2026: €74.32 permit +
+  €31.85 biometric (€59.73 accelerated) + €9.29 issuance.
+  Official links:
+  https://mup.gov.hr/aliens-281621/stay-and-work/281663
+  https://mup.gov.hr/aliens-281621/stay-and-work-of-high-qualified-third-country-nationals/281692
+- Lithuania: minimum wage €1,245/month (€7.61/hour) from
+  1 Jan 2027; minimum alone does not satisfy immigration
+  tests. 2027 quota 25,500; 2026 quota exhausted in
+  September 2026. Ordinary: matching qualification, or
+  1 year experience in the last 3 years, or pay
+  €2,411.40/month; after quota exhaustion €2,893.68/month,
+  listed shortage 1x average (€2,411.40/month). EU Blue Card
+  outside quota: €3,617.10/month, shortage €2,893.68/month,
+  contract 6+ months. Average figures are May 2026 and
+  change in spring 2027 — not fixed 2027 figures. Official
+  link checked 31 Dec 2026:
+  https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/eu-blue-card/eu-blue-card-lithuania_en
+  Applying fee: check official Migration Department/MIGRIS
+  page (older portal fee figure not presented as current).
+
+## 31 Dec 2026 shift — Romania / Croatia / Lithuania Work (Talha flag)
+- Dedicated cards already present from earlier 31 Dec shift (romania-work-visa, croatia-work-permit, lithuania-work) with fee routes, eligibility, step-links; this shift re-verified official pages live and completed missing pieces.
+- Romania official: https://workinromania.gov.ro/workinro/default/vize-si-sedere?lang=en — D/AM1 highly qualified 6+ months, D/AM2 shortage-list, employer/agency files single application, worker does not submit alone, 90-day visa then residence permit. Figures as in card (min wage RON 4,325, D/AM1 floor RON 9,192 2026, quota 90,000 2026 / 80,000 draft 2027); fee check-official.
+- Croatia official: https://mup.gov.hr/aliens-281621/stay-and-work/281663 — HZZ labour-market test, fees €74.32 + €31.85 (€59.73 accelerated) + €9.29 verified on page. Min wage €1,050 → €1,130 from 1 Jan 2027, Blue Card €3,024 dated 2026 reference as in card.
+- Lithuania official: https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/eu-blue-card/eu-blue-card-lithuania_en — Blue Card 1.5x / shortage 1.2x average, contract 6+ months, validity 3 years, fee €160 initial/renewal, €320 express (added exact this shift; ordinary fee check MIGRIS). Quota 25,500 (2027) as in card.
+- Added Updates watchlist entries server + local for all three; freshness EN + Roman Urdu updated 31 Dec 2026.
+- 1 Jan 2027 wording check: Germany Blue Card, Netherlands HSM/Blue Card, UK Graduate, Denmark Collective Agreement all use date-based "from 1 Jan 2027" wording — correct on both 31 Dec and 1 Jan, no figure changed.
+
+## 31 Dec 2026 shift — year-transition date-logic test + fixes (13:08 PKT rotation)
+- Tested Closing Soon selection at 31 Dec 2026 / 1 Jan 2027 / 16 Jan 2027 with the real catalogue helpers (simulation script, all assertions pass; no saved data touched).
+- 31 Dec order verified exact: PlantHealth/EMLE (CLOSING TODAY) → 3 Jan KAUST/Flood Risk/GroundwatCh → 4 Jan CYBERSURE/GLOBE/ILSPSD → 5 Jan CSC 16:00 PKT → 6 Jan Eiffel → 7 Jan IMSISS → 8 Jan Europubhealth+ → 10 Jan Mundus Journalism → 14/15/22/25/27 Jan. GLODEP (31 Jan, 31 days out) correctly absent on 31 Dec; enters by date logic on 1 Jan at 30 days, after EPOG-JM (27 Jan).
+- Bugs found + fixed: (1) passed-deadline title/warning/deadline-note kept "CLOSING TODAY / submit now" wording — now date-aware displayTitle/displayWarning/displayDeadlineNote with afterDeadline* text; (2) EMLE European part (15 Jan 2027) would have closed with the non-European date — split-deadline support (laterDeadline) keeps it open for European applicants only, with eligibility failing non-European nationalities after 31 Dec; (3) Updates feed titles/notes date-neutralised, EMLE feed openUntil 2027-01-15 (server + static mirror, static feed now auto-closes expired items); (4) Closing Soon selection extracted to catalogue.closingSoonListings for testability.
+- 1 Jan 2027 Work wording re-checked, no figure changed: Germany EU Blue Card €53,100/€48,108.60, Netherlands HSM €6,168/€4,523/€3,241 + Blue Card €6,168/€4,935 (IND €438), UK Graduate 2 years by 31 Dec 2026 / 18 months from 1 Jan 2027 (PhD 3 years, £937 + IHS £2,070/£1,552.50/£3,105), Denmark Collective Agreement DKK 333,000 16 named countries only (Pakistan not eligible), Croatia min wage €1,130, Lithuania min wage €1,245 / quota 25,500 — all "from 1 Jan 2027" date-based wording, correct on both days.
+
+## 31 Dec 2026 — Bulgaria / Estonia / Slovakia dedicated Work routes (Talha flag)
+- Denmark pattern: new `bulgaria-work`, `estonia-work`, `slovakia-work`
+  cards (All trades, Check if you qualify, country-scope only),
+  Guide steps in process-steps, fee routes, deadline/fee facts,
+  eligibility notes, step-links dedicated final step, doors/
+  easy-start match labels, Updates watchlist (server + local),
+  tools quality rows, freshness EN + Roman Urdu. Slovakia Study
+  NSP (`slovakia-nsp`) separate and unchanged. Salary is never a
+  fee; quota/cap scam warning where a quota/cap exists.
+- Bulgaria: minimum wage €620.20/month to €660/month on
+  1 Jan 2027. Single Permit employer-led, labour-market test,
+  headcount quota 20% of average headcount (35% SME), up to
+  3 years. EU Blue Card outside quota, contract 6+ months,
+  salary at least 1.5x national average gross wage — formula,
+  not a fixed permanent euro amount; nearby indicative estimate
+  about €2,120/month December 2026, dated caveat, not fixed
+  2027. Blue Card fee €55 exact (express €45/€112) from EU
+  Immigration Portal; Single Permit fee check official.
+  Official links checked 31 Dec 2026:
+  https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/employed-worker-bulgaria_en
+  https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/eu-blue-card/eu-blue-card-bulgaria_en
+- Estonia: ordinary general salary floor = average gross wage
+  €2,092/month for applications accepted 5 Mar 2026 to
+  Mar 2027, resets Mar 2027. EU Blue Card outside quota,
+  contract 6+ months, 1.5x = €3,138/month, listed occupations
+  1.24x = €2,594/month. Labour-shortage route from
+  1 Jan 2027, listed industries, 0.8x = €1,674/month, cap
+  2,569 — cap and sector list shown draft/proposed, not
+  settled, with official-final-check warning (per Talha flag).
+  Minimum wage separate from permit salary rule (€946/month
+  late 2026, €997/month from 1 Jan 2027), not mixed. Fee exact
+  €250 in Estonia / €280 at foreign representation (politsei.ee).
+  Official links checked 31 Dec 2026:
+  https://www.politsei.ee/en/instructions/residence-permit-for-employment
+  https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/eu-blue-card/eu-blue-card-estonia_en
+  https://www.politsei.ee/en/instructions/state-fee-amounts/residence-permit-and-rights-of-residence
+- Slovakia: minimum wage €915/month to €972/month in 2027.
+  EU Blue Card 1.2x previous-year average, recent graduate
+  (degree within 3 years) 1.0x. 2026 applications base
+  €1,620, floor €1,944, graduate €1,620. 2027 applications
+  base is 2026 average, first-three-quarters average until
+  full-year publication; interim €1,994.40 / graduate €1,662
+  labelled interim, not confirmed final without official
+  confirmation. Contract 6+ months, card up to 5 years, fee
+  €250 exact confirmed (mic.iom.sk + EU portal) plus card
+  €10/€39. From 1 Jan 2027 government may set a yearly
+  maximum on ordinary vacancy confirmations; no maximum
+  published, no invented quota; Blue Card outside any cap.
+  Official links checked 31 Dec 2026:
+  https://mic.iom.sk/en/residence/temporary-residence/983-temporary-residence-employment.html
+  https://mic.iom.sk/en/residence/temporary-residence/236-modra-karta-eu-2.html?tmpl=component&print=1&layout=default
+  https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/eu-blue-card/eu-blue-card-slovakia_en
+
+## 31 Dec 2026 — University-by-name search + detail profile
+
+Owner ask (Roman Urdu): a person searches a specific university by
+name and gets its details — where to apply, deadline, admissions
+open/closed, subjects offered, step-by-step apply, fully/partially/
+self-funded — professional, nothing wrong, and maintainable later
+("woh kaam karna jo baad mein sambhal bhi sako sahi tarah").
+
+Data architecture (one structured place per fact, no duplicates):
+- Directory universities (10,000+): the existing Hipo
+  university-domains-list source, fetched live and refreshed on a
+  24-hour TTL by the server action and the static copy alike:
+  https://raw.githubusercontent.com/Hipo/university-domains-list/master/world_universities_and_domains.json
+  (repo: https://github.com/Hipo/university-domains-list, MIT).
+  Fields: name, country, alpha code, state/province (sometimes),
+  domains, official web pages. Nothing else is claimed from it.
+- Verified university facts (admissions status, subjects, levels,
+  funding type, deadline, applying fee, eligibility, apply steps):
+  ONLY the STUDY catalogue in `client/src/catalogue.ts`, each route
+  with official link + last-checked date. Adding a university's
+  verified details = adding/updating its catalogue route; search,
+  detail page, compare and alerts pick it up automatically.
+- Search behaviour (normalisation, short-name aliases KAUST/HBKU,
+  close-spelling matching, ranking, country equivalence) lives in
+  ONE pure module, `server/src/university-search-core.ts`, imported
+  by the server action, the static local API and the client — the
+  surfaces cannot drift. New aliases are added there only.
+- Route↔university joining lives in
+  `client/src/university-detail-core.ts`: strong identity match
+  (exact institution name, acronym, or official domain) AND
+  compatible country; generic country scholarships never attach to
+  a specific university; consortium routes keep their own country
+  label. Duplicate directory rows are de-duplicated in the index.
+- Expiry is automatic: `effectiveStatus` closes a route the day
+  its deadline passes on every surface, including the detail
+  header — old data cannot keep saying "open".
+- Anything not verified says Check Official: funding type,
+  subjects, levels, deadline and applying fee are never guessed
+  from the directory, and tuition is never relabelled as the
+  applying fee (deadline-fee-core rules).
+- Deadline alerts reuse the existing consent-based
+  `subscribeEmailAlerts` action with the university + route ids in
+  criteria; no new table, no email before provider + verification.
+- Tests: `tests/university-search.test.ts` pins alias/fuzzy
+  search, hard country scope, honest joining, funding labels and
+  automatic closing. Run with the full suite: `bun test`.
+
+## 31 Dec 2026 — database, automation, jobs, update areas
+
+- University directory: last verified Hipo copy persisted as a
+  one-row database snapshot (migration 0017) with checksum;
+  served stale only when the live source is unreachable.
+- Jobs: official portals only (BEOE, OEC/EPS, EURES, NHS Jobs,
+  Canada Job Bank, Make it in Germany, SSW, MOHRE, Hukoomi,
+  Enterprise Ireland). Salary/sponsorship extracted only from
+  explicit official wording; fee-demanding job text dropped as
+  scam before the feed. No job is invented; expired deadlines
+  close through the same official-closure/deadline rules.
+- Update areas are a pure client classifier over stored category
+  + official wording; no new source, no country/category mixing.
+
+## 31 Dec 2026 — Cyprus / Latvia / Slovenia dedicated Work routes
+
+Talha request, Denmark pattern: dedicated card/Guide/fee route
+for every trade, check-if-you-qualify, country-scope, salary
+never an applying fee.
+
+- Cyprus: Republic of Cyprus only (north not covered), not
+  Schengen (named only to negate it; scoped exception in
+  process-steps allowedSet for Cyprus Work). Minimum wage
+  €979/month on hiring, €1,088/month after 6 months. General
+  permit employer-led labour-market test, fees €120/€130/€70
+  exact from the official GEN page. BFU highly-paid
+  €2,500/month, contract 2+ years, no labour test; €2,000
+  renewal grace ended 31 Dec 2026. EU Blue Card only ICT /
+  pharmaceutical research / maritime (not captains/crew),
+  other sectors quota zero, floor €43,632/year decree-set not
+  permanently fixed, contract 6+ months, decision 90 days.
+  Official links checked 31 Dec 2026:
+  https://www.gov.cy/mip-md/en/documents/remunerated-employment-single-permit-gen/
+  https://www.gov.cy/mip-md/en/documents/eu-blue-card/
+- Latvia: minimum wage €780/month, not the permit floor.
+  Ordinary permit up to 1 year, NVA vacancy test, sector
+  average/agreement minimum, at least €1,815/month where the
+  sector average exceeds the national average. Blue Card
+  2 years, €2,723/month (1.5x), shortage €2,178/month (1.2x),
+  from 1 Apr 2026 resetting every 1 Apr, no NVA opinion, no
+  invented 2027 figure. Fees €160/€280/€560, Blue Card
+  €160/€280 exact. Pakistan filing-mission position was NOT
+  official-confirmed in this check, so the route only warns
+  to confirm the competent Latvian mission officially before
+  paying/travelling — no embassy claim is asserted.
+  Official links checked 31 Dec 2026:
+  https://www.pmlp.gov.lv/en/employment-foreigners
+  https://www.pmlp.gov.lv/en/necessary-subsistence-0
+  https://www.lm.gov.lv/en/minimum-monthly-wage
+- Slovenia: minimum wage €1,481.88/month in 2026, no invented
+  2027 figure. Single permit first up to 2 years, renewal up
+  to 3 years, ESS consent mandatory, labour test normally.
+  Shortage-exemption decree ran to 31 Dec 2026; not shown
+  current for 2027 until renewal officially confirmed. Blue
+  Card at the average gross salary itself, about €2,536/month
+  dated 2025 average, contract 6+ months, ESS check applies.
+  Fees €70, embassy €102, card €15.47 exact. Employer with a
+  named job/contract first; no-contract permit = scam warning.
+  Official links checked 31 Dec 2026:
+  https://infotujci.si/en/vsebina/drzavljani-izven-eu/temporary-residence-permit/based-on-employment/enotno-dovoljenje-za-prebivanje-in-delo-drzavljanov-tretjih-drzav/
+  https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/eu-blue-card/eu-blue-card-slovenia_en
+
+## 31 Dec 2026 (21:08 PKT shift) — nearest deadlines re-verified, no date change
+- Research rotation re-verified the eight nearest deadlines on official
+  sources; no date changed. Catalogue lastChecked + watchlist
+  verifiedAt (server + local mirror) set to 31 Dec 2026 for: KAUST
+  Round 2 3 Jan 2027 tentative/no closing time, Round 3 opens 4 Jan,
+  deadline 21 Mar 2027 tentative
+  (https://admissions.kaust.edu.sa/how-to-apply/admission-timelines);
+  Flood Risk Management Partner Countries (Pakistan included) 3 Jan
+  2027 23:59 CET, Programme 7 Feb 2027, English result upload by
+  1 Feb 2027 if submitted by 3 Jan (https://www.floodriskmaster.org/apply);
+  GroundwatCh Partner 3 Jan 2027 23:59 Dutch time, Programme 7 Feb
+  2027, English upload exception to 1 Feb 2027 added to card + feed
+  (https://www.groundwatermaster.eu/scholarships); CYBERSURE 4 Jan
+  2027 23:59 GMT+1, English results by 18 Jan 2027
+  (https://www.cybersure-master.eu/admission); GLOBE Stage 1 4 Jan
+  2027, no closing time/timezone officially — card/feed now say
+  submit by 3 Jan, Stage 2 Jan-Feb 2027; ILSPSD scholarship 4 Jan
+  2027 23:59 CET, self-funded 31 Mar 2027 23:59 CEST; CSC via HEC
+  Tuesday 5 Jan 2027 16:00 PKT, 61 seats (25/21/15), SUBMITTED only,
+  both portals; Eiffel 6 Jan 2027 inclusive institution-only, student
+  cannot apply direct, internal deadlines earlier/often passed.
+- One summary Updates-feed entry added (server watchlist + local
+  mirror): "Nearest deadlines re-verified 31 Dec 2026 — no date
+  change…" linking the official Erasmus Mundus catalogue
+  https://www.eacea.ec.europa.eu/scholarships/erasmus-mundus-catalogue_en
+  (already cited as the official catalogue in catalogue.ts), date-
+  neutral wording, openUntil 2027-01-06, verifiedAt 2026-12-31.
+
+## 1 Jan 2027 (01:13 PKT) — deadline timezone bug fix
+- Bug: local-calendar-date logic marked PlantHealth CLOSED and EMLE
+  non-European closed as soon as the viewer's local date became
+  1 January, although the official European-time cutoffs had not
+  yet passed in absolute time. PlantHealth official pages conflict:
+  00:00 CET 31 Dec 2026 on one page vs submit before 00:00 CET
+  1 Jan 2027 (= 04:00 PKT 1 Jan) on the consortium calendar
+  (https://www.planthealth.upv.es/web/apply/calendar-deadlines/).
+  EMLE official wording conflicts: 23:59 CEST (UTC+2, = 02:59 PKT
+  1 Jan) vs 23:59 CET (UTC+1, = 03:59 PKT 1 Jan) for
+  non-Europeans; Europeans to 15 Jan 2027, 23:59
+  (https://emle.org/application-2/).
+- Fix: explicit exclusive cutoff instants (deadlineCutoffAt /
+  nextRoundCutoffAt / laterDeadlineCutoffAt + earliest-stated
+  variants) on every near-January listing whose card already
+  stated an exact official time/zone (PlantHealth, EMLE incl.
+  European later date, Mundus Journalism 13:00 CET, Flood Risk /
+  GroundwatCh 23:59 CET rounds, CYBERSURE 23:59 GMT+1, ILSPSD
+  23:59 CET, IMSISS/GLOCAL/CLMCE 13:00 UK time, Europubhealth+
+  13:00 CET, GEM 23:59 CET, FIPDes before 14:00 CET, EPOG-JM
+  13:00 Paris time, CSC via HEC 16:00 PKT, Gates Cambridge
+  23:59 UK time, Stipendium Hungaricum HEC 16:00 PKT / Tempus
+  14:00 CET). No new fee/deadline invented; date-only listings
+  (KAUST, GLOBE, Euroculture, GLODEP, MEXT, Eiffel) keep the
+  plain-date rule. Status, Closing Soon (with final-24h
+  hours/minutes countdown + 30s tick), deadline/fee box, chips,
+  saved alerts and the Updates feed (server + static mirror,
+  openUntilAt) compare the current instant with the latest
+  stated cutoff; conflicting-times warning + submit-before-the-
+  earliest guidance kept, with a phase note between the earliest
+  and latest stated cutoffs. Guidance only, official links.
+
+## 1 Jan 2027 post-cutoff shift — PlantHealth CLOSED everywhere
+- Bug: after the 1 Jan 2027 00:00 CET / 04:00 PKT latest stated
+  cutoff, PlantHealth correctly left Closing Soon and EMLE showed
+  European-only, but the stored Updates row still said status
+  "current" with no CLOSED in the title until the next refresh;
+  worse, the client mapped auto-closed rows (changeNote "deadline
+  has passed… auto-closed") to "archived" because it only accepted
+  "official page itself says" as closure proof.
+- Fix (general rule): any listing whose exact official cutoff has
+  passed auto-shows CLOSED on every surface at read time, not only
+  after a refresh — server getDashboard + inbox derive status/title
+  ("— CLOSED (call closed <date/time CET> / <PKT> — do not apply or
+  pay)") and snippet banner from the watchlist openUntilAt/openUntil;
+  client Updates effective status + title derive from the matched
+  catalogue listing (isFullyExpired); static local-api mirror does
+  the same; catalogue displayTitle closed suffix now names the
+  cutoff instant in CET/CEST + PKT. Stored rows/history are never
+  rewritten or deleted by derivation. EMLE unchanged: watchlist
+  cutoff is the European 15 Jan 2027 date, so it stays open with
+  non-European closed. Freshness copy updated to the CLOSED facts.
+  Official source unchanged:
+  https://www.planthealth.upv.es/web/apply/calendar-deadlines/
+
+## 1 Jan 2027 shift — nearest January deadlines re-verified
+- KAUST (https://admissions.kaust.edu.sa/how-to-apply/admission-timelines):
+  Round 2 deadline 3 Jan 2027, no closing hour stated, dates tentative
+  (may change with application volume) — submit at least one day
+  before; Round 3 opens 4 Jan 2027, deadline 21 Mar 2027, decisions
+  by 12 May 2027. Last checked 1 Jan 2027.
+- Flood Risk Management (https://www.floodriskmaster.org/apply) and
+  GroundwatCh (https://www.groundwatermaster.eu/scholarships):
+  Partner Countries (non-European, e.g. Pakistan) scholarship
+  deadline 3 Jan 2027, 23:59 CET (= 4 Jan 2027, 03:59 PKT);
+  Programme Countries 7 Feb 2027, 23:59 CET — 7 Feb is NOT for
+  Partner Countries. FloodRISK English result may be uploaded by
+  1 Feb 2027 if application submitted by 3 Jan. After the scholarship
+  deadline applications are academic-admission only. Checked 1 Jan 2027.
+- GLOBE (https://globe-master.eu/apply/): application period to
+  4 Jan 2027, no closing time in official wording — confirm on the
+  official page, do not wait for the last day. Checked 1 Jan 2027.
+- CYBERSURE (https://www.cybersure-master.eu/admission): deadline
+  4 Jan 2027, 23:59 GMT+1 (= 5 Jan 2027, 03:59 PKT); only English
+  results + recommendation letters may arrive by 18 Jan 2027, all
+  other documents by 4 Jan; non-EU/EEA Bachelor's completed with
+  certificate/transcripts uploaded by 4 Jan. Checked 1 Jan 2027.
+- ILSPSD (https://master-international-law-erasmusmundus.eu/):
+  scholarship deadline 4 Jan 2027, 23:59 CET (= 5 Jan 2027, 03:59
+  PKT); self-funded separately to 31 Mar 2027, 23:59 CEST, no
+  scholarship then. Checked 1 Jan 2027.
+- Guidance only; official links on every card; no guarantee.

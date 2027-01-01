@@ -1,9 +1,9 @@
+import { isoLocalDate } from "./tools-core";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
-  AlertTriangle, Bell, Bookmark, BookmarkCheck, Briefcase, Calculator, CalendarClock,
-  CheckCircle2, ChevronDown, Download, ExternalLink, FileStack, GraduationCap, Plane,
-  Search, ShieldAlert, ShieldCheck, Trash2, UserRound, Wallet, X,
+  AlertTriangle, Bell, Bookmark, BookmarkCheck, Briefcase, Calculator, CheckCircle2, ChevronDown, Download, ExternalLink, FileStack, GraduationCap, Plane,
+  Search, ShieldAlert, ShieldCheck, Trash2, UserRound, Wallet, X
 } from "lucide-react";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
@@ -13,7 +13,7 @@ import { GUIDES } from "./visa-data";
 import {
   FEE_ROUTES, FUNDING_LABELS, FUNDING_TAGS, JOB_CHANNELS, MEDICAL_CHECKED, MEDICAL_FIELDS,
   PROTECTOR_STEPS, STUDY, SUBJECT_FIELDS, TRADES,
-  closestBroadRoutes, daysUntil, deadlineSortKey, displayTitle, effectiveStatus, shortTitle, titleDetail, fieldForQuery, fundingKind, fundingTags, isExpired, jobMatchTier, jobSector, workTradeFamily,
+  closestBroadRoutes, daysUntil, deadlineSortKey, displayDeadlineNote, displayTitle, displayWarning, effectiveDeadline, effectiveStatus, isFullyExpired, laterDeadlineOpen, listingDeadlinePassed, shortTitle, titleDetail, fieldForQuery, fundingKind, fundingTags, isExpired, jobMatchTier, jobSector, workTradeFamily,
   listingFieldTier, listingMatchesQuery, studySector, verifiedFields, type StudyListing
 } from "./catalogue";
 import { requirementFor } from "./requirements";
@@ -32,10 +32,11 @@ import {
 } from "./eligibility";
 import { SUBFIELD_TITLES, listingMatchTier, listingMatchedSubfields, listingMatchesFieldSelection, selectedFieldTitle } from "./field-groups";
 import type { Quad } from "./i18n";
-import { DeadlineFeeBox, OFFICIAL_INFO_LINK_FACTS, feeRouteDeadlineFee, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
+import { DeadlineFeeBox, OFFICIAL_INFO_LINK_FACTS, feeRouteDeadlineFee, feeRouteFeeItems, feeRouteFixedFee, feeRouteSalaryItems, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
 import { StepByStepLinks, guideStepLinks, jobStepLinks, studyStepLinks } from "./step-links";
 import { designedCvPdf, downloadBlob, pdfPageCount } from "./file-tools";
 import { FactRow, StructuredText } from "./structured-text";
+import { scopedGet, scopedSet } from "./device-owner";
 const quadT = (L: LFn) => (q: Quad) => L(q[0], q[1]);
 const FIELDS = actionFields<typeof Actions>();
 
@@ -214,7 +215,7 @@ function matchStudy(listing: StudyListing, p: UserProfile, L: LFn): { reasons: s
     gaps.push(L("Bachelor route usually needs FSc/Intermediate completed.", "Bachelor route ke liye aam tor par FSc/Intermediate mukammal chahiye."));
   if (p.passport === "none") gaps.push(L("No passport yet — apply for passport first, it is needed everywhere.", "Passport nahi hai — pehle passport banwayein, har jagah chahiye."));
   const eff = effectiveStatus(listing);
-  if (eff === "closed") gaps.push(isExpired(listing.deadline)
+  if (eff === "closed") gaps.push(listingDeadlinePassed(listing)
     ? L("CLOSED — the stated deadline has passed. Prepare for the next cycle; do not pay anyone promising a place now.", "BAND — likhi hui deadline guzar gayi. Agli dafa ki tayari karein; ab jagah ka wada karne wale ko paisay na dein.")
     : L("Currently closed — prepare for the next cycle and check the official page.", "Abhi band hai — agli dafa ki tayari karein aur official page check karein."));
   if (eff === "upcoming") gaps.push(L("Upcoming only — exact dates are not officially announced yet, so this is not open to apply today.", "Sirf upcoming hai — exact dates abhi officially announce nahi huin, is liye aaj apply open nahi."));
@@ -250,7 +251,12 @@ function DeadlineBadge({ deadline, note, status, L, chipLabel }: { deadline: str
   // and a closed listing's future date reads as the NEXT window,
   // never as open-now days left (e.g. Slovakia NSP, Russia quota).
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const cal = Math.round((new Date(`${deadline}T00:00:00`).getTime() - today.getTime()) / 86400000);
+  const rawCal = Math.round((new Date(`${deadline}T00:00:00`).getTime() - today.getTime()) / 86400000);
+  // Cutoff-aware status wins over the local calendar date: an
+  // "open" listing (effectiveStatus compares the explicit official
+  // cutoff instant where verified) whose stated date is already
+  // yesterday locally is closing now, never CLOSED.
+  const cal = status === "open" && rawCal < 0 ? 0 : rawCal;
   const label = chipLabel && cal >= 0 && status !== "closed" && status !== "discontinued" && status !== "not-open-pakistan"
     ? chipLabel
     : status === "discontinued"
@@ -417,7 +423,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
   };
   const verdicts = useMemo(() => new Map(STUDY.map((x) => [x.id,
     studyEligibility(x, savedAnswers ?? {}, quadT(L), { nationality: loadGlobalContext().nationality })])), [savedAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
-  const live = STUDY.filter((s) => !isExpired(s.deadline));
+  const live = STUDY.filter((s) => !isFullyExpired(s));
   const queryField = fieldForQuery(query);
   const activeField = subject !== "All subjects" ? subject : queryField;
   const activeMedicalField = activeField;
@@ -444,7 +450,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
       (level === "All" || s.level.includes(level)),
     );
     const rank = (s: StudyListing) => {
-      if (isExpired(s.deadline)) return 5; // passed deadline: shown CLOSED, always last
+      if (isFullyExpired(s)) return 5; // passed deadline: shown CLOSED, always last
       const e = effectiveStatus(s);
       return e === "open" ? 0 : e === "unconfirmed" ? 1 : e === "upcoming" ? 2 : e === "closed" ? 3 : 4; // discontinued + not-open warnings last
     };
@@ -485,8 +491,8 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
             {L("Catalogue freshness — last verified dates, route by route", "Catalogue freshness — har route ki last verified date")}
             <ChevronDown size={17} aria-hidden />
           </summary>
-          <StructuredText force className="mt-2 text-sm" text={L("Catalogue freshness: each listing below shows its own last-checked date (current listings verified 16–24 Dec 2026; Fulbright via USEFP (CLOSED, 2027 deadline was 1 Apr 2026, next cycle not announced), Chevening Pakistan (CLOSED for 2027–2028, next round not announced) and DAAD EPOS Germany (per-course deadlines; DAAD sites offline after 17 Dec cyberattack, deadlines expiring by 10 Jan to be extended), Stipendium Hungaricum 2027/28 (OPEN, CONFIRMED: both portals close 1 Feb 2027 — extended from the original 15 Jan 2027 date, so old 15 January pages are out of date — HEC Pakistan 16:00 PKT (HEC announcement 23 Dec 2026) and Tempus Hungary 14:00 CET; Pakistan nomination is through HEC, BOTH portals mandatory, HAT/USAT minimum 50% mandatory (HAT validity 2 years, USAT 1 year); finish both portals well before 1 Feb) re-verified 28 Dec 2026; KAUST (OPEN, Fall 2027 Round 2 deadline 3 Jan 2027 AND Round 3 opens 4 Jan 2027 with deadline 21 Mar 2027 — KAUST does not fully close on 3 Jan; dates tentative, no closing hour stated, references expected within 7 calendar days after your round deadline; checked 28 Dec 2026), Chinese Government Scholarship via HEC (OPEN, 61 seats — 25 Bachelors, 21 Masters, 15 PhD; HEC portal deadline Tuesday 5 Jan 2027 4:00 PM Pakistan time, only SUBMITTED applications considered — saved ones are not; both portals; checked 28 Dec 2026), France Excellence Eiffel (OPEN, 6 Jan 2027 is NOT your deadline — it is institution-only, the call is exclusively for French institutions and students cannot apply directly; your real deadline is your French institution's earlier internal date, many may already have closed in Nov–Dec 2026, contact its International Relations office immediately; official call page headline says 8 Jan 2027 while its body says 6 Jan 2027, safe institution date 6 Jan, results from 12 Apr 2027; checked 27 Dec 2026), ADB-Japan Scholarship (OPEN via designated institutions, NO single ADB deadline — deadline depends on the institution, official ADB institution list; APU example only: 8 Jan 2027, 23:59 Japan time, no extension), Brunei BDGS (CLOSED — 2026/2027 cycle closed 15 Feb 2026, next cycle not announced on official MFA page), JJ/WBGSP 2027 (UPCOMING windows 18 Jan–26 Feb / 29 Mar–21 May 2027, Pakistan eligible, admission first), Korea GKS Graduate 2027 (UPCOMING not yet open, official schedule Feb announcement / Feb–Mar submission / Apr–Jun screening / June results) and MEXT Teacher Training 2027 Pakistan (OPEN, postal only, last date 22 Jan 2027) also re-verified 26 Dec 2026 (KAUST re-verified 27 Dec 2026; MEXT Teacher Training 25 Dec 2026); Erasmus Mundus Joint Masters (no single deadline — each programme has its own, most close Oct–Jan, apply direct per programme, scholarship deadline often earlier than self-funded, €1,400/month scholarship; 16 Feb 2027 is an institutional grant date, NOT a student deadline; example programme Mundus Journalism 2027–2029 OPEN, closes 10 Jan 2027 13:00 CET — that programme only) re-verified 27 Dec 2026; Romania MFA Scholarship (UPCOMING, 2027/28 not announced, 2026/27 closed 31 Mar 2026) re-verified 23 Dec 2026; Swedish Institute Global Professionals + Pioneering Women in STEM (both NOT OPEN to Pakistan) and Swiss Government Excellence (CLOSED for Pakistan, deadline was 31 Oct 2026), Australia Awards Pakistan (UPCOMING, reopens early 2027, exact dates not published), Ireland GOI-IES (UPCOMING, 2027 call not yet announced), VLIR-UOS ICP Connect Belgium (NOT OPEN to Pakistan), Malaysia MIS (2026/2027 CLOSED, checking to 31 Dec 2026, next round not announced) re-verified 22 Dec 2026; Gates Cambridge 2027/8 entry (course-dependent deadline, usually 8 Dec 2026 or 6 Jan 2027, 23:59 UK time, by your course's Course Funding Deadline — 6 Jan is NOT for every course, many 8 Dec 2026 courses are already CLOSED, and an earlier Course Application Deadline wins for the whole application; check your exact course in the Course Directory) re-verified 27 Dec 2026, and Türkiye Scholarships (UPCOMING — NEW IsDB Joint Scholarship Program 2027 officially announced, applications 10 Jan–20 Feb 2027; general 2027 call not published yet) re-verified 26 Dec 2026; AUB Beirut, Commonwealth Shared Scholarships, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada and Manaaki New Zealand re-verified 21 Dec 2026; Slovakia NSP and Russian Government Quota channel re-verified 20 Dec 2026). A passed deadline always shows CLOSED, and a listing with no confirmed deadline says so — check the official page. This catalogue is NOT re-checked twice a day — the twice-daily check applies only to the Official Updates feed. Always confirm deadline and fee on the official site before applying.",
-             "Catalogue freshness: neeche har listing apni last-checked date dikhati hai (current listings 16–24 Dec 2026 verified; Fulbright via USEFP (CLOSED, 2027 deadline 1 Apr 2026 thi, next cycle announce nahi), Chevening Pakistan (2027–2028 CLOSED, next round announce nahi) aur DAAD EPOS Germany (har course ki apni deadline; DAAD sites 17 Dec cyberattack ke baad offline, 10 Jan tak ki deadlines extend hongi), Stipendium Hungaricum 2027/28 (OPEN, CONFIRMED: dono portals 1 Feb 2027 ko band hain — HEC Pakistan 16:00 PKT (HEC announcement 23 Dec 2026) aur Tempus Hungary 14:00 CET; Pakistan se nomination HEC ke through hai, dono portals lazmi hain, HAT/USAT minimum 50% lazmi hai (HAT validity 2 saal, USAT 1 saal); dono portals 1 Feb se pehle mukammal karein) 28 Dec 2026 dobara verify hua; KAUST (OPEN, Fall 2027 Round 2 deadline 3 Jan 2027 AUR Round 3 4 Jan 2027 ko khulega, deadline 21 Mar 2027 — KAUST 3 Jan ko poori tarah band NAHI hota; dates tentative, closing hour nahi diya gaya, references apni round deadline ke 7 calendar days ke andar; 28 Dec 2026 check hua), Chinese Government Scholarship via HEC (OPEN, 61 seats — 25 Bachelors, 21 Masters, 15 PhD; HEC portal deadline Tuesday 5 Jan 2027 4:00 PM Pakistan time, sirf SUBMITTED applications consider hongi — saved wali nahi; dono portals; 28 Dec 2026 check hua), France Excellence Eiffel (OPEN, 6 Jan 2027 aap ki deadline NAHI hai — ye sirf institutions ki hai, call sirf French institutions ke liye hai aur student khud apply nahi kar sakta; aap ki asal deadline aap ki French institution ki pehle wali internal date hai, bohat si Nov–Dec 2026 mein guzar chuki ho sakti hain, International Relations office se foran confirm karein; official call page ki headline mein 8 Jan 2027 aur body mein 6 Jan 2027 hai, safe institution date 6 Jan, results 12 Apr 2027 se; 27 Dec 2026 check hua), ADB-Japan Scholarship (designated institutions ke through OPEN, koi ek ADB deadline nahi — deadline institution ke hisab se, official ADB institution list check karein; APU sirf misaal: 8 Jan 2027, 23:59 Japan time, koi extension nahi), Brunei BDGS (BAND — 2026/2027 cycle 15 Feb 2026 band, next cycle official MFA page par announce nahi), JJ/WBGSP 2027 (UPCOMING windows 18 Jan–26 Feb / 29 Mar–21 May 2027, Pakistan eligible, pehle admission), Korea GKS Graduate 2027 (UPCOMING abhi open nahi, official schedule Feb announcement / Feb–Mar submission / Apr–Jun screening / June results) aur MEXT Teacher Training 2027 Pakistan (OPEN, sirf post se, last date 22 Jan 2027) bhi 26 Dec 2026 dobara verify hue (KAUST 27 Dec 2026 dobara verify hua; MEXT Teacher Training 25 Dec 2026); Erasmus Mundus Joint Masters (koi ek deadline nahi — har programme ki apni deadline, zyada tar Oct–Jan band, har programme ko direct apply, scholarship deadline aksar self-funded se pehle, €1,400/month scholarship; 16 Feb 2027 institutions ki grant date hai, students ki deadline NAHI; misaal programme Mundus Journalism 2027–2029 OPEN, 10 Jan 2027 13:00 CET band — sirf usi programme ki deadline) 27 Dec 2026 dobara verify hua; Romania MFA Scholarship (UPCOMING, 2027/28 announce nahi, 2026/27 31 Mar 2026 band) 23 Dec 2026 dobara verify hua; Swedish Institute Global Professionals + Pioneering Women in STEM (dono Pakistan ke liye NOT OPEN) aur Swiss Government Excellence (Pakistan ke liye CLOSED, deadline 31 Oct 2026 thi), Australia Awards Pakistan (UPCOMING, early 2027 reopen, exact dates publish nahi), Ireland GOI-IES (UPCOMING, 2027 call abhi announce nahi), VLIR-UOS ICP Connect Belgium (Pakistan ke liye NOT OPEN), Malaysia MIS (2026/2027 CLOSED, checking 31 Dec 2026 tak, next round announce nahi) 22 Dec 2026 dobara verify hue; Gates Cambridge 2027/8 entry (course-dependent deadline, aam tor par 8 Dec 2026 ya 6 Jan 2027, 23:59 UK time, apne course ki Course Funding Deadline ke mutabiq — 6 Jan sab courses ke liye NAHI hai, bohat se 8 Dec 2026 courses band ho chukay hain, aur pehle wali Course Application Deadline poori application par lagti hai; apne course ki exact date Course Directory mein check karein) 27 Dec 2026 dobara verify hua, aur Türkiye Scholarships (UPCOMING — NEW IsDB Joint Scholarship Program 2027 officially announce hua, applications 10 Jan–20 Feb 2027; general 2027 call abhi publish nahi hua) 26 Dec 2026 dobara verify hue; AUB Beirut, Commonwealth Shared Scholarships, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada aur Manaaki New Zealand 21 Dec 2026 dobara verify hue; Slovakia NSP aur Russian Government Quota channel 20 Dec 2026 dobara verify hue). Guzri hui deadline hamesha BAND dikhti hai, aur jis listing ki deadline confirm nahi woh saaf likha hota hai — official page check karein. Yeh catalogue roz 2 dafa re-check NAHI hota — roz 2 dafa wala check sirf Official Updates feed ke liye hai. Apply se pehle deadline aur fee official site par lazmi confirm karein.")} />
+          <StructuredText force className="mt-2 text-sm" text={L("Catalogue freshness: each listing below shows its own last-checked date (current listings verified 16–24 Dec 2026; Fulbright via USEFP (CLOSED, 2027 deadline was 1 Apr 2026, next cycle not announced), Chevening Pakistan (CLOSED for 2027–2028, next round not announced) and DAAD EPOS Germany (per-course deadlines; DAAD sites offline after 17 Dec cyberattack, deadlines expiring by 10 Jan to be extended), Stipendium Hungaricum 2027/28 (OPEN, CONFIRMED: both portals close 1 Feb 2027 — extended from the original 15 Jan 2027 date, so old 15 January pages are out of date — HEC Pakistan 16:00 PKT (HEC announcement 23 Dec 2026) and Tempus Hungary 14:00 CET; Pakistan nomination is through HEC, BOTH portals mandatory, HAT/USAT minimum 50% mandatory (HAT validity 2 years, USAT 1 year); finish both portals well before 1 Feb) re-verified 28 Dec 2026; KAUST (OPEN, Fall 2027 Round 2 deadline 3 Jan 2027, decisions by 17 Mar 2027, AND Round 3 opens 4 Jan 2027 with deadline 21 Mar 2027, decisions by 12 May 2027, Fall semester starts 29 Aug 2027 — KAUST does not fully close on 3 Jan; dates tentative and may change with application volume, no closing time stated so submit before your deadline, references expected within 7 calendar days after your round deadline; checked 30 Dec 2026), Flood Risk Management Erasmus Mundus (OPEN, Partner Countries scholarship deadline 3 Jan 2027 23:59 CET, Programme Countries 7 Feb 2027 23:59 CET; if your English result is not ready, submit by 3 Jan and upload the result by 1 Feb 2027; checked 30 Dec 2026) and GroundwatCh Erasmus Mundus (OPEN, Partner Countries scholarship deadline 3 Jan 2027 23:59 Dutch time, Programme Countries 7 Feb 2027 23:59 Dutch time, outcome April 2027, after the scholarship deadline only academic admission; checked 30 Dec 2026), CYBERSURE Erasmus Mundus Cybersecurity (OPEN, application period 16 Nov 2026 09:00 GMT+1 to 4 Jan 2027 23:59 GMT+1, online form with all documents closes then with no extension; English results must reach the Admissions Office by 18 Jan 2027; IELTS Academic 6.5/Writing 6.0; 25–35 students/year, full and partial scholarships; checked 30 Dec 2026), Chinese Government Scholarship via HEC (OPEN, academic year 2027, HEC nominating agency, 61 seats — 25 Bachelors, 21 Masters, 15 PhD; HEC portal deadline Tuesday 5 Jan 2027 4:00 PM Pakistan Standard Time, only SUBMITTED applications considered — saved ones are not; both portals; last checked 30 Dec 2026, recheck the official HEC page before submitting), France Excellence Eiffel (OPEN, 6 Jan 2027 is NOT your deadline — it is institution-only, the call is exclusively for French institutions and students cannot apply directly; your real deadline is your French institution's earlier internal date, many may already have closed in Nov–Dec 2026, contact its International Relations office immediately; official call page headline says 8 Jan 2027 while its body says 6 Jan 2027, safe institution date 6 Jan, results from 12 Apr 2027, monthly allowance €1,200 Master / €2,000 doctoral from 1 Jan 2026, tuition/fees not paid, funded study must begin 1 Sep–30 Nov 2027 and cannot be postponed; checked 30 Dec 2026), ADB-Japan Scholarship (OPEN via designated institutions, NO single ADB deadline — deadline depends on the institution, official ADB institution list; APU example only: 8 Jan 2027, 23:59 Japan time, no extension), Brunei BDGS (CLOSED — 2026/2027 cycle closed 15 Feb 2026, next cycle not announced on official MFA page), JJ/WBGSP 2027 (UPCOMING windows 18 Jan–26 Feb / 29 Mar–21 May 2027, Pakistan eligible, admission first), Korea GKS Graduate 2027 (UPCOMING not yet open, official schedule Feb announcement / Feb–Mar submission / Apr–Jun screening / June results) and MEXT Teacher Training 2027 Pakistan (OPEN, postal only, last date 22 Jan 2027) also re-verified 26 Dec 2026 (KAUST re-verified 27 Dec 2026; MEXT Teacher Training 25 Dec 2026); Erasmus Mundus Joint Masters (no single deadline — each programme has its own, most close Oct–Jan, apply direct per programme, scholarship deadline often earlier than self-funded, €1,400/month scholarship; 16 Feb 2027 is an institutional grant date, NOT a student deadline; example programme Mundus Journalism 2027–2029 UPDATED/OPEN, closes 10 Jan 2027 13:00 CET (17:00 PKT, NOT midnight), safety deadline 8 Jan 2027 (IT Support ends 12:00 CET), one application for admission + scholarship, 10–15 scholarships expected, self-funded tuition Year 1 €9,000 non-EU / Year 2 €12,000 — that programme only) re-verified 30 Dec 2026; PlantHealth Erasmus Mundus (CLOSED — first scholarship call closed 1 Jan 2027, 00:00 CET / 04:00 PKT, the latest stated official cutoff; official times had conflicted, earliest stated 00:00 CET 31 Dec 2026 — do not apply or pay, scholarships were first-call only, second round 20 May–15 Jun 2027 self-funded only) and EMLE Erasmus Mundus (non-European applicants CLOSED 31 Dec 2026 23:59; European applicants only to 15 Jan 2027) and GLOBE Erasmus Mundus (NEW, Stage 1 form-only/no documents/no fee to 4 Jan 2027, no closing time stated, English B2 by deadline) and ILSPSD Erasmus Mundus (NEW, scholarship deadline 4 Jan 2027 23:59 CET, self-funded 31 Mar 2027) added and Mundus Journalism re-verified 31 Dec 2026; EPOG-JM Erasmus Mundus (OPEN, 2-year 2027–2029 deadline 27 Jan 2027, 13:00 Paris time (17:00 PKT), one application for admission + scholarship, 1-year EPOG CLOSED — do not confuse) and GLODEP Erasmus Mundus (OPEN 1st scholarship call to 31 Jan 2027, no closing time stated — submit before the last day, 2nd call self-paid only) re-verified 31 Dec 2026; Romania Work D/AM1/D/AM2, Croatia stay-and-work/EU Blue Card and Lithuania work/EU Blue Card dedicated routes added/verified on official pages 31 Dec 2026; Bulgaria Single Permit/EU Blue Card, Estonia employment/EU Blue Card and Slovakia employment/EU Blue Card dedicated Work routes added/verified on official pages 31 Dec 2026 (Slovakia Study NSP separate); Romania MFA Scholarship (UPCOMING, 2027/28 not announced, 2026/27 closed 31 Mar 2026) re-verified 23 Dec 2026; Swedish Institute Global Professionals + Pioneering Women in STEM (both NOT OPEN to Pakistan) and Swiss Government Excellence (CLOSED for Pakistan, deadline was 31 Oct 2026), Australia Awards Pakistan (UPCOMING, reopens early 2027, exact dates not published), Ireland GOI-IES (UPCOMING, 2027 call not yet announced), VLIR-UOS ICP Connect Belgium (NOT OPEN to Pakistan), Malaysia MIS (2026/2027 CLOSED, checking to 31 Dec 2026, next round not announced) re-verified 22 Dec 2026; Gates Cambridge 2027/8 entry (course-dependent deadline, usually 8 Dec 2026 or 6 Jan 2027, 23:59 UK time, by your course's Course Funding Deadline — 6 Jan is NOT for every course, many 8 Dec 2026 courses are already CLOSED, and an earlier Course Application Deadline wins for the whole application; check your exact course in the Course Directory) re-verified 27 Dec 2026, and Türkiye Scholarships (UPCOMING — NEW IsDB Joint Scholarship Program 2027 officially announced, applications 10 Jan–20 Feb 2027; general 2027 call not published yet) re-verified 26 Dec 2026; AUB Beirut, Commonwealth Shared Scholarships, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada and Manaaki New Zealand re-verified 21 Dec 2026; Slovakia NSP and Russian Government Quota channel re-verified 20 Dec 2026). A passed deadline always shows CLOSED, and a listing with no confirmed deadline says so — check the official page. This catalogue is NOT re-checked twice a day — the twice-daily check applies only to the Official Updates feed. Always confirm deadline and fee on the official site before applying.",
+             "Catalogue freshness: neeche har listing apni last-checked date dikhati hai (current listings 16–24 Dec 2026 verified; Fulbright via USEFP (CLOSED, 2027 deadline 1 Apr 2026 thi, next cycle announce nahi), Chevening Pakistan (2027–2028 CLOSED, next round announce nahi) aur DAAD EPOS Germany (har course ki apni deadline; DAAD sites 17 Dec cyberattack ke baad offline, 10 Jan tak ki deadlines extend hongi), Stipendium Hungaricum 2027/28 (OPEN, CONFIRMED: dono portals 1 Feb 2027 ko band hain — HEC Pakistan 16:00 PKT (HEC announcement 23 Dec 2026) aur Tempus Hungary 14:00 CET; Pakistan se nomination HEC ke through hai, dono portals lazmi hain, HAT/USAT minimum 50% lazmi hai (HAT validity 2 saal, USAT 1 saal); dono portals 1 Feb se pehle mukammal karein) 28 Dec 2026 dobara verify hua; KAUST (OPEN, Fall 2027 Round 2 deadline 3 Jan 2027, decisions 17 Mar 2027 tak, AUR Round 3 4 Jan 2027 ko khulega, deadline 21 Mar 2027, decisions 12 May 2027 tak, Fall semester 29 Aug 2027 se shuru — KAUST 3 Jan ko poori tarah band NAHI hota; dates tentative hain aur application volume se badal sakti hain, closing time nahi diya gaya is liye deadline se pehle submit karein, references apni round deadline ke 7 calendar days ke andar; 30 Dec 2026 check hua), Flood Risk Management Erasmus Mundus (OPEN, Partner Countries scholarship deadline 3 Jan 2027 23:59 CET, Programme Countries 7 Feb 2027 23:59 CET; English result ready na ho to 3 Jan tak submit karke result 1 Feb 2027 tak upload karein; 30 Dec 2026 check hua) aur GroundwatCh Erasmus Mundus (OPEN, Partner Countries scholarship deadline 3 Jan 2027 23:59 Dutch time, Programme Countries 7 Feb 2027 23:59 Dutch time, outcome April 2027 mein, scholarship deadline ke baad sirf academic admission; 30 Dec 2026 check hua), CYBERSURE Erasmus Mundus Cybersecurity (OPEN, application period 16 Nov 2026 09:00 GMT+1 se 4 Jan 2027 23:59 GMT+1 tak, online form saaray documents ke saath tab band hoga aur main form ki koi extension nahi; English results 18 Jan 2027 tak Admissions Office pohanchne chahiyein; IELTS Academic 6.5/Writing 6.0; saal ke 25–35 students, full aur partial scholarships; 30 Dec 2026 check hua), Chinese Government Scholarship via HEC (OPEN, academic year 2027, HEC nominating agency hai, 61 seats — 25 Bachelors, 21 Masters, 15 PhD; HEC portal deadline Tuesday 5 Jan 2027 4:00 PM Pakistan Standard Time, sirf SUBMITTED applications consider hongi — saved wali nahi; dono portals; aakhri check 30 Dec 2026, submit se pehle official HEC page dobara check karein), France Excellence Eiffel (OPEN, 6 Jan 2027 aap ki deadline NAHI hai — ye sirf institutions ki hai, call sirf French institutions ke liye hai aur student khud apply nahi kar sakta; aap ki asal deadline aap ki French institution ki pehle wali internal date hai, bohat si Nov–Dec 2026 mein guzar chuki ho sakti hain, International Relations office se foran confirm karein; official call page ki headline mein 8 Jan 2027 aur body mein 6 Jan 2027 hai, safe institution date 6 Jan, results 12 Apr 2027 se, monthly allowance €1,200 Master / €2,000 doctoral 1 Jan 2026 se, tuition/fees Eiffel nahi deta, funded study 1 Sep–30 Nov 2027 mein shuru karni hai aur postpone nahi ho sakti; 30 Dec 2026 check hua), ADB-Japan Scholarship (designated institutions ke through OPEN, koi ek ADB deadline nahi — deadline institution ke hisab se, official ADB institution list check karein; APU sirf misaal: 8 Jan 2027, 23:59 Japan time, koi extension nahi), Brunei BDGS (BAND — 2026/2027 cycle 15 Feb 2026 band, next cycle official MFA page par announce nahi), JJ/WBGSP 2027 (UPCOMING windows 18 Jan–26 Feb / 29 Mar–21 May 2027, Pakistan eligible, pehle admission), Korea GKS Graduate 2027 (UPCOMING abhi open nahi, official schedule Feb announcement / Feb–Mar submission / Apr–Jun screening / June results) aur MEXT Teacher Training 2027 Pakistan (OPEN, sirf post se, last date 22 Jan 2027) bhi 26 Dec 2026 dobara verify hue (KAUST 27 Dec 2026 dobara verify hua; MEXT Teacher Training 25 Dec 2026); Erasmus Mundus Joint Masters (koi ek deadline nahi — har programme ki apni deadline, zyada tar Oct–Jan band, har programme ko direct apply, scholarship deadline aksar self-funded se pehle, €1,400/month scholarship; 16 Feb 2027 institutions ki grant date hai, students ki deadline NAHI; misaal programme Mundus Journalism 2027–2029 UPDATED/OPEN, 10 Jan 2027 13:00 CET (17:00 PKT, midnight NAHI) band, safety deadline 8 Jan 2027 (IT Support 12:00 CET khatam), admission + scholarship ek hi application, 10–15 scholarships expected, self-funded tuition Year 1 €9,000 non-EU / Year 2 €12,000 — sirf usi programme ki deadline) 30 Dec 2026 dobara verify hua; PlantHealth Erasmus Mundus (CLOSED — pehli scholarship call 1 Jan 2027, 00:00 CET / 04:00 PKT par band, jo latest stated official cutoff tha; official times conflict thay, earliest stated 00:00 CET 31 Dec 2026 — apply/pay na karein, scholarships sirf pehli call mein theen, dusra round 20 May–15 Jun 2027 sirf self-funded) aur EMLE Erasmus Mundus (non-European applicants 31 Dec 2026 23:59 par CLOSED; sirf European applicants 15 Jan 2027 tak) aur GLOBE Erasmus Mundus (NEW, Stage 1 form-only/no documents/no fee 4 Jan 2027 tak, closing time nahi diya gaya, English B2 deadline tak lazmi) aur ILSPSD Erasmus Mundus (NEW, scholarship deadline 4 Jan 2027 23:59 CET, self-funded 31 Mar 2027) add hue aur Mundus Journalism 31 Dec 2026 dobara verify hua; EPOG-JM Erasmus Mundus (OPEN, 2-year 2027–2029 deadline 27 Jan 2027, 13:00 Paris time (17:00 PKT), admission + scholarship ek hi application, 1-year EPOG BAND hai — confuse na karein) aur GLODEP Erasmus Mundus (OPEN 1st scholarship call 31 Jan 2027 tak, closing time nahi diya gaya — aakhri din se pehle submit karein, 2nd call sirf self-paid) 31 Dec 2026 dobara verify hue; Romania Work D/AM1/D/AM2, Croatia stay-and-work/EU Blue Card aur Lithuania work/EU Blue Card dedicated routes 31 Dec 2026 official pages par add/verify hue; Bulgaria Single Permit/EU Blue Card, Estonia employment/EU Blue Card aur Slovakia employment/EU Blue Card dedicated Work routes bhi 31 Dec 2026 official pages par add/verify hue (Slovakia Study NSP alag hai); Romania MFA Scholarship (UPCOMING, 2027/28 announce nahi, 2026/27 31 Mar 2026 band) 23 Dec 2026 dobara verify hua; Swedish Institute Global Professionals + Pioneering Women in STEM (dono Pakistan ke liye NOT OPEN) aur Swiss Government Excellence (Pakistan ke liye CLOSED, deadline 31 Oct 2026 thi), Australia Awards Pakistan (UPCOMING, early 2027 reopen, exact dates publish nahi), Ireland GOI-IES (UPCOMING, 2027 call abhi announce nahi), VLIR-UOS ICP Connect Belgium (Pakistan ke liye NOT OPEN), Malaysia MIS (2026/2027 CLOSED, checking 31 Dec 2026 tak, next round announce nahi) 22 Dec 2026 dobara verify hue; Gates Cambridge 2027/8 entry (course-dependent deadline, aam tor par 8 Dec 2026 ya 6 Jan 2027, 23:59 UK time, apne course ki Course Funding Deadline ke mutabiq — 6 Jan sab courses ke liye NAHI hai, bohat se 8 Dec 2026 courses band ho chukay hain, aur pehle wali Course Application Deadline poori application par lagti hai; apne course ki exact date Course Directory mein check karein) 27 Dec 2026 dobara verify hua, aur Türkiye Scholarships (UPCOMING — NEW IsDB Joint Scholarship Program 2027 officially announce hua, applications 10 Jan–20 Feb 2027; general 2027 call abhi publish nahi hua) 26 Dec 2026 dobara verify hue; AUB Beirut, Commonwealth Shared Scholarships, HBKU, Qatar University graduate scholarships, Vanier (discontinued), CGRS-D Canada aur Manaaki New Zealand 21 Dec 2026 dobara verify hue; Slovakia NSP aur Russian Government Quota channel 20 Dec 2026 dobara verify hue). Guzri hui deadline hamesha BAND dikhti hai, aur jis listing ki deadline confirm nahi woh saaf likha hota hai — official page check karein. Yeh catalogue roz 2 dafa re-check NAHI hota — roz 2 dafa wala check sirf Official Updates feed ke liye hai. Apply se pehle deadline aur fee official site par lazmi confirm karein.")} />
         </details>
       </section>
 
@@ -698,7 +704,7 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
                 {effectiveStatus(s) === "open" && <span className="rounded-full bg-[#15803d] px-3 py-1 text-xs font-extrabold text-white">{L("OPEN NOW", "ABHI OPEN")}</span>}
                 {effectiveStatus(s) === "upcoming" && <span className="rounded-full bg-[#a67c1f]/20 px-3 py-1 text-xs font-extrabold text-[var(--amber)]">{L("UPCOMING — NOT OPEN YET", "UPCOMING — ABHI OPEN NAHI")}</span>}
                 {effectiveStatus(s) === "unconfirmed" && <span className="rounded-full bg-[#a67c1f]/20 px-3 py-1 text-xs font-extrabold text-[var(--amber)]">{L("DEADLINE NOT CONFIRMED", "DEADLINE CONFIRM NAHI")}</span>}
-                {effectiveStatus(s) === "closed" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{isExpired(s.deadline) ? L("CLOSED — DEADLINE PASSED", "BAND — DEADLINE GUZAR GAYI") : L("CLOSED — PREPARE FOR NEXT", "BAND — AGLAY KE LIYE TAYYARI")}</span>}
+                {effectiveStatus(s) === "closed" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{listingDeadlinePassed(s) ? L("CLOSED — DEADLINE PASSED", "BAND — DEADLINE GUZAR GAYI") : L("CLOSED — PREPARE FOR NEXT", "BAND — AGLAY KE LIYE TAYYARI")}</span>}
                 {effectiveStatus(s) === "not-open-pakistan" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{L("NOT OPEN TO PAKISTAN", "PAKISTAN KE LIYE OPEN NAHI")}</span>}
                 {effectiveStatus(s) === "discontinued" && <span className="rounded-full bg-[#b3261e] px-3 py-1 text-xs font-extrabold text-white">{L("DISCONTINUED — CLOSED", "DISCONTINUED — BAND")}</span>}
                 {s.scholarship && s.status !== "not-open-pakistan" && s.status !== "discontinued" && <span className="rounded-full bg-[#15803d]/15 px-3 py-1 text-xs font-extrabold text-[var(--teal)]">{L("SCHOLARSHIP", "SCHOLARSHIP")}</span>}
@@ -770,8 +776,8 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
                 {verdict.notes.slice(0, 4).map((n) => <li key={n}>{n}</li>)}
               </ul>
             )}
-            <div className="mt-2"><DeadlineBadge deadline={s.deadline} note={s.deadlineNote} status={effectiveStatus(s)} L={L} chipLabel={s.deadlineChipLabel} /></div>
-            <ListingWarning warning={s.warning} className="mt-3 text-base" />
+            <div className="mt-2"><DeadlineBadge deadline={effectiveDeadline(s)} note={displayDeadlineNote(s)} status={effectiveStatus(s)} L={L} chipLabel={laterDeadlineOpen(s) ? s.laterDeadlineChipLabel : s.deadlineChipLabel} /></div>
+            <ListingWarning warning={displayWarning(s)} className="mt-3 text-base" />
             <div className="mt-3 flex items-start gap-2 rounded-2xl border border-[#a67c1f]/60 bg-[#0b1e4b] px-3.5 py-3 text-sm text-white dark:bg-[#12295e]">
               <Wallet size={18} aria-hidden className="mt-0.5 shrink-0 text-[#f5c451]" />
               <StructuredText force className="min-w-0 flex-1" text={L("You pay: official fee only, inside the official site. Agent extra: not needed — a paid guarantee is a scam sign. Viyora: Rs 0, no documents taken.",
@@ -895,12 +901,12 @@ export function StudyDoor(props: { data: Dashboard | undefined; L: LFn; invalida
           return {
             id: s.id, title: displayTitle(s), subtitle: `${s.institution} · ${s.country} · ${s.level}`,
             url: s.url, source: `${s.source} · ${L("checked", "check")} ${s.lastChecked}`,
-            deadline: s.deadline, deadlineStatus: effectiveStatus(s), deadlineChipLabel: s.deadlineChipLabel, warning: s.warning,
+            deadline: effectiveDeadline(s), deadlineStatus: effectiveStatus(s), deadlineChipLabel: laterDeadlineOpen(s) ? s.laterDeadlineChipLabel : s.deadlineChipLabel, warning: displayWarning(s),
             deadlineText: studyDeadlineFee(s).deadline, applicationFee: studyDeadlineFee(s).applicationFee,
             rows: [
               { label: L("Country", "Mulk"), value: s.country },
               { label: L("Funding type", "Funding type"), value: `${FUNDING_LABELS[fundingKind(s)]}${fundingTags(s).length ? ` · ${fundingTags(s).join(", ")}` : ""}. ${s.funding}` },
-              { label: L("Deadline / apply timing", "Deadline / apply timing"), value: `${studyDeadlineFee(s).deadline} ${s.deadlineNote}` },
+              { label: L("Deadline / apply timing", "Deadline / apply timing"), value: `${studyDeadlineFee(s).deadline} ${displayDeadlineNote(s)}` },
               { label: L("Applying fee", "Applying fee"), value: studyDeadlineFee(s).applicationFee },
               { label: L("Tuition / total cost (not applying fee)", "Tuition / kul kharcha (applying fee nahi)"), value: tuitionText(s, L) },
               { label: L("IELTS / English", "IELTS / English"), value: `${requirementFor(s).ieltsAnswer} ${L("Minimum:", "Minimum:")} ${requirementFor(s).ieltsOverall}; ${L("each module:", "har module:")} ${requirementFor(s).ieltsEachModule}` },
@@ -1077,11 +1083,13 @@ export function WorkDoor(props: { data: Dashboard | undefined; L: LFn; invalidat
           <span className={`mt-2 inline-block ${eligibilityBadgeClass(savedAnswers ? (verdicts.get(j.id)?.state ?? "check") : "check")}`}>{eligibilityBadge(savedAnswers ? (verdicts.get(j.id)?.state ?? "check") : "check", quadT(L))}</span>
           {trade !== "All trades" && (
             <span className="ml-1.5 mt-2 inline-block rounded-full bg-[#1d4ed8]/10 px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">
-              {tradeTierOf(j) === "exact"
-                ? L("Exact work", "Exact kaam")
-                : tradeTierOf(j) === "related"
-                  ? L("Related same-field job", "Related same-field job")
-                  : L("General channel — check exact advert", "General channel — exact advert check karein")}
+              {(j.id === "belgium-single-permit" || j.id === "austria-rwr-blue-card" || j.id === "sweden-work-permit" || j.id === "france-talent-work" || j.id === "spain-highly-qualified" || j.id === "spain-digital-nomad" || j.id === "italy-work" || j.id === "portugal-work" || j.id === "czechia-work" || j.id === "greece-work" || j.id === "malta-work" || j.id === "hungary-work" || j.id === "romania-work-visa" || j.id === "croatia-work-permit" || j.id === "lithuania-work" || j.id === "bulgaria-work" || j.id === "estonia-work" || j.id === "slovakia-work" || j.id === "cyprus-work" || j.id === "latvia-work" || j.id === "slovenia-work")
+                ? L("Check if you qualify — dedicated route, not every trade", "Check karein qualify karte hain ya nahi — dedicated route, har trade nahi")
+                : tradeTierOf(j) === "exact"
+                  ? L("Exact work", "Exact kaam")
+                  : tradeTierOf(j) === "related"
+                    ? L("Related same-field job", "Related same-field job")
+                    : L("General channel — check exact advert", "General channel — exact advert check karein")}
             </span>
           )}
           {savedAnswers && (verdicts.get(j.id)?.notes.length ?? 0) > 0 && (
@@ -1190,7 +1198,7 @@ Please let me know the next step. Thank you.
           return {
             id: j.id, title: j.title, subtitle: `${j.source} · ${j.countries.join(", ")}`,
             url: j.url, source: `${j.source} · ${L("checked", "check")} ${j.lastChecked}`,
-            deadline: null, warning: j.warning,
+            deadline: null, deadlineChipLabel: j.timelineLabel, warning: j.warning,
             deadlineText: jobDeadlineFee(j).deadline, applicationFee: jobDeadlineFee(j).applicationFee,
             rows: [
               { label: L("Country", "Mulk"), value: j.countries.join(", ") },
@@ -1471,7 +1479,7 @@ function CvBuilder(props: { data: Dashboard | undefined; L: LFn; invalidate: () 
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<{ bytes: Uint8Array; kind: "jpg" | "png"; url: string } | null>(null);
   const localSaved = (() => {
-    try { const raw = localStorage.getItem("gvas-cv-v2"); return raw ? parseCv(raw) : null; } catch { return null; }
+    try { const raw = scopedGet("gvas-cv-v2"); return raw ? parseCv(raw) : null; } catch { return null; }
   })();
   const base: CvData = {
     ...EMPTY_CV, ...(localSaved ?? {}),
@@ -1490,7 +1498,7 @@ function CvBuilder(props: { data: Dashboard | undefined; L: LFn; invalidate: () 
   const languageTags = data.languages.split(",").map((x) => x.trim()).filter(Boolean);
   const today = new Date();
   const dateLabel = guide.dateFormat.includes("YYYY.MM") || guide.dateFormat.includes("YYYY/MM")
-    ? today.toISOString().slice(0, 10).replaceAll("-", guide.dateFormat.includes("/") ? "/" : ".")
+    ? isoLocalDate(today).replaceAll("-", guide.dateFormat.includes("/") ? "/" : ".")
     : guide.dateFormat === "Month YYYY"
       ? today.toLocaleDateString("en-GB", { month: "long", year: "numeric" })
       : today.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
@@ -1519,7 +1527,7 @@ function CvBuilder(props: { data: Dashboard | undefined; L: LFn; invalidate: () 
       : [about, skills, experience, education, certs, languages, achievements, ...custom];
   };
   const saveLocal = () => {
-    try { localStorage.setItem("gvas-cv-v2", JSON.stringify(data)); setMsg(L("CV saved on this device only ✓ — not sent to our server.", "CV sirf is device par save hua ✓ — hamaray server par nahi gaya.")); }
+    try { scopedSet("gvas-cv-v2", JSON.stringify(data)); setMsg(L("CV saved on this device only ✓ — not sent to our server.", "CV sirf is device par save hua ✓ — hamaray server par nahi gaya.")); }
     catch { setMsg(L("Could not save on this device. Download the PDF to keep it.", "Is device par save nahi hua. PDF download karke rakh lein.")); }
   };
   const downloadPdf = async () => {
@@ -1734,14 +1742,18 @@ export function FeesCalculator(props: { L: LFn; currency?: string }) {
   const other = Number(otherCosts.replace(/[^0-9.]/g, "")) || 0;
   const overrideNum = Number(rateOverride.replace(/[^0-9.]/g, "")) || 0;
   if (!route) return null;
-  // First fixed official amount in a foreign currency (€90, £135, AED 210…).
-  const fixed = route.official
-    .map((i) => i.amount.match(/(€|£|\$|AED)\s?([\d,]+(?:\.\d+)?)/))
-    .find((m) => m && !/re-verify|varies|market/i.test(route.official.find((i) => i.amount.includes(m[0]))?.amount ?? ""));
-  const foreignSymbol = fixed?.[1] ?? "€";
+  // First fixed official APPLYING FEE in a foreign currency (€90,
+  // £135, AED 210…). Salary thresholds (Belgium/Austria/Poland/
+  // Germany/Netherlands) are pay to the worker and are excluded by
+  // feeRouteFixedFee — they are listed separately below, never
+  // converted into a fee total (29 Dec 2026).
+  const fixed = feeRouteFixedFee(route);
+  const salaryItems = feeRouteSalaryItems(route);
+  const feeItems = feeRouteFeeItems(route);
+  const foreignSymbol = fixed?.symbol ?? "€";
   // Umrah: teeno official hisay jod kar US$101 (80 + 10.50 + 10.50).
   const foreignAmount = route.id === "umrah-official" ? 101
-    : fixed ? Number((fixed[2] ?? "0").replace(/,/g, "")) : 0;
+    : fixed ? fixed.amount : 0;
   // Software rate khud batata hai (SBP, dated) — user ko likhna nahi.
   const foreignCode = SYMBOL_TO_CODE[foreignSymbol] ?? "EUR";
   const softwareRate = CUR === "PKR" ? pkrPer(foreignCode)
@@ -1753,8 +1765,8 @@ export function FeesCalculator(props: { L: LFn; currency?: string }) {
   // Dated range, never fake-exact: ±3% around the user's own entered rate.
   const rangeLow = Math.round((officialConverted * 0.97 + other) / 100) * 100;
   const rangeHigh = Math.round((officialConverted * 1.03 + other) / 100) * 100;
-  const estimateItems = route.official.filter((i) => /varies|market|re-verify|shown|depends|displayed|as announced/i.test(i.amount));
-  const fixedItems = route.official.filter((i) => !estimateItems.includes(i));
+  const estimateItems = feeItems.filter((i) => /varies|market|re-verify|shown|depends|displayed|as announced/i.test(i.amount));
+  const fixedItems = feeItems.filter((i) => !estimateItems.includes(i));
   const agentExtra = agent > 0 ? Math.max(0, agent - officialConverted - other) : 0;
   return (
     <section className={card}>
@@ -1839,6 +1851,15 @@ export function FeesCalculator(props: { L: LFn; currency?: string }) {
             : <p className="mt-2 text-sm text-[var(--dim)]">{L("Enter an agent quote above to see the extra amount clearly.", "Agent quote oopar likhein, extra rakam saaf nazar aayegi.")}</p>}
         </div>
       </div>
+      {salaryItems.length > 0 && (
+        <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4">
+          <p className="font-extrabold">{L("Salary thresholds — paid to you, not a fee", "Salary hadd — aap ko milti hai, fees nahi")}</p>
+          <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
+            {salaryItems.map((i) => <li key={i.item}><strong>{i.amount}</strong> — {i.item}</li>)}
+          </ul>
+          <p className="mt-2 text-sm text-[var(--dim)]">{L("These amounts are gross salary your contract must pay you. They are not included in the total above and nobody may charge you this amount.", "Yeh rakam woh gross salary hai jo contract aap ko dega. Yeh oopar walay total mein shamil nahi aur koi aap se yeh rakam charge nahi kar sakta.")}</p>
+        </div>
+      )}
       <StructuredText text={route.note} className="mt-3 text-sm text-[var(--dim)]" />
       <DeadlineFeeBox facts={feeRouteDeadlineFee(route)} L={L} className="mt-3" />
       <a href={route.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-bold underline decoration-[#a67c1f] decoration-2 underline-offset-2">
@@ -2111,12 +2132,12 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
       if (s) return {
         id: `saved-${a.id}`, title: displayTitle(s), subtitle: `${s.institution} · ${s.country} · ${s.level}`,
         url: s.url, source: `${s.source} · ${L("checked", "check")} ${s.lastChecked}`,
-        deadline: s.deadline, deadlineStatus: effectiveStatus(s), deadlineChipLabel: s.deadlineChipLabel, warning: s.warning,
+        deadline: effectiveDeadline(s), deadlineStatus: effectiveStatus(s), deadlineChipLabel: laterDeadlineOpen(s) ? s.laterDeadlineChipLabel : s.deadlineChipLabel, warning: displayWarning(s),
         deadlineText: studyDeadlineFee(s).deadline, applicationFee: studyDeadlineFee(s).applicationFee,
         rows: [
           { label: L("Country", "Mulk"), value: s.country },
           { label: L("Funding type", "Funding type"), value: `${FUNDING_LABELS[fundingKind(s)]}${fundingTags(s).length ? ` · ${fundingTags(s).join(", ")}` : ""}. ${s.funding}` },
-          { label: L("Deadline / apply timing", "Deadline / apply timing"), value: `${studyDeadlineFee(s).deadline} ${s.deadlineNote}` },
+          { label: L("Deadline / apply timing", "Deadline / apply timing"), value: `${studyDeadlineFee(s).deadline} ${displayDeadlineNote(s)}` },
           { label: L("Applying fee", "Applying fee"), value: studyDeadlineFee(s).applicationFee },
           { label: L("Tuition / total cost (not applying fee)", "Tuition / kul kharcha (applying fee nahi)"), value: tuitionText(s, L) },
           { label: L("IELTS / English", "IELTS / English"), value: `${requirementFor(s).ieltsAnswer} ${L("Minimum:", "Minimum:")} ${requirementFor(s).ieltsOverall}; ${L("each module:", "har module:")} ${requirementFor(s).ieltsEachModule}` },
@@ -2183,10 +2204,14 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
     const s = STUDY.find((x) => x.id === a.refId);
     /* Catalogue wins even when its deadline is null (e.g. ADB-JSP is
        institution-dependent) — never fall back to a stale saved date. */
-    return s ? s.deadline : a.deadline;
+    return s ? effectiveDeadline(s) : a.deadline;
   };
-  const alerts = [...saved].sort((a, b) =>
-    deadlineSortKey({ deadline: liveDeadline(a) }) - deadlineSortKey({ deadline: liveDeadline(b) }));
+  const alerts = [...saved].sort((a, b) => {
+    const sa = a.kind === "study" ? STUDY.find((x) => x.id === a.refId) : undefined;
+    const sb = b.kind === "study" ? STUDY.find((x) => x.id === b.refId) : undefined;
+    return deadlineSortKey(sa ?? { deadline: liveDeadline(a) })
+      - deadlineSortKey(sb ?? { deadline: liveDeadline(b) });
+  });
   const expiryAlerts = (props.data?.fileItems ?? []).filter((f) => f.expiryDate)
     .sort((a, b) => (daysUntil(a.expiryDate) ?? 9999) - (daysUntil(b.expiryDate) ?? 9999));
   const trackerAlerts = (props.data?.applications ?? []).flatMap((a) => [
@@ -2195,7 +2220,7 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
   ]).sort((a, b) => (daysUntil(a.date) ?? 9999) - (daysUntil(b.date) ?? 9999));
   const downloadCalendar = () => {
     const events: { date: string; title: string; description?: string }[] = [
-      ...alerts.flatMap((a) => { const d = liveDeadline(a); const s = a.kind === "study" ? STUDY.find((x) => x.id === a.refId) : undefined; return d && !isExpired(d) ? [{ date: d, title: s?.deadlineChipLabel ? `Check now — ${s.deadlineChipLabel}: ${s.title}` : `Deadline: ${s?.title ?? a.title}`, description: s?.warning }] : []; }),
+      ...alerts.flatMap((a) => { const d = liveDeadline(a); const s = a.kind === "study" ? STUDY.find((x) => x.id === a.refId) : undefined; return d && !(s ? isFullyExpired(s) : isExpired(d)) ? [{ date: d, title: s?.deadlineChipLabel && !laterDeadlineOpen(s) ? `Check now — ${s.deadlineChipLabel}: ${displayTitle(s)}` : `Deadline: ${s ? displayTitle(s) : a.title}`, description: s ? displayWarning(s) : undefined }] : []; }),
       ...expiryAlerts.map((f) => ({ date: f.expiryDate as string, title: `Document expiry: ${f.name}` })),
       ...trackerAlerts.map((t) => ({ date: t.date, title: t.label })),
     ];
@@ -2210,7 +2235,7 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
     const a = document.createElement("a"); a.href = url; a.download = "my-deadline-alerts.ics"; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
-  const expiredStudy = STUDY.filter((s) => isExpired(s.deadline));
+  const expiredStudy = STUDY.filter((s) => isFullyExpired(s));
   return (
     <div className="space-y-4">
       <section className={card}>
@@ -2232,12 +2257,12 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
               <li key={a.id} className="grid gap-2 rounded-2xl border border-[var(--border)] p-3.5">
                 <span className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 flex-1 font-semibold">
-                  {study?.title ?? a.title}
-                  <ListingWarning warning={study?.warning} className="mt-2 text-sm" />
+                  {study ? displayTitle(study) : a.title}
+                  <ListingWarning warning={study ? displayWarning(study) : undefined} className="mt-2 text-sm" />
                 </span>
-                <DaysLeftChip deadline={study ? study.deadline : a.deadline}
+                <DaysLeftChip deadline={study ? effectiveDeadline(study) : a.deadline}
                   status={study ? effectiveStatus(study) : undefined} labels={compareLabels}
-                  chipLabel={study?.deadlineChipLabel} />
+                  chipLabel={study && laterDeadlineOpen(study) ? study.laterDeadlineChipLabel : study?.deadlineChipLabel} />
                 {alerts.length > 0 && (
                   <CompareButton active={compare.ids.includes(`saved-${a.id}`)} title={a.title} labels={compareLabels}
                     onToggle={() => compare.toggle(`saved-${a.id}`, compareLabels.maxThree)} />
@@ -2299,14 +2324,14 @@ export function AlertsAndAdmin(props: { data: Dashboard | undefined; L: LFn }) {
         <ul className="mt-3 space-y-2">
           {STUDY.map((s) => (
             <li key={s.id} className="rounded-2xl border border-[var(--border)] p-3">
-              <p className="font-bold leading-snug">{s.title}</p>
+              <p className="font-bold leading-snug">{displayTitle(s)}</p>
               <dl className="mt-2 space-y-2 text-sm">
                 <FactRow label={L("Deadline / apply timing", "Deadline / apply timing")} text={studyDeadlineFee(s).deadline} />
                 <FactRow label={L("Applying fee", "Applying fee")} text={studyDeadlineFee(s).applicationFee} />
                 <FactRow label={L("Last checked", "Last check")} text={s.lastChecked} />
               </dl>
-              <p className="mt-2 text-sm">{isExpired(s.deadline) ? <span className="font-bold text-[var(--red)]">{L("CLOSED — deadline passed", "BAND — deadline guzar gayi")}</span> : <span className="font-bold text-[var(--teal)]">{effectiveStatus(s)}</span>}</p>
-              <ListingWarning warning={s.warning} className="mt-2 text-sm" />
+              <p className="mt-2 text-sm">{isFullyExpired(s) ? <span className="font-bold text-[var(--red)]">{L("CLOSED — deadline passed", "BAND — deadline guzar gayi")}</span> : <span className="font-bold text-[var(--teal)]">{effectiveStatus(s)}</span>}</p>
+              <ListingWarning warning={displayWarning(s)} className="mt-2 text-sm" />
             </li>
           ))}
           {JOB_CHANNELS.map((j) => (

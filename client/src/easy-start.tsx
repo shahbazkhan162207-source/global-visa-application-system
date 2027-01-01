@@ -8,7 +8,7 @@ import {
   Heart, Volume2, Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
 import { fmtDate, isRtl, localeForLang, pick, type Lang, type Quad, speechLangFor } from "./i18n";
-import { FUNDING_LABELS, JOB_CHANNELS, STUDY, WORK_SUB_TRADE, WORK_TRADE_FAMILIES, effectiveStatus, fundingKind, fundingTags, isExpired, jobMatchTier, type FundingKind, type JobMatchTier, type StudyListing } from "./catalogue";
+import { FUNDING_LABELS, JOB_CHANNELS, STUDY, WORK_SUB_TRADE, WORK_TRADE_FAMILIES, displayDeadlineNote, displayTitle, displayWarning, effectiveDeadline, effectiveStatus, fundingKind, fundingTags, isExpired, isFullyExpired, laterDeadlineOpen, jobMatchTier, type FundingKind, type JobMatchTier, type StudyListing } from "./catalogue";
 import { CompareButton, CompareTray, DaysLeftChip, ListingWarning, quadCompareLabels, useCompare, type CompareItem } from "./compare";
 import { api, getSessionToken } from "./api";
 import { trackUsage } from "./quality";
@@ -42,7 +42,8 @@ import { FilterChips, HomeSearch, type ChipId, type SearchRoute } from "./compar
 import { recordRecentlyViewed } from "./recently-viewed";
 import { FeeTransparencyCard, SelfTrackingTimeline } from "./certainty";
 import { DeadlineFeeBox, DIRECTORY_UNIVERSITY_FACTS, HAJJ_PAKISTAN_FACTS, UMRAH_OFFICIAL_FACTS, guideDeadlineFee, jobDeadlineFee, studyDeadlineFee } from "./deadline-fee";
-import { StepByStepLinks, guideStepLinks, hajjPakistanStepLinks, jobStepLinks, singleLinkStepLinks, studyStepLinks, umrahStepLinks, type OrderedStep } from "./step-links";
+import { StepByStepLinks, guideStepLinks, hajjPakistanStepLinks, jobStepLinks, singleLinkStepLinks, studyStepLinks, umrahStepLinks, universityStepLinks, type OrderedStep } from "./step-links";
+import { countryStudyPortal } from "./country-study-portals";
 
 // Easy Start — the main entry for a simple applicant.
 // One question per screen, very large tap targets, plain words, Listen
@@ -1058,7 +1059,7 @@ function officialProcess(t: (q: Quad) => string, first?: string, hasUrl = true):
    sentences naming a third country are dropped, so a China Guide
    can never carry another country's route text. Origin countries
    (the user's own residence/passport) stay allowed. */
-function scopeResultText(r: EasyResult, door: string, dest: string, ctx: GlobalContext): EasyResult {
+function scopeResultText(r: EasyResult, door: string, dest: string, ctx: GlobalContext, t: (q: Quad) => string): EasyResult {
   if (!dest) return r;
   const origin = [ctx.residence, ctx.nationality].filter(Boolean).join(",");
   const sc = (x?: string) => x === undefined ? x : scopeTextToDestination(x, door, dest, origin);
@@ -1071,12 +1072,22 @@ function scopeResultText(r: EasyResult, door: string, dest: string, ctx: GlobalC
   const urlBad = r.url ? mentionedCountries(r.url).some((c) => !allowed.has(c)) : false;
   const guideUrl = officialGuideLink(dest)?.url ?? "";
   const url = urlBad ? (mentionedCountries(guideUrl).some((c) => !allowed.has(c)) ? "" : guideUrl) : r.url;
-  return { ...r, url, title: sc(r.title) ?? r.title, canApply: sc(r.canApply) ?? "", cost: sc(r.cost) ?? "",
-    lastDate: sc(r.lastDate) ?? "", documents: sc(r.documents) ?? "", nextStep: sc(r.nextStep) ?? "",
-    process: scArr(r.process) ?? [], why: scArr(r.why) ?? [], missing: scArr(r.missing) ?? [],
-    source: sc(r.source) ?? r.source, warning: sc(r.warning), fee: sc(r.fee),
-    deadlineText: sc(r.deadlineText) ?? "No single confirmed deadline here — check the official page.",
-    applicationFee: sc(r.applicationFee) ?? "Exact applying fee not confirmed here — check the official page before paying.", english: sc(r.english),
+  /* Empty-string fallbacks (100-demo-user test 30 Dec 2026): the
+     scope scrubber can remove a whole fragment (e.g. a multi-country
+     Erasmus deadline naming other countries), leaving "" — the card
+     must still show honest deadline/fee text, never a blank. */
+  const process = scArr(r.process) ?? [];
+  return { ...r, url, title: sc(r.title) || r.title,
+    canApply: sc(r.canApply) || "Check who can apply on the official page for your nationality.",
+    cost: sc(r.cost) || "Check the exact cost on the official page before paying anyone.",
+    lastDate: sc(r.lastDate) || "Check the exact last date on the official page.",
+    documents: sc(r.documents) || "Check the exact document list on the official page for your nationality.",
+    nextStep: sc(r.nextStep) || "Open the official page below and confirm eligibility, deadline and fee for your nationality before paying anything.",
+    process: process.length >= 3 ? process : officialProcess(t, undefined, !!url),
+    why: scArr(r.why) ?? [], missing: scArr(r.missing) ?? [],
+    source: sc(r.source) || r.source, warning: sc(r.warning), fee: sc(r.fee),
+    deadlineText: sc(r.deadlineText) || "No single confirmed deadline here — check the official page for your exact programme/route and nationality.",
+    applicationFee: sc(r.applicationFee) || "Exact applying fee not confirmed here — check the official page before paying.", english: sc(r.english),
     levelField: sc(r.levelField), fundingType: sc(r.fundingType), matchLabel: sc(r.matchLabel),
     requiredTests: r.requiredTests?.map((x) => ({ ...x,
       name: scopeTextToDestination(x.name, door, dest, origin) || x.name,
@@ -1098,7 +1109,7 @@ export function studyResults(answers: Record<string, string>, t: (q: Quad) => st
   const fieldMatch = (s: StudyListing) => listingMatchesFieldSelection(s, field, subfield);
   const dest = ctx.destination !== "any" ? ctx.destination : (answers.country && answers.country !== "any" ? answers.country : "");
   const scored = STUDY
-    .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isExpired(s.deadline)) // closed / not-open / deadline-expired routes are never shown as apply-able
+    .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isFullyExpired(s)) // closed / not-open / deadline-expired routes are never shown as apply-able
     // A route whose own eligibility is for Pakistani nationals only is not
     // shown as apply-able to another nationality — their country may have
     // its own route on the same official site.
@@ -1151,7 +1162,7 @@ export function studyResults(answers: Record<string, string>, t: (q: Quad) => st
   /* Eligibility: hide every route whose stated criteria the person
      does not meet; eligible first, check-official after. */
   const eligActive = !!answers.qual;
-  const withVerdict = scored.map((x) => ({ ...x, verdict: studyEligibility(x.s, answers, t, { preferences: true }) }));
+  const withVerdict = scored.map((x) => ({ ...x, verdict: studyEligibility(x.s, answers, t, { preferences: true, nationality: ctx.nationality }) }));
   const eligible = withVerdict.filter((x) => x.verdict.state === "yes");
   const checkFirst = withVerdict.filter((x) => x.verdict.state === "check");
   const hiddenCount = withVerdict.length - eligible.length - checkFirst.length;
@@ -1241,14 +1252,14 @@ export function studyResults(answers: Record<string, string>, t: (q: Quad) => st
         : undefined,
     eligibility: verdict.state,
     key: s.id, deadlineText: studyDeadlineFee(s).deadline, applicationFee: studyDeadlineFee(s).applicationFee,
-    title: `${s.title} — ${s.country}`,
+    title: `${displayTitle(s)} — ${s.country}`,
     canApply: firstSentence(s.eligibility),
     cost: `${/^FREE\b/.test(studyDeadlineFee(s).applicationFee) ? t(["Applying is free. ", "Apply free hai. ", "اپلائی مفت ہے۔ ", "التقديم مجاني. "]) : ""}${firstSentence(s.funding)}`,
-    lastDate: s.deadlineChipLabel
-      ? `${s.deadlineChipLabel}. ${s.deadlineNote}`
-      : s.deadline
-        ? `${fmtDate(s.deadline, localeForLang(lang))}. ${firstSentence(s.deadlineNote)}`
-        : `Deadline not confirmed — check official page. ${firstSentence(s.deadlineNote)}`,
+    lastDate: s.deadlineChipLabel && !laterDeadlineOpen(s)
+      ? `${s.deadlineChipLabel}. ${displayDeadlineNote(s)}`
+      : effectiveDeadline(s)
+        ? `${fmtDate(effectiveDeadline(s) ?? "", localeForLang(lang))}. ${firstSentence(displayDeadlineNote(s))}`
+        : `Deadline not confirmed — check official page. ${firstSentence(displayDeadlineNote(s))}`,
     documents: requirementFor(s).documents.join("; "),
     nextStep: s.steps[0] ?? t(["Open the official site below.", "Neeche official site kholein.", "نیچے سرکاری ویب سائٹ کھولیں۔", "افتح الموقع الرسمي أدناه."]),
     process: s.steps.length ? s.steps : officialProcess(t),
@@ -1261,15 +1272,15 @@ export function studyResults(answers: Record<string, string>, t: (q: Quad) => st
       : t([`Budget level: ${s.budget}. Exact fee — check official page.`, `Budget level: ${s.budget}. Exact fee — official page check karein.`, `بجٹ سطح: ${s.budget}۔ درست فیس — سرکاری صفحہ دیکھیں۔`, `مستوى الميزانية: ${s.budget}. الرسوم الدقيقة — تحقق من الصفحة الرسمية.`])),
     english: `${requirementFor(s).ieltsAnswer} ${t(["Minimum:", "Minimum:", "کم از کم:", "الحد الأدنى:"])} ${requirementFor(s).ieltsOverall}; ${t(["each module:", "har module:", "ہر ماڈیول:", "كل قسم:"])} ${requirementFor(s).ieltsEachModule}`,
     levelField: `${s.level} · ${[...(s.fieldTags ?? []), ...(s.medicalFields ?? []), ...s.subjects].slice(0, 6).join(", ")}`,
-    deadline: s.deadline,
+    deadline: effectiveDeadline(s),
     deadlineStatus: effectiveStatus(s),
-    deadlineChipLabel: s.deadlineChipLabel,
+    deadlineChipLabel: laterDeadlineOpen(s) ? s.laterDeadlineChipLabel : s.deadlineChipLabel,
     scholarship: s.scholarship,
     fullyFunded: fundingKind(s) === "fully-funded",
     noFee: /^FREE\b/.test(studyDeadlineFee(s).applicationFee),
-    warning: s.warning,
+    warning: displayWarning(s),
     requiredTests: studyRequiredTests(s, ctx.nationality),
-  }, "study", dest, ctx));
+  }, "study", dest, ctx, t));
 }
 
 export function workResults(answers: Record<string, string>, t: (q: Quad) => string, ctx: GlobalContext, lang: Lang = "en"): EasyResult[] {
@@ -1423,13 +1434,15 @@ export function workResults(answers: Record<string, string>, t: (q: Quad) => str
     filterFields: tickedSubs.filter((id) =>
       jobMatchTier(j, WORK_SUB_TRADE[id] ?? [], familyTrades) !== "none"),
     bestMatch: tickedSubs.length > 1 && j.id === pickedWork.find((x) => x.tier === "exact")?.j.id,
-    matchLabel: tier === "exact"
-      ? `${t(["Exact work", "Exact kaam", "درست کام", "العمل الدقيق"])}${matchedSubsOf(j).length ? `: ${matchedSubsOf(j).map((id) => subLabelFor("work", id, lang)).join(" + ")}` : ""}`
-      : tier === "related"
-        ? t(["Related same-field job", "Related same-field job", "متعلقہ ہم فیلڈ نوکری", "وظيفة مرتبطة في المجال نفسه"])
-        : t(["General channel — check exact advert", "General channel — exact advert check karein", "عمومی چینل — درست اشتہار چیک کریں", "قناة عامة — تحقق من الإعلان الدقيق"]),
+    matchLabel: (j.id === "belgium-single-permit" || j.id === "austria-rwr-blue-card" || j.id === "sweden-work-permit" || j.id === "france-talent-work" || j.id === "spain-highly-qualified" || j.id === "spain-digital-nomad" || j.id === "italy-work" || j.id === "portugal-work" || j.id === "czechia-work" || j.id === "greece-work" || j.id === "malta-work" || j.id === "hungary-work" || j.id === "romania-work-visa" || j.id === "croatia-work-permit" || j.id === "lithuania-work" || j.id === "bulgaria-work" || j.id === "estonia-work" || j.id === "slovakia-work" || j.id === "cyprus-work" || j.id === "latvia-work" || j.id === "slovenia-work")
+      ? t(["Check if you qualify — dedicated route, not every trade", "Check karein qualify karte hain ya nahi — dedicated route, har trade nahi", "چیک کریں آپ اہل ہیں یا نہیں — مخصوص راستہ، ہر ہنر نہیں", "تحقق هل تؤهل — مسار مخصص، ليس لكل مهنة"])
+      : tier === "exact"
+        ? `${t(["Exact work", "Exact kaam", "درست کام", "العمل الدقيق"])}${matchedSubsOf(j).length ? `: ${matchedSubsOf(j).map((id) => subLabelFor("work", id, lang)).join(" + ")}` : ""}`
+        : tier === "related"
+          ? t(["Related same-field job", "Related same-field job", "متعلقہ ہم فیلڈ نوکری", "وظيفة مرتبطة في المجال نفسه"])
+          : t(["General channel — check exact advert", "General channel — exact advert check karein", "عمومی چینل — درست اشتہار چیک کریں", "قناة عامة — تحقق من الإعلان الدقيق"]),
     requiredTests: jobRequiredTests(j, ctx.nationality),
-  }, "work", dest, ctx));
+  }, "work", dest, ctx, t));
 }
 
 
@@ -1552,7 +1565,7 @@ export function hajjResults(answers: Record<string, string>, t: (q: Quad) => str
       process: officialProcess(t),
       url: umrah ? "https://www.nusuk.sa/en/umrah-visa/" : "https://www.nusuk.sa/", source: "nusuk.sa · ksavisa.sa · haj.gov.sa", checked: "27 Dec 2026",
       country: "Saudi Arabia", deadline: null,
-    }, "hajj", "Saudi Arabia", ctx ?? { region: "", residence: home, nationality: home, destinationRegion: "", destination: "Saudi Arabia" })];
+    }, "hajj", "Saudi Arabia", ctx ?? { region: "", residence: home, nationality: home, destinationRegion: "", destination: "Saudi Arabia" }, t)];
   }
   if (umrah) return [{
     key: "umrah-official", eligibility: verdict.state, deadlineText: UMRAH_OFFICIAL_FACTS.deadline, applicationFee: UMRAH_OFFICIAL_FACTS.applicationFee,
@@ -1665,9 +1678,9 @@ function DestinationSpotlight(props: {
   });
   if (dest === "any") return null;
   const studyRouteVerdicts = new Map(STUDY.map((x) => [x.id,
-    studyEligibility(x, props.answers ?? {}, t, { preferences: true })]));
+    studyEligibility(x, props.answers ?? {}, t, { preferences: true, nationality: ctx.nationality })]));
   const studyRoutes = STUDY
-    .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isExpired(s.deadline))
+    .filter((s) => s.id !== "maeci-italy" && (!s.status || s.status === "open") && !isFullyExpired(s))
     .filter((s) => ctx.nationality === "Pakistan" || !isPakistanOnlyText(`${s.title} ${s.eligibility}`))
     .filter((s) => studyCountryInScope(s.country, dest))
     .filter((s) => fundingMatches(props.funding, s))
@@ -1723,6 +1736,8 @@ function DestinationSpotlight(props: {
   const universities = [...allUniversities]
     .sort((a, b) => uniTierRank(a.name, props.subfield ?? "") - uniTierRank(b.name, props.subfield ?? ""));
   const uniTotal = uniQ.data?.totalMatches ?? 0;
+  const destPortal = countryStudyPortal(dest);
+  const uniLoadError = countriesQ.error ?? uniQ.error;
   const tickedFieldIds = parseSelection(props.field).filter((id) => id !== "all");
   const fieldSelected = tickedFieldIds.length > 0;
   const tickedSubIds = exactSubfieldsOf(props.subfield);
@@ -1835,7 +1850,7 @@ function DestinationSpotlight(props: {
                             {u.stateProvince && <p className="text-sm font-semibold text-[var(--dim)]">{u.stateProvince} · {dest}</p>}
                             {site && (<>
                               <DeadlineFeeBox facts={DIRECTORY_UNIVERSITY_FACTS} lang={lang} compact className="mb-2" />
-                              <StepByStepLinks lang={lang} className="mb-2" steps={singleLinkStepLinks({ title: u.name, url: site, source: dest, facts: DIRECTORY_UNIVERSITY_FACTS })} />
+                              <StepByStepLinks lang={lang} className="mb-2" steps={universityStepLinks({ name: u.name, url: site, country: dest, residence: ctx.residence, facts: DIRECTORY_UNIVERSITY_FACTS })} />
                               <a href={site} target="_blank" rel="noreferrer"
                                 aria-label={`${t(["Open official website", "Official website kholein", "سرکاری ویب سائٹ کھولیں", "افتح الموقع الرسمي"])}: ${domainOf(site)}`}
                                 className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#1d4ed8] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
@@ -1851,18 +1866,51 @@ function DestinationSpotlight(props: {
                 );
               })}
             </>
+          ) : uniLoadError ? (
+            <div role="alert" className="mt-2 rounded-2xl bg-[#a51f18]/10 p-4">
+              <p className="font-extrabold text-[var(--red)]">{t([`Universities for ${dest} could not load right now — this is a loading problem, not an empty country.`, `${dest} ki universities abhi load nahi hui — yeh loading ka masla hai, khaali mulk nahi hai.`, `${dest} کی یونیورسٹیاں ابھی لوڈ نہیں ہوئیں — یہ لوڈنگ کا مسئلہ ہے۔`, `تعذّر تحميل جامعات ${dest} الآن — هذه مشكلة تحميل.`])}</p>
+              <p className="mt-1 text-base leading-relaxed">{t(["Check your internet and try again. The verified routes below still show.", "Internet check karke dobara koshish karein. Verified routes neeche phir bhi dikhte hain.", "انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔", "تحقق من الإنترنت وحاول مجدداً."])}</p>
+              <button type="button" onClick={() => { void countriesQ.refetch(); void uniQ.refetch(); }}
+                aria-label={t([`Try loading ${dest} universities again`, `${dest} ki universities dobara load karein`, `${dest} کی یونیورسٹیاں دوبارہ لوڈ کریں`, `حاول تحميل جامعات ${dest} مجدداً`])}
+                className="mt-3 min-h-11 rounded-xl bg-[#1d4ed8] px-4 py-2.5 font-extrabold text-white dark:bg-[#a67c1f] dark:text-[#0b1220]">
+                {t(["Try again", "Dobara koshish karein", "دوبارہ کوشش کریں", "حاول مجدداً"])}
+              </button>
+              {destPortal && (
+                <div className="mt-3">
+                  <p className="text-base leading-relaxed"><strong>{destPortal.label}.</strong> {destPortal.note}</p>
+                  <a href={destPortal.url} target="_blank" rel="noreferrer"
+                    aria-label={`${t(["Open official study route", "Official study route kholein", "سرکاری اسٹڈی راستہ کھولیں", "افتح مسار الدراسة الرسمي"])}: ${destPortal.label}`}
+                    className="mt-2 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#1d4ed8] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
+                    <span className="break-all" dir="ltr">{destPortal.url}</span>
+                    <ExternalLink size={20} className="shrink-0" aria-hidden />
+                  </a>
+                </div>
+              )}
+            </div>
           ) : (
-            <p className="mt-2 rounded-2xl bg-[var(--surface2)] p-3.5 text-base leading-relaxed">
-              {fieldLabel
-                ? t([`The directory has no university loaded for ${dest} yet — that is why this section is empty. We will not invent one. Search the full directory below by name; the verified routes below still show.`,
-                     `Directory mein ${dest} ke liye abhi koi university load nahi — is liye yeh section khaali hai. Hum jhooti university nahi banayenge. Neeche poori directory naam se search karein; verified routes neeche phir bhi dikhte hain.`,
-                     `${dest} کے لیے یہاں دکھائی ڈائریکٹری فہرست میں ${fieldLabel} نام والی یونیورسٹی نہیں ملی، اس لیے یہ سیکشن سچ میں خالی ہے — ہم اسے دوسری فیلڈز یا عمومی یونیورسٹیوں سے نہیں بھریں گے۔ نیچے پوری ڈائریکٹری نام سے تلاش کریں، یا فیلڈ بدلیں۔`,
-                     `لم تُوجد جامعة باسم ${fieldLabel} لـ${dest} في قائمة الدليل المعروضة هنا، فهذا القسم فارغ بصدق — لن نملأه بمجالات أخرى أو جامعات عامة. ابحث في الدليل الكامل أدناه بالاسم، أو غيّر مجالك.`])
-                : t([`No universities loaded for ${dest} in our directory yet. This is the truth — we will not invent one. Search the full directory below.`,
-                  `${dest} ke liye hamari directory mein abhi universities load nahi hain. Yeh sach hai — hum jhooti university nahi banayenge. Neeche poori directory search karein.`,
-                  `${dest} کے لیے ہماری ڈائریکٹری میں ابھی یونیورسٹیاں لوڈ نہیں ہیں۔ یہ سچ ہے — ہم جھوٹی یونیورسٹی نہیں بنائیں گے۔ نیچے پوری ڈائریکٹری تلاش کریں۔`,
-                  `لا جامعات محمّلة لـ${dest} في دليلنا بعد. هذه الحقيقة — لن نخترع جامعة. ابحث في الدليل الكامل أدناه.`])}
-            </p>
+            <div className="mt-2 rounded-2xl bg-[var(--surface2)] p-3.5">
+              <p className="text-base leading-relaxed">
+                {t([`No university for ${dest} is loaded in our directory yet — that is why this section has no university cards. This does not mean ${dest} has no universities, and we will not invent one. Use the official ${dest} study route below, in order, and confirm the institution, programme, deadline and fee there yourself. The verified routes below still show.`,
+                     `Hamari directory mein ${dest} ki koi university abhi load nahi — is liye is section mein university cards nahi hain. Is ka matlab yeh nahi ke ${dest} mein universities nahi hain, aur hum jhooti university nahi banayenge. Neeche diya official ${dest} study route order mein use karein aur institution, programme, deadline aur fee wahin khud confirm karein. Verified routes neeche phir bhi dikhte hain.`,
+                     `ہماری ڈائریکٹری میں ${dest} کی کوئی یونیورسٹی ابھی لوڈ نہیں — اس کا مطلب یہ نہیں کہ ${dest} میں یونیورسٹیاں نہیں ہیں۔ نیچے دیا سرکاری راستہ استعمال کریں۔`,
+                     `لا جامعة لـ${dest} محمّلة في دليلنا بعد — وهذا لا يعني أن ${dest} بلا جامعات. استخدم المسار الرسمي أدناه.`])}
+              </p>
+              {destPortal ? (
+                <>
+                  <p className="mt-2 text-base leading-relaxed"><strong>{destPortal.label}.</strong> {destPortal.note}</p>
+                  <DeadlineFeeBox facts={DIRECTORY_UNIVERSITY_FACTS} lang={lang} compact className="my-2" />
+                  <StepByStepLinks lang={lang} className="mb-2" steps={universityStepLinks({ name: `${dest} official study route`, url: destPortal.url, country: dest, residence: ctx.residence, facts: DIRECTORY_UNIVERSITY_FACTS })} />
+                  <a href={destPortal.url} target="_blank" rel="noreferrer"
+                    aria-label={`${t(["Open official study route", "Official study route kholein", "سرکاری اسٹڈی راستہ کھولیں", "افتح مسار الدراسة الرسمي"])}: ${destPortal.label}`}
+                    className="mt-1.5 flex min-h-[48px] items-center justify-between gap-2 rounded-xl border-2 border-[#1d4ed8] px-3.5 py-2 font-extrabold dark:border-[#a67c1f]">
+                    <span className="break-all" dir="ltr">{destPortal.url}</span>
+                    <ExternalLink size={20} className="shrink-0" aria-hidden />
+                  </a>
+                </>
+              ) : (
+                <p className="mt-2 text-base font-bold leading-relaxed">{t([`No verified official study portal for ${dest} is loaded yet, so we will not guess a link. Check recognition on WHED and confirm the institution with ${dest}'s education ministry / embassy directly before paying anyone.`, `${dest} ka verified official study portal abhi load nahi, is liye link ka andaza nahi lagayenge. WHED par recognition check karein aur institution ${dest} ki education ministry / embassy se direct confirm karein, paisay dene se pehle.`, `${dest} کا تصدیق شدہ سرکاری پورٹل ابھی موجود نہیں۔`, `لا بوابة دراسة رسمية موثّقة لـ${dest} محمّلة بعد.`])}</p>
+              )}
+            </div>
           )}
           {props.onOpenUniversities && (
             <button type="button" onClick={props.onOpenUniversities}
@@ -1898,7 +1946,7 @@ function DestinationSpotlight(props: {
                   {(fieldSelected ? items : items.slice(0, 3)).map((s) => (
                     <li key={s.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <p className="min-w-0 flex-1 text-base font-extrabold leading-snug">{s.title}</p>
+                        <p className="min-w-0 flex-1 text-base font-extrabold leading-snug">{displayTitle(s)}</p>
                         <span className="flex flex-wrap gap-1.5">
                           <span className={eligibilityBadgeClass(studyRouteVerdicts.get(s.id)?.state ?? "check")}>{eligibilityBadge(studyRouteVerdicts.get(s.id)?.state ?? "check", t)}</span>
                           {fieldLabel && (
@@ -1908,7 +1956,7 @@ function DestinationSpotlight(props: {
                                 : t(["Related same-field course", "Related same-field course", "متعلقہ ہم فیلڈ کورس", "برنامج مرتبط في المجال نفسه"])}
                             </span>
                           )}
-                          <DaysLeftChip deadline={s.deadline} status={effectiveStatus(s)} labels={quadCompareLabels(t)} chipLabel={s.deadlineChipLabel} />
+                          <DaysLeftChip deadline={effectiveDeadline(s)} status={effectiveStatus(s)} labels={quadCompareLabels(t)} chipLabel={laterDeadlineOpen(s) ? s.laterDeadlineChipLabel : s.deadlineChipLabel} />
                         </span>
                       </div>
                       {(studyRouteVerdicts.get(s.id)?.notes.length ?? 0) > 0 && (
@@ -1965,11 +2013,13 @@ function DestinationSpotlight(props: {
                   <span className={`mt-1.5 inline-block ${eligibilityBadgeClass(workVerdicts.get(j.id)?.state ?? "check")}`}>{eligibilityBadge(workVerdicts.get(j.id)?.state ?? "check", t)}</span>
                   {workFamilyTrades && (
                     <span className="ml-1.5 mt-1.5 inline-block rounded-full bg-[#1d4ed8]/10 px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8] dark:text-[#93c5fd]">
-                      {workTierOf(j) === "exact"
-                        ? `${t(["Exact work", "Exact kaam", "درست کام", "العمل الدقيق"])}${workMatchedSubs(j).length ? `: ${workMatchedSubs(j).map((id) => subLabelFor("work", id, lang)).join(" + ")}` : ""}`
-                        : workTierOf(j) === "related"
-                          ? t(["Related same-field job", "Related same-field job", "متعلقہ ہم فیلڈ نوکری", "وظيفة مرتبطة في المجال نفسه"])
-                          : t(["General channel — check exact advert", "General channel — exact advert check karein", "عمومی چینل — درست اشتہار چیک کریں", "قناة عامة — تحقق من الإعلان الدقيق"])}
+                      {(j.id === "belgium-single-permit" || j.id === "austria-rwr-blue-card" || j.id === "sweden-work-permit" || j.id === "france-talent-work" || j.id === "spain-highly-qualified" || j.id === "spain-digital-nomad" || j.id === "italy-work" || j.id === "portugal-work" || j.id === "czechia-work" || j.id === "greece-work" || j.id === "malta-work" || j.id === "hungary-work" || j.id === "romania-work-visa" || j.id === "croatia-work-permit" || j.id === "lithuania-work" || j.id === "bulgaria-work" || j.id === "estonia-work" || j.id === "slovakia-work" || j.id === "cyprus-work" || j.id === "latvia-work" || j.id === "slovenia-work")
+                        ? t(["Check if you qualify — dedicated route, not every trade", "Check karein qualify karte hain ya nahi — dedicated route, har trade nahi", "چیک کریں آپ اہل ہیں یا نہیں — مخصوص راستہ، ہر ہنر نہیں", "تحقق هل تؤهل — مسار مخصص، ليس لكل مهنة"])
+                        : workTierOf(j) === "exact"
+                          ? `${t(["Exact work", "Exact kaam", "درست کام", "العمل الدقيق"])}${workMatchedSubs(j).length ? `: ${workMatchedSubs(j).map((id) => subLabelFor("work", id, lang)).join(" + ")}` : ""}`
+                          : workTierOf(j) === "related"
+                            ? t(["Related same-field job", "Related same-field job", "متعلقہ ہم فیلڈ نوکری", "وظيفة مرتبطة في المجال نفسه"])
+                            : t(["General channel — check exact advert", "General channel — exact advert check karein", "عمومی چینل — درست اشتہار چیک کریں", "قناة عامة — تحقق من الإعلان الدقيق"])}
                     </span>
                   )}
                   {(workVerdicts.get(j.id)?.notes.length ?? 0) > 0 && (
@@ -2114,7 +2164,13 @@ const ROUTE_LABEL: Record<"direct" | "depends", Quad> = {
    states; otherwise honest "Check official", never invented. */
 function shortFee(r: EasyResult, t: (q: Quad) => string): string {
   if (/^FREE\b/i.test(r.applicationFee)) return t(["FREE*", "FREE*", "مفت*", "مجاني*"]);
+  /* Salary is never a fee: when the fee text says the exact fee is
+     not confirmed / check official before any amount, later amounts
+     in that text are salary floors — the chip must not lift one. */
   const m = r.applicationFee.match(/(?:US\$|USD|EUR|€|£|QR|QAR|AED|JPY|DKK|CAD|AUD|NZD|Rs\.?|PKR)\s?[\d,]+(?:\.\d+)?/i);
+  const caveat = r.applicationFee.search(/not confirmed|check the official|check official/i);
+  if (m && caveat >= 0 && caveat < (m.index ?? 0))
+    return t(["Check official*", "Official check karein*", "سرکاری چیک کریں*", "تحقق رسمياً*"]);
   return m ? `${m[0]}*` : t(["Check official*", "Official check karein*", "سرکاری چیک کریں*", "تحقق رسمياً*"]);
 }
 
@@ -2123,11 +2179,17 @@ function shortFee(r: EasyResult, t: (q: Quad) => string): string {
    verified time note. Anything else honestly says check official —
    processing times and decision dates are never invented. */
 function timelineLine(r: EasyResult, t: (q: Quad) => string, lang: Lang): string {
-  if (r.deadlineChipLabel && !(r.deadline && isExpired(r.deadline))) {
+  // Cutoff-aware status wins over the local calendar date: an open
+  // listing whose stated date is already yesterday locally (east of
+  // Europe, explicit official cutoff not yet reached) is closing
+  // now, never expired.
+  const deadlinePassed = !!r.deadline && isExpired(r.deadline) && r.deadlineStatus !== "open";
+  if (r.deadlineChipLabel && !deadlinePassed) {
     return `${t(["Timeline", "Timeline", "ٹائم لائن", "الجدول الزمني"])}: ${r.deadlineChipLabel}`;
   }
-  if (r.deadline && !isExpired(r.deadline)) {
-    const days = Math.round((new Date(`${r.deadline}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+  if (r.deadline && !deadlinePassed) {
+    const rawDays = Math.round((new Date(`${r.deadline}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+    const days = rawDays < 0 ? 0 : rawDays;
     const left = days === 0
       ? t(["last day today", "aaj aakhri din", "آج آخری دن", "اليوم آخر يوم"])
       : `${days} ${t(["days left", "din baqi", "دن باقی", "يوم متبقٍ"])}`;
@@ -2146,7 +2208,7 @@ function timelineLine(r: EasyResult, t: (q: Quad) => string, lang: Lang): string
    anything unknown returns false so the chip hides it honestly. */
 function chipMatches(r: EasyResult, chip: ChipId): boolean {
   if (chip === "deadline") {
-    if (!r.deadline || isExpired(r.deadline)) return false;
+    if (!r.deadline || (isExpired(r.deadline) && r.deadlineStatus !== "open")) return false;
     const days = (new Date(`${r.deadline}T00:00:00`).getTime() - Date.now()) / 86400000;
     return days <= 90;
   }
